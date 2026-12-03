@@ -1,4 +1,4 @@
-import { Archive, BarChart3, Compass, Kanban, MessageSquare, Sun } from "lucide-react";
+import { Archive, BarChart3, Compass, Kanban, MessageSquare, Shield, Sun } from "lucide-react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { PAGES } from "@/lib/compass/sections";
 
@@ -13,12 +13,15 @@ export const PIPELINE = [
 
 const active = (href: string, pathname: string) => pathname === href || pathname.startsWith(`${href}/`);
 
-export function sidebarItems(pathname: string): TabItem[] {
+export const ADMIN_HREF = "/admin";
+
+export function sidebarItems(pathname: string, isAdmin = false): TabItem[] {
   return [
     { key: "today", label: "Today", href: "/today", icon: Sun, active: active("/today", pathname) },
     ...PAGES.filter((p) => p.group === "compass").map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "JobHacker Compass", active: active(p.href, pathname) })),
     ...PAGES.filter((p) => p.group === "artefacts").map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "Artefacts", active: active(p.href, pathname) })),
     ...PIPELINE.map((p) => ({ key: p.key, label: p.label, href: p.href, icon: p.icon, group: "Pipeline", active: active(p.href, pathname) })),
+    ...(isAdmin ? [{ key: "admin", label: "Members", href: ADMIN_HREF, icon: Shield, group: "Admin", active: active(ADMIN_HREF, pathname) }] : []),
   ];
 }
 

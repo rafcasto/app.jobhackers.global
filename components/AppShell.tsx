@@ -15,7 +15,7 @@ import { SETTINGS_HREF, sidebarItems, tabItems } from "@/lib/nav";
 // docked on the right. Navigation is flat; only the content card and the sheet float.
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { signOut } = useAuth();
+  const { signOut, isAdmin } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [coachOpen, setCoachOpen] = useState(false);
   const settingsActive = pathname.startsWith(SETTINGS_HREF);
@@ -39,7 +39,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-jh-paper">
       <div className="hidden md:block">
-        <DesktopSidebar items={sidebarItems(pathname)} onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} footer={coachRow} />
+        <DesktopSidebar items={sidebarItems(pathname, isAdmin)} onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} footer={coachRow} />
       </div>
       <div className="md:hidden">
         <MobileHeader onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive}

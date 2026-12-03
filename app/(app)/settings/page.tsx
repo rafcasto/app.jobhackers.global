@@ -11,6 +11,9 @@ import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { deleteSampleData } from "@/lib/pipeline/sample";
 import type { CadenceSettings, Profile } from "@/lib/pipeline/types";
 import { ConfirmBand } from "@/components/tracker/Sheet";
+import Link from "next/link";
+import { Shield } from "lucide-react";
+import { ADMIN_HREF } from "@/lib/nav";
 
 const CADENCE_FIELDS: { key: keyof CadenceSettings; label: string; help: string }[] = [
   { key: "applied_first", label: "After applying — first follow-up", help: "Days of silence before the first nudge." },
@@ -22,7 +25,7 @@ const CADENCE_FIELDS: { key: keyof CadenceSettings; label: string; help: string 
 ];
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const uid = user?.uid;
   const { data: profile } = useLiveDoc<Profile>(uid ? paths.profile(uid) : null);
   const p = usePipeline();
@@ -50,6 +53,14 @@ export default function SettingsPage() {
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="JobHacking" title="Settings" intro="Who you are, and how the follow-up alarms are timed." />
+
+      {isAdmin && (
+        <Link href={ADMIN_HREF} className="card flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors duration-200 ease-out hover:bg-jh-mist md:hidden">
+          <Shield className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden />
+          <span className="font-display text-[15px] font-semibold text-jh-ink">Members</span>
+          <span className="text-sm text-jh-mute">· admin</span>
+        </Link>
+      )}
 
       <section className="space-y-3" aria-labelledby="s-you">
         <h2 id="s-you" className="text-lg">You</h2>
