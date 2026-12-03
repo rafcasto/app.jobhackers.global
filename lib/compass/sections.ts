@@ -1,10 +1,12 @@
 import type { ComponentType } from "react";
-import { Archive, BookOpen, Building2, Contact, Factory, FileText, IdCard, Layers, ListOrdered, MapPin, Medal, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, Trophy, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { Archive, Award, BookOpen, Building2, Contact, Factory, FileText, IdCard, Layers, ListOrdered, MapPin, Medal, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, Trophy, UserRound, Wallet, type LucideProps } from "lucide-react";
 import type { SectionValues, Workbook } from "@/lib/pipeline/types";
 
-// The Compass and the Artefacts as one registry: pages → sections → fields. Every
-// sectioned page renders from this (components/profile/SectionsPage), and the coach
-// reads the same keys when it writes. Labels and asks are the JobHacking portal's.
+// The Compass and the Artefacts as one registry: pages → sections → fields. Every sectioned
+// page renders from this, the coach reads the same keys, and lib/careerops/export.ts turns it
+// into career-ops' user layer (config/profile.yml · modes/_profile.md · modes/_brief.md ·
+// cv.md · article-digest.md · interview-prep/story-bank.md · portals.yml · data/blacklist.md).
+// Every field below has a home in one of those files — see docs/CAREEROPS_MAPPING.md.
 
 export type PageKey = "narrative" | "true-north" | "companies" | "story-bank" | "master-cv" | "linkedin";
 export type FieldKind = "text" | "textarea" | "list";
@@ -25,15 +27,15 @@ export interface PageDef { key: PageKey; group: "compass" | "artefacts"; label: 
 
 export const PAGES: readonly PageDef[] = [
   { key: "narrative", group: "compass", label: "Narrative", title: "Narrative", href: "/compass/narrative", icon: UserRound,
-    intro: "Who you are: the contact block of every application, what you're best at, the one line under your name, and why you're moving." },
+    intro: "Who you are: the contact block of every application, what you're best at, the one line under your name, why you're moving, and the proof." },
   { key: "true-north", group: "compass", label: "True North", title: "True North", href: "/compass/true-north", icon: Navigation,
-    intro: "What you're aiming at. Every section fills a blank in the statement." },
+    intro: "What you're aiming at. Every section fills a blank in the statement — and a line in the evaluation that scores each posting against you." },
   { key: "companies", group: "compass", label: "Target companies", title: "Target companies", href: "/compass/companies", icon: Building2,
-    intro: "The companies you're going after — your Top 3, your Top 10 and the whole ranked field — plus the careers pages to watch." },
+    intro: "The companies you're going after — your Top 3, your Top 10 and the whole ranked field — plus the careers pages the scanner watches and the title keywords it filters by." },
   { key: "story-bank", group: "artefacts", label: "Story Bank", title: "Story Bank", href: "/artefacts/story-bank", icon: BookOpen,
     intro: "The STAR+R stories behind every answer — five to ten master stories you adapt to the behavioural questions you get." },
   { key: "master-cv", group: "artefacts", label: "Master CV", title: "Master CV", href: "/artefacts/master-cv", icon: FileText,
-    intro: "The one CV every tailored CV starts from. Markdown; every fact here is the allowlist a tailored CV may use." },
+    intro: "The one CV every tailored CV starts from. Markdown; every fact here is the allowlist a tailored CV may use — nothing gets invented past it." },
   { key: "linkedin", group: "artefacts", label: "LinkedIn profile", navLabel: "LN", title: "LinkedIn profile", href: "/artefacts/linkedin", icon: IdCard,
     intro: "The profile a recruiter reads before they reply. Built from the Narrative and the Story Bank, within LinkedIn's limits." },
 ];
@@ -41,66 +43,90 @@ export const ARTEFACTS_ICON = Archive;
 export const findPage = (key: string) => PAGES.find((p) => p.key === key);
 
 export const SECTIONS: readonly SectionDef[] = [
-  // ---- Narrative ----
+  // ---- Narrative → profile.yml candidate.* + narrative.*, article-digest.md ----
   { key: "contact", page: "narrative", label: "Contact details", title: "Contact details", icon: Contact, summaryField: "name",
-    ask: "Your name, phone, email, LinkedIn, location and portfolio — the header of every generated CV.",
+    ask: "Your name, phone, email, LinkedIn, location and portfolio — the header of every generated CV and the contact block of every application form.",
     fields: [
       { key: "name", label: "Full name", kind: "text" }, { key: "phone", label: "Phone", kind: "text" }, { key: "email", label: "Email", kind: "text" },
-      { key: "linkedin", label: "LinkedIn URL", kind: "text" }, { key: "location", label: "Location", kind: "text" }, { key: "portfolio", label: "Portfolio / website", kind: "text" },
+      { key: "linkedin", label: "LinkedIn URL", kind: "text" }, { key: "github", label: "GitHub", kind: "text", placeholder: "github.com/you" },
+      { key: "location", label: "Location", kind: "text", placeholder: "Auckland, New Zealand" }, { key: "portfolio", label: "Portfolio / website", kind: "text" },
     ] },
   { key: "headline", page: "narrative", label: "Headline", title: "Headline", icon: Quote, summaryField: "headline",
     ask: "One line under your name that says what you do and for whom.",
     fields: [{ key: "headline", label: "Headline", kind: "text", limit: 120, placeholder: "Head of Applied AI who ships models into production for regulated industries" }] },
   { key: "story", page: "narrative", label: "Bridge story", title: "Bridge story", icon: Sparkles, summaryField: "story",
-    ask: "Why you're leaving and where you're heading — the frame for every summary, cover letter and interview answer.",
+    ask: "Why you're leaving and where you're heading — the frame for every CV summary, cover letter and interview answer. career-ops calls this the exit narrative.",
     fields: [{ key: "story", label: "The story", kind: "textarea", rows: 6 }] },
   { key: "competencies", page: "narrative", label: "Core competencies", title: "Core competencies", icon: Layers, summaryField: "competencies",
-    ask: "Your superpowers — the three to five things you do that the other candidates can't.",
+    ask: "Your superpowers — the three to five things you do that the other candidates can't. The evaluation looks for them in every JD.",
     fields: [{ key: "competencies", label: "Competencies", kind: "list", help: "One per line, three to five." }] },
-  // ---- True North ----
+  { key: "proof", page: "narrative", label: "Proof points", title: "Proof points", icon: Award, summaryField: "proof",
+    ask: "Quantified accomplishments with a number in them — the evidence a requirement gets matched against. Exact figures only; a figure not here or in the Master CV is never claimed.",
+    fields: [{ key: "proof", label: "Proof points", kind: "list", help: "One per line: Name — hero metric — URL (optional). e.g. “Eval harness — cut model regressions 40% — github.com/…”" }] },
+  // ---- True North → profile.yml target_roles / compensation / location, _profile.md, _brief.md ----
   { key: "industry", page: "true-north", label: "Target industry", title: "Target industry", icon: Factory, summaryField: "industry",
-    ask: "The industry — and the sub-sector within it — you want to work in.",
+    ask: "The industry — and the sub-sectors within it — you want to work in.",
     fields: [{ key: "industry", label: "Industry", kind: "text", placeholder: "climate-tech SaaS" }, { key: "subsectors", label: "Sub-sectors", kind: "list", help: "One per line." }] },
   { key: "roles", page: "true-north", label: "Target roles", title: "Target roles", icon: Target, summaryField: "role",
-    ask: "The job title you're going for, and the role archetypes behind it — what a company is buying when it hires for it.",
-    fields: [{ key: "role", label: "Job title", kind: "text", placeholder: "Product Owner" }, { key: "archetypes", label: "Role archetypes", kind: "list", help: "One per line — what the role is really about." }, { key: "exclude", label: "Titles to exclude", kind: "list" }] },
+    ask: "The job title you're going for and the role archetypes behind it. The evaluation scores every posting's archetype fit against this list: a direct hit scores 4–5, an adjacent title 3, a mismatch 1–2.",
+    fields: [
+      { key: "role", label: "Job title", kind: "text", placeholder: "Head of Applied AI" },
+      { key: "archetypes", label: "Role archetypes", kind: "list", help: "One per line: Archetype — level — primary / secondary / adjacent — what a company is buying. e.g. “AI Platform Lead — Head — primary — someone who has taken LLM features to production under compliance”" },
+      { key: "framing", label: "Adaptive framing", kind: "list", help: "One per archetype: Archetype: what to emphasise about you (proof: which CV line proves it)." },
+      { key: "keywords", label: "Title keywords to include", kind: "list", help: "What the scanner looks for in a posting title. One per line." },
+      { key: "exclude", label: "Titles to exclude", kind: "list", help: "What the scanner drops. One per line." },
+    ] },
   { key: "seniority", page: "true-north", label: "Seniority", title: "Seniority", icon: Navigation, summaryField: "seniority",
-    ask: "The level you're applying at — Senior, Lead, Head of. It goes in front of the title in your statement.",
-    fields: [{ key: "seniority", label: "Seniority", kind: "text", placeholder: "Senior" }] },
+    ask: "The level you're applying at — Senior, Lead, Head of. It goes in front of the title in your statement, and the evaluation flags a posting levelled above or below it.",
+    fields: [{ key: "seniority", label: "Seniority", kind: "text", placeholder: "Head of" }, { key: "calibration", label: "Natural level by company stage", kind: "textarea", rows: 3, placeholder: "Head of at a scale-up; Director at an enterprise; VP at a seed startup" }] },
   { key: "salary", page: "true-north", label: "Salary range", title: "Salary range", icon: Wallet, summaryField: "range",
-    ask: "The range you're aiming at, the floor below which you walk, and how you talk about your number.",
-    fields: [{ key: "range", label: "Target range", kind: "text", placeholder: "180,000 – 220,000 NZD" }, { key: "floor", label: "Walk-away floor", kind: "text" }, { key: "script", label: "How you say it", kind: "textarea", rows: 3 }] },
+    ask: "The range you're aiming at, the floor below which you walk, and how you talk about your number. The floor is a hard gate: a posting under it fails before it is scored.",
+    fields: [
+      { key: "range", label: "Target range", kind: "text", placeholder: "180,000 – 220,000" }, { key: "currency", label: "Currency", kind: "text", placeholder: "NZD" },
+      { key: "floor", label: "Walk-away floor", kind: "text", placeholder: "160,000" }, { key: "script", label: "Negotiation script", kind: "textarea", rows: 3, placeholder: "What you say when the offer comes in low, or they push a location discount." },
+    ] },
   { key: "location", page: "true-north", label: "Location", title: "Location", icon: MapPin, summaryField: "city",
-    ask: "Where you'll be based, how flexible you are, and the rules on remote, hybrid and relocation.",
-    fields: [{ key: "city", label: "Base", kind: "text", placeholder: "Auckland, New Zealand" }, { key: "policy", label: "Remote / hybrid / relocation", kind: "textarea", rows: 3 }] },
-  { key: "work-rights", page: "true-north", label: "Work rights", title: "Work rights", icon: ShieldCheck, summaryField: "rights",
-    ask: "Where you can work without sponsorship — a no-sponsorship posting is a hard blocker elsewhere.",
-    fields: [{ key: "rights", label: "Work rights", kind: "text", placeholder: "NZ citizen · AU work rights" }] },
+    ask: "Where you'll be based, how flexible you are, and the rules on remote, hybrid and relocation — the location dimension of every score.",
+    fields: [
+      { key: "city", label: "Base", kind: "text", placeholder: "Auckland, New Zealand" }, { key: "timezone", label: "Timezone", kind: "text", placeholder: "NZST" },
+      { key: "policy", label: "Remote / hybrid / relocation policy", kind: "textarea", rows: 3, placeholder: "Fully remote 5 · hybrid ≤ 2 days 4 · on-site local 3 · relocation only above the top of my range" },
+    ] },
+  { key: "work-rights", page: "true-north", label: "Work rights", title: "Work rights", icon: ShieldCheck, summaryField: "authorizedIn",
+    ask: "Where you can already work. A posting that says “no sponsorship” for a country not on this list is a hard blocker; silence on sponsorship is neutral.",
+    fields: [
+      { key: "authorizedIn", label: "Authorised to work in", kind: "list", help: "Countries or regions, one per line." },
+      { key: "needsSponsorship", label: "Need sponsorship elsewhere?", kind: "text", placeholder: "No" },
+      { key: "rights", label: "Visa status, in your words", kind: "text", placeholder: "NZ citizen · AU work rights" },
+    ] },
   { key: "company-type", page: "true-north", label: "Company type", title: "Company type", icon: Store, summaryField: "companyType",
-    ask: "Startup, scale-up, multinational, government — the kind of place you do your best work.",
-    fields: [{ key: "companyType", label: "Company type", kind: "text", placeholder: "Scaleup (established)" }] },
+    ask: "Startup, scale-up, multinational, government — the kind of place you do your best work, and the culture signals a posting must show.",
+    fields: [{ key: "companyType", label: "Company type", kind: "text", placeholder: "Scaleup (established)" }, { key: "culture", label: "Culture signals you require", kind: "list", help: "One per line — what a posting must show to pass the culture screen. e.g. “remote-first”, “engineering-led”, “no founder-mode language”" }] },
   { key: "boundaries", page: "true-north", label: "Boundaries", title: "Boundaries", icon: ShieldBan, summaryField: "never",
-    ask: "What you refuse — the do-not-apply list the evaluation enforces before a report is written.",
-    fields: [{ key: "never", label: "Never", kind: "list", help: "One per line." }, { key: "redFlags", label: "Red flags in a JD", kind: "list" }] },
-  // ---- Target companies ----
+    ask: "What you refuse. Dealbreakers stop an evaluation before it is scored; companies on the do-not-apply list are never scanned or evaluated.",
+    fields: [
+      { key: "never", label: "Dealbreakers", kind: "list", help: "One per line — a hard no, not a preference. e.g. “5 days on site”, “equity-only comp”" },
+      { key: "redFlags", label: "Red flags in a JD", kind: "list", help: "Wording that costs a posting points. One per line." },
+      { key: "blacklist", label: "Do-not-apply companies", kind: "list", help: "One per line: Company — reason." },
+    ] },
+  // ---- Target companies → portals.yml tracked_companies ----
   { key: "top3", page: "companies", label: "Top 3", title: "Top 3", icon: Trophy, summaryField: "companies",
     ask: "The three companies you'd take a call from tomorrow. Everything else is in service of these.",
-    fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line." }] },
+    fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional)." }] },
   { key: "top10", page: "companies", label: "Top 10", title: "Top 10", icon: Medal, summaryField: "companies",
     ask: "The next tier — right industry, right size, right stage.",
-    fields: [{ key: "companies", label: "Companies", kind: "list" }] },
+    fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional)." }] },
   { key: "top40", page: "companies", label: "Top 40", title: "Top 40", icon: ListOrdered, summaryField: "companies",
-    ask: "The whole ranked field, sunrise and sunset. The scanner watches their careers pages.",
-    fields: [{ key: "companies", label: "Companies", kind: "list" }] },
+    ask: "The whole ranked field, sunrise and sunset. Every company with a careers URL becomes a tracked company the scanner checks.",
+    fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional)." }] },
   { key: "watchlist", page: "companies", label: "Watchlist", title: "Watchlist", icon: Building2, summaryField: "urls",
-    ask: "Careers pages and boards to check, one URL per line.",
-    fields: [{ key: "urls", label: "Careers pages", kind: "list" }] },
-  // ---- Artefacts (one section each; the rails fill in as each artefact is broken down) ----
+    ask: "Boards and careers pages to check that aren't a target company, one URL per line.",
+    fields: [{ key: "urls", label: "Careers pages and boards", kind: "list" }] },
+  // ---- Artefacts → story-bank.md · cv.md · (LinkedIn stays here) ----
   { key: "story-bank", page: "story-bank", label: "Stories", title: "Stories", icon: BookOpen, summaryField: "stories",
-    ask: "Situation · Task · Action · Result · Reflection. One story per block, separated by a blank line.",
-    fields: [{ key: "stories", label: "Stories", kind: "textarea", rows: 16 }] },
+    ask: "One story per block, separated by a blank line: a title line, then S: T: A: R: and Reflection: lines. Figures only if they are in the Master CV.",
+    fields: [{ key: "stories", label: "Stories", kind: "textarea", rows: 16, placeholder: "[Leadership] Turning around the eval pipeline\nS: Model regressions were reaching production weekly.\nT: Own the release gate.\nA: Built an eval harness and made it the merge check.\nR: Regressions fell 40% in a quarter.\nReflection: Ship the gate before the model.\nBest for: ambiguity, ownership" }] },
   { key: "master-cv", page: "master-cv", label: "Master CV", title: "Master CV", icon: FileText, summaryField: "cv",
-    ask: "Markdown. Headings for roles; bullets for outcomes with numbers.",
+    ask: "Markdown. `## ` for sections, `### ` for each role with dates, bullets for outcomes with numbers. This is cv.md — the one source every tailored CV and every evidence match reads.",
     fields: [{ key: "cv", label: "CV (Markdown)", kind: "textarea", rows: 24 }] },
   { key: "linkedin-profile", page: "linkedin", label: "Profile", title: "Profile", icon: IdCard, summaryField: "headline",
     ask: "Headline (220 characters) and About (2,600). The counter turns red only over the limit.",

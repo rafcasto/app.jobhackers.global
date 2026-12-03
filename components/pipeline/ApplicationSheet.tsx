@@ -1,7 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ExternalLink } from "lucide-react";
+import { Check, ExternalLink, FileText, Sparkles } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import EvaluateSheet from "./EvaluateSheet";
+import TailorSheet from "./TailorSheet";
 import { ConfirmBand, Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import Segmented from "@/components/shell/Segmented";
 import { createDoc, patchDoc, paths, removeDoc } from "@/lib/firestore/db";
@@ -10,7 +14,7 @@ import type { Application } from "@/lib/pipeline/types";
 import { REJECT_PATTERNS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, isExit, type ApplicationState, type RejectPattern } from "@/lib/pipeline/stages";
 import { fmtDate, Mono, ScoreMark, SectionHeading, StatePill } from "./shared";
 
-type View = "timeline" | "edit";
+type View = "timeline" | "edit" | "report";
 
 // The row's sheet: a status change appends a ledger line (never edits one), the timeline
 // is that ledger, the edit view is the row's facts. The destructive confirm is a band, not a modal.
@@ -22,6 +26,8 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
   const [pattern, setPattern] = useState<RejectPattern | "">(app.rejectPattern ?? "");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [evaluating, setEvaluating] = useState(false);
+  const [tailoring, setTailoring] = useState(false);
   const [edit, setEdit] = useState({ company: app.company, role: app.role, url: app.url ?? "", industry: app.industry ?? "", source: app.source ?? "", score: app.score?.toString() ?? "", notes: app.notes ?? "" });
   const uid = pipeline.uid!;
 
@@ -61,6 +67,8 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
       headerActions={app.url ? <a href={app.url} target="_blank" rel="noopener noreferrer" className="icon-btn icon-btn-tight" aria-label="Open the posting" title="Open the posting"><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a> : undefined}
       footer={view === "edit"
         ? <SheetFooter primary={{ label: "Save", onClick: saveEdit, busy, busyLabel: "Saving…" }} secondary={{ label: "Cancel", onClick: () => setView("timeline") }} danger={{ label: "Delete", onClick: () => setConfirmDelete(true) }} />
+        : view === "report"
+        ? <SheetFooter primary={{ label: "Tailor my CV", onClick: () => setTailoring(true) }} secondary={{ label: "Re-evaluate", onClick: () => setEvaluating(true) }} />
         : <SheetFooter primary={{ label: "Save status", onClick: saveStatus, disabled: !changed, busy, busyLabel: "Saving…" }} secondary={{ label: "Edit details", onClick: () => setView("edit") }} />}
     >
       <div className="space-y-6">
@@ -70,6 +78,10 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
           <Mono>discovered {fmtDate(app.discoveredAt)}</Mono>
           {app.appliedAt && <Mono>applied {fmtDate(app.appliedAt)}</Mono>}
         </div>
+
+        {view !== "edit" && (
+          <Segmented items={[{ key: "timeline" as View, label: "Status" }, { key: "report" as View, label: app.report ? "Evaluation" : "Evaluate", icon: FileText }]} value={view} onChange={setView} fill label="Application views" />
+        )}
 
         {confirmDelete && <ConfirmBand text="Delete this application and its history?" confirmLabel="Delete" cancelLabel="Keep" onConfirm={remove} onCancel={() => setConfirmDelete(false)} busy={busy} />}
 
@@ -85,6 +97,22 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
             </div>
             <div><label className="label" htmlFor="e-notes">Notes</label><textarea id="e-notes" className="field resize-none text-[15px]" rows={4} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></div>
           </form>
+        ) : view === "report" ? (
+          app.report ? (
+            <div className="space-y-4">
+              {app.summary && <p className="text-sm text-jh-mute">{[app.summary.archetype && `archetype ${app.summary.archetype}`, app.summary.seniority, app.summary.remote, app.summary.risk_level && `risk ${app.summary.risk_level.toLowerCase()}`].filter(Boolean).join(" · ")}</p>}
+              {app.tailoredCv && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> A tailored CV is saved on this row. <button type="button" onClick={() => setTailoring(true)} className="link text-sm">Open ›</button></p>}
+              <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-th:text-xs prose-th:uppercase prose-th:tracking-[0.08em] prose-th:text-jh-mute prose-td:text-sm prose-code:text-xs">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{app.report}</ReactMarkdown>
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto max-w-md py-6 text-center">
+              <p className="font-display font-semibold text-jh-ink">Not evaluated yet</p>
+              <p className="mt-1 text-sm text-jh-mute">Paste the posting and the coach scores it against your Compass and Master CV — gates, archetype, evidence, five dimensions, one number.</p>
+              <div className="mt-4 flex justify-center"><button type="button" onClick={() => setEvaluating(true)} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate this posting</button></div>
+            </div>
+          )
         ) : (
           <>
             <section className="space-y-3" aria-label="Change status">
@@ -141,8 +169,8 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
           </>
         )}
       </div>
+      {evaluating && <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => setEvaluating(false)} onSaved={() => setView("report")} />}
+      {tailoring && <TailorSheet app={app} pipeline={pipeline} onClose={() => setTailoring(false)} />}
     </Sheet>
   );
 }
-
-export { Segmented };

@@ -1,6 +1,6 @@
 import type { CoachMessage } from "@/lib/pipeline/types";
 
-export type CoachTask = "chat" | "outreach" | "classify-reply";
+export type CoachTask = "chat" | "outreach" | "classify-reply" | "evaluate" | "tailor-cv";
 
 export interface CoachRequest {
   token: string;

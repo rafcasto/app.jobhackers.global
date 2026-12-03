@@ -11,6 +11,7 @@ import { ARTEFACTS_ICON, PAGES, findPage, listCount, sectionHref, sectionState, 
 import type { Profile, SectionValues, Workbook } from "@/lib/pipeline/types";
 import SectionPanel from "./SectionPanel";
 import TrueNorthStatement from "./TrueNorthStatement";
+import ExportButton from "./ExportButton";
 
 // Every Compass and Artefacts page is this component with a different key: the registry gives it
 // the sections, the workbook gives it the values, SectionsPage gives it the layout.
@@ -45,6 +46,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
       eyebrow={isArtefact ? "Artefacts" : "JobHacker Compass"}
       title={def.title}
       intro={def.intro}
+      actions={<ExportButton />}
       identity={!isArtefact ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
       lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : undefined}
       items={items}
