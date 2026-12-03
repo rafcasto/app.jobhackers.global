@@ -1,0 +1,118 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ChevronRight, Plus } from "lucide-react";
+import PageHeader from "@/components/shell/PageHeader";
+import Segmented from "@/components/shell/Segmented";
+import { usePipeline } from "@/lib/pipeline/usePipeline";
+import { funnelCounts } from "@/lib/pipeline/funnel";
+import { daysBetween } from "@/lib/pipeline/cadence";
+import { STAGES, STAGE_LABEL, isExit, stageOf, type Stage } from "@/lib/pipeline/stages";
+import type { Application } from "@/lib/pipeline/types";
+import { EmptyState, Mono, ScoreMark, StatePill, SectionHeading } from "./shared";
+import ApplicationSheet from "./ApplicationSheet";
+import AddApplicationSheet from "./AddApplicationSheet";
+import SampleDataButton from "./SampleDataButton";
+
+type Filter = "all" | "active" | "them" | "me" | "left";
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "all", label: "All" }, { key: "active", label: "Active" }, { key: "them", label: "Waiting on them" }, { key: "me", label: "Waiting on me" }, { key: "left", label: "Left the funnel" },
+];
+
+// Not a kanban (docs/UX_RECOMMENDATION.md §4.1): a stage strip for the counts, a Segmented for the
+// filter, and the portal's one list grouped by stage. The active strip cell is ink-on-mist, not red.
+export default function TrackerView() {
+  const p = usePipeline();
+  const [filter, setFilter] = useState<Filter>("all");
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const counts = useMemo(() => funnelCounts(p.applications, p.events), [p.applications, p.events]);
+  const rows = useMemo(() => {
+    let list = p.applications;
+    if (filter === "active") list = list.filter((a) => !isExit(a.state) && a.state !== "hired");
+    if (filter === "them") list = list.filter((a) => a.state === "applied" || a.state === "assessment" || a.state === "interview");
+    if (filter === "me") list = list.filter((a) => a.state === "evaluated" || a.state === "responded" || a.state === "offer" || a.state === "discovered");
+    if (filter === "left") list = list.filter((a) => isExit(a.state));
+    if (stage) list = list.filter((a) => stageOf(a.state) === stage);
+    return [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt));
+  }, [p.applications, filter, stage]);
+
+  const grouped = useMemo(() => {
+    const g = new Map<string, Application[]>();
+    for (const a of rows) { const k = isExit(a.state) ? "left" : (stageOf(a.state) ?? "discovered"); (g.get(k) ?? g.set(k, []).get(k)!).push(a); }
+    const order = [...STAGES.slice().reverse(), "left"];
+    return order.filter((k) => g.has(k)).map((k) => ({ key: k, label: k === "left" ? "Left the funnel" : STAGE_LABEL[k as Stage], items: g.get(k)! }));
+  }, [rows]);
+
+  const openApp = open ? p.applications.find((a) => a.id === open) ?? null : null;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader eyebrow="JobHacking" title="Tracker" intro="Seven stages from the first sighting to the offer. Rows, not cards — a stage is a heading, a side exit is a footnote."
+        actions={<button type="button" onClick={() => setAdding(true)} className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add application</button>} />
+
+      {/* Stage strip */}
+      <ol className="grid grid-cols-4 gap-2 sm:grid-cols-7" aria-label="Applications by stage">
+        {STAGES.map((s) => {
+          const active = stage === s;
+          return (
+            <li key={s}>
+              <button type="button" onClick={() => setStage(active ? null : s)} aria-pressed={active}
+                className={`flex w-full flex-col items-start gap-1 rounded-sm px-3 py-2 text-left transition-colors duration-200 ease-out ${active ? "bg-jh-mist" : "hover:bg-jh-mist/60"}`}>
+                <span className="font-display text-2xl font-semibold leading-none text-jh-ink tabular-nums">{counts.byStage[s]}</span>
+                <span className="section-label truncate">{STAGE_LABEL[s]}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="text-xs text-jh-mute">Left the funnel: <Mono>{counts.exits.rejected}</Mono> rejected · <Mono>{counts.exits.discarded}</Mono> discarded · <Mono>{counts.exits.skip}</Mono> skipped. Skipped rows never enter it.</p>
+
+      <Segmented items={FILTERS} value={filter} onChange={setFilter} fill label="Filter applications" />
+
+      {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
+        <div className="card p-5">
+          <EmptyState title="No applications yet" body="Add the posting you're about to apply to, or load a sample search to see how the Pipeline reads." action={<><button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add application</button><SampleDataButton /></>} />
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="card p-5"><EmptyState title="Nothing here" body="No application matches this filter." /></div>
+      ) : (
+        <div className="space-y-8">
+          {grouped.map((g) => (
+            <section key={g.key} className="space-y-3" aria-label={g.label}>
+              <SectionHeading count={g.items.length}>{g.label}</SectionHeading>
+              <ol className="rows">
+                {g.items.map((a) => <Row key={a.id} app={a} today={p.today} onOpen={() => setOpen(a.id)} />)}
+              </ol>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {openApp && <ApplicationSheet app={openApp} pipeline={p} onClose={() => setOpen(null)} />}
+      {adding && <AddApplicationSheet uid={p.uid!} today={p.today} onClose={() => setAdding(false)} />}
+    </div>
+  );
+}
+
+function Row({ app, today, onOpen }: { app: Application; today: string; onOpen: () => void }) {
+  const inStage = daysBetween(app.stateAt, today);
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className="row w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] text-left transition-colors duration-200 ease-out hover:bg-jh-mist/60 focus-visible:bg-jh-mist/60 -mx-2 px-2 rounded-sm">
+        <span className="pt-0.5 text-right"><ScoreMark score={app.score} /></span>
+        <span className="min-w-0">
+          <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{app.company} <span className="font-body text-sm font-normal text-jh-mute">— {app.role}</span></span>
+          <span className="block truncate text-sm text-jh-mute">{[app.industry, app.source].filter(Boolean).join(" · ")}</span>
+        </span>
+        <span className="flex items-center gap-3">
+          <span className="hidden sm:inline"><StatePill state={app.state} /></span>
+          <Mono className="whitespace-nowrap">{inStage} d</Mono>
+          <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden />
+        </span>
+      </button>
+    </li>
+  );
+}
