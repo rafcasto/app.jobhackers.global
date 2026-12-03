@@ -98,7 +98,7 @@ export async function writeSampleData(db: Firestore, uid: string) {
     const contact: Omit<Contact, "id"> = { name: k.name, company: k.company, type: k.type, title: k.title, applicationId: appIds.get(k.company) ?? null, createdAt: Date.now() - 40 * 86_400_000 + c };
     batch.set(ref, { ...contact, sample: true });
     k.touches.forEach((t, i) => {
-      const touch: Omit<Touch, "id"> = { contactId: ref.id, applicationId: appIds.get(k.company) ?? null, direction: t.direction, kind: t.kind, at: addDays(today, -t.daysAgo), body: t.body ?? "", replyType: t.replyType ?? null, accepted: t.direction === "in" ? true : undefined, createdAt: Date.now() - t.daysAgo * 86_400_000 + i };
+      const touch: Omit<Touch, "id"> = { contactId: ref.id, applicationId: appIds.get(k.company) ?? null, direction: t.direction, kind: t.kind, at: addDays(today, -t.daysAgo), body: t.body ?? "", replyType: t.replyType ?? null, accepted: t.direction === "in", createdAt: Date.now() - t.daysAgo * 86_400_000 + i };
       batch.set(doc(db, "users", uid, "touches", `sample-${ref.id}-${i}`), { ...touch, sample: true });
     });
   }
