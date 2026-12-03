@@ -1,0 +1,59 @@
+"use client";
+
+import {
+  collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp, writeBatch,
+  type CollectionReference, type DocumentReference, type DocumentData,
+} from "firebase/firestore";
+import { useEffect, useState } from "react";
+import { db } from "@/lib/firebase/client";
+
+// Every path the portal reads or writes, in one place. All of it lives under the member.
+export const paths = {
+  profile: (uid: string) => doc(db, "users", uid),
+  /** Compass + Artefacts sections: { [sectionKey]: { [field]: string } } */
+  workbook: (uid: string) => doc(db, "users", uid, "workbook", "sections"),
+  cadence: (uid: string) => doc(db, "users", uid, "settings", "cadence"),
+  applications: (uid: string) => collection(db, "users", uid, "applications"),
+  application: (uid: string, id: string) => doc(db, "users", uid, "applications", id),
+  statusEvents: (uid: string) => collection(db, "users", uid, "statusEvents"),
+  contacts: (uid: string) => collection(db, "users", uid, "contacts"),
+  contact: (uid: string, id: string) => doc(db, "users", uid, "contacts", id),
+  touches: (uid: string) => collection(db, "users", uid, "touches"),
+  touch: (uid: string, id: string) => doc(db, "users", uid, "touches", id),
+  /** One coach conversation per page. */
+  coachSession: (uid: string, page: string) => doc(db, "users", uid, "coachSessions", page),
+};
+
+export function useLiveCollection<T extends { id: string }>(uid: string | undefined, pathFn: (uid: string) => CollectionReference, orderField = "createdAt") {
+  const [data, setData] = useState<T[]>([]);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    if (!uid) return;
+    const q = query(pathFn(uid), orderBy(orderField, "desc"));
+    const unsub = onSnapshot(q, (snap) => {
+      setData(snap.docs.map((d) => ({ id: d.id, ...(d.data() as DocumentData) })) as T[]);
+      setLoading(false);
+    }, () => setLoading(false));
+    return () => unsub();
+  }, [uid, pathFn, orderField]);
+  return { data, loading };
+}
+
+export function useLiveDoc<T>(ref: DocumentReference | null) {
+  const [data, setData] = useState<T | null>(null);
+  const [loading, setLoading] = useState(true);
+  const key = ref?.path;
+  useEffect(() => {
+    if (!ref) return;
+    const unsub = onSnapshot(ref, (snap) => { setData(snap.exists() ? (snap.data() as T) : null); setLoading(false); }, () => setLoading(false));
+    return () => unsub();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return { data, loading };
+}
+
+export const createDoc = (col: CollectionReference, data: Record<string, unknown>) => addDoc(col, { ...data, createdAt: Date.now() });
+export const mergeDoc = (ref: DocumentReference, data: Record<string, unknown>) => setDoc(ref, data, { merge: true });
+export const patchDoc = (ref: DocumentReference, data: Record<string, unknown>) => updateDoc(ref, { ...data, updatedAt: Date.now() });
+export const removeDoc = (ref: DocumentReference) => deleteDoc(ref);
+export { serverTimestamp, writeBatch, doc, collection };

@@ -1,0 +1,49 @@
+"use client";
+
+import { useState } from "react";
+import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
+import { createDoc, paths } from "@/lib/firestore/db";
+import type { Pipeline } from "@/lib/pipeline/usePipeline";
+import { CONTACT_TYPES, CONTACT_TYPE_LABEL, isExit, type ContactType } from "@/lib/pipeline/stages";
+
+export default function ContactSheet({ pipeline, onClose }: { pipeline: Pipeline; onClose: () => void }) {
+  const [f, setF] = useState({ name: "", company: "", type: "hiring-manager" as ContactType, title: "", linkedin: "", email: "", applicationId: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const apps = pipeline.applications.filter((a) => !isExit(a.state)).sort((a, b) => a.company.localeCompare(b.company));
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pipeline.uid) return;
+    setBusy(true); setError(null);
+    try {
+      const app = apps.find((a) => a.id === f.applicationId);
+      await createDoc(paths.contacts(pipeline.uid), { name: f.name.trim(), company: (f.company || app?.company || "").trim(), type: f.type, title: f.title.trim(), linkedin: f.linkedin.trim(), email: f.email.trim(), applicationId: f.applicationId || null, notes: "" });
+      onClose();
+    } catch (err) { setError(err instanceof Error ? err.message : "Couldn't save."); setBusy(false); }
+  }
+
+  return (
+    <Sheet title="Add contact" eyebrow="Messaging" onClose={onClose} dirty={!!f.name} footer={<SheetFooter primary={{ label: "Add", form: "add-contact", busy, busyLabel: "Adding…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
+      <form id="add-contact" onSubmit={submit} className="space-y-4">
+        <div><label className="label" htmlFor="c-name">Name</label><input id="c-name" className="field h-11 py-0" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required autoFocus /></div>
+        <div>
+          <label className="label" htmlFor="c-app">Application</label>
+          <select id="c-app" className="field h-11 py-0" value={f.applicationId} onChange={(e) => { const app = apps.find((a) => a.id === e.target.value); setF({ ...f, applicationId: e.target.value, company: app?.company ?? f.company }); }}>
+            <option value="">None — a company contact</option>
+            {apps.map((a) => <option key={a.id} value={a.id}>{a.company} — {a.role}</option>)}
+          </select>
+        </div>
+        <div><label className="label" htmlFor="c-company">Company</label><input id="c-company" className="field h-11 py-0" value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} required /></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className="label" htmlFor="c-type">Who they are</label><select id="c-type" className="field h-11 py-0" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as ContactType })}>{CONTACT_TYPES.map((t) => <option key={t} value={t}>{CONTACT_TYPE_LABEL[t]}</option>)}</select></div>
+          <div><label className="label" htmlFor="c-title">Title</label><input id="c-title" className="field h-11 py-0" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
+        </div>
+        <div><label className="label" htmlFor="c-li">LinkedIn URL</label><input id="c-li" className="field h-11 py-0" type="url" value={f.linkedin} onChange={(e) => setF({ ...f, linkedin: e.target.value })} placeholder="https://linkedin.com/in/" /></div>
+        <div><label className="label" htmlFor="c-email">Email</label><input id="c-email" className="field h-11 py-0" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
+        <p className="text-xs text-jh-mute">Third-party details stay in your account and never enter a prompt unless you draft a message to them.</p>
+        {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
+      </form>
+    </Sheet>
+  );
+}
