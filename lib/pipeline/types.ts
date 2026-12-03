@@ -30,6 +30,14 @@ export interface Application {
   /** Why it was rejected / discarded — the Defects vocabulary. */
   rejectPattern?: RejectPattern | null;
   notes?: string;
+  /** The posting's text as pasted — archived verbatim, as career-ops does. */
+  jd?: string;
+  /** The in-app evaluation report (Markdown, ends with a Machine Summary). */
+  report?: string;
+  /** What the report's Machine Summary said. */
+  summary?: { archetype: string; seniority: string; remote: string; risk_level: string; final_decision: string; hard_stop: boolean } | null;
+  /** The tailored CV for this posting (Markdown), when one has been drafted. */
+  tailoredCv?: string;
   createdAt?: number;
   updatedAt?: number;
 }

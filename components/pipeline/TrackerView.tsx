@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus, Sparkles } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
@@ -12,6 +12,7 @@ import type { Application } from "@/lib/pipeline/types";
 import { EmptyState, Mono, ScoreMark, StatePill, SectionHeading } from "./shared";
 import ApplicationSheet from "./ApplicationSheet";
 import AddApplicationSheet from "./AddApplicationSheet";
+import EvaluateSheet from "./EvaluateSheet";
 import SampleDataButton from "./SampleDataButton";
 
 type Filter = "all" | "active" | "them" | "me" | "left";
@@ -27,6 +28,7 @@ export default function TrackerView() {
   const [stage, setStage] = useState<Stage | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [evaluating, setEvaluating] = useState(false);
 
   const counts = useMemo(() => funnelCounts(p.applications, p.events), [p.applications, p.events]);
   const rows = useMemo(() => {
@@ -51,7 +53,10 @@ export default function TrackerView() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="JobHacking" title="Tracker" intro="Seven stages from the first sighting to the offer. Rows, not cards — a stage is a heading, a side exit is a footnote."
-        actions={<button type="button" onClick={() => setAdding(true)} className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add application</button>} />
+        actions={<>
+          <button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add application</button>
+          <button type="button" onClick={() => setEvaluating(true)} className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</button>
+        </>} />
 
       {/* Stage strip */}
       <ol className="grid grid-cols-4 gap-2 sm:grid-cols-7" aria-label="Applications by stage">
@@ -74,7 +79,7 @@ export default function TrackerView() {
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
         <div className="card p-5">
-          <EmptyState title="No applications yet" body="Add the posting you're about to apply to, or load a sample search to see how the Pipeline reads." action={<><button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add application</button><SampleDataButton /></>} />
+          <EmptyState title="No applications yet" body="Paste the posting you were about to apply to tonight and let the evaluation tell you whether it's worth it — or load a sample search to see how the Pipeline reads." action={<><button type="button" onClick={() => setEvaluating(true)} className="btn-secondary btn-sm">Evaluate a posting</button><SampleDataButton /></>} />
         </div>
       ) : rows.length === 0 ? (
         <div className="card p-5"><EmptyState title="Nothing here" body="No application matches this filter." /></div>
@@ -93,6 +98,7 @@ export default function TrackerView() {
 
       {openApp && <ApplicationSheet app={openApp} pipeline={p} onClose={() => setOpen(null)} />}
       {adding && <AddApplicationSheet uid={p.uid!} today={p.today} onClose={() => setAdding(false)} />}
+      {evaluating && <EvaluateSheet pipeline={p} onClose={() => setEvaluating(false)} onSaved={(id) => setOpen(id)} />}
     </div>
   );
 }
