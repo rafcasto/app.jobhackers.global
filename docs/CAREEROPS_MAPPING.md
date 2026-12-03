@@ -34,6 +34,21 @@ The portal reaches career-ops two ways:
 | Artefacts › Story Bank | `interview-prep/story-bank.md` (`### ` blocks, `**A (Action):**` required) | `apply`/`match-star`, interview modes, `npm run star` |
 | Artefacts › LinkedIn | — | stays on the portal (career-ops has no LinkedIn file) |
 
+## Intake — how the documents get in
+
+career-ops fills the user layer two ways: the first-run onboarding questions (`modes/_onboarding.md` Steps 2 and 5, written by `onboard-write.mjs`) and the `intake` mode (`modes/intake.md` + `intake.mjs`): documents in `documents/` — CV, LinkedIn "Save to PDF", diplomas, references, an AI assistant's export of what it remembers (`docs/INTAKE_AI_EXPORT.md`) — extracted to text, mapped to proposals, confirmed one by one, written with a source annotation, and fingerprinted so a re-run proposes only new material. The portal's **Intake** page (`/intake`, `components/intake/IntakeView.tsx`) is the same flow laid over the Compass and Artefacts:
+
+| career-ops | Portal |
+|---|---|
+| `documents/{cv,linkedin,diplomas,references,ai-export}/` | Add files (.pdf / .docx / .md / .txt) or paste; each tagged with its kind (`lib/intake/targets.ts` → `SOURCE_KINDS`) |
+| `intake.mjs` text extraction (`pdftotext`; no OCR) | `app/api/intake/extract` (`unpdf`, `mammoth`; a scan with no text layer is refused with the same advice: paste it) |
+| `modes/intake.md` Step 3 mapping — CV → experience/skills, LinkedIn → certifications/about, diplomas → degrees, references → competency language, AI export → dated facts with their own confidence | `app/api/intake/propose`: Haiku, forced tool call with a fixed schema; one proposal per registry field (`INTAKE_TARGETS` = every field of every section), each with `source` and `confidence`, conflicts in `note` |
+| Step 4 proposal table, confirm per item, never silently overwrite | Proposals grouped Compass/Artefacts › page › section; ticked by default only when stated directly and the field is blank; a proposal that would replace a value shows "what's there now" and starts unticked; every value editable |
+| Step 5 write + `data/intake-state.json` fingerprints | `Apply` merges field by field into `users/{uid}/workbook/sections`; `users/{uid}/intake/state` records each source's SHA-256 so the same document shows "brought in {date}" next time |
+| Onboarding Step 2 (name, email, location, timezone, target roles, salary range + currency) and Step 5 (superpower, what excites/drains, deal-breakers, best achievement, published work) | `INTAKE_QUESTIONS`: the same questions, each pointing at the section that holds the answer, listed on Intake while still blank (`openQuestions`) |
+
+What the onboarding asks that the portal keeps elsewhere: `spend_tier` (the portal runs one model), `years_of_experience` / `experience_filter` and `location_filter` (scanner settings — `portals.yml` from the export carries title and company filters only), `cv.max_pages` (a PDF concern; the portal has no PDF).
+
 ## What career-ops reads that the portal does not hold
 
 | career-ops | Why not | Where it would go |

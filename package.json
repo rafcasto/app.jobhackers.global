@@ -18,12 +18,14 @@
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
     "lucide-react": "^1.87.0",
+    "mammoth": "^1.13.0",
     "next": "16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.0.0",
     "remark-gfm": "^4.0.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "unpdf": "^2.2.3"
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.20",

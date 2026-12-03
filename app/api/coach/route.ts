@@ -96,7 +96,9 @@ export async function POST(req: Request) {
   const authz = req.headers.get("authorization") ?? "";
   const token = authz.startsWith("Bearer ") ? authz.slice(7) : null;
   if (!token) return new Response("Sign in to talk to your coach.", { status: 401 });
-  try { await adminAuth().verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
+  let auth: ReturnType<typeof adminAuth>;
+  try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
+  try { await auth.verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
 
   if (!process.env.ANTHROPIC_API_KEY) return new Response("The coach isn't configured yet (ANTHROPIC_API_KEY).", { status: 503 });
 

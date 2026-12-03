@@ -11,7 +11,6 @@ import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ContactSheet from "./ContactSheet";
 import ReplySheet from "./ReplySheet";
-import SampleDataButton from "./SampleDataButton";
 
 type Tab = "due" | "waiting" | "replied" | "contacts";
 
@@ -50,7 +49,7 @@ export default function MessagingView() {
       <Segmented items={tabs} value={tab} onChange={setTab} fill label="Messaging lists" />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.contacts.length === 0 ? (
-        <div className="card p-5"><EmptyState title="No one in the phonebook yet" body="Add the hiring manager, recruiter or peer behind an application. The cadence does the rest." action={<><button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button><SampleDataButton /></>} /></div>
+        <div className="card p-5"><EmptyState title="No one in the phonebook yet" body="Add the hiring manager, recruiter or peer behind an application. The cadence does the rest." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
       ) : (
         <>
           {tab === "due" && <ThreadList threads={lists.due} empty={{ title: "Nothing due", body: "Every follow-up is either sent or not yet owed. Go live your life." }} line={(t) => <>silent <Mono className="text-jh-ink">{t.silentDays} d</Mono> · {t.position}</>} action="Draft" onAct={setCompose} onOpen={setCompose} />}

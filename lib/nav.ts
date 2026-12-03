@@ -1,4 +1,4 @@
-import { Archive, BarChart3, Compass, Kanban, MessageSquare, Shield, Sun } from "lucide-react";
+import { Archive, BarChart3, Compass, Inbox, Kanban, MessageSquare, Shield, Sun } from "lucide-react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { PAGES } from "@/lib/compass/sections";
 
@@ -14,10 +14,13 @@ export const PIPELINE = [
 const active = (href: string, pathname: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 export const ADMIN_HREF = "/admin";
+/** Intake: the member's documents become proposals for the Compass and Artefacts (career-ops' intake mode). */
+export const INTAKE_HREF = "/intake";
 
 export function sidebarItems(pathname: string, isAdmin = false): TabItem[] {
   return [
     { key: "today", label: "Today", href: "/today", icon: Sun, active: active("/today", pathname) },
+    { key: "intake", label: "Intake", href: INTAKE_HREF, icon: Inbox, group: "JobHacker Compass", active: active(INTAKE_HREF, pathname) },
     ...PAGES.filter((p) => p.group === "compass").map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "JobHacker Compass", active: active(p.href, pathname) })),
     ...PAGES.filter((p) => p.group === "artefacts").map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "Artefacts", active: active(p.href, pathname) })),
     ...PIPELINE.map((p) => ({ key: p.key, label: p.label, href: p.href, icon: p.icon, group: "Pipeline", active: active(p.href, pathname) })),

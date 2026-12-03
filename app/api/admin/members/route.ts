@@ -1,16 +1,21 @@
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
-// The admin portal's one API: who the members are, and two switches per member (admin, disabled).
+// The admin portal's one API: who the members are, two switches per member (admin, disabled),
+// and one irreversible action — remove a member with everything they stored.
 // Every call needs a Firebase ID token whose custom claims carry `admin: true`.
 
 async function requireAdmin(req: Request): Promise<{ uid: string } | Response> {
   const authz = req.headers.get("authorization") ?? "";
   const token = authz.startsWith("Bearer ") ? authz.slice(7) : null;
   if (!token) return new Response("Sign in.", { status: 401 });
+  // A server that isn't configured is a 500, never "your session expired".
+  let auth: ReturnType<typeof adminAuth>;
+  try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
   try {
-    const decoded = await adminAuth().verifyIdToken(token);
+    const decoded = await auth.verifyIdToken(token);
     if (decoded.admin !== true) return new Response("Admins only.", { status: 403 });
     return { uid: decoded.uid };
   } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
@@ -29,38 +34,59 @@ export interface MemberRow {
   contacts: number;
   touches: number;
   sections: number;
+  /** Set when this member's counts couldn't be read; the row still lists. */
+  error?: string;
+}
+
+const COLLECTIONS = ["applications", "statusEvents", "contacts", "touches", "coachSessions", "workbook", "settings", "intake"] as const;
+
+async function memberRow(u: Awaited<ReturnType<ReturnType<typeof adminAuth>["getUser"]>>): Promise<MemberRow> {
+  const db = adminDb();
+  const base: MemberRow = {
+    uid: u.uid, email: u.email ?? "", name: u.displayName ?? "",
+    createdAt: u.metadata.creationTime, lastSignIn: u.metadata.lastSignInTime ?? null,
+    providers: u.providerData.map((d) => d.providerId), admin: u.customClaims?.admin === true, disabled: u.disabled,
+    applications: 0, contacts: 0, touches: 0, sections: 0,
+  };
+  try {
+    const [profile, apps, contacts, touches, workbook] = await Promise.all([
+      db.doc(`users/${u.uid}`).get(),
+      db.collection(`users/${u.uid}/applications`).count().get(),
+      db.collection(`users/${u.uid}/contacts`).count().get(),
+      db.collection(`users/${u.uid}/touches`).count().get(),
+      db.doc(`users/${u.uid}/workbook/sections`).get(),
+    ]);
+    const p = profile.data() ?? {};
+    const wb = workbook.data() ?? {};
+    return {
+      ...base,
+      name: [p.firstName, p.lastName].filter(Boolean).join(" ") || base.name,
+      applications: apps.data().count, contacts: contacts.data().count, touches: touches.data().count,
+      sections: Object.values(wb).filter((s) => s && typeof s === "object" && Object.values(s as Record<string, string>).some((v) => typeof v === "string" && v.trim())).length,
+    };
+  } catch (e) {
+    return { ...base, error: e instanceof Error ? e.message : "Couldn't read this member's data." };
+  }
 }
 
 export async function GET(req: Request) {
   const gate = await requireAdmin(req);
   if (gate instanceof Response) return gate;
-  const auth = adminAuth(), db = adminDb();
-  const users: MemberRow[] = [];
-  let pageToken: string | undefined;
-  do {
-    const page = await auth.listUsers(1000, pageToken);
-    for (const u of page.users) {
-      const [profile, apps, contacts, touches, workbook] = await Promise.all([
-        db.doc(`users/${u.uid}`).get(),
-        db.collection(`users/${u.uid}/applications`).count().get(),
-        db.collection(`users/${u.uid}/contacts`).count().get(),
-        db.collection(`users/${u.uid}/touches`).count().get(),
-        db.doc(`users/${u.uid}/workbook/sections`).get(),
-      ]);
-      const p = profile.data() ?? {};
-      const wb = workbook.data() ?? {};
-      users.push({
-        uid: u.uid, email: u.email ?? "", name: [p.firstName, p.lastName].filter(Boolean).join(" ") || u.displayName || "",
-        createdAt: u.metadata.creationTime, lastSignIn: u.metadata.lastSignInTime ?? null,
-        providers: u.providerData.map((d) => d.providerId), admin: u.customClaims?.admin === true, disabled: u.disabled,
-        applications: apps.data().count, contacts: contacts.data().count, touches: touches.data().count,
-        sections: Object.values(wb).filter((s) => s && typeof s === "object" && Object.values(s as Record<string, string>).some((v) => typeof v === "string" && v.trim())).length,
-      });
-    }
-    pageToken = page.pageToken;
-  } while (pageToken);
-  users.sort((a, b) => (b.lastSignIn ?? b.createdAt).localeCompare(a.lastSignIn ?? a.createdAt));
-  return Response.json({ members: users });
+  try {
+    const auth = adminAuth();
+    const users: MemberRow[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page = await auth.listUsers(1000, pageToken);
+      // Ten members at a time: each needs five reads, and one slow member must not stall the page.
+      for (let i = 0; i < page.users.length; i += 10) users.push(...(await Promise.all(page.users.slice(i, i + 10).map(memberRow))));
+      pageToken = page.pageToken;
+    } while (pageToken);
+    users.sort((a, b) => (b.lastSignIn ?? b.createdAt).localeCompare(a.lastSignIn ?? a.createdAt));
+    return Response.json({ members: users });
+  } catch (e) {
+    return new Response(`Couldn't list members: ${e instanceof Error ? e.message : "unknown error"}`, { status: 500 });
+  }
 }
 
 export async function POST(req: Request) {
@@ -77,4 +103,26 @@ export async function POST(req: Request) {
   }
   if (typeof body.disabled === "boolean") await auth.updateUser(body.uid, { disabled: body.disabled });
   return Response.json({ ok: true });
+}
+
+// Remove a member: every document under users/{uid} (the Compass, the tracker, contacts, messages,
+// coach transcripts, settings, intake records), the profile document, then the Auth account. The
+// member is signed out everywhere because their account no longer exists. There is no undo.
+export async function DELETE(req: Request) {
+  const gate = await requireAdmin(req);
+  if (gate instanceof Response) return gate;
+  const body = await req.json().catch(() => null) as { uid?: string } | null;
+  if (!body?.uid) return new Response("uid required", { status: 400 });
+  if (body.uid === gate.uid) return new Response("You can't remove yourself.", { status: 400 });
+  const auth = adminAuth(), db = adminDb();
+  try {
+    const target = await auth.getUser(body.uid);
+    if (target.customClaims?.admin === true) return new Response("Revoke admin first, then remove.", { status: 400 });
+    // recursiveDelete takes the profile document and every subcollection beneath it in one pass.
+    await db.recursiveDelete(db.doc(`users/${body.uid}`));
+    await auth.deleteUser(body.uid);
+    return Response.json({ ok: true, removed: body.uid, collections: COLLECTIONS });
+  } catch (e) {
+    return new Response(`Couldn't remove the member: ${e instanceof Error ? e.message : "unknown error"}`, { status: 500 });
+  }
 }

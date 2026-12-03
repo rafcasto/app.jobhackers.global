@@ -11,7 +11,9 @@ export async function GET(req: Request) {
   const token = authz.startsWith("Bearer ") ? authz.slice(7) : null;
   if (!token) return new Response("Sign in.", { status: 401 });
   let uid: string;
-  try { uid = (await adminAuth().verifyIdToken(token)).uid; } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
+  let auth: ReturnType<typeof adminAuth>;
+  try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
+  try { uid = (await auth.verifyIdToken(token)).uid; } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
 
   const db = adminDb();
   const [wb, prof] = await Promise.all([db.doc(`users/${uid}/workbook/sections`).get(), db.doc(`users/${uid}`).get()]);
