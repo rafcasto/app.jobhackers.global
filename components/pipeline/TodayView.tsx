@@ -13,7 +13,6 @@ import type { Thread } from "@/lib/pipeline/cadence";
 import { EmptyState, Mono, ScoreMark, SectionHeading, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ReplySheet from "./ReplySheet";
-import SampleDataButton from "./SampleDataButton";
 
 // Home is a to-do, not a dashboard (docs/UX_RECOMMENDATION.md §2): three short lists and nothing else.
 export default function TodayView() {
@@ -38,8 +37,8 @@ export default function TodayView() {
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : nothing ? (
         <div className="card p-5">
-          <EmptyState title={p.applications.length === 0 ? "A clean slate" : "Nothing due. Go live your life."} body={p.applications.length === 0 ? "Fill in your Compass, add the posting you're about to apply to, or load a sample search to see the Pipeline work." : "Every follow-up is sent or not yet owed, every reply answered, every best-fit job applied to."}
-            action={p.applications.length === 0 ? <><Link href="/compass/narrative" className="btn-primary btn-sm">Start your Compass</Link><SampleDataButton /></> : <Link href="/pipeline/tracker" className="btn-secondary btn-sm">Open the tracker</Link>} />
+          <EmptyState title={p.applications.length === 0 ? "A clean slate" : "Nothing due. Go live your life."} body={p.applications.length === 0 ? "Bring in your CV and LinkedIn so the Compass fills itself, then paste the first posting you're about to apply to." : "Every follow-up is sent or not yet owed, every reply answered, every best-fit job applied to."}
+            action={p.applications.length === 0 ? <><Link href="/intake" className="btn-primary btn-sm">Start with intake</Link><Link href="/compass/narrative" className="btn-secondary btn-sm">Open the Compass</Link></> : <Link href="/pipeline/tracker" className="btn-secondary btn-sm">Open the tracker</Link>} />
         </div>
       ) : (
         <>

@@ -6,7 +6,6 @@ import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { conversionRates, defects, funnelCounts, velocity, type Hop, type Rate } from "@/lib/pipeline/funnel";
 import { STAGES, STAGE_LABEL, REJECT_PATTERN_SOURCE } from "@/lib/pipeline/stages";
 import { EmptyState, Mono, SectionHeading, fmtDays, fmtPct } from "./shared";
-import SampleDataButton from "./SampleDataButton";
 
 // Laurent's three questions in his order: how selective am I, how long does it take, what keeps
 // repeating (docs/UX_RECOMMENDATION.md §4.3). Above them, the funnel — the one signature moment.
@@ -23,7 +22,7 @@ export default function DashboardView() {
       <PageHeader eyebrow="JobHacking" title="Dashboard" intro="How do I know what's working? Conversion says how selective you are, velocity how long it takes, defects what keeps repeating." />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
-        <div className="card p-5"><EmptyState title="Nothing to measure yet" body="The dashboard reads the Tracker and Messaging. Add applications, or load a sample search to see the shape." action={<SampleDataButton />} /></div>
+        <div className="card p-5"><EmptyState title="Nothing to measure yet" body="The dashboard reads the Tracker and Messaging. It fills in as applications and messages do." /></div>
       ) : (
         <>
           {/* ---- The funnel ---- */}

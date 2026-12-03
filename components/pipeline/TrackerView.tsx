@@ -13,7 +13,6 @@ import { EmptyState, Mono, ScoreMark, StatePill, SectionHeading } from "./shared
 import ApplicationSheet from "./ApplicationSheet";
 import AddApplicationSheet from "./AddApplicationSheet";
 import EvaluateSheet from "./EvaluateSheet";
-import SampleDataButton from "./SampleDataButton";
 
 type Filter = "all" | "active" | "them" | "me" | "left";
 const FILTERS: { key: Filter; label: string }[] = [
@@ -79,7 +78,7 @@ export default function TrackerView() {
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
         <div className="card p-5">
-          <EmptyState title="No applications yet" body="Paste the posting you were about to apply to tonight and let the evaluation tell you whether it's worth it — or load a sample search to see how the Pipeline reads." action={<><button type="button" onClick={() => setEvaluating(true)} className="btn-secondary btn-sm">Evaluate a posting</button><SampleDataButton /></>} />
+          <EmptyState title="No applications yet" body="Paste the posting you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<button type="button" onClick={() => setEvaluating(true)} className="btn-secondary btn-sm">Evaluate a posting</button>} />
         </div>
       ) : rows.length === 0 ? (
         <div className="card p-5"><EmptyState title="Nothing here" body="No application matches this filter." /></div>

@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   // A lockfile in the home folder confused Turbopack's root detection — pin it here.
   turbopack: { root: path.resolve(".") },
   // firebase-admin and the Anthropic SDK are server-only Node packages.
-  serverExternalPackages: ["firebase-admin", "@anthropic-ai/sdk"],
+  serverExternalPackages: ["firebase-admin", "@anthropic-ai/sdk", "unpdf", "mammoth"],
 };
 
 export default nextConfig;
