@@ -1,30 +1,75 @@
 import { adminAuth } from "@/lib/firebase/admin";
-import { FetchRefused, safeFetchJson } from "@/lib/server/safeFetch";
-import { detectBoard, parseBoardJobs, titlePasses, ATS_LABEL, type Ats, type BoardJob } from "@/lib/posting/ats";
+import { FetchRefused, safeFetch, safeFetchJson } from "@/lib/server/safeFetch";
+import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, workdayBody, workdayTotal, ATS_LABEL, WORKDAY_PAGE, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-// Discover — career-ops' zero-token scan (scan.mjs + providers/), on demand: every tracked company whose
-// careers page sits on a public ATS feed is read, the titles are filtered by the member's own keywords
-// (portals.yml title_filter), and what's left comes back for the member to put in the inbox. No AI, no
-// storage here; the browser decides what to keep.
+// Discover — career-ops' zero-token scan (scan.mjs + providers/), on demand: every tracked company's
+// careers page is resolved to a public ATS feed — directly when the URL is one, else by the board the
+// page embeds, else by probing the vendors with the company's name (discover-ats.mjs) — then read,
+// filtered by the member's title keywords (portals.yml title_filter), and returned for the member to put
+// in the inbox. No AI, no storage here; the browser decides what to keep.
 
 const MAX_BOARDS = 40;
 const PARALLEL = 4;
 const MAX_JOBS_PER_BOARD = 300;
-const TIMEOUTS: Record<Ats, number> = { greenhouse: 20_000, ashby: 30_000, lever: 30_000, workable: 20_000, smartrecruiters: 20_000 };
+const WORKDAY_MAX_PAGES = 15; // 300 postings, newest first
+const TIMEOUTS: Record<Ats, number> = { greenhouse: 20_000, ashby: 30_000, lever: 30_000, workable: 20_000, smartrecruiters: 20_000, workday: 25_000 };
+const PROBE_TIMEOUT = 8_000;
 const MAX_BYTES = 64 * 1024 * 1024;
 
 export interface DiscoverBoard {
   name: string; url: string; ats: Ats | null; atsLabel: string | null;
   status: "ok" | "unsupported" | "error";
   error?: string;
+  /** How the board was found when the URL itself wasn't a feed: "embedded on the page" · "found by name". */
+  note?: string;
   /** Open roles on the board, and how many passed the title filter. */
   total: number; matched: number;
   jobs: BoardJob[];
 }
 export interface DiscoverResult { boards: DiscoverBoard[]; scannedAt: string }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const statusMessage = (status: number, ats: Ats) => status === 429 ? `${ATS_LABEL[ats]} rate-limited the request — scan again in a minute` : status === 404 || (ats === "workday" && status === 422) ? `${ATS_LABEL[ats]} has no board under that address` : status === 403 ? `${ATS_LABEL[ats]} refused the request (HTTP 403)` : `the board answered HTTP ${status}`;
+
+/** One list request, retried once after a short pause when the vendor rate-limits (Cloudflare fronts several of them). */
+async function listOnce(board: Board, offset = 0) {
+  const opts = board.ats === "workday" ? { timeoutMs: TIMEOUTS.workday, method: "POST" as const, body: workdayBody(offset), headers: { accept: "application/json" } } : { timeoutMs: TIMEOUTS[board.ats], maxBytes: MAX_BYTES };
+  let r = await safeFetchJson(board.listUrl, opts);
+  if (r.status === 429) { await sleep(1500); r = await safeFetchJson(board.listUrl, opts); }
+  if (r.status !== 200) throw new Error(statusMessage(r.status, board.ats));
+  return r.json;
+}
+
+/** Read a whole board — one GET for most vendors, a POST per page for Workday. */
+async function readBoard(board: Board): Promise<BoardJob[]> {
+  if (board.ats !== "workday") return parseBoardJobs(board, await listOnce(board));
+  const all: BoardJob[] = [];
+  for (let page = 0; page < WORKDAY_MAX_PAGES; page++) {
+    const json = await listOnce(board, page * WORKDAY_PAGE);
+    const jobs = parseBoardJobs(board, json);
+    all.push(...jobs);
+    if (jobs.length < WORKDAY_PAGE || all.length >= workdayTotal(json)) break;
+  }
+  return all;
+}
+
+/** A careers page that isn't a feed: the board it embeds, else the first vendor board that answers to the company's name with at least one role. */
+async function resolveBoard(name: string, url: string): Promise<{ board: Board; note: string } | null> {
+  try {
+    const page = await safeFetch(/^https?:\/\//i.test(url) ? url : `https://${url}`, { timeoutMs: PROBE_TIMEOUT });
+    if (page.status === 200) { const b = boardFromPage(page.text); if (b) return { board: b, note: `${ATS_LABEL[b.ats]} board embedded on the page` }; }
+  } catch { /* an unreadable page proves nothing — try the name */ }
+  for (const b of boardCandidates(name).slice(0, 10)) {
+    try {
+      const { status, json } = await safeFetchJson(b.listUrl, { timeoutMs: PROBE_TIMEOUT, maxBytes: MAX_BYTES });
+      if (status === 200 && parseBoardJobs(b, json).length > 0) return { board: b, note: `${ATS_LABEL[b.ats]} board found by name (${b.slug})` };
+    } catch { /* next candidate */ }
+  }
+  return null;
+}
 
 export async function POST(req: Request) {
   const authz = req.headers.get("authorization") ?? "";
@@ -45,17 +90,19 @@ export async function POST(req: Request) {
   async function worker() {
     for (;;) {
       const i = next++; if (i >= entries.length) return;
-      const e = entries[i]; const name = (e.name ?? "").trim() || hostOf(e.url!);
-      const board = detectBoard(e.url!);
-      if (!board) { results[i] = { name, url: e.url!, ats: null, atsLabel: null, status: "unsupported", total: 0, matched: 0, jobs: [] }; continue; }
+      const e = entries[i]; const url = e.url!.trim(); const name = (e.name ?? "").trim() || hostOf(url);
+      let board = detectBoard(url), note: string | undefined;
+      if (!board) {
+        const resolved = await resolveBoard(name, url);
+        if (!resolved) { results[i] = { name, url, ats: null, atsLabel: null, status: "unsupported", error: "not a feed we can read, nothing readable embedded on the page, and no board answers to the company's name", total: 0, matched: 0, jobs: [] }; continue; }
+        board = resolved.board; note = resolved.note;
+      }
       try {
-        const { status, json } = await safeFetchJson(board.listUrl, { timeoutMs: TIMEOUTS[board.ats], maxBytes: MAX_BYTES });
-        if (status !== 200) throw new Error(status === 404 ? "the board doesn't exist under that address" : `the board answered HTTP ${status}`);
-        const all = parseBoardJobs(board, json);
+        const all = await readBoard(board);
         const kept = all.filter((j) => titlePasses(j.title, include, exclude)).sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? "")).slice(0, MAX_JOBS_PER_BOARD);
-        results[i] = { name, url: e.url!, ats: board.ats, atsLabel: ATS_LABEL[board.ats], status: "ok", total: all.length, matched: kept.length, jobs: kept };
+        results[i] = { name, url, ats: board.ats, atsLabel: ATS_LABEL[board.ats], status: "ok", note, total: all.length, matched: kept.length, jobs: kept };
       } catch (err) {
-        results[i] = { name, url: e.url!, ats: board.ats, atsLabel: ATS_LABEL[board.ats], status: "error", error: err instanceof FetchRefused ? err.message : err instanceof Error ? err.message : "couldn't read the board", total: 0, matched: 0, jobs: [] };
+        results[i] = { name, url, ats: board.ats, atsLabel: ATS_LABEL[board.ats], status: "error", note, error: err instanceof FetchRefused ? err.message : err instanceof Error ? err.message : "couldn't read the board", total: 0, matched: 0, jobs: [] };
       }
     }
   }

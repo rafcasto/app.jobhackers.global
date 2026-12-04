@@ -75,3 +75,51 @@ test("the fetch guard refuses every private range", () => {
   for (const ip of ["127.0.0.1", "10.1.2.3", "169.254.169.254", "172.16.0.1", "192.168.1.1", "0.0.0.0", "::1", "::ffff:10.0.0.1", "fd00::1", "fe80::1"]) assert.equal(isPrivateAddress(ip), true, ip);
   for (const ip of ["8.8.8.8", "172.32.0.1", "2606:4700::1111"]) assert.equal(isPrivateAddress(ip), false, ip);
 });
+
+import { boardCandidates, boardFromPage, slugGuesses, workdayPostedOn, workdayBody } from "../lib/posting/ats";
+
+test("Workday: a careers URL (with or without a locale) maps to the CXS search API, and postings to the detail API", () => {
+  const b = detectBoard("https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite")!;
+  assert.equal(b.ats, "workday");
+  assert.equal(b.listUrl, "https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs");
+  assert.equal(b.jobBase, "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite");
+  assert.equal(detectBoard("https://adobe.wd5.myworkdayjobs.com/external_experienced")?.jobBase, "https://adobe.wd5.myworkdayjobs.com/external_experienced");
+  assert.equal(detectBoard("https://adobe.wd5.myworkdayjobs.com/wday/cxs/adobe/external_experienced/jobs")?.slug, "adobe/external_experienced");
+  assert.deepEqual(JSON.parse(workdayBody(40)), { appliedFacets: {}, limit: 20, offset: 40, searchText: "" });
+  const ref = detectPosting("https://adobe.wd5.myworkdayjobs.com/en-US/external_experienced/job/San-Jose/Sr-Software-Development-Engineer_R173872")!;
+  assert.equal(ref.apiUrl, "https://adobe.wd5.myworkdayjobs.com/wday/cxs/adobe/external_experienced/job/San-Jose/Sr-Software-Development-Engineer_R173872");
+  assert.equal(ref.id, "Sr-Software-Development-Engineer_R173872");
+});
+
+test("Workday payloads: jobs keep the requisition and the site-relative path; 'Posted N Days Ago' becomes a date", () => {
+  const b = detectBoard("https://adobe.wd5.myworkdayjobs.com/external_experienced")!;
+  const jobs = parseBoardJobs(b, { total: 277, jobPostings: [{ title: "Sr. SDE", externalPath: "/job/San-Jose/Sr-SDE_R173872", locationsText: "San Jose", postedOn: "Posted Today" }, { title: "No path" }] });
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].id, "R173872");
+  assert.equal(jobs[0].url, "https://adobe.wd5.myworkdayjobs.com/external_experienced/job/San-Jose/Sr-SDE_R173872");
+  const today = new Date("2026-12-04T12:00:00Z");
+  assert.equal(workdayPostedOn("Posted Today", today), "2026-12-04");
+  assert.equal(workdayPostedOn("Posted 3 Days Ago", today), "2026-12-01");
+  assert.equal(workdayPostedOn("Posted 30+ Days Ago", today), null);
+  const ref = detectPosting(jobs[0].url)!;
+  const p = parseAtsPosting(ref, { jobPostingInfo: { title: "Sr. SDE", jobDescription: "<p>Build <b>things</b>.</p>", location: "San Jose", postedOn: "Posted Yesterday" }, hiringOrganization: { name: "Adobe" } }, htmlToText)!;
+  assert.equal(p.company, "Adobe");
+  assert.equal(p.text, "Build things .");
+});
+
+test("a company's own careers page resolves to the board it embeds", () => {
+  assert.equal(boardFromPage('<iframe src="https://boards.greenhouse.io/embed/job_board?for=figma&amp;b=https://www.figma.com/careers"></iframe>')?.slug, "figma");
+  assert.equal(boardFromPage('<script src="https://jobs.ashbyhq.com/acme/embed?version=2"></script>')?.slug, "acme");
+  assert.equal(boardFromPage('<a href="https://acme.wd3.myworkdayjobs.com/en-GB/External">Open roles</a>')?.listUrl, "https://acme.wd3.myworkdayjobs.com/wday/cxs/acme/External/jobs");
+  assert.equal(boardFromPage('<link href="https://boards.greenhouse.io/static/css/x.css">'), null);
+  assert.equal(boardFromPage("<p>We hire through our own portal.</p>"), null);
+});
+
+test("a company name becomes slug guesses and vendor candidates", () => {
+  assert.deepEqual(slugGuesses("Trade Me Ltd"), ["trademe", "trade-me", "TradeMe", "trade"]);
+  assert.deepEqual(slugGuesses("Datadog — datadoghq.com/careers"), ["datadog", "Datadog"]);
+  const c = boardCandidates("Datadog");
+  assert.equal(c.length, 10);
+  assert.ok(c.some((b) => b.ats === "greenhouse" && b.slug === "datadog"));
+  assert.ok(c.every((b) => b.ats !== "workday"));
+});

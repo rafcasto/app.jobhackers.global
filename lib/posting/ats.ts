@@ -1,16 +1,26 @@
-// The five ATS platforms with a public, no-auth job-board JSON API — the ones career-ops' zero-token
-// scanner reads (providers/greenhouse · ashby · lever · workable · smartrecruiters). Pure: URL in,
-// API address out. Nothing here fetches.
+// The ATS platforms with a public, no-auth job-board API — the ones career-ops' zero-token scanner
+// reads (providers/greenhouse · ashby · lever · workable · smartrecruiters · workday) — plus the two
+// ways a company's own careers page resolves to one of them (discover-ats.mjs): a board embedded in the
+// page, or a board found by probing the vendors with the company's name. Pure: URL in, API address out.
+// Nothing here fetches.
 
 import { decodeEntities } from "./html";
 
-export type Ats = "greenhouse" | "ashby" | "lever" | "workable" | "smartrecruiters";
-export const ATS_LABEL: Record<Ats, string> = { greenhouse: "Greenhouse", ashby: "Ashby", lever: "Lever", workable: "Workable", smartrecruiters: "SmartRecruiters" };
+export type Ats = "greenhouse" | "ashby" | "lever" | "workable" | "smartrecruiters" | "workday";
+export const ATS_LABEL: Record<Ats, string> = { greenhouse: "Greenhouse", ashby: "Ashby", lever: "Lever", workable: "Workable", smartrecruiters: "SmartRecruiters", workday: "Workday" };
 
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+/** Workday's public search API pages by this many; it wants a browser's headers or it answers with a maintenance page. */
+export const WORKDAY_PAGE = 20;
 
 /** A company's board, from its careers URL. */
-export interface Board { ats: Ats; slug: string; listUrl: string }
+export interface Board {
+  ats: Ats; slug: string; listUrl: string;
+  /** Workday lists through a POST with this body; the others are plain GETs. */
+  method?: "POST"; body?: string;
+  /** Workday: a posting's `externalPath` is relative to the site, not the host. */
+  jobBase?: string;
+}
 /** One posting, from its URL. */
 export interface PostingRef { ats: Ats; slug: string; id: string; apiUrl: string }
 
@@ -18,13 +28,33 @@ function parse(url: string): URL | null {
   try { return new URL(/^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`); } catch { return null; }
 }
 const segs = (u: URL) => u.pathname.split("/").filter(Boolean);
+const LOCALE = /^[a-z]{2}(-[A-Z]{2})?$/;
+const WORKDAY_HOST = /^([\w-]+)\.(wd[\w-]*)\.myworkdayjobs\.com$/i;
+
+export const workdayBody = (offset: number) => JSON.stringify({ appliedFacets: {}, limit: WORKDAY_PAGE, offset, searchText: "" });
 
 export function detectBoard(careersUrl: string): Board | null {
   const u = parse(careersUrl); if (!u) return null;
   const h = u.hostname.toLowerCase(), p = segs(u);
+  const wd = u.hostname.match(WORKDAY_HOST);
+  if (wd) {
+    // https://{tenant}.{wdN}.myworkdayjobs.com[/{locale}]/{site}[/…]  or  …/wday/cxs/{tenant}/{site}[/jobs]
+    const tenant = wd[1];
+    let site: string | undefined, locale = "";
+    if (p[0] === "wday" && p[1] === "cxs" && p[3]) site = p[3];
+    else if (p[0] && LOCALE.test(p[0]) && p[1]) { locale = p[0]; site = p[1]; }
+    else site = p[0];
+    if (!site || !SLUG.test(site)) return null;
+    return { ats: "workday", slug: `${tenant}/${site}`, listUrl: `${u.origin}/wday/cxs/${tenant}/${site}/jobs`, method: "POST", body: workdayBody(0), jobBase: `${u.origin}${locale ? `/${locale}` : ""}/${site}` };
+  }
   const slug = p[0];
   if (!slug || !SLUG.test(slug)) return null;
-  if (/^(boards|job-boards)(\.eu)?\.greenhouse\.io$/.test(h)) return { ats: "greenhouse", slug, listUrl: `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs` };
+  if (/^(boards|job-boards)(\.eu)?\.greenhouse\.io$/.test(h)) {
+    // The embed form carries the board token in a query: boards.greenhouse.io/embed/job_board?for={token}
+    if (slug === "embed") { const token = u.searchParams.get("for"); return token && SLUG.test(token) ? { ats: "greenhouse", slug: token, listUrl: `https://boards-api.greenhouse.io/v1/boards/${token}/jobs` } : null; }
+    return { ats: "greenhouse", slug, listUrl: `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs` };
+  }
+  if (h === "boards-api.greenhouse.io" && p[0] === "v1" && p[1] === "boards" && p[2] && SLUG.test(p[2])) return { ats: "greenhouse", slug: p[2], listUrl: `https://boards-api.greenhouse.io/v1/boards/${p[2]}/jobs` };
   if (h === "jobs.ashbyhq.com") return { ats: "ashby", slug, listUrl: `https://api.ashbyhq.com/posting-api/job-board/${slug}` };
   const lever = h.match(/^jobs\.((?:eu\.)?lever\.co)$/);
   if (lever) return { ats: "lever", slug, listUrl: `https://api.${lever[1]}/v0/postings/${slug}?mode=json` };
@@ -36,6 +66,14 @@ export function detectBoard(careersUrl: string): Board | null {
 export function detectPosting(postingUrl: string): PostingRef | null {
   const u = parse(postingUrl); if (!u) return null;
   const h = u.hostname.toLowerCase(), p = segs(u);
+  const wd = u.hostname.match(WORKDAY_HOST);
+  if (wd) {
+    // …/{site}/job/{location}/{title-slug}_{REQ}  →  /wday/cxs/{tenant}/{site}/job/{location}/{title-slug}_{REQ}
+    const rest = p[0] && LOCALE.test(p[0]) ? p.slice(1) : p;
+    const [site, job, loc, slugReq] = rest;
+    if (site && job === "job" && loc && slugReq && SLUG.test(site)) return { ats: "workday", slug: `${wd[1]}/${site}`, id: slugReq, apiUrl: `${u.origin}/wday/cxs/${wd[1]}/${site}/job/${encodeURIComponent(loc)}/${encodeURIComponent(slugReq)}` };
+    return null;
+  }
   const slug = p[0];
   if (!slug || !SLUG.test(slug)) return null;
   if (/^(boards|job-boards)(\.eu)?\.greenhouse\.io$/.test(h)) {
@@ -54,6 +92,54 @@ export function detectPosting(postingUrl: string): PostingRef | null {
   return null;
 }
 
+// ---- Resolving a company's own careers page to a board (discover-ats.mjs) ----
+
+/** ATS references a careers page may embed — an iframe, a script, a link. First match wins, in this order. */
+const EMBEDDED: RegExp[] = [
+  /https?:\/\/[\w-]+\.wd[\w-]*\.myworkdayjobs\.com\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?[A-Za-z0-9._-]+/g,
+  /https?:\/\/(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io\/(?:embed\/job_board(?:\/js)?\?for=)?[A-Za-z0-9._-]+/g,
+  /https?:\/\/boards-api\.greenhouse\.io\/v1\/boards\/[A-Za-z0-9._-]+/g,
+  /https?:\/\/jobs\.ashbyhq\.com\/[A-Za-z0-9._-]+/g,
+  /https?:\/\/jobs\.(?:eu\.)?lever\.co\/[A-Za-z0-9._-]+/g,
+  /https?:\/\/apply\.workable\.com\/[A-Za-z0-9._-]+/g,
+  /https?:\/\/(?:careers|jobs)\.smartrecruiters\.com\/[A-Za-z0-9._-]+/g,
+];
+const NOT_A_SLUG = new Set(["embed", "api", "v1", "static", "assets", "js", "css", "img", "images", "favicon.ico"]);
+
+/** The board a careers page embeds, if any — read from its HTML. */
+export function boardFromPage(html: string): Board | null {
+  for (const re of EMBEDDED) {
+    for (const m of html.matchAll(re)) {
+      const url = decodeEntities(m[0]).replace(/[),.;'"]+$/, "");
+      const b = detectBoard(url);
+      if (b && !NOT_A_SLUG.has(b.slug.split("/").pop() ?? "")) return b;
+    }
+  }
+  return null;
+}
+
+/** Slug guesses for a company name — "Trade Me" → trademe, trade-me, TradeMe. Mixed case kept once: Ashby boards are case-sensitive. */
+export function slugGuesses(name: string): string[] {
+  const clean = name.replace(/\s*[—–|].*$/, "").replace(/\b(ltd|limited|inc|llc|gmbh|plc|pty|co|corp|corporation|group|holdings)\b\.?/gi, "").trim();
+  const words = clean.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (!words.length) return [];
+  const joined = words.join(""), hyphen = words.join("-");
+  return [...new Set([joined.toLowerCase(), hyphen.toLowerCase(), joined, words[0].toLowerCase()].filter((s) => s.length >= 2 && SLUG.test(s)))];
+}
+
+/** Boards to probe for a company that gave no readable URL — the vendors that resolve from a name alone (not Workday: it needs tenant, instance and site). */
+export function boardCandidates(name: string): Board[] {
+  const out: Board[] = [];
+  for (const slug of slugGuesses(name).slice(0, 3)) {
+    out.push({ ats: "greenhouse", slug, listUrl: `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs` });
+    out.push({ ats: "ashby", slug, listUrl: `https://api.ashbyhq.com/posting-api/job-board/${slug}` });
+    out.push({ ats: "lever", slug, listUrl: `https://api.lever.co/v0/postings/${slug}?mode=json` });
+    out.push({ ats: "workable", slug, listUrl: `https://apply.workable.com/api/v1/widget/accounts/${slug}?details=true` });
+    out.push({ ats: "smartrecruiters", slug, listUrl: `https://api.smartrecruiters.com/v1/companies/${slug}/postings?limit=100&offset=0` });
+  }
+  return out;
+}
+
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 /** portals.yml title_filter: a positive list (any match keeps; empty keeps everything) and a negative list (any match drops). */
 export function titlePasses(title: string, include: string[], exclude: string[]): boolean {
@@ -68,11 +154,23 @@ export interface BoardJob { id: string; title: string; url: string; location: st
 type Rec = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const iso = (v: unknown): string | null => { if (typeof v === "number") return new Date(v).toISOString().slice(0, 10); const s = str(v); if (!s) return null; const d = new Date(s); return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10); };
+/** Workday says "Posted Today" / "Posted Yesterday" / "Posted 3 Days Ago" / "Posted 30+ Days Ago" (the last is unknown). */
+export function workdayPostedOn(text: unknown, today = new Date()): string | null {
+  const s = str(text).toLowerCase();
+  if (!s || /\+/.test(s)) return null;
+  const days = /today/.test(s) ? 0 : /yesterday/.test(s) ? 1 : (() => { const m = s.match(/(\d+)\s*days?/); return m ? Number(m[1]) : null; })();
+  if (days === null) return null;
+  const d = new Date(today); d.setDate(d.getDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Workday's `total` — how many postings the board holds, for pagination. */
+export const workdayTotal = (json: unknown): number => { const t = (json as Rec)?.total; return typeof t === "number" && Number.isFinite(t) ? t : 0; };
 
 /** Each ATS's list payload → BoardJob[]. Tolerant: a malformed row is dropped, never thrown. */
 export function parseBoardJobs(board: Board, json: unknown): BoardJob[] {
   const out: BoardJob[] = [];
-  const rows: unknown[] = board.ats === "lever" ? (Array.isArray(json) ? json : []) : board.ats === "smartrecruiters" ? ((json as Rec)?.content as unknown[] ?? []) : ((json as Rec)?.jobs as unknown[] ?? []);
+  const rows: unknown[] = board.ats === "lever" ? (Array.isArray(json) ? json : []) : board.ats === "smartrecruiters" ? ((json as Rec)?.content as unknown[] ?? []) : board.ats === "workday" ? ((json as Rec)?.jobPostings as unknown[] ?? []) : ((json as Rec)?.jobs as unknown[] ?? []);
   for (const r of rows) {
     const j = r as Rec; if (!j || typeof j !== "object") continue;
     try {
@@ -82,6 +180,7 @@ export function parseBoardJobs(board: Board, json: unknown): BoardJob[] {
         case "lever": out.push({ id: str(j.id), title: str(j.text), url: str(j.hostedUrl), location: str((j.categories as Rec)?.location), postedAt: iso(j.createdAt) }); break;
         case "workable": out.push({ id: str(j.shortcode), title: str(j.title), url: str(j.url) || `https://apply.workable.com/${board.slug}/j/${str(j.shortcode)}`, location: [str(j.city), str(j.country), j.telecommuting ? "Remote" : ""].filter(Boolean).join(", "), postedAt: iso(j.published_on) }); break;
         case "smartrecruiters": { const loc = j.location as Rec; const id = str(j.id); const slugTitle = str(j.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); out.push({ id, title: str(j.name), url: `https://jobs.smartrecruiters.com/${board.slug}/${id}${slugTitle ? `-${slugTitle}` : ""}`, location: [str(loc?.city), str(loc?.country).toUpperCase(), loc?.remote ? "Remote" : ""].filter(Boolean).join(", "), postedAt: iso(j.releasedDate) }); break; }
+        case "workday": { const path = str(j.externalPath); if (!path) break; const req = path.split("/").pop()?.split("_").pop() ?? path; out.push({ id: req, title: str(j.title), url: `${board.jobBase ?? ""}${path}`, location: str(j.locationsText) || decodeURIComponent(path.match(/\/job\/([^/]+)\//)?.[1] ?? "").replace(/-/g, " "), postedAt: workdayPostedOn(j.postedOn) }); break; }
       }
     } catch { /* one bad row never loses the board */ }
   }
@@ -120,6 +219,11 @@ export function parseAtsPosting(ref: PostingRef, json: unknown, htmlToText: (htm
       const text = ["companyDescription", "jobDescription", "qualifications", "additionalInformation"].map((k) => sections[k]).filter(Boolean).map((s) => `## ${str(s.title)}\n${htmlToText(str(s.text))}`).join("\n\n");
       const loc = j.location as Rec;
       return { title: str(j.name), company: str((j.company as Rec)?.name), text, location: [str(loc?.city), str(loc?.country).toUpperCase()].filter(Boolean).join(", "), postedAt: iso(j.releasedDate), closed: str(j.active) === "false" || j.active === false, evidence: j.active === false ? "the posting is no longer active" : "" };
+    }
+    case "workday": {
+      const info = j.jobPostingInfo as Rec | undefined;
+      if (!info?.title) return null;
+      return { title: str(info.title), company: str((j.hiringOrganization as Rec)?.name), text: htmlToText(str(info.jobDescription)), location: str(info.location), postedAt: workdayPostedOn(info.postedOn) ?? iso(info.startDate), closed: false, evidence: "" };
     }
   }
 }

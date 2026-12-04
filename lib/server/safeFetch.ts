@@ -47,7 +47,9 @@ async function assertPublicHost(url: URL): Promise<void> {
 export interface SafeResponse { status: number; finalUrl: string; contentType: string; text: string; truncated: boolean }
 
 /** GET with the guards above. Resolves for every HTTP status (the caller reads `status`); throws FetchRefused for a refused URL or a timeout. */
-export async function safeFetch(input: string, { timeoutMs = DEFAULT_TIMEOUT_MS, maxBytes = DEFAULT_MAX_BYTES, accept = "text/html,application/json;q=0.9,*/*;q=0.8" } = {}): Promise<SafeResponse> {
+export interface SafeFetchOptions { timeoutMs?: number; maxBytes?: number; accept?: string; method?: "GET" | "POST"; body?: string; headers?: Record<string, string> }
+
+export async function safeFetch(input: string, { timeoutMs = DEFAULT_TIMEOUT_MS, maxBytes = DEFAULT_MAX_BYTES, accept = "text/html,application/json;q=0.9,*/*;q=0.8", method = "GET", body, headers = {} }: SafeFetchOptions = {}): Promise<SafeResponse> {
   let url: URL;
   try { url = new URL(input.trim()); } catch { throw new FetchRefused("That isn't a URL."); }
   const controller = new AbortController();
@@ -55,7 +57,7 @@ export async function safeFetch(input: string, { timeoutMs = DEFAULT_TIMEOUT_MS,
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       await assertPublicHost(url);
-      const res = await fetch(url, { redirect: "manual", signal: controller.signal, headers: { "user-agent": BROWSER_UA, accept, "accept-language": "en-US,en;q=0.9" } });
+      const res = await fetch(url, { method, body, redirect: "manual", signal: controller.signal, headers: { "user-agent": BROWSER_UA, accept, "accept-language": "en-US,en;q=0.9", ...(body ? { "content-type": "application/json" } : {}), ...headers } });
       if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
         if (hop === MAX_REDIRECTS) throw new FetchRefused("Too many redirects.", 422);
         url = new URL(res.headers.get("location")!, url);
@@ -83,7 +85,7 @@ export async function safeFetch(input: string, { timeoutMs = DEFAULT_TIMEOUT_MS,
   } finally { clearTimeout(timer); }
 }
 
-export async function safeFetchJson<T = unknown>(input: string, opts?: { timeoutMs?: number; maxBytes?: number }): Promise<{ status: number; json: T | null; finalUrl: string }> {
+export async function safeFetchJson<T = unknown>(input: string, opts?: Omit<SafeFetchOptions, "accept">): Promise<{ status: number; json: T | null; finalUrl: string }> {
   const r = await safeFetch(input, { ...opts, accept: "application/json" });
   let json: T | null = null;
   try { json = JSON.parse(r.text) as T; } catch { json = null; }
