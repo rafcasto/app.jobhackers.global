@@ -12,7 +12,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [slow, setSlow] = useState(false);
-  useEffect(() => { if (!loading && !user) router.replace("/login"); }, [loading, user, router]);
+  useEffect(() => {
+    if (loading || user) return;
+    // The extension's connect page carries a one-time code, and a shared link its URL; keep them through the sign-in. Everything else lands on Today.
+    const here = window.location.pathname + window.location.search;
+    router.replace(here.startsWith("/extension/") || here.startsWith("/capture") ? `/login?next=${encodeURIComponent(here)}` : "/login");
+  }, [loading, user, router]);
   // If Firebase hasn't answered in six seconds (offline, blocked, misconfigured), say so and offer the door.
   useEffect(() => { const t = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(t); }, []);
 

@@ -1,0 +1,64 @@
+// A page the member is looking at, classified — one posting, a listing of postings, or nothing — from the
+// HTML their own browser rendered. This is what the extension and the share target are for: the pages the
+// server can't read (lists drawn by script, bot walls, LinkedIn) arrive already rendered. Pure: no fetching;
+// the ATS API enrichment for a known posting URL happens in the route.
+
+import { detectBoard, detectPosting, boardFromPage, titlePasses, ATS_LABEL } from "./ats";
+import { jobPostingFromLd, pageBodyText } from "./html";
+import { extractListing, looksLikePostingUrl } from "./listing";
+import { bareTitle, postingFromPage } from "./posting";
+import type { CaptureBoard, CaptureResult } from "../extension/contract";
+import { CONTRACT_VERSION } from "../extension/contract";
+
+/** Fewer posting links than this and a page is not a listing — two is a list, one is a "related roles" box. */
+const LISTING_MIN = 2;
+/** A posting with less page text than this, no structured data and no posting-shaped URL is nothing we'd keep. */
+const NONE_BELOW = 200;
+
+export interface CaptureInput { url: string; html: string; title?: string; include?: string[]; exclude?: string[]; today?: string; now?: Date; /** The HTTP status the page answered with, when the server fetched it; the browser's copy is 200. */ status?: number; finalUrl?: string }
+
+export function normalizeUrl(raw: string): string | null {
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`);
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes(".")) return null;
+    u.hash = "";
+    return u.href;
+  } catch { return null; }
+}
+
+export function captureFromHtml({ url: raw, html, title: docTitle = "", include = [], exclude = [], today, now = new Date(), status = 200, finalUrl }: CaptureInput): CaptureResult {
+  const url = normalizeUrl(raw) ?? raw;
+  finalUrl = finalUrl ?? url;
+  const base = { v: CONTRACT_VERSION, url, capturedAt: now.toISOString() } as const;
+  const page = pageBodyText(html);
+  const title = bareTitle(page.title || docTitle);
+
+  // One posting, said by the data: an ATS posting URL, or a schema.org JobPosting in the page.
+  const ref = detectPosting(url);
+  const ld = jobPostingFromLd(html);
+  if (ref || ld) {
+    const posting = postingFromPage({ url, finalUrl, html, status, today });
+    if (!posting.title) posting.title = title;
+    if (ref && !posting.note) posting.note = `A ${ATS_LABEL[ref.ats]} posting — the browser's copy of the page.`;
+    return { ...base, kind: "posting", confidence: "high", posting };
+  }
+
+  // A listing: a known board, or enough posting-shaped links on the page.
+  const boardRef = detectBoard(url) ?? boardFromPage(html);
+  const listing = extractListing(html, url);
+  if (boardRef || listing.jobs.length >= LISTING_MIN) {
+    const board: CaptureBoard | null = boardRef && boardRef.ats !== "page" ? { ats: boardRef.ats, label: ATS_LABEL[boardRef.ats], slug: boardRef.slug, listUrl: boardRef.listUrl } : null;
+    const jobs = listing.jobs.map((j) => ({ ...j, matches: titlePasses(j.title, include, exclude) }));
+    return { ...base, kind: "listing", board, jobs, total: jobs.length, matched: jobs.filter((j) => j.matches).length, next: listing.next, title };
+  }
+
+  // A page with text, read as a posting — the URL's shape says how sure we are.
+  const postingShaped = looksLikePostingUrl(url);
+  if (!postingShaped && page.text.length < NONE_BELOW) {
+    return { ...base, kind: "none", title, reason: page.text.length === 0 ? "the page has no readable text" : "the page carries too little text to be a posting, and no posting links" };
+  }
+  const posting = postingFromPage({ url, finalUrl, html, status, today });
+  if (!posting.title) posting.title = title;
+  if (posting.liveness.code === "listing_page") return { ...base, kind: "listing", board: null, jobs: [], total: 0, matched: 0, next: listing.next, title };
+  return { ...base, kind: "posting", confidence: postingShaped ? "medium" : "low", posting };
+}

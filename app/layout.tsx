@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "JobHackers",
   description: "Apply better to fewer. The JobHackers portal: Compass, Artefacts, Messaging, Tracker, Dashboard.",
   icons: { icon: "/logo-hand.png", apple: "/logo-hand.png" },
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fafafa" };

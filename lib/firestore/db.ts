@@ -24,6 +24,8 @@ export const paths = {
   discoverSeen: (uid: string) => doc(db, "users", uid, "discover", "seen"),
   /** Intake ledger: which documents were brought in, by hash, so a re-run proposes only new material. */
   intake: (uid: string) => doc(db, "users", uid, "intake", "state"),
+  /** The browser extension's connection: when, which browser — written by /api/extension/token. */
+  extensionConnection: (uid: string) => doc(db, "users", uid, "extension", "connection"),
 };
 
 export function useLiveCollection<T extends { id: string }>(uid: string | undefined, pathFn: (uid: string) => CollectionReference, orderField = "createdAt") {

@@ -96,3 +96,6 @@ export function extractListing(html: string, pageUrl: string, max = 200): Listin
   }
   return { jobs, next, anchorsSeen: all.length };
 }
+
+/** Whether a URL carries the shape of one posting — an id token or a posting path — before its page is read. */
+export const looksLikePostingUrl = (url: string): boolean => { try { const u = new URL(url); return JOB_PATH.test(u.pathname + u.search) || JOB_ID.test(u.pathname); } catch { return false; } };

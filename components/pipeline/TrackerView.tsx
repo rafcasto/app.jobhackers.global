@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ChevronRight, Plus, Sparkles } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
@@ -25,7 +26,8 @@ export default function TrackerView() {
   const p = usePipeline();
   const [filter, setFilter] = useState<Filter>("all");
   const [stage, setStage] = useState<Stage | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  // ?open=<id> — a link straight to one row (the extension lands here after "Evaluate").
+  const [open, setOpen] = useState<string | null>(useSearchParams().get("open"));
   const [adding, setAdding] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
 

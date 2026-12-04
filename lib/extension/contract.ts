@@ -1,0 +1,111 @@
+// The contract between the browser extension (and the PWA share target) and the app's API.
+// Everything the extension sends or receives is typed here; the extension imports this file and nothing else
+// from the app. Bump CONTRACT_VERSION when a shape changes incompatibly; raise EXTENSION_MIN_VERSION when an
+// old build must stop calling (the server answers 426 and the extension shows "update me").
+
+import type { Ats } from "../posting/ats";
+import type { BoardJob } from "../posting/ats";
+import type { PostingFetch } from "../posting/posting";
+
+export const CONTRACT_VERSION = 1 as const;
+export const EXTENSION_MIN_VERSION = "0.1.0";
+export const HEADER_EXTENSION_VERSION = "x-jh-extension-version";
+/** The rendered DOM of a careers page, as the browser hands it over. Postings run 100–600 KB; this is headroom, not a target. */
+export const CAPTURE_HTML_MAX_BYTES = 2 * 1024 * 1024;
+
+/** What the browser sends: the page it is on, as rendered. `include`/`exclude` are the member's title keywords, when the extension has them. */
+export interface CaptureRequest {
+  url: string;
+  /** The page as rendered, from the extension. Absent from the share target: the server fetches the page itself (and can't get past script-drawn lists or bot walls — the extension can). */
+  html?: string;
+  /** document.title — a fallback when the HTML has none. */
+  title?: string;
+  include?: string[];
+  exclude?: string[];
+}
+
+export type CaptureConfidence = "high" | "medium" | "low";
+export interface CaptureJob extends BoardJob { matches: boolean }
+export interface CaptureBoard { ats: Ats; label: string; slug: string; listUrl: string }
+
+interface CaptureBase { v: typeof CONTRACT_VERSION; url: string; capturedAt: string }
+/** One posting. `high`: the ATS or the page's own JobPosting data says so. `medium`: the URL has a posting's shape. `low`: a page with text, nothing more. */
+export interface CapturePosting extends CaptureBase { kind: "posting"; confidence: CaptureConfidence; posting: PostingFetch }
+/** A page listing postings — a board, a search, a careers index. `board` is set when it is a known ATS feed Discover could scan. */
+export interface CaptureListing extends CaptureBase { kind: "listing"; board: CaptureBoard | null; jobs: CaptureJob[]; total: number; matched: number; next: string | null; title: string }
+/** Nothing to keep. */
+export interface CaptureNone extends CaptureBase { kind: "none"; reason: string; title: string }
+export type CaptureResult = CapturePosting | CaptureListing | CaptureNone;
+
+/** The 426 body. */
+export interface UpgradeRequired { error: "upgrade_required"; minVersion: string; yours: string }
+
+/** "1.2.10" ≥ "1.2.9" — numeric by segment; a missing segment is 0; anything non-numeric compares as 0. */
+export function versionAtLeast(version: string, min: string): boolean {
+  const seg = (s: string) => s.trim().replace(/^v/i, "").split(".").map((x) => { const n = parseInt(x, 10); return Number.isFinite(n) ? n : 0; });
+  const a = seg(version), b = seg(min);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) { const x = a[i] ?? 0, y = b[i] ?? 0; if (x !== y) return x > y; }
+  return true;
+}
+
+// ---- Connecting the extension to a member's account ----
+// The extension opens CONNECT_PATH?state=<nonce>&browser=…&version=… in a normal tab. The page, once the member is
+// signed in and has said yes, asks /api/extension/token for a Firebase custom token minted for that member and posts
+// a ConnectMessage to its own window; the extension's content script (allowed on that one path only) relays it to the
+// background, which signs in with it. The custom token lives an hour and is spent at once; the extension then holds an
+// ordinary refreshable session, revocable like any other. The `ext` claim rides on every ID token it mints afterwards.
+
+export const CONNECT_PATH = "/extension/connect";
+export const CONNECT_MESSAGE_TYPE = "jobhackers:extension:connected";
+
+export interface TokenRequest { state: string; client?: { browser?: string; version?: string; userAgent?: string } }
+export interface TokenResponse { v: typeof CONTRACT_VERSION; state: string; customToken: string; uid: string; email: string | null; expiresInSeconds: number }
+
+/** Posted by the connect page to window — same origin — for the content script. */
+export interface ConnectMessage { type: typeof CONNECT_MESSAGE_TYPE; v: typeof CONTRACT_VERSION; state: string; customToken: string; uid: string; email: string | null }
+
+export function isConnectMessage(v: unknown): v is ConnectMessage {
+  const m = v as Partial<ConnectMessage> | null;
+  return !!m && typeof m === "object" && m.type === CONNECT_MESSAGE_TYPE && m.v === CONTRACT_VERSION
+    && typeof m.state === "string" && m.state.length > 0 && typeof m.customToken === "string" && m.customToken.length > 0 && typeof m.uid === "string" && m.uid.length > 0;
+}
+
+/** The nonce the extension generates — long enough to be unguessable, short enough for a URL; anything else is refused. */
+export const STATE_RE = /^[A-Za-z0-9_-]{16,128}$/;
+
+// ---- What the extension reads and writes on the member's behalf ----
+// Reads go through /api/extension/me (one GET per popup open); writes through /api/extension/inbox and
+// /api/extension/track-company. The extension never touches Firestore: one place validates, dedupes, and can change
+// the schema later without a store release.
+
+import type { Liveness } from "../posting/liveness";
+
+/** The member, as the popup needs them: title keywords for the listing filter, what is already on the tracker, the companies they track. */
+export interface MeResponse {
+  v: typeof CONTRACT_VERSION;
+  email: string | null;
+  keywords: { include: string[]; exclude: string[] };
+  /** Normalised URL keys (see `urlKey`) of every tracker row that has a URL, with the row's id — so the popup can say "on your tracker" and open it. */
+  tracker: { key: string; id: string }[];
+  trackedCompanies: { name: string; url: string }[];
+}
+
+/** One role to put in the inbox — from a posting (with its text and verdict) or a listing row (title and URL). */
+export interface InboxItem {
+  url: string; title: string; company?: string; location?: string; postedAt?: string | null;
+  /** The posting's text, when the page was one posting — archived on the row as `jd`, ready to evaluate. */
+  text?: string;
+  liveness?: Liveness;
+}
+export type CaptureVia = "extension" | "share";
+export interface InboxRequest { items: InboxItem[]; /** The member's local calendar day, YYYY-MM-DD — the row's `stateAt`. */ today?: string; /** What captured it — the row's `source`. Default "extension". */ via?: CaptureVia }
+export interface InboxResponse { v: typeof CONTRACT_VERSION; added: { url: string; id: string }[]; existing: { url: string; id: string }[] }
+
+export interface TrackCompanyRequest { name: string; url: string }
+export interface TrackCompanyResponse { v: typeof CONTRACT_VERSION; added: boolean; line: string }
+
+export const INBOX_MAX_ITEMS = 50;
+
+/** `users/{uid}/extension/connection` — written by /api/extension/token, stamped by /me and /disconnect. Connected ⇔ connectedAt > (revokedAt ?? 0). */
+export interface ExtensionConnection { connectedAt: number; lastSeenAt?: number; revokedAt?: number; browser?: string; version?: string; userAgent?: string }
+export const isConnected = (c: ExtensionConnection | null | undefined): boolean => !!c && c.connectedAt > (c.revokedAt ?? 0);
