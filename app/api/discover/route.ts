@@ -1,6 +1,8 @@
 import { adminAuth } from "@/lib/firebase/admin";
 import { FetchRefused, safeFetch, safeFetchJson } from "@/lib/server/safeFetch";
 import { robotsVerdict } from "@/lib/server/robots";
+import { extractListing } from "@/lib/posting/listing";
+import { BOT_CHALLENGE } from "@/lib/posting/liveness";
 import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, workdayBody, workdayTotal, ATS_LABEL, WORKDAY_PAGE, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
 export const runtime = "nodejs";
@@ -16,7 +18,8 @@ const MAX_BOARDS = 40;
 const PARALLEL = 4;
 const MAX_JOBS_PER_BOARD = 300;
 const WORKDAY_MAX_PAGES = 15; // 300 postings, newest first
-const TIMEOUTS: Record<Ats, number> = { greenhouse: 20_000, ashby: 30_000, lever: 30_000, workable: 20_000, smartrecruiters: 20_000, workday: 25_000 };
+const TIMEOUTS: Record<Ats, number> = { greenhouse: 20_000, ashby: 30_000, lever: 30_000, workable: 20_000, smartrecruiters: 20_000, workday: 25_000, page: 15_000 };
+const LISTING_MAX_PAGES = 5; // the first page and up to four "next" pages — a listing, not a crawl
 const PROBE_TIMEOUT = 8_000;
 const MAX_BYTES = 64 * 1024 * 1024;
 
@@ -44,8 +47,28 @@ async function listOnce(board: Board, offset = 0) {
   return r.json;
 }
 
-/** Read a whole board — one GET for most vendors, a POST per page for Workday. */
+const isBotWall = (text: string) => BOT_CHALLENGE.some((re) => re.test(text.slice(0, 4000)));
+
+/** A careers page read as a listing: this page, then its "next" link, a few times. Never past a bot wall. */
+async function readListingPages(url: string): Promise<BoardJob[]> {
+  const jobs: BoardJob[] = []; const seen = new Set<string>(); let href: string | null = url;
+  for (let i = 0; i < LISTING_MAX_PAGES && href; i++) {
+    const page = await safeFetch(href, { timeoutMs: TIMEOUTS.page });
+    if (page.status === 429) throw new Error("the site rate-limited the request — scan again in a minute");
+    if (page.status !== 200) throw new Error(`the page answered HTTP ${page.status}`);
+    if (isBotWall(page.text)) { if (i === 0) throw new Error("the site put up a bot wall — we don't work around those; open it by hand"); break; }
+    const l = extractListing(page.text, page.finalUrl);
+    let fresh = 0;
+    for (const j of l.jobs) if (!seen.has(j.url)) { seen.add(j.url); jobs.push(j); fresh++; }
+    if (fresh === 0) break;
+    href = l.next;
+  }
+  return jobs;
+}
+
+/** Read a whole board — one GET for most vendors, a POST per page for Workday, the page and its next pages for a careers site. */
 async function readBoard(board: Board): Promise<BoardJob[]> {
+  if (board.ats === "page") return readListingPages(board.listUrl);
   if (board.ats !== "workday") return parseBoardJobs(board, await listOnce(board));
   const all: BoardJob[] = [];
   for (let page = 0; page < WORKDAY_MAX_PAGES; page++) {
@@ -57,17 +80,31 @@ async function readBoard(board: Board): Promise<BoardJob[]> {
   return all;
 }
 
-/** A careers page that isn't a feed: the board it embeds (if its robots.txt lets us read the page), else the first vendor board that answers to the company's name with at least one role. */
+/**
+ * A careers page that isn't a feed, resolved the way career-ops' agent does (scan.md Level 1 + discover-ats.mjs):
+ * the board it embeds; else the page itself read as a listing — the member's own tracked careers page, read
+ * once on their request, read-only, never past a bot wall; else the first vendor board that answers to the
+ * company's name with at least one role. The site's robots.txt is reported beside the result, not enforced
+ * for this one read: that is where career-ops draws the line for its Level 1 browser read, and we draw it there too.
+ */
 async function resolveBoard(name: string, url: string): Promise<{ board: Board; note: string } | { refused: string } | null> {
   const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-  // The company's own page is read only where its robots.txt allows it (robots-check.mjs). The vendors' public job-board APIs are built to be read.
   const robots = await robotsVerdict(full);
-  if (robots.allowed) {
-    try {
-      const page = await safeFetch(full, { timeoutMs: PROBE_TIMEOUT });
-      if (page.status === 200) { const b = boardFromPage(page.text); if (b) return { board: b, note: `${ATS_LABEL[b.ats]} board embedded on the page` }; }
-    } catch { /* an unreadable page proves nothing — try the name */ }
-  }
+  const robotsNote = robots.allowed ? "" : "; its robots.txt asks crawlers not to read it — this is one read, on your request";
+  let wall = false;
+  try {
+    const page = await safeFetch(full, { timeoutMs: PROBE_TIMEOUT });
+    if (page.status === 200) {
+      if (isBotWall(page.text)) wall = true;
+      else {
+        const b = boardFromPage(page.text);
+        if (b) return { board: b, note: `${ATS_LABEL[b.ats]} board embedded on the page` };
+        const l = extractListing(page.text, page.finalUrl);
+        if (l.jobs.length > 0) return { board: { ats: "page", slug: new URL(page.finalUrl).host, listUrl: page.finalUrl }, note: `read as a listing — ${l.jobs.length} posting link${l.jobs.length === 1 ? "" : "s"} on the page${l.next ? ", and its next pages" : ""}${robotsNote}` };
+      }
+    }
+  } catch { /* an unreadable page proves nothing — try the name */ }
+  if (wall) return { refused: "the site put up a bot wall — we don't work around those" };
   // A short name ("ASB", "ANZ") matches other companies' boards too easily; only a name with some length is probed.
   for (const b of (name.replace(/[^A-Za-z0-9]/g, "").length >= 4 ? boardCandidates(name) : []).slice(0, 10)) {
     try {
@@ -75,7 +112,7 @@ async function resolveBoard(name: string, url: string): Promise<{ board: Board; 
       if (status === 200 && parseBoardJobs(b, json).length > 0) return { board: b, note: `${ATS_LABEL[b.ats]} board found by name (${b.slug})` };
     } catch { /* next candidate */ }
   }
-  return robots.allowed ? null : { refused: robots.reason };
+  return null;
 }
 
 export async function POST(req: Request) {
@@ -102,7 +139,7 @@ export async function POST(req: Request) {
       if (!board) {
         const resolved = await resolveBoard(name, url);
         if (!resolved || "refused" in resolved) {
-          results[i] = { name, url, ats: null, atsLabel: null, status: "unsupported", error: resolved ? `${resolved.refused} — open it by hand; a site that asks not to be read isn't read` : "not a feed we can read, nothing readable embedded on the page, and no board answers to the company's name", total: 0, matched: 0, jobs: [] };
+          results[i] = { name, url, ats: null, atsLabel: null, status: "unsupported", error: resolved ? `${resolved.refused} — open it by hand` : "not a feed we can read, no board embedded on the page, no posting links in its HTML (the list is probably drawn by script), and no board answers to the company's name — open it by hand", total: 0, matched: 0, jobs: [] };
           continue;
         }
         board = resolved.board; note = resolved.note;

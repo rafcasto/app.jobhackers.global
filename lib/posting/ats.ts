@@ -6,8 +6,9 @@
 
 import { decodeEntities } from "./html";
 
-export type Ats = "greenhouse" | "ashby" | "lever" | "workable" | "smartrecruiters" | "workday";
-export const ATS_LABEL: Record<Ats, string> = { greenhouse: "Greenhouse", ashby: "Ashby", lever: "Lever", workable: "Workable", smartrecruiters: "SmartRecruiters", workday: "Workday" };
+/** The six public job-board APIs, plus `page`: a careers page read as a listing (browser-extract.mjs --mode listing). */
+export type Ats = "greenhouse" | "ashby" | "lever" | "workable" | "smartrecruiters" | "workday" | "page";
+export const ATS_LABEL: Record<Ats, string> = { greenhouse: "Greenhouse", ashby: "Ashby", lever: "Lever", workable: "Workable", smartrecruiters: "SmartRecruiters", workday: "Workday", page: "the careers page itself" };
 
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 /** Workday's public search API pages by this many; it wants a browser's headers or it answers with a maintenance page. */
@@ -180,6 +181,7 @@ export function parseBoardJobs(board: Board, json: unknown): BoardJob[] {
         case "lever": out.push({ id: str(j.id), title: str(j.text), url: str(j.hostedUrl), location: str((j.categories as Rec)?.location), postedAt: iso(j.createdAt) }); break;
         case "workable": out.push({ id: str(j.shortcode), title: str(j.title), url: str(j.url) || `https://apply.workable.com/${board.slug}/j/${str(j.shortcode)}`, location: [str(j.city), str(j.country), j.telecommuting ? "Remote" : ""].filter(Boolean).join(", "), postedAt: iso(j.published_on) }); break;
         case "smartrecruiters": { const loc = j.location as Rec; const id = str(j.id); const slugTitle = str(j.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); out.push({ id, title: str(j.name), url: `https://jobs.smartrecruiters.com/${board.slug}/${id}${slugTitle ? `-${slugTitle}` : ""}`, location: [str(loc?.city), str(loc?.country).toUpperCase(), loc?.remote ? "Remote" : ""].filter(Boolean).join(", "), postedAt: iso(j.releasedDate) }); break; }
+        case "page": break; // read from HTML by lib/posting/listing.ts, never from JSON
         case "workday": { const path = str(j.externalPath); if (!path) break; const req = path.split("/").pop()?.split("_").pop() ?? path; out.push({ id: req, title: str(j.title), url: `${board.jobBase ?? ""}${path}`, location: str(j.locationsText) || decodeURIComponent(path.match(/\/job\/([^/]+)\//)?.[1] ?? "").replace(/-/g, " "), postedAt: workdayPostedOn(j.postedOn) }); break; }
       }
     } catch { /* one bad row never loses the board */ }
@@ -220,6 +222,7 @@ export function parseAtsPosting(ref: PostingRef, json: unknown, htmlToText: (htm
       const loc = j.location as Rec;
       return { title: str(j.name), company: str((j.company as Rec)?.name), text, location: [str(loc?.city), str(loc?.country).toUpperCase()].filter(Boolean).join(", "), postedAt: iso(j.releasedDate), closed: str(j.active) === "false" || j.active === false, evidence: j.active === false ? "the posting is no longer active" : "" };
     }
+    case "page": return null;
     case "workday": {
       const info = j.jobPostingInfo as Rec | undefined;
       if (!info?.title) return null;

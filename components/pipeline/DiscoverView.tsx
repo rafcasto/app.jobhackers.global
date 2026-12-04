@@ -104,7 +104,7 @@ export default function DiscoverView() {
             : fresh.length === 0 ? (() => {
                 const ok = result.boards.filter((b) => b.status === "ok"), open = ok.reduce((n, b) => n + b.total, 0), matched = ok.reduce((n, b) => n + b.matched, 0);
                 const why = ok.length === 0
-                  ? { title: "None of your careers pages could be read", body: `Scanned ${fmtDateTime(result.scannedAt)}. Each one says why under Boards. Two reasons are common: the site's robots.txt asks not to be read by software (SnapHire sites such as ASB, SEEK) — we respect that, as career-ops does — or it's an ATS with no public feed. Either way it stays a link you open yourself.` }
+                  ? { title: "None of your careers pages could be read", body: `Scanned ${fmtDateTime(result.scannedAt)}. Each one says why under Boards — usually the page draws its list with script (nothing in its HTML to read), or it put up a bot wall. Those stay links you open yourself.` }
                   : matched === 0
                   ? { title: `${open} open role${open === 1 ? "" : "s"}, none match your titles`, body: include.length ? `Your title keywords are: ${include.join(" · ")}. Loosen them under True North › Target roles and scan again.` : `Your exclusions dropped every one: ${exclude.join(" · ")}.` }
                   : { title: "Nothing new", body: `Scanned ${fmtDateTime(result.scannedAt)}. Every matching role is already on your tracker or was dismissed.` };
@@ -155,7 +155,7 @@ export default function DiscoverView() {
                   );
                 })}
               </ol>
-              <p className="text-xs text-jh-mute">Readable feeds: Greenhouse, Ashby, Lever, Workable, SmartRecruiters and Workday — the public job-board APIs. A company&rsquo;s own careers page is read for the board it embeds only where its robots.txt allows, then the vendors are tried with the company&rsquo;s name; a site that forbids automated reading, or an ATS with no public feed, stays a link you check yourself. Edit the list under <Link href="/compass/companies?section=tracked" className="link text-xs">Tracked companies</Link>.</p>
+              <p className="text-xs text-jh-mute">Readable feeds: Greenhouse, Ashby, Lever, Workable, SmartRecruiters and Workday — the public job-board APIs. Any other careers page is read the way career-ops&rsquo; scan reads it: the board it embeds, else the page itself as a listing (its posting links and the next few pages), else the vendors tried with the company&rsquo;s name. A page that draws its list with script, or puts up a bot wall, stays a link you open yourself. Edit the list under <Link href="/compass/companies?section=tracked" className="link text-xs">Tracked companies</Link>.</p>
             </section>
           )}
         </>
