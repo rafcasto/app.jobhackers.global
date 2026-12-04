@@ -11,6 +11,9 @@ const JOB_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{
 /** Or a path that says what it is. */
 const JOB_PATH = /\/(jobdetails?|jobs?|job-?details?|vacanc(y|ies)|positions?|openings?|postings?|careers?\/[^/]+\/[^/]+|opportunit(y|ies)|roles?|requisitions?|offres?|stellen|empleos?|vagas?)(\/|$|\?|,|\.)|[?&](job|jobid|job_id|id|req|requisition|posting|vacancy|ajid)=/i;
 const NAV_STOPWORDS = new Set(["home", "about", "about us", "contact", "contact us", "login", "log in", "sign in", "sign up", "register", "search", "search jobs", "view all", "view all jobs", "all jobs", "see all", "more", "read more", "learn more", "apply", "apply now", "next", "previous", "prev", "back", "privacy", "privacy policy", "terms", "help", "faq", "faqs", "benefits", "our teams", "teams", "life at", "careers", "jobs", "menu", "skip to content", "skip to main content", ">", ">>", "<", "<<", "›", "»", "‹", "«"]);
+/** A posting page's own controls — print, share, email a friend, back to search — point at posting-shaped URLs without being postings. */
+const UTILITY_LABEL = /^(print|share|tweet|save|save (this )?job|bookmark|copy link|refer( a friend)?|report( this)? job|e-?mail( this)?( job)?( to a friend)?|email a friend|back to (search|results?|search results?|listings?|jobs?)|apply( now)?)$/i;
+const UTILITY_PATH = /print|email-?to-?friend|email-?a-?friend|share|refer|bookmark/i;
 const CONTAINER_HINT = /\b(job|vacanc|position|opening|posting|listing|result|role|opportunit|card|item|row|tile)\b/i;
 
 interface Anchor { href: string; label: string; attrs: string; before: string; after: string; inChrome: boolean }
@@ -78,6 +81,7 @@ export function extractListing(html: string, pageUrl: string, max = 200): Listin
     // The next page — rel=next, or the usual glyphs and words — same site only.
     if (!next && url.host === base.host && url.href !== base.href && (/\brel\s*=\s*["']next["']/i.test(a.attrs) || /^(>|›|»|next|next page|older)$/i.test(label) || /\baria-label\s*=\s*["']next/i.test(a.attrs))) { next = url.href; continue; }
     if (a.inChrome || label.length < 3 || label.length > 140 || NAV_STOPWORDS.has(lower)) continue;
+    if (UTILITY_LABEL.test(lower) || UTILITY_PATH.test(url.pathname)) continue;
     const path = url.pathname + url.search;
     // The row's own container says it's a job (class="job", "vacancy", "position"…), or the URL does.
     const classes = [...a.before.matchAll(/\bclass\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]).join(" ");
@@ -97,5 +101,21 @@ export function extractListing(html: string, pageUrl: string, max = 200): Listin
   return { jobs, next, anchorsSeen: all.length };
 }
 
-/** Whether a URL carries the shape of one posting — an id token or a posting path — before its page is read. */
-export const looksLikePostingUrl = (url: string): boolean => { try { const u = new URL(url); return JOB_PATH.test(u.pathname + u.search) || JOB_ID.test(u.pathname); } catch { return false; } };
+/**
+ * Whether a URL carries the shape of one posting, before its page is read: an id token in the path, a posting
+ * parameter, or a posting path with something after it (/jobdetails/ajid/2dm9x/…, /vacancy/senior-engineer).
+ * A bare /jobs or /careers is a listing's address, not a posting's.
+ */
+export function looksLikePostingUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    if (JOB_ID.test(u.pathname) || /[?&](job|jobid|job_id|id|req|requisition|posting|vacancy|ajid)=/i.test(u.search)) return true;
+    // Every posting word in the path, not just the first: /careers/jobs/999 matches "careers/x/y" whole (that form
+    // already carries two segments, so it counts) and "/jobs/" with "999" after it.
+    for (const m of u.pathname.matchAll(new RegExp(JOB_PATH.source, "gi"))) {
+      if (/^\/careers?\//i.test(m[0])) return true;
+      if (u.pathname.slice((m.index ?? 0) + m[0].length).replace(/^\/+|\/+$/g, "").length > 0) return true;
+    }
+    return false;
+  } catch { return false; }
+}

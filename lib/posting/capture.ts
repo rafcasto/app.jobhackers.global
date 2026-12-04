@@ -14,6 +14,8 @@ import { CONTRACT_VERSION } from "../extension/contract";
 const LISTING_MIN = 2;
 /** A posting with less page text than this, no structured data and no posting-shaped URL is nothing we'd keep. */
 const NONE_BELOW = 200;
+/** A posting page often carries a "similar roles" box; fewer links than this on a posting-shaped URL don't make it a listing. */
+const RELATED_MAX = 6;
 
 export interface CaptureInput { url: string; html: string; title?: string; include?: string[]; exclude?: string[]; today?: string; now?: Date; /** The HTTP status the page answered with, when the server fetched it; the browser's copy is 200. */ status?: number; finalUrl?: string }
 
@@ -43,17 +45,18 @@ export function captureFromHtml({ url: raw, html, title: docTitle = "", include 
     return { ...base, kind: "posting", confidence: "high", posting };
   }
 
-  // A listing: a known board, or enough posting-shaped links on the page.
+  // A listing: a known board, or enough posting-shaped links on the page — unless the page's own address says it is
+  // one posting and the links are just its "similar roles" box.
   const boardRef = detectBoard(url) ?? boardFromPage(html);
   const listing = extractListing(html, url);
-  if (boardRef || listing.jobs.length >= LISTING_MIN) {
+  const postingShaped = looksLikePostingUrl(url);
+  if (boardRef || (listing.jobs.length >= LISTING_MIN && !(postingShaped && listing.jobs.length < RELATED_MAX))) {
     const board: CaptureBoard | null = boardRef && boardRef.ats !== "page" ? { ats: boardRef.ats, label: ATS_LABEL[boardRef.ats], slug: boardRef.slug, listUrl: boardRef.listUrl } : null;
     const jobs = listing.jobs.map((j) => ({ ...j, matches: titlePasses(j.title, include, exclude) }));
     return { ...base, kind: "listing", board, jobs, total: jobs.length, matched: jobs.filter((j) => j.matches).length, next: listing.next, title };
   }
 
   // A page with text, read as a posting — the URL's shape says how sure we are.
-  const postingShaped = looksLikePostingUrl(url);
   if (!postingShaped && page.text.length < NONE_BELOW) {
     return { ...base, kind: "none", title, reason: page.text.length === 0 ? "the page has no readable text" : "the page carries too little text to be a posting, and no posting links" };
   }
