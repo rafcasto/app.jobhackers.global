@@ -42,6 +42,15 @@ export interface Application {
   coverLetter?: string;
   answers?: string;
   email?: string;
+  /** Company research (career-ops' deep), saved once. */
+  research?: string;
+  /** The interview suite (interview-prep · interview/practice · interview/debrief · interview-redflag) and the offer stage (offer-prep · salary-gap). */
+  interviewPrep?: string;
+  practice?: string;
+  debrief?: string;
+  redFlags?: string;
+  offerPrep?: string;
+  salaryGap?: string;
   /** What the posting page said when it was fetched: still open, closed, or unreadable. */
   liveness?: { result: "active" | "closed" | "uncertain"; code: string; evidence: string; checkedAt: string } | null;
   createdAt?: number;

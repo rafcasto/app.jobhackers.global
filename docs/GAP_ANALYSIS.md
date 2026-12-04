@@ -31,10 +31,10 @@ Everything else — Intake (incl. the AI-assistant export prompt), evaluation or
 | `scan` + `providers/` | Zero-token discovery from public ATS feeds → the inbox | High | Done — Discover page, on demand; Greenhouse · Ashby · Lever · Workable · SmartRecruiters |
 | `check-liveness`, `detect-reposts`, `posting-guard` | Still open? A repost? Before a token is spent | High | Done — liveness on fetch (closed → Discarded · posting_closed), repost check against the tracker |
 | `fetch-jd` / `browser-extract` | Paste a URL, get the posting text | High | Done — `/api/posting`: ATS API → JSON-LD → page text |
-| `pdf` | ATS CV + cover letter as PDF | Medium (print view) | — |
-| `deep` | Company research with web search | Medium (cost decision) | — |
-| `interview-prep`, `interview`, `interview-redflag`, `match-star` | Prep plan, practice with feedback, debrief, red-flag detector | Medium | — |
-| `offer-prep`, `salary-gap`, `negotiation-roi` | Contract walk, lawyer questions, desired/advertised/actual gap | Medium | — |
+| `pdf` | ATS CV + cover letter as PDF | Medium (print view) | Done — `/print/{id}?doc=cv|cover`, one clean document, browser Print → PDF |
+| `deep` | Company research with web search | Medium (cost decision) | Done — `research` mode, web search capped at 5/run (`RESEARCH_WEB_SEARCH=off` → the paste-elsewhere prompt, as upstream) |
+| `interview-prep`, `interview/practice`, `interview/debrief`, `interview-redflag`, `match-star` | Prep, practice with feedback, debrief, red-flag detector, story matching | Medium | Done — Interview view on the row: prep (with Story Bank mapping), practice (multi-turn mock), debrief, red flags |
+| `offer-prep`, `salary-gap`, `negotiation-roi` | Contract walk, lawyer questions, desired/advertised/actual gap | Medium | Done — offer walk-through (describe, never judge), salary gap computed in the sheet + verified-figure talking points |
 | `weekly-digest`, `rejection-latency` | Retro analytics | Medium | — |
 | `gambit`, `upskill`, `calibrate` | Speculative pitch; skill-gap plan; score calibration | Low | — |
 | `voice` / `writing-samples` / `_writing.md` | Write in the member's voice (Tier 2 rules) | Low–Medium | — |
@@ -44,5 +44,5 @@ Everything else — Intake (incl. the AI-assistant export prompt), evaluation or
 
 1. Realign (A1–A5, A9, A12) — done.
 2. High row of B: cover, apply answers, email, URL fetch + liveness, scan → inbox — done.
-3. Medium row: print-view PDF, interview suite, offer stage, research.
+3. Medium row: print-view PDF, interview suite, offer stage, research — done.
 4. Hygiene: README, ESLint, tests for the pure libs, trim the design-system doc.

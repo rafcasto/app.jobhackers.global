@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ChevronRight, ExternalLink, FileText, Package, Sparkles } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, FileText, Mic, Package, Sparkles } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import EvaluateSheet from "./EvaluateSheet";
@@ -9,7 +9,14 @@ import TailorSheet from "./TailorSheet";
 import CoverSheet from "./kit/CoverSheet";
 import AnswersSheet from "./kit/AnswersSheet";
 import EmailSheet from "./kit/EmailSheet";
-import type { KitKey } from "./kit/DraftSheet";
+import ResearchSheet from "./kit/ResearchSheet";
+import InterviewPrepSheet from "./kit/InterviewPrepSheet";
+import PracticeSheet from "./kit/PracticeSheet";
+import DebriefSheet from "./kit/DebriefSheet";
+import RedFlagSheet from "./kit/RedFlagSheet";
+import OfferPrepSheet from "./kit/OfferPrepSheet";
+import SalaryGapSheet from "./kit/SalaryGapSheet";
+import type { DraftKey } from "./kit/DraftSheet";
 import { ConfirmBand, Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import Segmented from "@/components/shell/Segmented";
 import { createDoc, patchDoc, paths, removeDoc } from "@/lib/firestore/db";
@@ -18,14 +25,24 @@ import type { Application } from "@/lib/pipeline/types";
 import { DISCARD_REASONS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, isExit, type ApplicationState, type DiscardReason } from "@/lib/pipeline/stages";
 import { fmtDate, Mono, ScoreMark, SectionHeading, StatePill } from "./shared";
 
-type View = "timeline" | "edit" | "report" | "kit";
+type View = "timeline" | "edit" | "report" | "kit" | "interview";
 
 // The application kit: what career-ops drafts for one posting once it scores — in the order you need them.
-const KIT: { key: KitKey; label: string; body: string }[] = [
+const KIT: { key: DraftKey; label: string; body: string }[] = [
+  { key: "research", label: "Company research", body: "What they build, what moved lately, how engineering works, who they're up against — and your angle." },
   { key: "tailoredCv", label: "Tailored CV", body: "Your Master CV reordered for this posting — nothing added." },
   { key: "coverLetter", label: "Cover letter", body: "Four answers from you, then 350–420 words from your CV." },
   { key: "answers", label: "Form answers", body: "Paste the form's questions; get one answer each, ready to paste." },
   { key: "email", label: "Email", body: "To a recruiter, a referral, a cold reach, or when something broke." },
+];
+// The interview and offer stages — career-ops' interview suite and offer-prep, in the order they happen.
+const INTERVIEW: { key: DraftKey; label: string; body: string }[] = [
+  { key: "interviewPrep", label: "Interview prep", body: "Who you'll meet, what each is checking, the questions with your answers, which story answers which." },
+  { key: "practice", label: "Practice a round", body: "A mock interview, one question at a time, feedback after each answer." },
+  { key: "debrief", label: "Debrief a round", body: "What was asked, what landed, the gaps to close before the next one." },
+  { key: "redFlags", label: "Red flags", body: "Even if you win — is the company safe to join? From how the interviewers behaved." },
+  { key: "offerPrep", label: "Offer walk-through", body: "Every clause in plain English, the questions for your lawyer, the items to raise." },
+  { key: "salaryGap", label: "Salary gap", body: "The offer against your range, your floor and the posted band — and what to say." },
 ];
 
 // The row's sheet: a status change appends a ledger line (never edits one), the timeline
@@ -40,7 +57,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [tailoring, setTailoring] = useState(false);
-  const [kit, setKit] = useState<Exclude<KitKey, "tailoredCv"> | null>(null);
+  const [kit, setKit] = useState<Exclude<DraftKey, "tailoredCv"> | null>(null);
   const [edit, setEdit] = useState({ company: app.company, role: app.role, url: app.url ?? "", industry: app.industry ?? "", source: app.source ?? "", score: app.score?.toString() ?? "", notes: app.notes ?? "" });
   const uid = pipeline.uid!;
 
@@ -80,7 +97,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
       headerActions={app.url ? <a href={app.url} target="_blank" rel="noopener noreferrer" className="icon-btn icon-btn-tight" aria-label="Open the posting" title="Open the posting"><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a> : undefined}
       footer={view === "edit"
         ? <SheetFooter primary={{ label: "Save", onClick: saveEdit, busy, busyLabel: "Saving…" }} secondary={{ label: "Cancel", onClick: () => setView("timeline") }} danger={{ label: "Delete", onClick: () => setConfirmDelete(true) }} />
-        : view === "report" || view === "kit"
+        : view === "report" || view === "kit" || view === "interview"
         ? <SheetFooter primary={{ label: app.tailoredCv ? "Open the tailored CV" : "Tailor my CV", onClick: () => setTailoring(true) }} secondary={{ label: app.report ? "Re-evaluate" : "Evaluate", onClick: () => setEvaluating(true) }} />
         : <SheetFooter primary={{ label: "Save status", onClick: saveStatus, disabled: !changed, busy, busyLabel: "Saving…" }} secondary={{ label: "Edit details", onClick: () => setView("edit") }} />}
     >
@@ -93,7 +110,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
         </div>
 
         {view !== "edit" && (
-          <Segmented items={[{ key: "timeline" as View, label: "Status" }, { key: "report" as View, label: app.report ? "Evaluation" : "Evaluate", icon: FileText }, { key: "kit" as View, label: "Kit", icon: Package }]} value={view} onChange={setView} fill label="Application views" />
+          <Segmented items={[{ key: "timeline" as View, label: "Status" }, { key: "report" as View, label: app.report ? "Evaluation" : "Evaluate", icon: FileText }, { key: "kit" as View, label: "Kit", icon: Package }, { key: "interview" as View, label: "Interview", icon: Mic }]} value={view} onChange={setView} fill label="Application views" />
         )}
 
         {confirmDelete && <ConfirmBand text="Delete this application and its history?" confirmLabel="Delete" cancelLabel="Keep" onConfirm={remove} onCancel={() => setConfirmDelete(false)} busy={busy} />}
@@ -110,12 +127,13 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
             </div>
             <div><label className="label" htmlFor="e-notes">Notes</label><textarea id="e-notes" className="field resize-none text-[15px]" rows={4} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></div>
           </form>
-        ) : view === "kit" ? (
-          <section className="space-y-3" aria-label="Application kit">
-            <SectionHeading count={`${KIT.filter((k) => app[k.key]).length} of ${KIT.length}`}>Application kit</SectionHeading>
-            {!app.report && <p className="fact">Evaluate the posting first — every draft reads the evaluation, and a score under 4.0 is a reason not to draft at all.</p>}
+        ) : view === "kit" || view === "interview" ? (
+          <section className="space-y-3" aria-label={view === "kit" ? "Application kit" : "Interview and offer"}>
+            <SectionHeading count={`${(view === "kit" ? KIT : INTERVIEW).filter((k) => app[k.key]).length} of ${(view === "kit" ? KIT : INTERVIEW).length}`}>{view === "kit" ? "Application kit" : "Interview and offer"}</SectionHeading>
+            {view === "kit" && !app.report && <p className="fact">Evaluate the posting first — every draft reads the evaluation, and a score under 4.0 is a reason not to draft at all.</p>}
+            {view === "interview" && !app.interviewPrep && <p className="text-sm text-jh-mute">Start with the prep; the mock interviewer and the debrief both read it.</p>}
             <ol className="rows">
-              {KIT.map((k) => {
+              {(view === "kit" ? KIT : INTERVIEW).map((k) => {
                 const done = !!app[k.key];
                 const open = () => (k.key === "tailoredCv" ? setTailoring(true) : setKit(k.key));
                 return (
@@ -129,7 +147,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
                 );
               })}
             </ol>
-            <p className="text-xs text-jh-mute">Everything here is a draft you copy out. Nothing is submitted or sent from JobHackers.</p>
+            <p className="text-xs text-jh-mute">{view === "kit" ? "Everything here is a draft you copy out. Nothing is submitted or sent from JobHackers." : "Drafts and readings for you. The offer walk-through never says whether to sign — that's yours and your lawyer's."}</p>
           </section>
         ) : view === "report" ? (
           app.report ? (
@@ -208,6 +226,13 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
       {kit === "coverLetter" && <CoverSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
       {kit === "answers" && <AnswersSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
       {kit === "email" && <EmailSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "research" && <ResearchSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "interviewPrep" && <InterviewPrepSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "practice" && <PracticeSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "debrief" && <DebriefSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "redFlags" && <RedFlagSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "offerPrep" && <OfferPrepSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "salaryGap" && <SalaryGapSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
     </Sheet>
   );
 }

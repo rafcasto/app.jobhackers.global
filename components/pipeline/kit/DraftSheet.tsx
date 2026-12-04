@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, Copy, Download } from "lucide-react";
+import Link from "next/link";
+import { Check, Copy, Download, Printer } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
@@ -11,11 +12,14 @@ import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 
 export type KitKey = "coverLetter" | "answers" | "email" | "tailoredCv";
+export type DraftKey = KitKey | "research" | "interviewPrep" | "practice" | "debrief" | "redFlags" | "offerPrep" | "salaryGap";
+/** Drafts that have a print view (an ATS-clean page the browser saves as PDF). */
+export const PRINTABLE: Partial<Record<DraftKey, "cv" | "cover">> = { tailoredCv: "cv", coverLetter: "cover" };
 
 /** The one shape every kit sheet shares: the member's inputs on top, one Run, the draft streamed below, Copy · Download · Save to this row. */
-export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, inputs, buildAsk, ready = true, notReady }: {
+export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, inputs, buildAsk, ready = true, notReady, needsMaster = true, prelude }: {
   app: Application; pipeline: Pipeline; onClose: () => void;
-  mode: Mode; saveKey: KitKey;
+  mode: Mode; saveKey: DraftKey;
   title: string; eyebrow: string; description: string;
   /** cv · cover · answers · email — the download is `{stem}-{company}-{date}.md`. */
   fileStem: string;
@@ -27,6 +31,10 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
   /** False while a required input is missing; `notReady` says which. */
   ready?: boolean;
   notReady?: string;
+  /** Most drafts are built from the Master CV; a few (the offer walk-through) are not. */
+  needsMaster?: boolean;
+  /** Rendered above the inputs — a warning, a computed table. */
+  prelude?: ReactNode;
 }) {
   const [text, setText] = useState(app[saveKey] ?? "");
   const [running, setRunning] = useState(false);
@@ -34,7 +42,9 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data: workbook } = useLiveDoc<Workbook>(pipeline.uid ? paths.workbook(pipeline.uid) : null);
-  const hasMaster = !!workbook?.["master-cv"]?.cv?.trim();
+  const hasMaster = !needsMaster || !!workbook?.["master-cv"]?.cv?.trim();
+  const printDoc = PRINTABLE[saveKey];
+  const savedText = app[saveKey] ?? "";
 
   async function run() {
     if (!pipeline.user || !ready) return;
@@ -64,11 +74,12 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
     URL.revokeObjectURL(a.href);
   }
 
-  const dirty = text !== (app[saveKey] ?? "") && text.trim().length > 0;
+  const dirty = text !== savedText && text.trim().length > 0;
   return (
     <Sheet title={title} eyebrow={eyebrow} size="lg" dock="right" onClose={onClose} dirty={running || dirty} description={description}
       footer={<SheetFooter primary={{ label: running ? "Drafting…" : text ? "Draft again" : runLabel, onClick: run, disabled: running || !ready || !hasMaster, busy: running }} secondary={{ label: saved ? "Saved" : "Save to this row", onClick: save, disabled: !text.trim() || running || !dirty }} />}>
       <div className="space-y-5">
+        {prelude}
         {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › Master CV</span> first — every draft can only use what&rsquo;s there.</p>}
         {inputs && <section className="space-y-4" aria-label="Your inputs">{inputs}</section>}
         {!ready && notReady && <p className="text-sm text-jh-mute">{notReady}</p>}
@@ -76,6 +87,8 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={copy} className="btn-secondary btn-sm"><Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {copied ? "Copied" : "Copy"}</button>
             <button type="button" onClick={download} className="btn-secondary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download .md</button>
+            {printDoc && savedText && !dirty && <Link href={`/print/${app.id}?doc=${printDoc}`} target="_blank" className="btn-secondary btn-sm"><Printer className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Print / PDF</Link>}
+            {printDoc && dirty && <span className="text-sm text-jh-mute">Save to the row to print it.</span>}
             {saved && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved to the row</p>}
             {!saved && dirty && <p className="text-sm text-jh-mute">Not saved to the row yet.</p>}
           </div>
