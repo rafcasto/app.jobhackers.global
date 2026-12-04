@@ -1,0 +1,60 @@
+// HTML → readable text, and the schema.org JobPosting a careers page embeds. Pure; no DOM.
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", bull: "•", middot: "·" };
+export function decodeEntities(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === "#") { const n = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) ? String.fromCodePoint(n) : m; }
+    return ENTITIES[e.toLowerCase()] ?? m;
+  });
+}
+
+/** Strip to text: block tags become line breaks, list items get a dash, the rest goes. */
+export function htmlToText(html: string): string {
+  if (!html) return "";
+  let s = html.replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ");
+  s = s.replace(/<!--[\s\S]*?-->/g, " ");
+  s = s.replace(/<br\s*\/?>/gi, "\n");
+  s = s.replace(/<li\b[^>]*>/gi, "\n- ");
+  s = s.replace(/<\/(p|div|section|article|li|ul|ol|h[1-6]|tr|table|blockquote|header|footer|main|aside|dd|dt)>/gi, "\n");
+  s = s.replace(/<(h[1-6])\b[^>]*>/gi, "\n");
+  s = s.replace(/<[^>]+>/g, " ");
+  s = decodeEntities(s);
+  return s.replace(/\r/g, "").replace(/[ \t ]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** The part of a page that is the posting: <main>, else <article>, else the body without nav/header/footer/aside. */
+export function pageBodyText(html: string): { title: string; text: string } {
+  const title = decodeEntities((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").replace(/\s+/g, " ").trim());
+  let region = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ?? null;
+  if (!region) {
+    region = html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? html;
+    region = region.replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, " ");
+  }
+  return { title, text: htmlToText(region) };
+}
+
+export interface JobPostingLd { title: string; company: string; description: string; datePosted: string | null; validThrough: string | null; location: string }
+
+/** The first schema.org JobPosting in the page's JSON-LD, if any (upstream lib/jd-page-fetch.mjs). */
+export function jobPostingFromLd(html: string): JobPostingLd | null {
+  const blocks = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+  const isJob = (o: unknown): o is Record<string, unknown> => !!o && typeof o === "object" && (String((o as Record<string, unknown>)["@type"] ?? "").toLowerCase() === "jobposting" || (Array.isArray((o as Record<string, unknown>)["@type"]) && ((o as Record<string, unknown>)["@type"] as string[]).some((t) => t.toLowerCase() === "jobposting")));
+  const find = (v: unknown): Record<string, unknown> | null => {
+    if (isJob(v)) return v;
+    if (Array.isArray(v)) { for (const x of v) { const f = find(x); if (f) return f; } return null; }
+    if (v && typeof v === "object" && Array.isArray((v as Record<string, unknown>)["@graph"])) return find((v as Record<string, unknown>)["@graph"]);
+    return null;
+  };
+  for (const b of blocks) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(decodeEntities(b.trim())); } catch { continue; }
+    const job = find(parsed);
+    if (!job) continue;
+    const org = job.hiringOrganization as Record<string, unknown> | undefined;
+    const locs = ([] as unknown[]).concat(job.jobLocation ?? []).map((l) => { const a = (l as Record<string, unknown>)?.address as Record<string, unknown> | undefined; return [a?.addressLocality, a?.addressRegion, a?.addressCountry].filter((x) => typeof x === "string").join(", "); }).filter(Boolean);
+    // A date-only or date-time string keeps its own calendar day; converting through UTC could move it a day.
+    const date = (v: unknown) => { const s = typeof v === "string" ? v.trim() : ""; const m = s.match(/^(\d{4}-\d{2}-\d{2})/); if (m) return m[1]; const d = new Date(s); return s && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : null; };
+    return { title: typeof job.title === "string" ? job.title.trim() : "", company: typeof org?.name === "string" ? org.name.trim() : "", description: htmlToText(typeof job.description === "string" ? job.description : ""), datePosted: date(job.datePosted), validThrough: date(job.validThrough), location: locs.join(" · ") };
+  }
+  return null;
+}

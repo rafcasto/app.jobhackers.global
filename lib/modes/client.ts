@@ -1,6 +1,6 @@
 // The browser side of the modes: one POST, a stream of text back. A mode is a named, single-purpose
 // task run against the member's own data — never a conversation.
-export type Mode = "evaluate" | "tailor-cv" | "outreach" | "classify-reply";
+export type Mode = "evaluate" | "tailor-cv" | "cover" | "answers" | "email" | "outreach" | "classify-reply";
 
 export interface ModeMessage { role: "user" | "assistant"; content: string }
 

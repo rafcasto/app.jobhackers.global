@@ -38,6 +38,12 @@ export interface Application {
   summary?: { archetype: string; seniority: string; remote: string; risk_level: string; final_decision: string; hard_stop: boolean } | null;
   /** The tailored CV for this posting (Markdown), when one has been drafted. */
   tailoredCv?: string;
+  /** The application kit — each a Markdown draft saved on the row (career-ops' cover · apply answers · email modes). */
+  coverLetter?: string;
+  answers?: string;
+  email?: string;
+  /** What the posting page said when it was fetched: still open, closed, or unreadable. */
+  liveness?: { result: "active" | "closed" | "uncertain"; code: string; evidence: string; checkedAt: string } | null;
   createdAt?: number;
   updatedAt?: number;
 }
