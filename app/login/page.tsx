@@ -7,8 +7,12 @@ import { createUserWithEmailAndPassword, getRedirectResult, GoogleAuthProvider, 
 import { doc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import { useAuth } from "@/components/AuthProvider";
+import { safeNextPath } from "@/lib/nextPath";
 
 type Mode = "signin" | "signup" | "reset";
+
+/** Where to land after signing in: the page that sent us here (the extension's connect page), else Today. */
+const landing = () => safeNextPath(new URLSearchParams(window.location.search).get("next"));
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,7 +24,7 @@ export default function LoginPage() {
   const [err, setErr] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  useEffect(() => { if (!loading && user) router.replace("/today"); }, [user, loading, router]);
+  useEffect(() => { if (!loading && user) router.replace(landing()); }, [user, loading, router]);
   // Coming back from a Google redirect (the popup was blocked): finish the sign-in and write the profile.
   useEffect(() => { getRedirectResult(auth).then((cred) => { if (cred) return afterGoogle(cred); }).catch((e) => setErr(clean(e instanceof Error ? e.message : "Google sign-in didn't complete."))); // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on return from the redirect
   }, []);
@@ -38,14 +42,14 @@ export default function LoginPage() {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         await setDoc(doc(db, "users", cred.user.uid), { email, createdAt: Date.now() }, { merge: true });
       }
-      router.replace("/today");
+      router.replace(landing());
     } catch (e) { setErr(clean(e instanceof Error ? e.message : "Something went wrong.")); setBusy(false); }
   }
 
   async function afterGoogle(cred: UserCredential) {
     const [firstName = "", ...rest] = (cred.user.displayName ?? "").split(" ");
     await setDoc(doc(db, "users", cred.user.uid), { email: cred.user.email ?? "", firstName, lastName: rest.join(" "), createdAt: Date.now() }, { merge: true });
-    router.replace("/today");
+    router.replace(landing());
   }
 
   // Google works for both sign-in and sign-up: a first-time Google account is created on the spot.

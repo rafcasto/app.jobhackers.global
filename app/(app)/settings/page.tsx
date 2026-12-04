@@ -11,6 +11,7 @@ import type { CadenceSettings, Profile } from "@/lib/pipeline/types";
 import Link from "next/link";
 import { Shield } from "lucide-react";
 import { ADMIN_HREF } from "@/lib/nav";
+import ExtensionCard from "@/components/settings/ExtensionCard";
 
 const CADENCE_FIELDS: { key: keyof CadenceSettings; label: string; help: string }[] = [
   { key: "applied_first", label: "After applying — first follow-up", help: "Days of silence before the first nudge." },
@@ -84,6 +85,8 @@ export default function SettingsPage() {
           </div>
         </form>
       </section>
+
+      <ExtensionCard />
     </div>
   );
 }

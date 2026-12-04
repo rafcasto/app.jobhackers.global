@@ -65,7 +65,7 @@ export interface StatusEvent {
   to: ApplicationState;
   at: string;
   /** `coach` is the name older ledger rows carry for what is now `mode`. */
-  source: "web" | "mode" | "coach" | "reply" | "correction";
+  source: "web" | "mode" | "coach" | "reply" | "correction" | "extension";
   note?: string;
   createdAt?: number;
 }
