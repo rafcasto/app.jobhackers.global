@@ -12,7 +12,6 @@ const config: Config = {
           ink: "#191c27",
           body: "#3a3f4d", // default body text; the only grey that passes 4.5:1 on the blue-grey tint
           "red-soft": "#f6e0e3",
-          "blue-grey": "#e2ebfb",
           paper: "#fafafa",
           mist: "#f3f5fa",
           line: "#e6e8ef",
@@ -20,15 +19,8 @@ const config: Config = {
           mute: "#6b7280",
           "mute-2": "#9aa0ad",
         },
-        rb: {
-          red: "#e12120",
-          orange: "#f08a1c",
-          yellow: "#f5d000",
-          "green-light": "#6bbf6b",
-          "green-dark": "#2f7a3a",
-          blue: "#0033cc",
-          violet: "#7a1ec2",
-        },
+        // The one brand signpost colour the portal uses for UI state: done · saved · met.
+        rb: { "green-dark": "#2f7a3a" },
       },
       fontFamily: {
         display: ["Poppins", "Helvetica Neue", "Arial", "sans-serif"],
@@ -48,6 +40,6 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("@tailwindcss/typography"), ],
+  plugins: [require("@tailwindcss/typography")],
 };
 export default config;

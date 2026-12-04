@@ -1,6 +1,7 @@
-// The Pipeline's vocabulary — career-ops' eleven canonical states (templates/states.yml)
-// folded into Laurent's seven stages (docs/UX_RECOMMENDATION.md §3). The state is what
-// the member sets; the stage is how the funnel reads it. Side exits are not stages.
+// The Pipeline's vocabulary — career-ops' eleven canonical states (templates/states.yml) plus one of
+// ours, `discovered`: the inbox a posting sits in before it is evaluated (career-ops keeps those in
+// data/pipeline.md, outside the tracker). The funnel is career-ops' (funnel-stages.mjs): it starts at
+// Applied, a rejection counts as a response, and SKIP rows never enter it.
 
 export const STATES = [
   "discovered", "evaluated", "speculative", "applied", "responded", "assessment", "interview", "offer", "hired",
@@ -9,7 +10,7 @@ export const STATES = [
 export type ApplicationState = (typeof STATES)[number];
 
 export const STATE_LABEL: Record<ApplicationState, string> = {
-  discovered: "Discovered", evaluated: "Evaluated", speculative: "Speculative", applied: "Applied", responded: "Responded",
+  discovered: "Inbox", evaluated: "Evaluated", speculative: "Speculative", applied: "Applied", responded: "Responded",
   assessment: "Assessment", interview: "Interview", offer: "Offer", hired: "Hired",
   rejected: "Rejected", discarded: "Discarded", skip: "Skip",
 };
@@ -29,34 +30,54 @@ export const STATE_DESCRIPTION: Record<ApplicationState, string> = {
   skip: "Doesn't fit — don't apply",
 };
 
-/** States that have left the funnel. SKIP never entered it (career-ops rule). */
+/** States that have left the funnel. SKIP never entered it. */
 export const TERMINAL_EXITS = ["rejected", "discarded", "skip"] as const satisfies readonly ApplicationState[];
 export type ExitState = (typeof TERMINAL_EXITS)[number];
 export const isExit = (s: ApplicationState): s is ExitState => (TERMINAL_EXITS as readonly string[]).includes(s);
 
-/** The seven stages, in funnel order. */
-export const STAGES = ["discovered", "evaluated", "applied", "responded", "interview", "offer", "hired"] as const;
-export type Stage = (typeof STAGES)[number];
+/** Before the funnel: the inbox and the evaluated-not-yet-applied pile. */
+export const PRE_STAGES = ["discovered", "evaluated"] as const;
+export type PreStage = (typeof PRE_STAGES)[number];
+/** The funnel, in career-ops' rank order (funnel-stages.mjs RANKS). */
+export const FUNNEL_STAGES = ["applied", "responded", "assessment", "interview", "offer", "hired"] as const;
+export type FunnelStage = (typeof FUNNEL_STAGES)[number];
+export type Stage = PreStage | FunnelStage;
+/** Every stage a row can be grouped under, inbox first. */
+export const STAGES = [...PRE_STAGES, ...FUNNEL_STAGES] as const satisfies readonly Stage[];
 
 export const STAGE_LABEL: Record<Stage, string> = {
-  discovered: "Discovered", evaluated: "Evaluated", applied: "Applied", responded: "Responded", interview: "Interview", offer: "Offer", hired: "Hired",
+  discovered: "Inbox", evaluated: "Evaluated", applied: "Applied", responded: "Responded", assessment: "Assessment", interview: "Interview", offer: "Offer", hired: "Hired",
 };
 
-/** state → stage. Exits map to the stage they were at when they left, which the caller tracks; here they return null. */
+/** state → stage for grouping. Exits return null; the funnel reads them through the ledger instead. */
 export function stageOf(state: ApplicationState): Stage | null {
   switch (state) {
     case "discovered": return "discovered";
     case "evaluated": case "speculative": return "evaluated";
     case "applied": return "applied";
     case "responded": return "responded";
-    case "assessment": case "interview": return "interview";
+    case "assessment": return "assessment";
+    case "interview": return "interview";
     case "offer": return "offer";
     case "hired": return "hired";
     default: return null;
   }
 }
 
-export const STAGE_RANK: Record<Stage, number> = { discovered: 0, evaluated: 1, applied: 2, responded: 3, interview: 4, offer: 5, hired: 6 };
+/** career-ops' funnel rank for a state: 0 = not in the funnel. A rejection proves a response (rank 2). */
+export function funnelRank(state: ApplicationState | null | undefined): number {
+  switch (state) {
+    case "applied": return 1;
+    case "responded": case "rejected": return 2;
+    case "assessment": return 3;
+    case "interview": return 4;
+    case "offer": return 5;
+    case "hired": return 6;
+    default: return 0;
+  }
+}
+export const FUNNEL_RANK: Record<FunnelStage, number> = { applied: 1, responded: 2, assessment: 3, interview: 4, offer: 5, hired: 6 };
+export const STAGE_RANK: Record<Stage, number> = { discovered: -1, evaluated: 0, ...FUNNEL_RANK };
 
 /** Grouped for the status select: in flight first, then the exits. */
 export const STATE_GROUPS: { label: string; states: readonly ApplicationState[] }[] = [
@@ -96,13 +117,17 @@ export const CONTACT_TYPE_LABEL: Record<ContactType, string> = {
   recruiter: "Recruiter", "hiring-manager": "Hiring manager", peer: "Team peer", interviewer: "Interviewer", "internal-referral": "Internal referral", other: "Other",
 };
 
-// ---- Reject patterns (Tiago's 740 listings — the seed vocabulary for Defects) ----
-export const REJECT_PATTERNS = [
-  { key: "off-archetype", label: "Off-archetype roles", looksLike: "Keyword match, wrong role shape", seedShare: 0.35 },
-  { key: "level", label: "Under- or over-levelled", looksLike: "Right shape, wrong seniority", seedShare: 0.18 },
-  { key: "comp", label: "Comp band below market", looksLike: "Right role, undershooting range", seedShare: 0.16 },
-  { key: "red-flags", label: "Red flags in the JD", looksLike: "Vague scope, founder-mode language", seedShare: 0.12 },
-  { key: "soft", label: "Soft mismatches", looksLike: "Real merit, wrong North Star", seedShare: 0.10 },
+// ---- Discard reasons (career-ops templates/discard-reasons.yml) — the Machine Summary's `discard_reasons` vocabulary ----
+export const DISCARD_REASONS = [
+  { id: "salary_too_low", label: "Salary too low", when: "Advertised or likely compensation is below your floor." },
+  { id: "hybrid_required", label: "Hybrid or on-site required", when: "The role requires office presence you don't accept." },
+  { id: "tech_stack_mismatch", label: "Tech stack mismatch", when: "The core stack is one you don't work in." },
+  { id: "seniority_mismatch", label: "Seniority mismatch", when: "The level is clearly above or below yours." },
+  { id: "geo_restriction", label: "Geographic restriction", when: "Location, residency, time-zone or work-authorisation limits exclude you." },
+  { id: "size_mismatch", label: "Company size mismatch", when: "Company or team size is outside what you target." },
+  { id: "company_culture", label: "Company culture", when: "Culture, values or working-model signals conflict with what you asked for." },
+  { id: "posting_closed", label: "Posting closed", when: "Closed, filled, removed or no longer accepting applications. Not a fit judgement — goes with Discarded." },
 ] as const;
-export type RejectPattern = (typeof REJECT_PATTERNS)[number]["key"];
-export const REJECT_PATTERN_SOURCE = "career-ops.org/blog/job-search-data-from-740-listings";
+export type DiscardReason = (typeof DISCARD_REASONS)[number]["id"];
+export const isDiscardReason = (s: unknown): s is DiscardReason => typeof s === "string" && DISCARD_REASONS.some((r) => r.id === s);
+export const DISCARD_LABEL: Record<DiscardReason, string> = Object.fromEntries(DISCARD_REASONS.map((r) => [r.id, r.label])) as Record<DiscardReason, string>;

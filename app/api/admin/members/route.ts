@@ -38,7 +38,7 @@ export interface MemberRow {
   error?: string;
 }
 
-const COLLECTIONS = ["applications", "statusEvents", "contacts", "touches", "coachSessions", "workbook", "settings", "intake"] as const;
+const COLLECTIONS = ["applications", "statusEvents", "contacts", "touches", "workbook", "settings", "intake"] as const;
 
 async function memberRow(u: Awaited<ReturnType<ReturnType<typeof adminAuth>["getUser"]>>): Promise<MemberRow> {
   const db = adminDb();
@@ -106,7 +106,7 @@ export async function POST(req: Request) {
 }
 
 // Remove a member: every document under users/{uid} (the Compass, the tracker, contacts, messages,
-// coach transcripts, settings, intake records), the profile document, then the Auth account. The
+// settings, intake records), the profile document, then the Auth account. The
 // member is signed out everywhere because their account no longer exists. There is no undo.
 export async function DELETE(req: Request) {
   const gate = await requireAdmin(req);

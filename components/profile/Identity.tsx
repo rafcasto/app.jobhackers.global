@@ -1,7 +1,7 @@
 import type { Profile } from "@/lib/pipeline/types";
 
 // Who this is — initials, name, email, country. Rail top on desktop, a card on
-// the mobile overview; shared by the Profile page and JobHacking · Profile.
+// the mobile overview of every Compass page.
 // One fact per line: in the 232px desktop rail a joined "email · country"
 // always lost the country to the ellipsis.
 

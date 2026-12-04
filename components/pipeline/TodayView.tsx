@@ -14,7 +14,7 @@ import { EmptyState, Mono, ScoreMark, SectionHeading, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ReplySheet from "./ReplySheet";
 
-// Home is a to-do, not a dashboard (docs/UX_RECOMMENDATION.md §2): three short lists and nothing else.
+// Home is a to-do, not a dashboard: three short lists and nothing else.
 export default function TodayView() {
   const p = usePipeline();
   const { user } = useAuth();

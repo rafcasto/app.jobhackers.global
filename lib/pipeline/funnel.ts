@@ -1,60 +1,62 @@
-import type { Application, StatusEvent, Touch } from "./types";
-import { STAGES, STAGE_RANK, isBestFit, isExit, stageOf, type Stage, type ApplicationState, REJECT_PATTERNS, type RejectPattern } from "./stages";
+import type { Application, StatusEvent } from "./types";
+import { FUNNEL_STAGES, FUNNEL_RANK, funnelRank, isBestFit, isExit, isDiscardReason, stageOf, DISCARD_REASONS, type DiscardReason, type FunnelStage } from "./stages";
 import { daysBetween } from "./cadence";
 
-// The Dashboard's three questions (docs/UX_RECOMMENDATION.md §4.3), computed the way
-// career-ops' stats.mjs / funnel-velocity.mjs compute them: "ever reached" counts from the
-// ledger, medians that exclude the still-waiting and say so.
+// The Dashboard, computed the way career-ops computes it: the cumulative funnel from stats.mjs /
+// funnel-stages.mjs (everX = reached X or beyond, ever, read through the ledger), the three rates
+// relative to everApplied, velocity medians that exclude the still-waiting and say so
+// (funnel-velocity.mjs), and the discard-reason tally from analyze-patterns.mjs.
 
-/** The highest stage a row ever reached: its ledger, else its current state. */
-export function highestStage(app: Application, events: StatusEvent[]): Stage {
-  let best: Stage = "discovered";
-  const consider = (s: ApplicationState) => { const st = stageOf(s); if (st && STAGE_RANK[st] > STAGE_RANK[best]) best = st; };
-  consider(app.state);
-  for (const e of events) if (e.applicationId === app.id) { consider(e.to); if (e.from) consider(e.from); }
-  if (app.appliedAt && STAGE_RANK[best] < STAGE_RANK.applied) best = "applied";
+/** The highest funnel rank a row ever reached — its ledger folded with its current state (recoverFunnelStages). SKIP rows stay out. */
+export function highestRank(app: Application, events: StatusEvent[]): number {
+  if (app.state === "skip") return 0;
+  let best = funnelRank(app.state);
+  for (const e of events) if (e.applicationId === app.id) best = Math.max(best, funnelRank(e.to), funnelRank(e.from));
+  if (app.appliedAt && best < 1) best = 1;
   return best;
 }
 
 export interface FunnelCounts {
-  byStage: Record<Stage, number>;
+  /** Before the funnel. */
+  inbox: number;
+  evaluated: number;
   bestFit: number;
+  /** everApplied, everResponded, … — one per funnel stage, cumulative. */
+  ever: Record<FunnelStage, number>;
   exits: { rejected: number; discarded: number; skip: number };
+  /** Fewer than ten applications — the rates are noise (stats.mjs smallSample). */
+  smallSample: boolean;
 }
 
 export function funnelCounts(apps: Application[], events: StatusEvent[]): FunnelCounts {
-  const byStage = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>;
+  const ever = Object.fromEntries(FUNNEL_STAGES.map((s) => [s, 0])) as Record<FunnelStage, number>;
   const exits = { rejected: 0, discarded: 0, skip: 0 };
-  let bestFit = 0;
+  let inbox = 0, evaluated = 0, bestFit = 0;
   for (const a of apps) {
-    // SKIP rows never enter the funnel past discovery (career-ops rule).
-    byStage.discovered += 1;
     if (a.state === "skip") { exits.skip += 1; continue; }
-    const top = highestStage(a, events);
-    for (const s of STAGES) if (STAGE_RANK[s] <= STAGE_RANK[top] && s !== "discovered") byStage[s] += 1;
-    if (isBestFit(a.score)) bestFit += 1;
     if (a.state === "rejected") exits.rejected += 1;
     if (a.state === "discarded") exits.discarded += 1;
+    if (a.state === "discovered") inbox += 1;
+    if (stageOf(a.state) === "evaluated") evaluated += 1;
+    if (isBestFit(a.score)) bestFit += 1;
+    const rank = highestRank(a, events);
+    for (const s of FUNNEL_STAGES) if (rank >= FUNNEL_RANK[s]) ever[s] += 1;
   }
-  return { byStage, bestFit, exits };
+  return { inbox, evaluated, bestFit, ever, exits, smallSample: ever.applied < 10 };
 }
 
 export type Calibration = "above" | "within" | "below" | null;
 
 export interface Rate {
-  key: string;
+  key: "response" | "interview" | "offer";
   label: string;
-  /** Laurent's formula, in words. */
   formula: string;
   numerator: number;
   denominator: number;
   pct: number | null;
   /** Candidate-side market range, where one exists (templates/benchmarks.yml). */
-  benchmark?: { range: [number, number]; source: string; year: number } | null;
+  benchmark: { range: [number, number]; source: string; year: number; caveat: string } | null;
   calibration: Calibration;
-  /** Whether "below" is a bad thing for this rate. */
-  lowerIsWorse: boolean;
-  secondary?: { label: string; numerator: number; denominator: number; pct: number | null };
 }
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 1000) / 10 : null);
@@ -65,35 +67,29 @@ const classify = (p: number | null, range?: [number, number] | null): Calibratio
   return "within";
 };
 
+/** templates/benchmarks.yml — candidate-side, mostly US, directional. */
 export const BENCHMARKS = {
-  response_rate: { range: [2, 13] as [number, number], source: "HiringThing 2025–2026; scale.jobs 2025", year: 2025 },
-  application_to_interview: { range: [2, 4] as [number, number], source: "HiringThing / resutrack 2026 aggregate", year: 2026 },
-  days_first_response: { range: [5, 14] as [number, number], typical: 7, source: "recruiter-survey midpoint (estimate)", year: 2025 },
-  days_interview_to_offer: { range: [20, 28] as [number, number], typical: 24, source: "NACE Recruiting Benchmarks (2019 — directional only)", year: 2019 },
+  response_rate: { range: [2, 13] as [number, number], typical: 3, source: "HiringThing 2025–2026; scale.jobs 2025", year: 2025, caveat: "Mass-application platform data; hand-targeted applications should beat this." },
+  application_to_interview: { range: [2, 4] as [number, number], typical: 3, source: "HiringThing / resutrack 2026 aggregate", year: 2026, caveat: "Mass-application platform data; hand-targeted applications should beat this." },
+  days_first_response: { range: [5, 14] as [number, number], typical: 7, source: "recruiter-survey midpoint (estimate)", year: 2025, caveat: "Among applications that got a response at all." },
+  days_interview_to_offer: { range: [20, 28] as [number, number], typical: 24, source: "NACE Recruiting Benchmarks (2019 — directional only)", year: 2019, caveat: "Old data; order of magnitude." },
 };
 
-export function conversionRates(counts: FunnelCounts, touches: Touch[]): Rate[] {
-  const { byStage, bestFit } = counts;
-  const outreachSent = touches.filter((t) => t.direction === "out").length;
-  const replies = touches.filter((t) => t.direction === "in").length;
-  const r = (key: string, label: string, formula: string, n: number, d: number, extra: Partial<Rate> = {}): Rate => {
-    const p = pct(n, d);
-    const bench = extra.benchmark ?? null;
-    return { key, label, formula, numerator: n, denominator: d, pct: p, benchmark: bench, calibration: classify(p, bench?.range), lowerIsWorse: true, ...extra };
+/** stats.mjs computeFunnel: responseRate, interviewRate, offerRate, each over everApplied. */
+export function conversionRates(counts: FunnelCounts): Rate[] {
+  const { ever } = counts;
+  const r = (key: Rate["key"], label: string, formula: string, n: number, bench: Rate["benchmark"]): Rate => {
+    const p = pct(n, ever.applied);
+    return { key, label, formula, numerator: n, denominator: ever.applied, pct: p, benchmark: bench, calibration: classify(p, bench?.range) };
   };
   return [
-    r("best-fit", "Best-fit jobs", "evaluated with score ≥ 4.0 ÷ discovered", bestFit, byStage.discovered, { lowerIsWorse: false }),
-    r("best-fit-applied", "Best-fit applied", "tailored applications ÷ best-fit", byStage.applied, bestFit),
-    r("human-replied", "Human replied", "outreach messages sent ÷ best-fit", outreachSent, bestFit, {
-      lowerIsWorse: true,
-      secondary: { label: "replies ÷ messages sent", numerator: replies, denominator: outreachSent, pct: pct(replies, outreachSent) },
-    }),
-    r("interviewed", "Interviewed", "interviews ÷ applications", byStage.interview, byStage.applied, { benchmark: BENCHMARKS.application_to_interview }),
-    r("offered", "Offered", "offers ÷ applications", byStage.offer, byStage.applied),
+    r("response", "Response rate", "ever responded ÷ ever applied — a rejection counts as a response", ever.responded, BENCHMARKS.response_rate),
+    r("interview", "Interview rate", "ever interviewed ÷ ever applied", ever.interview, BENCHMARKS.application_to_interview),
+    r("offer", "Offer rate", "ever offered ÷ ever applied", ever.offer, null),
   ];
 }
 
-// ---- Velocity ----
+// ---- Velocity (funnel-velocity.mjs) ----
 const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const p75 = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * 0.75))]; };
 const HOP_MIN_N = 3;
@@ -101,8 +97,8 @@ const HOP_MIN_N = 3;
 export interface Hop {
   key: string;
   label: string;
-  from: Stage;
-  to: Stage;
+  from: FunnelStage;
+  to: FunnelStage;
   n: number;
   median: number | null;
   p75: number | null;
@@ -113,28 +109,28 @@ export interface Hop {
 }
 
 /** Days between a row's first observation of `from` and its first observation of `to`; 0-day hops are catch-up entries and are skipped. */
-export function velocity(apps: Application[], events: StatusEvent[], today: string): Hop[] {
-  const firstAt = new Map<string, Partial<Record<Stage, string>>>();
+export function velocity(apps: Application[], events: StatusEvent[]): Hop[] {
+  const firstAt = new Map<string, Partial<Record<FunnelStage, string>>>();
+  const asFunnel = (s: string | null): FunnelStage | null => (s && (FUNNEL_STAGES as readonly string[]).includes(s) ? (s as FunnelStage) : s === "rejected" ? "responded" : null);
   for (const a of apps) {
-    const m: Partial<Record<Stage, string>> = {};
+    const m: Partial<Record<FunnelStage, string>> = {};
     const mine = events.filter((e) => e.applicationId === a.id).sort((x, y) => x.at.localeCompare(y.at));
-    for (const e of mine) { const st = stageOf(e.to); if (st && !m[st]) m[st] = e.at; }
+    for (const e of mine) { const st = asFunnel(e.to); if (st && !m[st]) m[st] = e.at; }
     if (a.appliedAt && !m.applied) m.applied = a.appliedAt;
-    const cur = stageOf(a.state); if (cur && !m[cur]) m[cur] = a.stateAt;
+    const cur = asFunnel(a.state); if (cur && !m[cur]) m[cur] = a.stateAt;
     firstAt.set(a.id, m);
   }
-  const hop = (key: string, label: string, from: Stage, to: Stage, benchmark: Hop["benchmark"]): Hop => {
+  const hop = (key: string, label: string, from: FunnelStage, to: FunnelStage, benchmark: Hop["benchmark"]): Hop => {
     const days: number[] = []; let waiting = 0;
     for (const a of apps) {
       const m = firstAt.get(a.id)!;
       const start = m[from]; if (!start) continue;
       const end = m[to];
       if (end) { const d = daysBetween(start, end); if (d > 0) days.push(d); }
-      else if (!isExit(a.state) && STAGE_RANK[stageOf(a.state) ?? "discovered"] < STAGE_RANK[to]) waiting += 1;
+      else if (!isExit(a.state) && funnelRank(a.state) < FUNNEL_RANK[to]) waiting += 1;
     }
     return { key, label, from, to, n: days.length, median: days.length >= HOP_MIN_N ? median(days) : null, p75: days.length >= HOP_MIN_N ? p75(days) : null, waiting, insufficient: days.length < HOP_MIN_N, benchmark };
   };
-  void today;
   return [
     hop("first-response", "Lead time to first response", "applied", "responded", BENCHMARKS.days_first_response),
     hop("first-interview", "Lead time to first interview", "applied", "interview", null),
@@ -142,18 +138,15 @@ export function velocity(apps: Application[], events: StatusEvent[], today: stri
   ];
 }
 
-// ---- Defects ----
-export interface DefectRow { key: RejectPattern; label: string; looksLike: string; n: number; share: number; seed: boolean }
+// ---- Discard reasons (analyze-patterns.mjs) — the member's own data, canonical ids counted, nothing seeded ----
+export interface DiscardRow { id: DiscardReason; label: string; when: string; n: number; share: number }
 
-/** The member's own reject-pattern distribution; the community seed until they have five rejections with a pattern. */
-export function defects(apps: Application[]): { rows: DefectRow[]; seed: boolean; total: number } {
-  const rejected = apps.filter((a) => (a.state === "rejected" || a.state === "skip" || a.state === "discarded") && a.rejectPattern);
-  const seed = rejected.length < 5;
-  if (seed) {
-    return { seed, total: 740, rows: REJECT_PATTERNS.map((p) => ({ key: p.key, label: p.label, looksLike: p.looksLike, n: Math.round(p.seedShare * 740), share: p.seedShare, seed: true })) };
-  }
-  const total = apps.length;
-  const rows = REJECT_PATTERNS.map((p) => { const n = rejected.filter((a) => a.rejectPattern === p.key).length; return { key: p.key, label: p.label, looksLike: p.looksLike, n, share: total ? n / total : 0, seed: false }; })
+export function discardTally(apps: Application[]): { rows: DiscardRow[]; total: number; other: number } {
+  const left = apps.filter((a) => isExit(a.state));
+  const counted = left.filter((a) => isDiscardReason(a.discardReason));
+  const other = left.length - counted.length;
+  const rows = DISCARD_REASONS.map((r) => { const n = counted.filter((a) => a.discardReason === r.id).length; return { id: r.id, label: r.label, when: r.when, n, share: counted.length ? n / counted.length : 0 }; })
+    .filter((r) => r.n > 0)
     .sort((a, b) => b.n - a.n);
-  return { seed, total, rows };
+  return { rows, total: counted.length, other };
 }

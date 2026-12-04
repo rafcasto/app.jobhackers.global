@@ -1,6 +1,5 @@
 rules_version = '2';
-// JobHackers portal — every document lives under its member. Coach sessions are
-// server-written (the route handler holds the transcript), everything else is the member's.
+// JobHackers portal — every document lives under its member and is the member's to write.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
@@ -11,7 +10,7 @@ service cloud.firestore {
       allow write: if isOwner(uid);
       match /{sub=**} {
         allow read: if isOwner(uid) || isAdmin();
-        allow write: if isOwner(uid) && !(sub[0] in ["coachSessions"]);
+        allow write: if isOwner(uid);
       }
     }
 

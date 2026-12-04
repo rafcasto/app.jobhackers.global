@@ -90,7 +90,7 @@ export function Sheet({
   title, onClose, children, size = "md", eyebrow, description, onBack, headerActions, footer, dirty = false, viewKey, bodyClassName = "", dock,
 }: {
   title: string;
-  /** Called with why — Esc, a backdrop click, or the × — so a caller can step back instead of closing (the coach panel collapses from wide on Esc). */
+  /** Called with why — Esc, a backdrop click, or the × — so a caller can step back instead of closing. */
   onClose: (reason: SheetCloseReason) => void;
   children: ReactNode;
   /** sm 24rem (confirm) · md 28rem (forms) · lg 36rem (detail, import). One size per flow. */
@@ -109,7 +109,7 @@ export function Sheet({
   bodyClassName?: string;
   /**
    * "right": docked to the right edge on sm+ — full height, 440 px, no scrim, no scroll
-   * lock, the page stays interactive beside it (the coach panel, docs/UX_COACH.md §3).
+   * lock, the page stays interactive beside it.
    * "wide": the same sheet expanded to the whole viewport on sm+ (docs/UX_COACH_AGENTIC.md §11) —
    * the page is covered, so the body stops scrolling while it is wide; switching between the two
    * on a mounted sheet keeps everything inside it (a streaming turn included).

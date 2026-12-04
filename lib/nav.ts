@@ -2,7 +2,7 @@ import { Archive, BarChart3, Compass, Inbox, Kanban, MessageSquare, Shield, Sun 
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { PAGES } from "@/lib/compass/sections";
 
-// The shell's one menu (docs/UX_RECOMMENDATION.md §2): Today, then three groups.
+// The shell's one menu: Today, then three groups.
 export const SETTINGS_HREF = "/settings";
 
 export const PIPELINE = [
@@ -38,10 +38,3 @@ export function tabItems(pathname: string): TabItem[] {
   ];
 }
 
-/** The coach's page key for a pathname — which section of the member's data it should hold. */
-export function coachPageOf(pathname: string): string {
-  const seg = pathname.split("/").filter(Boolean);
-  if (seg[0] === "compass" || seg[0] === "artefacts") return seg[1] ?? seg[0];
-  if (seg[0] === "pipeline") return seg[1] ?? "tracker";
-  return seg[0] ?? "today";
-}

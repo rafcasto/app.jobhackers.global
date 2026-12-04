@@ -1,4 +1,4 @@
-import type { ApplicationState, ContactType, RejectPattern, ReplyType } from "./stages";
+import type { ApplicationState, ContactType, DiscardReason, ReplyType } from "./stages";
 
 // Everything the Pipeline stores, under users/{uid}. Dates are ISO `YYYY-MM-DD` strings
 // (the member's calendar day, as career-ops' ledger keeps them); timestamps are ms.
@@ -27,8 +27,8 @@ export interface Application {
   stateAt: string;
   discoveredAt: string;
   appliedAt?: string | null;
-  /** Why it was rejected / discarded — the Defects vocabulary. */
-  rejectPattern?: RejectPattern | null;
+  /** Why it left the funnel — career-ops' discard-reasons vocabulary. */
+  discardReason?: DiscardReason | null;
   notes?: string;
   /** The posting's text as pasted — archived verbatim, as career-ops does. */
   jd?: string;
@@ -49,7 +49,8 @@ export interface StatusEvent {
   from: ApplicationState | null;
   to: ApplicationState;
   at: string;
-  source: "web" | "coach" | "reply" | "correction";
+  /** `coach` is the name older ledger rows carry for what is now `mode`. */
+  source: "web" | "mode" | "coach" | "reply" | "correction";
   note?: string;
   createdAt?: number;
 }
@@ -97,5 +98,3 @@ export interface CadenceSettings {
 export type SectionValues = Record<string, string>;
 export type Workbook = Record<string, SectionValues>;
 
-export type CoachRole = "user" | "assistant";
-export interface CoachMessage { role: CoachRole; content: string }

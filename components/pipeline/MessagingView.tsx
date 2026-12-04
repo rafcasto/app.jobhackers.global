@@ -15,7 +15,7 @@ import ReplySheet from "./ReplySheet";
 type Tab = "due" | "waiting" | "replied" | "contacts";
 
 // Three questions the member actually has — who is silent, who wrote back, who should I write to —
-// and the phonebook (docs/UX_RECOMMENDATION.md §4.2). Alarms are derived from the cadence, never stored.
+// and the phonebook. Alarms are derived from the cadence, never stored.
 export default function MessagingView() {
   const p = usePipeline();
   const [tab, setTab] = useState<Tab>("due");
@@ -54,7 +54,7 @@ export default function MessagingView() {
         <>
           {tab === "due" && <ThreadList threads={lists.due} empty={{ title: "Nothing due", body: "Every follow-up is either sent or not yet owed. Go live your life." }} line={(t) => <>silent <Mono className="text-jh-ink">{t.silentDays} d</Mono> · {t.position}</>} action="Draft" onAct={setCompose} onOpen={setCompose} />}
           {tab === "waiting" && <ThreadList threads={lists.waiting} empty={{ title: "Nothing in flight", body: "Write to someone from the Contacts tab and it lands here." }} line={(t) => <>sent {fmtDate(t.lastOut!.at)} · due <Mono className="text-jh-ink">{fmtDate(t.dueOn!)}</Mono> · {t.position}</>} onOpen={setCompose} />}
-          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: "When someone writes back, paste it here and the coach will classify it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.replyType && <> · <span className="pill-neutral">{t.lastIn.replyType}</span></>}</>} action="Answer" onAct={setCompose} onOpen={setReply} />}
+          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: "When someone writes back, paste it here and it gets classified." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.replyType && <> · <span className="pill-neutral">{t.lastIn.replyType}</span></>}</>} action="Answer" onAct={setCompose} onOpen={setReply} />}
           {tab === "contacts" && (
             <div className="space-y-8">
               <ThreadList threads={lists.contacts} empty={{ title: "No contacts", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={setCompose} onOpen={setCompose} />

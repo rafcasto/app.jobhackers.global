@@ -11,7 +11,7 @@ import Segmented from "@/components/shell/Segmented";
 import { createDoc, patchDoc, paths, removeDoc } from "@/lib/firestore/db";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application } from "@/lib/pipeline/types";
-import { REJECT_PATTERNS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, isExit, type ApplicationState, type RejectPattern } from "@/lib/pipeline/stages";
+import { DISCARD_REASONS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, isExit, type ApplicationState, type DiscardReason } from "@/lib/pipeline/stages";
 import { fmtDate, Mono, ScoreMark, SectionHeading, StatePill } from "./shared";
 
 type View = "timeline" | "edit" | "report";
@@ -23,7 +23,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
   const [state, setState] = useState<ApplicationState>(app.state);
   const [at, setAt] = useState(pipeline.today);
   const [note, setNote] = useState("");
-  const [pattern, setPattern] = useState<RejectPattern | "">(app.rejectPattern ?? "");
+  const [reason, setReason] = useState<DiscardReason | "">(app.discardReason ?? "");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
@@ -42,7 +42,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
       await createDoc(paths.statusEvents(uid), { applicationId: app.id, from: app.state, to: state, at, source: "web", note: note.trim() });
       const patch: Record<string, unknown> = { state, stateAt: at };
       if (state === "applied" && !app.appliedAt) patch.appliedAt = at;
-      if (isExit(state)) patch.rejectPattern = pattern || null;
+      if (isExit(state)) patch.discardReason = reason || null;
       await patchDoc(paths.application(uid, app.id), patch);
       setNote("");
     } finally { setBusy(false); }
@@ -100,7 +100,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
         ) : view === "report" ? (
           app.report ? (
             <div className="space-y-4">
-              {app.summary && <p className="text-sm text-jh-mute">{[app.summary.archetype && `archetype ${app.summary.archetype}`, app.summary.seniority, app.summary.remote, app.summary.risk_level && `risk ${app.summary.risk_level.toLowerCase()}`].filter(Boolean).join(" · ")}</p>}
+              {app.summary && <p className="text-sm text-jh-mute">{[app.summary.archetype && `archetype ${app.summary.archetype}`, app.summary.seniority, app.summary.remote, app.summary.risk_level && `risk ${app.summary.risk_level.toLowerCase()}`, app.discardReason && DISCARD_REASONS.find((r) => r.id === app.discardReason)?.label].filter(Boolean).join(" · ")}</p>}
               {app.tailoredCv && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> A tailored CV is saved on this row. <button type="button" onClick={() => setTailoring(true)} className="link text-sm">Open ›</button></p>}
               <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-th:text-xs prose-th:uppercase prose-th:tracking-[0.08em] prose-th:text-jh-mute prose-td:text-sm prose-code:text-xs">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{app.report}</ReactMarkdown>
@@ -109,7 +109,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
           ) : (
             <div className="mx-auto max-w-md py-6 text-center">
               <p className="font-display font-semibold text-jh-ink">Not evaluated yet</p>
-              <p className="mt-1 text-sm text-jh-mute">Paste the posting and the coach scores it against your Compass and Master CV — gates, archetype, evidence, five dimensions, one number.</p>
+              <p className="mt-1 text-sm text-jh-mute">Paste the posting and it is scored against your Compass and Master CV — gates, archetype, evidence, five dimensions, one number.</p>
               <div className="mt-4 flex justify-center"><button type="button" onClick={() => setEvaluating(true)} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate this posting</button></div>
             </div>
           )
@@ -129,12 +129,12 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
               </div>
               {isExit(state) && (
                 <div>
-                  <label className="label" htmlFor="st-pattern">What's the pattern?</label>
-                  <select id="st-pattern" className="field h-11 py-0" value={pattern} onChange={(e) => setPattern(e.target.value as RejectPattern | "")}>
+                  <label className="label" htmlFor="st-reason">Why?</label>
+                  <select id="st-reason" className="field h-11 py-0" value={reason} onChange={(e) => setReason(e.target.value as DiscardReason | "")}>
                     <option value="">Not sure yet</option>
-                    {REJECT_PATTERNS.map((r) => <option key={r.key} value={r.key}>{r.label} — {r.looksLike}</option>)}
+                    {DISCARD_REASONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                   </select>
-                  <p className="mt-1 text-xs text-jh-mute">Feeds the Dashboard's defect analysis — what keeps repeating in the reject pile.</p>
+                  <p className="mt-1 text-xs text-jh-mute">{reason ? DISCARD_REASONS.find((r) => r.id === reason)?.when : "Tallied on the Dashboard — the reason that keeps winning is the targeting to change."}</p>
                 </div>
               )}
               <div><label className="label" htmlFor="st-note">Note</label><input id="st-note" className="field h-11 py-0" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Recruiter screen booked for Thursday" /></div>

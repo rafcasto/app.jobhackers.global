@@ -51,7 +51,7 @@ export default function AdminPage() {
     try {
       await call({ method: "DELETE", body: JSON.stringify({ uid: m.uid }) });
       setRemoving(null);
-      setNotice(`${m.email || m.uid} removed — account, Compass, tracker, contacts, messages and coach transcripts.`);
+      setNotice(`${m.email || m.uid} removed — account, Compass, tracker, contacts and messages.`);
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't remove the member."); }
     finally { setBusy(null); }

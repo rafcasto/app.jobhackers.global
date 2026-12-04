@@ -1,12 +1,11 @@
 import type { ComponentType } from "react";
-import { Archive, Award, BookOpen, Building2, Contact, Factory, FileText, IdCard, Layers, ListOrdered, MapPin, Medal, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, Trophy, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { Archive, Award, BookOpen, Building2, Contact, Eye, Factory, FileText, IdCard, Layers, MapPin, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
 import type { SectionValues, Workbook } from "@/lib/pipeline/types";
 
 // The Compass and the Artefacts as one registry: pages → sections → fields. Every sectioned
-// page renders from this, the coach reads the same keys, and lib/careerops/export.ts turns it
-// into career-ops' user layer (config/profile.yml · modes/_profile.md · modes/_brief.md ·
-// cv.md · article-digest.md · interview-prep/story-bank.md · portals.yml · data/blacklist.md).
-// Every field below has a home in one of those files — see docs/CAREEROPS_MAPPING.md.
+// page renders from this, the coach reads the same keys, and the in-app evaluation and CV
+// tailoring (app/api/modes/route.ts) score against them. Everything lives here, in the app —
+// which field feeds which part of the evaluation is in docs/CAREEROPS_MAPPING.md.
 
 export type PageKey = "narrative" | "true-north" | "companies" | "story-bank" | "master-cv" | "linkedin";
 export type FieldKind = "text" | "textarea" | "list";
@@ -31,7 +30,7 @@ export const PAGES: readonly PageDef[] = [
   { key: "true-north", group: "compass", label: "True North", title: "True North", href: "/compass/true-north", icon: Navigation,
     intro: "What you're aiming at. Every section fills a blank in the statement — and a line in the evaluation that scores each posting against you." },
   { key: "companies", group: "compass", label: "Target companies", title: "Target companies", href: "/compass/companies", icon: Building2,
-    intro: "The companies you're going after — your Top 3, your Top 10 and the whole ranked field — plus the careers pages the scanner watches and the title keywords it filters by." },
+    intro: "The companies you're going after, each with its careers page, plus the boards you keep an eye on. The title keywords that say which postings are yours live under True North › Target roles." },
   { key: "story-bank", group: "artefacts", label: "Story Bank", title: "Story Bank", href: "/artefacts/story-bank", icon: BookOpen,
     intro: "The STAR+R stories behind every answer — five to ten master stories you adapt to the behavioural questions you get." },
   { key: "master-cv", group: "artefacts", label: "Master CV", title: "Master CV", href: "/artefacts/master-cv", icon: FileText,
@@ -43,7 +42,7 @@ export const ARTEFACTS_ICON = Archive;
 export const findPage = (key: string) => PAGES.find((p) => p.key === key);
 
 export const SECTIONS: readonly SectionDef[] = [
-  // ---- Narrative → profile.yml candidate.* + narrative.*, article-digest.md ----
+  // ---- Narrative — identity, headline, story, competencies, proof: the CV header and the evidence ----
   { key: "contact", page: "narrative", label: "Contact details", title: "Contact details", icon: Contact, summaryField: "name",
     ask: "Your name, phone, email, LinkedIn, location and portfolio — the header of every generated CV and the contact block of every application form.",
     fields: [
@@ -55,7 +54,7 @@ export const SECTIONS: readonly SectionDef[] = [
     ask: "One line under your name that says what you do and for whom.",
     fields: [{ key: "headline", label: "Headline", kind: "text", limit: 120, placeholder: "Head of Applied AI who ships models into production for regulated industries" }] },
   { key: "story", page: "narrative", label: "Bridge story", title: "Bridge story", icon: Sparkles, summaryField: "story",
-    ask: "Why you're leaving and where you're heading — the frame for every CV summary, cover letter and interview answer. career-ops calls this the exit narrative.",
+    ask: "Why you're leaving and where you're heading — the frame for every CV summary, cover letter and interview answer.",
     fields: [{ key: "story", label: "The story", kind: "textarea", rows: 6 }] },
   { key: "competencies", page: "narrative", label: "Core competencies", title: "Core competencies", icon: Layers, summaryField: "competencies",
     ask: "Your superpowers — the three to five things you do that the other candidates can't. The evaluation looks for them in every JD.",
@@ -63,7 +62,7 @@ export const SECTIONS: readonly SectionDef[] = [
   { key: "proof", page: "narrative", label: "Proof points", title: "Proof points", icon: Award, summaryField: "proof",
     ask: "Quantified accomplishments with a number in them — the evidence a requirement gets matched against. Exact figures only; a figure not here or in the Master CV is never claimed.",
     fields: [{ key: "proof", label: "Proof points", kind: "list", help: "One per line: Name — hero metric — URL (optional). e.g. “Eval harness — cut model regressions 40% — github.com/…”" }] },
-  // ---- True North → profile.yml target_roles / compensation / location, _profile.md, _brief.md ----
+  // ---- True North — targets, comp, location, rights, boundaries: the gates and dimensions of every score ----
   { key: "industry", page: "true-north", label: "Target industry", title: "Target industry", icon: Factory, summaryField: "industry",
     ask: "The industry — and the sub-sectors within it — you want to work in.",
     fields: [{ key: "industry", label: "Industry", kind: "text", placeholder: "climate-tech SaaS" }, { key: "subsectors", label: "Sub-sectors", kind: "list", help: "One per line." }] },
@@ -73,8 +72,8 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "role", label: "Job title", kind: "text", placeholder: "Head of Applied AI" },
       { key: "archetypes", label: "Role archetypes", kind: "list", help: "One per line: Archetype — level — primary / secondary / adjacent — what a company is buying. e.g. “AI Platform Lead — Head — primary — someone who has taken LLM features to production under compliance”" },
       { key: "framing", label: "Adaptive framing", kind: "list", help: "One per archetype: Archetype: what to emphasise about you (proof: which CV line proves it)." },
-      { key: "keywords", label: "Title keywords to include", kind: "list", help: "What the scanner looks for in a posting title. One per line." },
-      { key: "exclude", label: "Titles to exclude", kind: "list", help: "What the scanner drops. One per line." },
+      { key: "keywords", label: "Title keywords to include", kind: "list", help: "Words a posting title should carry to be worth a look. One per line." },
+      { key: "exclude", label: "Titles to exclude", kind: "list", help: "Title words that mean it isn't your role. One per line." },
     ] },
   { key: "seniority", page: "true-north", label: "Seniority", title: "Seniority", icon: Navigation, summaryField: "seniority",
     ask: "The level you're applying at — Senior, Lead, Head of. It goes in front of the title in your statement, and the evaluation flags a posting levelled above or below it.",
@@ -108,25 +107,19 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "redFlags", label: "Red flags in a JD", kind: "list", help: "Wording that costs a posting points. One per line." },
       { key: "blacklist", label: "Do-not-apply companies", kind: "list", help: "One per line: Company — reason." },
     ] },
-  // ---- Target companies → portals.yml tracked_companies ----
-  { key: "top3", page: "companies", label: "Top 3", title: "Top 3", icon: Trophy, summaryField: "companies",
-    ask: "The three companies you'd take a call from tomorrow. Everything else is in service of these.",
+  // ---- Target companies — the tracked companies and the boards to check (career-ops' portals: tracked_companies) ----
+  { key: "tracked", page: "companies", label: "Tracked companies", title: "Tracked companies", icon: Building2, summaryField: "companies",
+    ask: "The companies you'd take a call from, best first. Add the careers URL so each one is a click away when you check it.",
     fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional)." }] },
-  { key: "top10", page: "companies", label: "Top 10", title: "Top 10", icon: Medal, summaryField: "companies",
-    ask: "The next tier — right industry, right size, right stage.",
-    fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional)." }] },
-  { key: "top40", page: "companies", label: "Top 40", title: "Top 40", icon: ListOrdered, summaryField: "companies",
-    ask: "The whole ranked field, sunrise and sunset. Every company with a careers URL becomes a tracked company the scanner checks.",
-    fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional)." }] },
-  { key: "watchlist", page: "companies", label: "Watchlist", title: "Watchlist", icon: Building2, summaryField: "urls",
+  { key: "watchlist", page: "companies", label: "Watchlist", title: "Watchlist", icon: Eye, summaryField: "urls",
     ask: "Boards and careers pages to check that aren't a target company, one URL per line.",
     fields: [{ key: "urls", label: "Careers pages and boards", kind: "list" }] },
-  // ---- Artefacts → story-bank.md · cv.md · (LinkedIn stays here) ----
+  // ---- Artefacts — the Master CV, the Story Bank, the LinkedIn profile ----
   { key: "story-bank", page: "story-bank", label: "Stories", title: "Stories", icon: BookOpen, summaryField: "stories",
     ask: "One story per block, separated by a blank line: a title line, then S: T: A: R: and Reflection: lines. Figures only if they are in the Master CV.",
     fields: [{ key: "stories", label: "Stories", kind: "textarea", rows: 16, placeholder: "[Leadership] Turning around the eval pipeline\nS: Model regressions were reaching production weekly.\nT: Own the release gate.\nA: Built an eval harness and made it the merge check.\nR: Regressions fell 40% in a quarter.\nReflection: Ship the gate before the model.\nBest for: ambiguity, ownership" }] },
   { key: "master-cv", page: "master-cv", label: "Master CV", title: "Master CV", icon: FileText, summaryField: "cv",
-    ask: "Markdown. `## ` for sections, `### ` for each role with dates, bullets for outcomes with numbers. This is cv.md — the one source every tailored CV and every evidence match reads.",
+    ask: "Markdown. `## ` for sections, `### ` for each role with dates, bullets for outcomes with numbers. This is the one source every tailored CV and every evidence match reads.",
     fields: [{ key: "cv", label: "CV (Markdown)", kind: "textarea", rows: 24 }] },
   { key: "linkedin-profile", page: "linkedin", label: "Profile", title: "Profile", icon: IdCard, summaryField: "headline",
     ask: "Headline (220 characters) and About (2,600). The counter turns red only over the limit.",

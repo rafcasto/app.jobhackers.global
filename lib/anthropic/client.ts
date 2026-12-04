@@ -17,6 +17,6 @@ export function anthropicClient(): Anthropic {
 // Turn it into the sentence the admin needs.
 export function anthropicErrorMessage(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err);
-  if (/anthropic-workspace-id/.test(text)) return "The coach's API key isn't tied to a workspace. Set ANTHROPIC_WORKSPACE_ID (or use a workspace-scoped key).";
-  return text || "The coach stopped.";
+  if (/anthropic-workspace-id/.test(text)) return "The Anthropic API key isn't tied to a workspace. Set ANTHROPIC_WORKSPACE_ID (or use a workspace-scoped key).";
+  return text || "The model stopped.";
 }

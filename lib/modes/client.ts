@@ -1,0 +1,37 @@
+// The browser side of the modes: one POST, a stream of text back. A mode is a named, single-purpose
+// task run against the member's own data — never a conversation.
+export type Mode = "evaluate" | "tailor-cv" | "outreach" | "classify-reply";
+
+export interface ModeMessage { role: "user" | "assistant"; content: string }
+
+export interface ModeRequest {
+  token: string;
+  mode: Mode;
+  messages: ModeMessage[];
+  /** The member's own data the mode works from — Compass and Artefacts sections, as stored. */
+  context: Record<string, unknown>;
+}
+
+/** POST to the mode and feed each text chunk to `onChunk`. Resolves with the full text. */
+export async function runMode(req: ModeRequest, onChunk: (text: string) => void): Promise<string> {
+  const res = await fetch("/api/modes", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${req.token}` },
+    body: JSON.stringify({ mode: req.mode, messages: req.messages, context: req.context }),
+  });
+  if (!res.ok || !res.body) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(detail || `The mode answered ${res.status}.`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let full = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const text = decoder.decode(value, { stream: true });
+    full += text;
+    onChunk(text);
+  }
+  return full;
+}

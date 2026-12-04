@@ -270,7 +270,7 @@ Lucide, `strokeWidth={1.5}` (state glyphs `2`), `aria-hidden` beside text.
 
 One page, one glyph — the menu row, the hub row and the section heading show the same icon.
 
-Actions: `FileUp` upload · `Download` export · `Pencil` edit · `Plus` add · `X` remove/close · `ArrowLeft` back · `ChevronRight` row affordance (`text-jh-mute-2`, decorative) · `ExternalLink` opens elsewhere · `Link2Off` no link · `Check` saved/done · `Maximize2` / `Minimize2` panel size · `Lock` privacy line.
+Actions: `FileUp` upload · `Pencil` edit · `Plus` add · `X` remove/close · `ArrowLeft` back · `ChevronRight` row affordance (`text-jh-mute-2`, decorative) · `ExternalLink` opens elsewhere · `Link2Off` no link · `Check` saved/done · `Maximize2` / `Minimize2` panel size · `Lock` privacy line.
 
 ---
 
