@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient, anthropicConfigured, anthropicErrorMessage } from "@/lib/anthropic/client";
 import { adminAuth } from "@/lib/firebase/admin";
 import { findTarget, targetsForPrompt, type Proposal, type SourceKind } from "@/lib/intake/targets";
 
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
   let auth: ReturnType<typeof adminAuth>;
   try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
   try { await auth.verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
-  if (!process.env.ANTHROPIC_API_KEY) return new Response("Intake isn't configured yet (ANTHROPIC_API_KEY).", { status: 503 });
+  if (!anthropicConfigured()) return new Response("Intake isn't configured yet (ANTHROPIC_API_KEY).", { status: 503 });
 
   const body = (await req.json().catch(() => null)) as Body | null;
   const sources = (body?.sources ?? []).filter((s) => s && typeof s.text === "string" && s.text.trim()).slice(0, 12);
@@ -75,7 +75,7 @@ export async function POST(req: Request) {
   const docs = sources.map((s, i) => `<document index="${i + 1}" name="${s.name.replace(/"/g, "'")}" kind="${s.kind}">\n${s.text.slice(0, per)}${s.text.length > per ? "\n[… truncated …]" : ""}\n</document>`).join("\n\n");
   const current = JSON.stringify(body?.current ?? {}, Object.keys(body?.current ?? {}).sort(), 1).slice(0, MAX_CURRENT_CHARS);
 
-  const client = new Anthropic();
+  const client = anthropicClient();
   try {
     const message = await client.messages.stream({
       model: MODEL,
@@ -101,6 +101,6 @@ export async function POST(req: Request) {
     for (const p of proposals) { const k = `${p.section}.${p.field}`; const have = byKey.get(k); if (!have || rank[p.confidence] > rank[have.confidence]) byKey.set(k, p); }
     return Response.json({ proposals: [...byKey.values()], unknown: (input?.unknown ?? []).filter((u) => typeof u === "string").slice(0, 12), usage: message.usage });
   } catch (e) {
-    return new Response(`Intake didn't complete: ${e instanceof Error ? e.message : "unknown error"}`, { status: 502 });
+    return new Response(`Intake didn't complete: ${anthropicErrorMessage(e)}`, { status: 502 });
   }
 }

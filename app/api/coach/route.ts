@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { anthropicClient, anthropicConfigured, anthropicErrorMessage } from "@/lib/anthropic/client";
 import { adminAuth } from "@/lib/firebase/admin";
 
 export const runtime = "nodejs";
@@ -100,7 +100,7 @@ export async function POST(req: Request) {
   try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
   try { await auth.verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
 
-  if (!process.env.ANTHROPIC_API_KEY) return new Response("The coach isn't configured yet (ANTHROPIC_API_KEY).", { status: 503 });
+  if (!anthropicConfigured()) return new Response("The coach isn't configured yet (ANTHROPIC_API_KEY).", { status: 503 });
 
   const body = await req.json().catch(() => null) as { task?: string; page?: string; messages?: { role: "user" | "assistant"; content: string }[]; context?: Record<string, unknown> } | null;
   const taskKey = body?.task && TASKS[body.task] ? body.task : "chat";
@@ -108,7 +108,7 @@ export async function POST(req: Request) {
   const messages = (body?.messages ?? []).filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim());
   if (messages.length === 0) return new Response("Say something first.", { status: 400 });
 
-  const client = new Anthropic();
+  const client = anthropicClient();
   const stream = client.messages.stream({
     model: MODEL,
     max_tokens: task.maxTokens,
@@ -124,7 +124,7 @@ export async function POST(req: Request) {
   const readable = new ReadableStream<Uint8Array>({
     start(controller) {
       stream.on("text", (delta) => controller.enqueue(encoder.encode(delta)));
-      stream.on("error", (err) => { controller.enqueue(encoder.encode(`\n\n_${err instanceof Error ? err.message : "The coach stopped."}_`)); controller.close(); });
+      stream.on("error", (err) => { controller.enqueue(encoder.encode(`\n\n_${anthropicErrorMessage(err)}_`)); controller.close(); });
       stream.on("end", () => controller.close());
     },
     cancel() { stream.abort(); },
