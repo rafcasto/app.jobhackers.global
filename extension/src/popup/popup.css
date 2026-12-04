@@ -32,3 +32,5 @@ button.sm { padding:5px 9px; font-size:12px; }
 .bar { height:4px; background:var(--mist); border-radius:2px; overflow:hidden; margin:6px 0 8px; } .bar span { display:block; height:100%; background:var(--red); transition:width .3s ease; }
 .m.ok { color:var(--green); } .m.error, .m.permission { color:var(--red); } .m.reading, .m.paging, .m.opening { color:var(--ink); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11px; }
+.check { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; color:var(--ink); }
+.check select { font:inherit; font-size:12px; padding:2px 4px; border:1px solid var(--line); border-radius:6px; background:#fff; }

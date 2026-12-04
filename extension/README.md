@@ -27,7 +27,10 @@ source tree builds for Chrome (and Edge, Brave, Arc, Opera) and Firefox.
   and is unit-tested in node; `scanDriver.ts` is the browser. Sites are read only after the member allows them — one
   prompt listing every host, asked from the popup click — via `optional_host_permissions`; nothing is granted at
   install. Results stay in the popup until the member puts roles in the inbox.
-- **Permissions:** `activeTab`, `scripting`, `storage`, host access to the app origin; optional host access per careers site, granted by the member when they first scan it.
+- **Every day, if they want.** *My boards* has a switch: scan daily at an hour of their choosing while the browser is open
+  (`alarms`; a stale last scan also runs on browser start). The icon shows a count of what's new — matched roles not on
+  the tracker — and clears when they look. Off by default; no permission prompts from a scheduled run (there's no click).
+- **Permissions:** `activeTab`, `scripting`, `storage`, `alarms`, host access to the app origin; optional host access per careers site, granted by the member when they first scan it.
 
 ## Build
 
@@ -53,7 +56,7 @@ Click the icon → *Connect* → finish in the tab → click the icon again on a
 extension/
   manifest.base.json     shared manifest; build.mjs adds the per-browser background block
   build.mjs              esbuild: background (ESM), app.js + popup.js (IIFE), statics, two manifests
-  src/background/        auth.ts (session) · api.ts (the API) · scan.ts (orchestrator) · scanDriver.ts (tabs) · index.ts (messages)
+  src/background/        auth.ts (session) · api.ts (the API) · scan.ts (orchestrator) · scanDriver.ts (tabs) · schedule.ts (daily) · index.ts (messages)
   src/content/           app.ts (on the app's pages: connect relay + Discover bridge) · settle.ts (injected: snapshot once the DOM is quiet)
   src/content/connect.ts relays the connect page's message to the background
   src/popup/             popup.html · popup.css · popup.ts (this page) · scanView.ts (my boards) · shared.ts

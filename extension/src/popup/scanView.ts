@@ -4,20 +4,15 @@
 
 import { ext } from "../shared/browser";
 import { freshJobs, originOf } from "../background/scan";
+import { boardsFromMe } from "../background/schedule";
 import type { ScanBoard, ScanProgress, ScanBoardResult, InboxItem } from "../../../lib/extension/contract";
-import { urlKey, companyFromHost } from "../../../lib/extension/inbox";
+import { companyFromHost } from "../../../lib/extension/inbox";
 import { $, esc, fmtDate, fmtTime, hostOf, loadMe, onTracker, rowHref, send, state, toInbox } from "./shared";
 
 let poll: ReturnType<typeof setInterval> | undefined;
 export function leaveScanView() { if (poll) clearInterval(poll); poll = undefined; }
 
-function boardsOf(): ScanBoard[] {
-  const me = state.me!;
-  const out: ScanBoard[] = me.trackedCompanies.map((c) => ({ name: c.name || companyFromHost(c.url), url: c.url }));
-  for (const u of me.watchlist) out.push({ name: companyFromHost(u) || hostOf(u), url: u });
-  const seen = new Set<string>();
-  return out.filter((b) => originOf(b.url) && !seen.has(urlKey(b.url)) && seen.add(urlKey(b.url)));
-}
+const boardsOf = (): ScanBoard[] => boardsFromMe(state.me!);
 
 async function missingOrigins(boards: ScanBoard[]): Promise<string[]> {
   const origins = [...new Set(boards.map((b) => originOf(b.url)!))];
@@ -53,7 +48,20 @@ async function renderStart(main: HTMLElement, boards: ScanBoard[], last: ScanPro
       <div class="actions"><button id="allow" class="primary">Allow ${missing.length} site${missing.length === 1 ? "" : "s"}</button></div>` : `<div class="actions"><button id="start" class="primary">Scan now</button></div>`}
     <p id="scan-note" class="muted small"></p>
   </div>
+  <div class="card sched">
+    <label class="check"><input type="checkbox" id="sched-on"> Scan every day at <select id="sched-hour" aria-label="Hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, "0")}:00</option>`).join("")}</select> while this browser is open</label>
+    <p id="sched-note" class="muted small">A count on the icon says what's new; it clears when you look.</p>
+  </div>
   ${last?.finishedAt ? renderLast(last) : ""}`;
+  void (async () => {
+    const r = await send({ type: "schedule-get" });
+    if (!r.ok) return;
+    const on = $<HTMLInputElement>("sched-on"), hour = $<HTMLSelectElement>("sched-hour");
+    const show = (st: typeof r.value) => { on.checked = st.settings.enabled; hour.value = String(st.settings.hour); hour.disabled = !st.settings.enabled; $("sched-note").textContent = st.nextRunAt ? `Next: ${fmtTime(st.nextRunAt)}. A count on the icon says what's new; it clears when you look.` : "A count on the icon says what's new; it clears when you look."; };
+    show(r.value);
+    const save = async () => { const u = await send({ type: "schedule-set", settings: { enabled: on.checked, hour: Number(hour.value) } }); if (u.ok) show(u.value); };
+    on.addEventListener("change", save); hour.addEventListener("change", save);
+  })();
   $("allow")?.addEventListener("click", async () => {
     // Called inside the click, as the browser requires; one prompt for every site.
     const ok = await ext.permissions.request({ origins: missing.map((o) => `${o}/*`) }).catch(() => false);

@@ -30,7 +30,7 @@ export default function ExtensionPrivacyPage() {
       <p className="mb-4">Only to <code>app.jobhackers.global</code>: the page you captured, so it can be read; the roles you chose to keep; the company you chose to track. It sends the page to no one else, and includes no analytics, advertising or tracking code. Sign-in uses Firebase Authentication (Google), the same service the JobHackers site uses.</p>
 
       <h2 className="mt-8 mb-2 text-lg">What it keeps</h2>
-      <p className="mb-4">In your browser&rsquo;s extension storage: your JobHackers session (so you don&rsquo;t sign in each time) and, for ten minutes while connecting, a one-time code. It keeps no copy of any page. What you choose to keep lives in your JobHackers account, like anything else you put there.</p>
+      <p className="mb-4">In your browser&rsquo;s extension storage: your JobHackers session (so you don&rsquo;t sign in each time), the titles and links from your last scan of your own tracked careers pages, your daily-scan setting if you turn it on, and, for ten minutes while connecting, a one-time code. It keeps no copy of any page. What you choose to keep lives in your JobHackers account, like anything else you put there.</p>
 
       <h2 className="mt-8 mb-2 text-lg">Turning it off</h2>
       <p className="mb-4"><em>Disconnect</em> in the extension signs it out. <em>Disconnect</em> under <Link href="/settings" className="link">Settings</Link> in JobHackers cuts the extension off from your account even if you no longer have the browser. Removing the extension from your browser deletes everything it stored.</p>

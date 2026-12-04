@@ -2,6 +2,9 @@
 // is the only thing that holds a session or talks to the API.
 
 import type { CaptureResult, ConnectMessage, InboxItem, InboxResponse, MeResponse, ScanProgress, ScanRequest, TrackCompanyResponse } from "../../../lib/extension/contract";
+import type { ScheduleSettings } from "../background/schedule";
+
+export interface ScheduleState { settings: ScheduleSettings; /** ISO, when the next daily scan fires — null when off. */ nextRunAt: string | null }
 
 export interface SessionState { version: string; appOrigin: string; signedIn: boolean; email: string | null; connecting: boolean }
 /** A capture and, beside it, what the popup needs to judge it: the member's keywords and tracker. */
@@ -20,7 +23,9 @@ export type Request =
   | { type: "scan"; request: ScanRequest; gesture: boolean }
   | { type: "scan-status" }
   | { type: "scan-cancel" }
-  | { type: "capture-me" };
+  | { type: "capture-me" }
+  | { type: "schedule-get" }
+  | { type: "schedule-set"; settings: ScheduleSettings };
 
 export type Failure = { ok: false; error: string; code?: "signed_out" | "upgrade" | "unsupported_page" | "network" | "server" };
 export type Reply<T> = { ok: true; value: T } | Failure;
@@ -38,6 +43,7 @@ export type ReplyFor<R extends Request> =
   : R extends { type: "scan-status" } ? Reply<ScanProgress | null>
   : R extends { type: "scan-cancel" } ? Reply<null>
   : R extends { type: "capture-me" } ? Reply<MeResponse>
+  : R extends { type: "schedule-get" | "schedule-set" } ? Reply<ScheduleState>
   : never;
 
 export const fail = (error: string, code?: Failure["code"]): Failure => ({ ok: false, error, code });
