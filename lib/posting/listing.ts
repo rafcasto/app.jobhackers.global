@@ -119,3 +119,28 @@ export function looksLikePostingUrl(url: string): boolean {
     return false;
   } catch { return false; }
 }
+
+/** What a careers home calls the way to its job list. */
+const LISTING_LABEL = /^(search( all)?( our)? (jobs?|roles?|vacancies|positions|opportunities|openings)|(view|see|show|browse|explore|find)( all)?( our)?( current| open)? ?(jobs?|roles?|vacancies|positions|opportunities|openings)|all (jobs|roles|vacancies|positions|openings)|current (vacancies|openings|opportunities)|open (roles|positions)|job search|jobs?|vacancies|opportunities|careers? search)$/i;
+const LISTING_PATH = /\/(search|jobs?|vacanc(y|ies)|positions?|openings?|opportunit(y|ies)|roles?|job-?search|careers?\/(search|jobs?|all))\/?$/i;
+
+/**
+ * The link from a careers home to its job list — "Search jobs", "View all roles", "/search" — when the page itself lists
+ * nothing. Same host only, never the page itself, the first by label then by path. Null when there isn't one.
+ */
+export function listingLinkFrom(html: string, pageUrl: string): { url: string; label: string } | null {
+  const base = new URL(pageUrl);
+  const here = base.pathname.replace(/\/+$/, "");
+  let byPath: { url: string; label: string } | null = null;
+  for (const a of anchors(html)) {
+    let url: URL;
+    try { url = new URL(a.href, base); } catch { continue; }
+    if (!/^https?:$/.test(url.protocol) || url.host !== base.host || url.pathname.replace(/\/+$/, "") === here || url.hash && url.pathname === base.pathname) continue;
+    if (/[?&](isSignedIn|login|signin)/i.test(url.search)) continue;
+    const label = a.label.replace(/\s+/g, " ").trim();
+    url.hash = "";
+    if (LISTING_LABEL.test(label)) return { url: url.href, label };
+    if (!byPath && LISTING_PATH.test(url.pathname) && !url.search) byPath = { url: url.href, label: label || url.pathname };
+  }
+  return byPath;
+}

@@ -58,3 +58,21 @@ export function jobPostingFromLd(html: string): JobPostingLd | null {
   }
   return null;
 }
+
+/**
+ * Where a <meta http-equiv="refresh"> sends the browser — a splash page's real address. Same host only; null otherwise.
+ * careers.asbgroup.co.nz/asb/home is `content="0 URL=/"`.
+ */
+export function metaRefreshTarget(html: string, pageUrl: string): string | null {
+  const m = html.slice(0, 20_000).match(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/i);
+  if (!m) return null;
+  const content = decodeEntities(m[0].match(/\bcontent\s*=\s*["']([^"']*)["']/i)?.[1] ?? "");
+  const target = content.match(/^\s*\d+\s*[;,]?\s*(?:url\s*=\s*)?["']?([^"']+?)["']?\s*$/i)?.[1];
+  if (!target) return null;
+  try {
+    const base = new URL(pageUrl), to = new URL(target, base);
+    if (!/^https?:$/.test(to.protocol) || to.host !== base.host || to.href === base.href) return null;
+    to.hash = "";
+    return to.href;
+  } catch { return null; }
+}

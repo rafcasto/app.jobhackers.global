@@ -180,3 +180,11 @@ test("a careers index at a bare /jobs with many links is still a listing", () =>
 });
 import { extractListing as _extract } from "../lib/posting/listing";
 const extractListingFor = (html: string, url: string) => _extract(html, url).jobs;
+
+test("a careers home with nothing to keep says where the job list is", () => {
+  const home = `<html><head><title>Acme Careers</title></head><body><nav><a href="/">Home</a></nav><main><h1>Join us.</h1><a href="/search">Search jobs</a></main></body></html>`;
+  const r = captureFromHtml({ url: "https://careers.acme.com/home", html: home, now: NOW });
+  assert.equal(r.kind, "none"); if (r.kind !== "none") return;
+  assert.equal(r.listingUrl, "https://careers.acme.com/search");
+  assert.equal(r.listingLabel, "Search jobs");
+});

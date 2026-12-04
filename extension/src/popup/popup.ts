@@ -61,7 +61,7 @@ async function captureCurrent() {
 function renderResult(r: CaptureResult) {
   if (r.kind === "posting") return renderPosting(r);
   if (r.kind === "listing") return renderListing(r);
-  render(`<div class="card"><h1>${esc(r.title || "This page")}</h1><p class="muted">Nothing to keep here — ${esc(r.reason)}.</p><p class="muted small">Open a posting or a careers list and click again.</p></div>`);
+  render(`<div class="card"><h1>${esc(r.title || "This page")}</h1><p class="muted">Nothing to keep here — ${esc(r.reason)}.</p>${r.listingUrl ? `<p class="muted small">This site's job list is behind <a href="${esc(r.listingUrl)}">${esc(r.listingLabel || "its search page")}</a> — open that and click again.</p>` : `<p class="muted small">Open a posting or a careers list and click again.</p>`}</div>`);
 }
 
 const itemFromPosting = (r: CapturePosting): InboxItem => ({ url: r.posting.finalUrl || r.url, title: r.posting.title || "Untitled posting", company: r.posting.company || companyFromHost(r.url), location: r.posting.location, postedAt: r.posting.postedAt, text: r.posting.text, liveness: r.posting.liveness });

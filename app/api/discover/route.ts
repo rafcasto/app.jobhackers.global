@@ -1,7 +1,8 @@
 import { adminAuth } from "@/lib/firebase/admin";
 import { FetchRefused, safeFetch, safeFetchJson } from "@/lib/server/safeFetch";
 import { robotsVerdict } from "@/lib/server/robots";
-import { extractListing } from "@/lib/posting/listing";
+import { extractListing, listingLinkFrom } from "@/lib/posting/listing";
+import { metaRefreshTarget } from "@/lib/posting/html";
 import { BOT_CHALLENGE } from "@/lib/posting/liveness";
 import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, workdayBody, workdayTotal, ATS_LABEL, WORKDAY_PAGE, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
@@ -93,7 +94,10 @@ async function resolveBoard(name: string, url: string): Promise<{ board: Board; 
   const robotsNote = robots.allowed ? "" : "; its robots.txt asks crawlers not to read it — this is one read, on your request";
   let wall = false;
   try {
-    const page = await safeFetch(full, { timeoutMs: PROBE_TIMEOUT });
+    let page = await safeFetch(full, { timeoutMs: PROBE_TIMEOUT });
+    // A splash page that sends the browser on with <meta refresh> (asb.co.nz/careers → careers.asbgroup.co.nz/asb/home → /): follow it once, same host.
+    const refresh = page.status === 200 ? metaRefreshTarget(page.text, page.finalUrl) : null;
+    if (refresh) page = await safeFetch(refresh, { timeoutMs: PROBE_TIMEOUT });
     if (page.status === 200) {
       if (isBotWall(page.text)) wall = true;
       else {
@@ -101,6 +105,18 @@ async function resolveBoard(name: string, url: string): Promise<{ board: Board; 
         if (b) return { board: b, note: `${ATS_LABEL[b.ats]} board embedded on the page` };
         const l = extractListing(page.text, page.finalUrl);
         if (l.jobs.length > 0) return { board: { ats: "page", slug: new URL(page.finalUrl).host, listUrl: page.finalUrl }, note: `read as a listing — ${l.jobs.length} posting link${l.jobs.length === 1 ? "" : "s"} on the page${l.next ? ", and its next pages" : ""}${robotsNote}` };
+        // A careers home that lists nothing itself but points at its job search ("Search jobs", "View all roles"):
+        // one hop, same host, then the same two reads. careers.asbgroup.co.nz → /search is the shape of it.
+        const hop = listingLinkFrom(page.text, page.finalUrl);
+        if (hop) {
+          const next = await safeFetch(hop.url, { timeoutMs: PROBE_TIMEOUT });
+          if (next.status === 200 && !isBotWall(next.text)) {
+            const hb = boardFromPage(next.text);
+            if (hb) return { board: hb, note: `${ATS_LABEL[hb.ats]} board embedded on its “${hop.label}” page` };
+            const hl = extractListing(next.text, next.finalUrl);
+            if (hl.jobs.length > 0) return { board: { ats: "page", slug: new URL(next.finalUrl).host, listUrl: next.finalUrl }, note: `read as a listing via its “${hop.label}” link (${new URL(next.finalUrl).pathname}) — ${hl.jobs.length} posting link${hl.jobs.length === 1 ? "" : "s"}${hl.next ? ", and its next pages" : ""}${robotsNote}` };
+          }
+        }
       }
     }
   } catch { /* an unreadable page proves nothing — try the name */ }
@@ -139,7 +155,7 @@ export async function POST(req: Request) {
       if (!board) {
         const resolved = await resolveBoard(name, url);
         if (!resolved || "refused" in resolved) {
-          results[i] = { name, url, ats: null, atsLabel: null, status: "unsupported", error: resolved ? `${resolved.refused} — open it by hand` : "not a feed we can read, no board embedded on the page, no posting links in its HTML (the list is probably drawn by script), and no board answers to the company's name — open it by hand", total: 0, matched: 0, jobs: [] };
+          results[i] = { name, url, ats: null, atsLabel: null, status: "unsupported", error: resolved ? `${resolved.refused} — open it by hand` : "not a feed we can read, no board embedded on the page, no posting links in its HTML (the list is probably drawn by script), no “Search jobs” link we could follow, and no board answers to the company's name — open it by hand. If the site has a job-search page, paste that page's URL instead", total: 0, matched: 0, jobs: [] };
           continue;
         }
         board = resolved.board; note = resolved.note;

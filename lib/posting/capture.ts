@@ -5,7 +5,7 @@
 
 import { detectBoard, detectPosting, boardFromPage, titlePasses, ATS_LABEL } from "./ats";
 import { jobPostingFromLd, pageBodyText } from "./html";
-import { extractListing, looksLikePostingUrl } from "./listing";
+import { extractListing, listingLinkFrom, looksLikePostingUrl } from "./listing";
 import { bareTitle, postingFromPage } from "./posting";
 import type { CaptureBoard, CaptureResult } from "../extension/contract";
 import { CONTRACT_VERSION } from "../extension/contract";
@@ -58,7 +58,8 @@ export function captureFromHtml({ url: raw, html, title: docTitle = "", include 
 
   // A page with text, read as a posting — the URL's shape says how sure we are.
   if (!postingShaped && page.text.length < NONE_BELOW) {
-    return { ...base, kind: "none", title, reason: page.text.length === 0 ? "the page has no readable text" : "the page carries too little text to be a posting, and no posting links" };
+    const hop = listingLinkFrom(html, url);
+    return { ...base, kind: "none", title, reason: page.text.length === 0 ? "the page has no readable text" : "the page carries too little text to be a posting, and no posting links", ...(hop ? { listingUrl: hop.url, listingLabel: hop.label } : {}) };
   }
   const posting = postingFromPage({ url, finalUrl, html, status, today });
   if (!posting.title) posting.title = title;

@@ -34,7 +34,7 @@ export interface CapturePosting extends CaptureBase { kind: "posting"; confidenc
 /** A page listing postings — a board, a search, a careers index. `board` is set when it is a known ATS feed Discover could scan. */
 export interface CaptureListing extends CaptureBase { kind: "listing"; board: CaptureBoard | null; jobs: CaptureJob[]; total: number; matched: number; next: string | null; title: string }
 /** Nothing to keep. */
-export interface CaptureNone extends CaptureBase { kind: "none"; reason: string; title: string }
+export interface CaptureNone extends CaptureBase { kind: "none"; reason: string; title: string; /** Where this site keeps its job list, when the page links to one — "open that and click again". */ listingUrl?: string; listingLabel?: string }
 export type CaptureResult = CapturePosting | CaptureListing | CaptureNone;
 
 /** The 426 body. */
