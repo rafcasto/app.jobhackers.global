@@ -1,0 +1,84 @@
+// The background: holds the session, opens the connect page, snapshots the page the member is on (with their click —
+// activeTab — never on its own), and talks to the API. The popup and the connect content script only send messages.
+
+import { ext, APP_ORIGIN, VERSION, BROWSER } from "../shared/browser";
+import { CONNECT_PATH, STATE_RE, isConnectMessage } from "../../../lib/extension/contract";
+import { fail, ok, type Request, type ReplyFor, type SessionState } from "../shared/messages";
+import { currentUser, signInWithConnectToken, signOut } from "./auth";
+import { ApiError, capture, inbox, me, trackCompany } from "./api";
+
+const PENDING_KEY = "connect.pending";
+const PENDING_TTL_MS = 10 * 60 * 1000;
+interface Pending { state: string; at: number }
+
+function nonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function pending(): Promise<Pending | null> {
+  const v = (await ext.storage.local.get(PENDING_KEY))[PENDING_KEY] as Pending | undefined;
+  return v && Date.now() - v.at < PENDING_TTL_MS ? v : null;
+}
+
+async function state(): Promise<SessionState> {
+  const u = await currentUser();
+  return { version: VERSION, appOrigin: APP_ORIGIN, signedIn: !!u, email: u?.email ?? null, connecting: !!(await pending()) };
+}
+
+async function openConnect() {
+  const state = nonce();
+  await ext.storage.local.set({ [PENDING_KEY]: { state, at: Date.now() } satisfies Pending });
+  const url = new URL(`${APP_ORIGIN}${CONNECT_PATH}`);
+  url.searchParams.set("state", state); url.searchParams.set("browser", BROWSER); url.searchParams.set("version", VERSION);
+  await ext.tabs.create({ url: url.href });
+}
+
+/** The connect page said yes: the code must be the one we issued, and the message must be whole. */
+async function finishConnect(message: unknown, sender: chrome.runtime.MessageSender) {
+  if (!isConnectMessage(message)) throw new Error("The connect page sent something we don't recognise.");
+  if (!sender.url || new URL(sender.url).origin !== APP_ORIGIN) throw new Error("The connect message didn't come from JobHackers.");
+  const p = await pending();
+  if (!p || p.state !== message.state || !STATE_RE.test(message.state)) throw new Error("That connect code has expired — click Connect again.");
+  const user = await signInWithConnectToken(message.customToken);
+  await ext.storage.local.remove(PENDING_KEY);
+  return { email: user.email ?? message.email };
+}
+
+/** The page as the member sees it. Runs inside the tab; must be self-contained (it is serialised). */
+function snapshot() { return { url: location.href, html: document.documentElement.outerHTML, title: document.title }; }
+
+async function captureTab(tabId: number) {
+  const tab = await ext.tabs.get(tabId);
+  if (!tab.url || !/^https?:/.test(tab.url)) throw new ApiError("This isn't a web page we can read.", "unsupported_page", 0);
+  if (new URL(tab.url).origin === APP_ORIGIN) throw new ApiError("That's JobHackers itself.", "unsupported_page", 0);
+  // The member's keywords and tracker come with the page: the listing is filtered by their titles, and the popup can
+  // say which roles are already on the tracker.
+  const [[r], who] = await Promise.all([ext.scripting.executeScript({ target: { tabId }, func: snapshot }), me()]);
+  const page = r?.result as ReturnType<typeof snapshot> | undefined;
+  if (!page?.html) throw new ApiError("Couldn't read this page — the browser doesn't let extensions read it.", "unsupported_page", 0);
+  const result = await capture({ url: page.url, html: page.html, title: page.title, include: who.keywords.include, exclude: who.keywords.exclude });
+  return { result, me: who };
+}
+
+async function handle(req: Request, sender: chrome.runtime.MessageSender): Promise<ReplyFor<Request>> {
+  try {
+    switch (req.type) {
+      case "state": return ok(await state());
+      case "connect": await openConnect(); return ok({ opened: true as const });
+      case "connected": return ok(await finishConnect(req.message, sender));
+      case "signout": await signOut(); return ok(null);
+      case "capture": return ok(await captureTab(req.tabId));
+      case "inbox": return ok(await inbox({ items: req.items, today: req.today }));
+      case "track": return ok(await trackCompany({ name: req.name, url: req.url }));
+      case "open": await ext.tabs.create({ url: `${APP_ORIGIN}${req.path}` }); return ok(null);
+    }
+  } catch (e) {
+    if (e instanceof ApiError) return fail(e.message, e.code);
+    return fail(e instanceof Error ? e.message : "Something went wrong.");
+  }
+}
+
+ext.runtime.onMessage.addListener((req: Request, sender, sendResponse) => {
+  handle(req, sender).then(sendResponse);
+  return true; // async reply
+});

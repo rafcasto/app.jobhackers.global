@@ -1,0 +1,27 @@
+// The app's API, from the background: bearer token from the session, the extension's version on every call, and the
+// server's answers turned into the popup's failure codes (signed out · update me · the server said no).
+
+import { APP_ORIGIN, VERSION } from "../shared/browser";
+import { HEADER_EXTENSION_VERSION, type CaptureRequest, type CaptureResult, type InboxRequest, type InboxResponse, type MeResponse, type TrackCompanyRequest, type TrackCompanyResponse, type UpgradeRequired } from "../../../lib/extension/contract";
+import { idToken, signOut } from "./auth";
+import type { Failure } from "../shared/messages";
+
+export class ApiError extends Error { constructor(message: string, public code: Failure["code"], public status: number) { super(message); } }
+
+async function call<T>(path: string, body?: unknown, method: "GET" | "POST" = body === undefined ? "GET" : "POST"): Promise<T> {
+  const token = await idToken();
+  if (!token) throw new ApiError("Connect the extension to your JobHackers account first.", "signed_out", 401);
+  let res: Response;
+  try {
+    res = await fetch(`${APP_ORIGIN}${path}`, { method, headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), authorization: `Bearer ${token}`, [HEADER_EXTENSION_VERSION]: VERSION }, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch { throw new ApiError("Couldn't reach JobHackers — are you online?", "network", 0); }
+  if (res.status === 426) { const u = (await res.json().catch(() => null)) as UpgradeRequired | null; throw new ApiError(`This extension (v${VERSION}) is out of date — update it to v${u?.minVersion ?? "the latest"} or newer.`, "upgrade", 426); }
+  if (res.status === 401) { await signOut().catch(() => { /* nothing to drop */ }); throw new ApiError((await res.text().catch(() => "")) || "Your JobHackers session ended. Connect again.", "signed_out", 401); }
+  if (!res.ok) throw new ApiError((await res.text().catch(() => "")) || `JobHackers answered ${res.status}.`, "server", res.status);
+  return (await res.json()) as T;
+}
+
+export const me = () => call<MeResponse>("/api/extension/me");
+export const capture = (req: CaptureRequest) => call<CaptureResult>("/api/capture", req);
+export const inbox = (req: InboxRequest) => call<InboxResponse>("/api/extension/inbox", req);
+export const trackCompany = (req: TrackCompanyRequest) => call<TrackCompanyResponse>("/api/extension/track-company", req);
