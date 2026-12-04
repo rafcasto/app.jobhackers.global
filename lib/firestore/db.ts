@@ -20,10 +20,10 @@ export const paths = {
   contact: (uid: string, id: string) => doc(db, "users", uid, "contacts", id),
   touches: (uid: string) => collection(db, "users", uid, "touches"),
   touch: (uid: string, id: string) => doc(db, "users", uid, "touches", id),
+  /** Discover: postings the member dismissed, by URL, so a scan never shows them again (career-ops' scan-history). */
+  discoverSeen: (uid: string) => doc(db, "users", uid, "discover", "seen"),
   /** Intake ledger: which documents were brought in, by hash, so a re-run proposes only new material. */
   intake: (uid: string) => doc(db, "users", uid, "intake", "state"),
-  /** One coach conversation per page. */
-  coachSession: (uid: string, page: string) => doc(db, "users", uid, "coachSessions", page),
 };
 
 export function useLiveCollection<T extends { id: string }>(uid: string | undefined, pathFn: (uid: string) => CollectionReference, orderField = "createdAt") {

@@ -9,14 +9,13 @@ import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Thread } from "@/lib/pipeline/cadence";
 import { CONTACT_TYPE_LABEL } from "@/lib/pipeline/stages";
 import type { Touch, Workbook } from "@/lib/pipeline/types";
-import { streamCoach } from "@/components/coach/client";
+import { runMode } from "@/lib/modes/client";
 import { Mono, SectionHeading, fmtDate } from "./shared";
 
 const LIMIT = 300;
 
-// The composer: the thread so far, a draft the coach writes on request, a mono counter against
-// LinkedIn's 300, and two buttons — Copy and Mark sent. Never a Send: career-ops does not send,
-// and neither does the portal.
+// The composer: the thread so far, a draft the outreach mode writes on request (career-ops' contacto),
+// a mono counter against LinkedIn's 300, and two buttons — Copy and Mark sent. Never a Send.
 export default function ComposerSheet({ thread, pipeline, onClose }: { thread: Thread; pipeline: Pipeline; onClose: () => void }) {
   const { contact, application } = thread;
   const kind: Touch["kind"] = thread.nextKind ?? "followup";
@@ -41,7 +40,7 @@ export default function ComposerSheet({ thread, pipeline, onClose }: { thread: T
         `Message kind: ${kind}.${thread.silentDays ? ` They have been silent ${thread.silentDays} days.` : ""}${thread.position ? ` This is ${thread.position}.` : ""}`,
         history.length ? `Thread so far (newest first):\n${history.slice(0, 4).map((t) => `- ${t.at} ${t.direction === "out" ? "me" : contact.name}: ${t.body || "(no text saved)"}`).join("\n")}` : "No previous messages.",
       ].filter(Boolean).join("\n");
-      await streamCoach({ token, task: "outreach", page: "messaging", messages: [{ role: "user", content: ask }], context: { narrative: workbook?.contact, headline: workbook?.headline, story: workbook?.story, competencies: workbook?.competencies, trueNorth: { roles: workbook?.roles, industry: workbook?.industry } } }, (chunk) => setBody((b) => b + chunk));
+      await runMode({ token, mode: "outreach", messages: [{ role: "user", content: ask }], context: { narrative: workbook?.contact, headline: workbook?.headline, story: workbook?.story, competencies: workbook?.competencies, trueNorth: { roles: workbook?.roles, industry: workbook?.industry } } }, (chunk) => setBody((b) => b + chunk));
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't draft."); }
     finally { setDrafting(false); }
   }
@@ -66,7 +65,7 @@ export default function ComposerSheet({ thread, pipeline, onClose }: { thread: T
         <section className="space-y-3" aria-label="Draft">
           <div className="flex items-baseline justify-between gap-3">
             <SectionHeading>{kind === "outreach" ? "First message" : kind === "thankyou" ? "Thank-you" : "Follow-up"}{thread.position && <span className="font-mono text-xs font-normal normal-case tracking-normal text-jh-mute">{thread.position}</span>}</SectionHeading>
-            <button type="button" onClick={draft} disabled={drafting} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {drafting ? "Drafting…" : body ? "Draft again" : "Draft with coach"}</button>
+            <button type="button" onClick={draft} disabled={drafting} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {drafting ? "Drafting…" : body ? "Draft again" : "Draft"}</button>
           </div>
           <textarea className="field resize-none text-[15px]" rows={7} value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Hi ${contact.name.split(" ")[0]} —`} aria-label="Message" aria-invalid={over || undefined} />
           <div className="flex items-baseline justify-between gap-3">
@@ -79,7 +78,7 @@ export default function ComposerSheet({ thread, pipeline, onClose }: { thread: T
 
         <section className="space-y-3" aria-label="Thread">
           <SectionHeading count={history.length}>Thread</SectionHeading>
-          {history.length === 0 ? <p className="text-sm text-jh-mute">You haven't written to {contact.name.split(" ")[0]} yet.</p> : (
+          {history.length === 0 ? <p className="text-sm text-jh-mute">You haven&rsquo;t written to {contact.name.split(" ")[0]} yet.</p> : (
             <ol className="rows">
               {history.map((t) => (
                 <li key={t.id} className="row grid-cols-[5.5rem_minmax(0,1fr)]">

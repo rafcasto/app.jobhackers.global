@@ -19,8 +19,8 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" }, { key: "active", label: "Active" }, { key: "them", label: "Waiting on them" }, { key: "me", label: "Waiting on me" }, { key: "left", label: "Left the funnel" },
 ];
 
-// Not a kanban (docs/UX_RECOMMENDATION.md §4.1): a stage strip for the counts, a Segmented for the
-// filter, and the portal's one list grouped by stage. The active strip cell is ink-on-mist, not red.
+// Not a kanban: a stage strip for the counts (inbox and evaluated before the funnel, then career-ops'
+// six funnel stages), a Segmented for the filter, and the one list grouped by stage.
 export default function TrackerView() {
   const p = usePipeline();
   const [filter, setFilter] = useState<Filter>("all");
@@ -30,11 +30,13 @@ export default function TrackerView() {
   const [evaluating, setEvaluating] = useState(false);
 
   const counts = useMemo(() => funnelCounts(p.applications, p.events), [p.applications, p.events]);
+  // The strip counts rows by where they are now, not cumulatively — that is the Dashboard's job.
+  const byStage = useMemo(() => { const m = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>; for (const a of p.applications) { const s = stageOf(a.state); if (s) m[s] += 1; } return m; }, [p.applications]);
   const rows = useMemo(() => {
     let list = p.applications;
     if (filter === "active") list = list.filter((a) => !isExit(a.state) && a.state !== "hired");
     if (filter === "them") list = list.filter((a) => a.state === "applied" || a.state === "assessment" || a.state === "interview");
-    if (filter === "me") list = list.filter((a) => a.state === "evaluated" || a.state === "responded" || a.state === "offer" || a.state === "discovered");
+    if (filter === "me") list = list.filter((a) => a.state === "evaluated" || a.state === "speculative" || a.state === "responded" || a.state === "offer" || a.state === "discovered");
     if (filter === "left") list = list.filter((a) => isExit(a.state));
     if (stage) list = list.filter((a) => stageOf(a.state) === stage);
     return [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt));
@@ -51,21 +53,21 @@ export default function TrackerView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="JobHacking" title="Tracker" intro="Seven stages from the first sighting to the offer. Rows, not cards — a stage is a heading, a side exit is a footnote."
+      <PageHeader eyebrow="JobHacking" title="Tracker" intro="From the inbox to the offer. Rows, not cards — a stage is a heading, a side exit is a footnote."
         actions={<>
           <button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add application</button>
           <button type="button" onClick={() => setEvaluating(true)} className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</button>
         </>} />
 
       {/* Stage strip */}
-      <ol className="grid grid-cols-4 gap-2 sm:grid-cols-7" aria-label="Applications by stage">
+      <ol className="grid grid-cols-4 gap-2 sm:grid-cols-8" aria-label="Applications by stage">
         {STAGES.map((s) => {
           const active = stage === s;
           return (
             <li key={s}>
               <button type="button" onClick={() => setStage(active ? null : s)} aria-pressed={active}
                 className={`flex w-full flex-col items-start gap-1 rounded-sm px-3 py-2 text-left transition-colors duration-200 ease-out ${active ? "bg-jh-mist" : "hover:bg-jh-mist/60"}`}>
-                <span className="font-display text-2xl font-semibold leading-none text-jh-ink tabular-nums">{counts.byStage[s]}</span>
+                <span className="font-display text-2xl font-semibold leading-none text-jh-ink tabular-nums">{byStage[s]}</span>
                 <span className="section-label truncate">{STAGE_LABEL[s]}</span>
               </button>
             </li>

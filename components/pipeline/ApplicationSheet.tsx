@@ -1,20 +1,49 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, ExternalLink, FileText, Sparkles } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, FileText, Mic, Package, Sparkles } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import EvaluateSheet from "./EvaluateSheet";
 import TailorSheet from "./TailorSheet";
+import CoverSheet from "./kit/CoverSheet";
+import AnswersSheet from "./kit/AnswersSheet";
+import EmailSheet from "./kit/EmailSheet";
+import ResearchSheet from "./kit/ResearchSheet";
+import InterviewPrepSheet from "./kit/InterviewPrepSheet";
+import PracticeSheet from "./kit/PracticeSheet";
+import DebriefSheet from "./kit/DebriefSheet";
+import RedFlagSheet from "./kit/RedFlagSheet";
+import OfferPrepSheet from "./kit/OfferPrepSheet";
+import SalaryGapSheet from "./kit/SalaryGapSheet";
+import type { DraftKey } from "./kit/DraftSheet";
 import { ConfirmBand, Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import Segmented from "@/components/shell/Segmented";
 import { createDoc, patchDoc, paths, removeDoc } from "@/lib/firestore/db";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application } from "@/lib/pipeline/types";
-import { REJECT_PATTERNS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, isExit, type ApplicationState, type RejectPattern } from "@/lib/pipeline/stages";
+import { DISCARD_REASONS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, isExit, type ApplicationState, type DiscardReason } from "@/lib/pipeline/stages";
 import { fmtDate, Mono, ScoreMark, SectionHeading, StatePill } from "./shared";
 
-type View = "timeline" | "edit" | "report";
+type View = "timeline" | "edit" | "report" | "kit" | "interview";
+
+// The application kit: what career-ops drafts for one posting once it scores — in the order you need them.
+const KIT: { key: DraftKey; label: string; body: string }[] = [
+  { key: "research", label: "Company research", body: "What they build, what moved lately, how engineering works, who they're up against — and your angle." },
+  { key: "tailoredCv", label: "Tailored CV", body: "Your Master CV reordered for this posting — nothing added." },
+  { key: "coverLetter", label: "Cover letter", body: "Four answers from you, then 350–420 words from your CV." },
+  { key: "answers", label: "Form answers", body: "Paste the form's questions; get one answer each, ready to paste." },
+  { key: "email", label: "Email", body: "To a recruiter, a referral, a cold reach, or when something broke." },
+];
+// The interview and offer stages — career-ops' interview suite and offer-prep, in the order they happen.
+const INTERVIEW: { key: DraftKey; label: string; body: string }[] = [
+  { key: "interviewPrep", label: "Interview prep", body: "Who you'll meet, what each is checking, the questions with your answers, which story answers which." },
+  { key: "practice", label: "Practice a round", body: "A mock interview, one question at a time, feedback after each answer." },
+  { key: "debrief", label: "Debrief a round", body: "What was asked, what landed, the gaps to close before the next one." },
+  { key: "redFlags", label: "Red flags", body: "Even if you win — is the company safe to join? From how the interviewers behaved." },
+  { key: "offerPrep", label: "Offer walk-through", body: "Every clause in plain English, the questions for your lawyer, the items to raise." },
+  { key: "salaryGap", label: "Salary gap", body: "The offer against your range, your floor and the posted band — and what to say." },
+];
 
 // The row's sheet: a status change appends a ledger line (never edits one), the timeline
 // is that ledger, the edit view is the row's facts. The destructive confirm is a band, not a modal.
@@ -23,11 +52,12 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
   const [state, setState] = useState<ApplicationState>(app.state);
   const [at, setAt] = useState(pipeline.today);
   const [note, setNote] = useState("");
-  const [pattern, setPattern] = useState<RejectPattern | "">(app.rejectPattern ?? "");
+  const [reason, setReason] = useState<DiscardReason | "">(app.discardReason ?? "");
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [tailoring, setTailoring] = useState(false);
+  const [kit, setKit] = useState<Exclude<DraftKey, "tailoredCv"> | null>(null);
   const [edit, setEdit] = useState({ company: app.company, role: app.role, url: app.url ?? "", industry: app.industry ?? "", source: app.source ?? "", score: app.score?.toString() ?? "", notes: app.notes ?? "" });
   const uid = pipeline.uid!;
 
@@ -42,7 +72,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
       await createDoc(paths.statusEvents(uid), { applicationId: app.id, from: app.state, to: state, at, source: "web", note: note.trim() });
       const patch: Record<string, unknown> = { state, stateAt: at };
       if (state === "applied" && !app.appliedAt) patch.appliedAt = at;
-      if (isExit(state)) patch.rejectPattern = pattern || null;
+      if (isExit(state)) patch.discardReason = reason || null;
       await patchDoc(paths.application(uid, app.id), patch);
       setNote("");
     } finally { setBusy(false); }
@@ -67,8 +97,8 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
       headerActions={app.url ? <a href={app.url} target="_blank" rel="noopener noreferrer" className="icon-btn icon-btn-tight" aria-label="Open the posting" title="Open the posting"><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a> : undefined}
       footer={view === "edit"
         ? <SheetFooter primary={{ label: "Save", onClick: saveEdit, busy, busyLabel: "Saving…" }} secondary={{ label: "Cancel", onClick: () => setView("timeline") }} danger={{ label: "Delete", onClick: () => setConfirmDelete(true) }} />
-        : view === "report"
-        ? <SheetFooter primary={{ label: "Tailor my CV", onClick: () => setTailoring(true) }} secondary={{ label: "Re-evaluate", onClick: () => setEvaluating(true) }} />
+        : view === "report" || view === "kit" || view === "interview"
+        ? <SheetFooter primary={{ label: app.tailoredCv ? "Open the tailored CV" : "Tailor my CV", onClick: () => setTailoring(true) }} secondary={{ label: app.report ? "Re-evaluate" : "Evaluate", onClick: () => setEvaluating(true) }} />
         : <SheetFooter primary={{ label: "Save status", onClick: saveStatus, disabled: !changed, busy, busyLabel: "Saving…" }} secondary={{ label: "Edit details", onClick: () => setView("edit") }} />}
     >
       <div className="space-y-6">
@@ -80,7 +110,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
         </div>
 
         {view !== "edit" && (
-          <Segmented items={[{ key: "timeline" as View, label: "Status" }, { key: "report" as View, label: app.report ? "Evaluation" : "Evaluate", icon: FileText }]} value={view} onChange={setView} fill label="Application views" />
+          <Segmented items={[{ key: "timeline" as View, label: "Status" }, { key: "report" as View, label: app.report ? "Evaluation" : "Evaluate", icon: FileText }, { key: "kit" as View, label: "Kit", icon: Package }, { key: "interview" as View, label: "Interview", icon: Mic }]} value={view} onChange={setView} fill label="Application views" />
         )}
 
         {confirmDelete && <ConfirmBand text="Delete this application and its history?" confirmLabel="Delete" cancelLabel="Keep" onConfirm={remove} onCancel={() => setConfirmDelete(false)} busy={busy} />}
@@ -97,10 +127,32 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
             </div>
             <div><label className="label" htmlFor="e-notes">Notes</label><textarea id="e-notes" className="field resize-none text-[15px]" rows={4} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></div>
           </form>
+        ) : view === "kit" || view === "interview" ? (
+          <section className="space-y-3" aria-label={view === "kit" ? "Application kit" : "Interview and offer"}>
+            <SectionHeading count={`${(view === "kit" ? KIT : INTERVIEW).filter((k) => app[k.key]).length} of ${(view === "kit" ? KIT : INTERVIEW).length}`}>{view === "kit" ? "Application kit" : "Interview and offer"}</SectionHeading>
+            {view === "kit" && !app.report && <p className="fact">Evaluate the posting first — every draft reads the evaluation, and a score under 4.0 is a reason not to draft at all.</p>}
+            {view === "interview" && !app.interviewPrep && <p className="text-sm text-jh-mute">Start with the prep; the mock interviewer and the debrief both read it.</p>}
+            <ol className="rows">
+              {(view === "kit" ? KIT : INTERVIEW).map((k) => {
+                const done = !!app[k.key];
+                const open = () => (k.key === "tailoredCv" ? setTailoring(true) : setKit(k.key));
+                return (
+                  <li key={k.key} className="row grid-cols-[minmax(0,1fr)_auto]">
+                    <button type="button" onClick={open} className="min-w-0 text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                      <span className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink">{k.label}{done && <Check className="h-4 w-4 text-rb-green-dark" strokeWidth={2} aria-label="drafted" />}</span>
+                      <span className="block truncate text-sm text-jh-mute">{done ? "Drafted and saved on this row." : k.body}</span>
+                    </button>
+                    <button type="button" onClick={open} className={done ? "icon-btn" : "btn-secondary btn-sm"} aria-label={done ? `Open ${k.label}` : undefined}>{done ? <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden /> : "Draft"}</button>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="text-xs text-jh-mute">{view === "kit" ? "Everything here is a draft you copy out. Nothing is submitted or sent from JobHackers." : "Drafts and readings for you. The offer walk-through never says whether to sign — that's yours and your lawyer's."}</p>
+          </section>
         ) : view === "report" ? (
           app.report ? (
             <div className="space-y-4">
-              {app.summary && <p className="text-sm text-jh-mute">{[app.summary.archetype && `archetype ${app.summary.archetype}`, app.summary.seniority, app.summary.remote, app.summary.risk_level && `risk ${app.summary.risk_level.toLowerCase()}`].filter(Boolean).join(" · ")}</p>}
+              {app.summary && <p className="text-sm text-jh-mute">{[app.summary.archetype && `archetype ${app.summary.archetype}`, app.summary.seniority, app.summary.remote, app.summary.risk_level && `risk ${app.summary.risk_level.toLowerCase()}`, app.discardReason && DISCARD_REASONS.find((r) => r.id === app.discardReason)?.label].filter(Boolean).join(" · ")}</p>}
               {app.tailoredCv && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> A tailored CV is saved on this row. <button type="button" onClick={() => setTailoring(true)} className="link text-sm">Open ›</button></p>}
               <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-th:text-xs prose-th:uppercase prose-th:tracking-[0.08em] prose-th:text-jh-mute prose-td:text-sm prose-code:text-xs">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{app.report}</ReactMarkdown>
@@ -109,7 +161,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
           ) : (
             <div className="mx-auto max-w-md py-6 text-center">
               <p className="font-display font-semibold text-jh-ink">Not evaluated yet</p>
-              <p className="mt-1 text-sm text-jh-mute">Paste the posting and the coach scores it against your Compass and Master CV — gates, archetype, evidence, five dimensions, one number.</p>
+              <p className="mt-1 text-sm text-jh-mute">Paste the posting and it is scored against your Compass and Master CV — gates, archetype, evidence, five dimensions, one number.</p>
               <div className="mt-4 flex justify-center"><button type="button" onClick={() => setEvaluating(true)} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate this posting</button></div>
             </div>
           )
@@ -129,12 +181,12 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
               </div>
               {isExit(state) && (
                 <div>
-                  <label className="label" htmlFor="st-pattern">What's the pattern?</label>
-                  <select id="st-pattern" className="field h-11 py-0" value={pattern} onChange={(e) => setPattern(e.target.value as RejectPattern | "")}>
+                  <label className="label" htmlFor="st-reason">Why?</label>
+                  <select id="st-reason" className="field h-11 py-0" value={reason} onChange={(e) => setReason(e.target.value as DiscardReason | "")}>
                     <option value="">Not sure yet</option>
-                    {REJECT_PATTERNS.map((r) => <option key={r.key} value={r.key}>{r.label} — {r.looksLike}</option>)}
+                    {DISCARD_REASONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                   </select>
-                  <p className="mt-1 text-xs text-jh-mute">Feeds the Dashboard's defect analysis — what keeps repeating in the reject pile.</p>
+                  <p className="mt-1 text-xs text-jh-mute">{reason ? DISCARD_REASONS.find((r) => r.id === reason)?.when : "Tallied on the Dashboard — the reason that keeps winning is the targeting to change."}</p>
                 </div>
               )}
               <div><label className="label" htmlFor="st-note">Note</label><input id="st-note" className="field h-11 py-0" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Recruiter screen booked for Thursday" /></div>
@@ -171,6 +223,16 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
       </div>
       {evaluating && <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => setEvaluating(false)} onSaved={() => setView("report")} />}
       {tailoring && <TailorSheet app={app} pipeline={pipeline} onClose={() => setTailoring(false)} />}
+      {kit === "coverLetter" && <CoverSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "answers" && <AnswersSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "email" && <EmailSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "research" && <ResearchSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "interviewPrep" && <InterviewPrepSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "practice" && <PracticeSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "debrief" && <DebriefSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "redFlags" && <RedFlagSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "offerPrep" && <OfferPrepSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
+      {kit === "salaryGap" && <SalaryGapSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
     </Sheet>
   );
 }

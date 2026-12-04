@@ -1,4 +1,4 @@
-import type { ApplicationState, ContactType, RejectPattern, ReplyType } from "./stages";
+import type { ApplicationState, ContactType, DiscardReason, ReplyType } from "./stages";
 
 // Everything the Pipeline stores, under users/{uid}. Dates are ISO `YYYY-MM-DD` strings
 // (the member's calendar day, as career-ops' ledger keeps them); timestamps are ms.
@@ -27,8 +27,8 @@ export interface Application {
   stateAt: string;
   discoveredAt: string;
   appliedAt?: string | null;
-  /** Why it was rejected / discarded — the Defects vocabulary. */
-  rejectPattern?: RejectPattern | null;
+  /** Why it left the funnel — career-ops' discard-reasons vocabulary. */
+  discardReason?: DiscardReason | null;
   notes?: string;
   /** The posting's text as pasted — archived verbatim, as career-ops does. */
   jd?: string;
@@ -38,6 +38,21 @@ export interface Application {
   summary?: { archetype: string; seniority: string; remote: string; risk_level: string; final_decision: string; hard_stop: boolean } | null;
   /** The tailored CV for this posting (Markdown), when one has been drafted. */
   tailoredCv?: string;
+  /** The application kit — each a Markdown draft saved on the row (career-ops' cover · apply answers · email modes). */
+  coverLetter?: string;
+  answers?: string;
+  email?: string;
+  /** Company research (career-ops' deep), saved once. */
+  research?: string;
+  /** The interview suite (interview-prep · interview/practice · interview/debrief · interview-redflag) and the offer stage (offer-prep · salary-gap). */
+  interviewPrep?: string;
+  practice?: string;
+  debrief?: string;
+  redFlags?: string;
+  offerPrep?: string;
+  salaryGap?: string;
+  /** What the posting page said when it was fetched: still open, closed, or unreadable. */
+  liveness?: { result: "active" | "closed" | "uncertain"; code: string; evidence: string; checkedAt: string } | null;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -49,7 +64,8 @@ export interface StatusEvent {
   from: ApplicationState | null;
   to: ApplicationState;
   at: string;
-  source: "web" | "coach" | "reply" | "correction";
+  /** `coach` is the name older ledger rows carry for what is now `mode`. */
+  source: "web" | "mode" | "coach" | "reply" | "correction";
   note?: string;
   createdAt?: number;
 }
@@ -97,5 +113,3 @@ export interface CadenceSettings {
 export type SectionValues = Record<string, string>;
 export type Workbook = Record<string, SectionValues>;
 
-export type CoachRole = "user" | "assistant";
-export interface CoachMessage { role: CoachRole; content: string }

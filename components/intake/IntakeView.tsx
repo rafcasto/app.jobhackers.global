@@ -268,7 +268,7 @@ export default function IntakeView() {
       {/* ---- 3 · The questions only you can answer ---- */}
       <section className="space-y-3" aria-labelledby="in-q">
         <SectionHeading count={questions.length || undefined}>{questions.length === 0 ? "Every onboarding question answered" : "What only you can answer"}</SectionHeading>
-        <p className="max-w-prose text-sm text-jh-mute">career-ops asks these at first run — the basics it needs to score a posting, then the questions that make it filter like a recruiter who knows you. A document rarely answers them. Each one opens its section.</p>
+        <p className="max-w-prose text-sm text-jh-mute">The basics needed to score a posting, then the questions that make the evaluation filter like a recruiter who knows you. A document rarely answers them. Each one opens its section.</p>
         {questions.length > 0 && (
           <ol className="rows">
             {questions.map((q) => (

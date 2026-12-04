@@ -1,63 +1,61 @@
-# How the Compass feeds career-ops
+# How the Compass feeds the evaluation
 
-What each field on the portal becomes in career-ops' user layer, and which career-ops mode reads it. Source: `career-ops-hq/career-ops` — `modes/_shared.md` (Sources of Truth, Scoring System), `modes/oferta.md`, `modes/scan.md`, `modes/apply.md`, `config/profile.example.yml`, `modes/_profile.template.md`, `modes/_brief.template.md`, `templates/portals.example.yml`, `templates/story-bank.template.md`, `templates/blacklist.example.md`. Audited 2026-12-03.
+What each field on the portal does inside the app. Everything is managed here — there is no export, no import, no file on disk; the Compass, the Artefacts and the tracker are the member's documents in Firestore (`users/{uid}/…`), and the coach reads them straight from there. The rules the evaluation follows are career-ops' (`career-ops-hq/career-ops` — `modes/_shared.md` scoring, `modes/oferta.md` evaluation order, `lib/score-action.mjs` score bands), carried as the mode instructions in `app/api/modes/route.ts`. Each is a named, single-purpose mode — there is no chat.
 
-The portal reaches career-ops two ways:
+Four modes read the Compass:
 
-1. **Export for career-ops** (every Compass / Artefacts page) — `lib/careerops/export.ts` renders the files below into a zip. Unzipped into a career-ops data root, the CLI and its agents score against *the member's* targeting instead of the template author's.
-2. **In the app** — *Evaluate a posting* (Tracker) and *Tailor my CV* (an evaluated row) send the same Compass data and Master CV to Haiku with career-ops' rules as the task (`app/api/coach/route.ts` → `evaluate`, `tailor-cv`). The evaluation follows `oferta`'s order — gates → Block A → work-authorisation tier → Block B two-pass evidence table → five dimensions → one global score → Machine Summary — and the score bands are `lib/score-action.mjs`'s (4.5 strong apply · 4.0 apply · 3.0 maybe · below skip).
+1. **Evaluate a posting** (Tracker) — `evaluate`: gates → Block A → work-authorisation tier → Block B two-pass evidence table → five dimensions → one global score → Machine Summary. Score bands: 4.5 strong apply · 4.0 apply · 3.0 maybe · below skip (`lib/pipeline/stages.ts`). The Machine Summary (`lib/pipeline/evaluation.ts`) becomes the tracker row.
+2. **Tailor my CV** (an evaluated row) — `tailor-cv`: the Master CV reordered and reworded for one posting; every fact must already be in the Master CV or the proof points.
+
+3. **Draft outreach** (Messaging) — `outreach`: career-ops' `contacto`, one ≤300-character message per contact type.
+4. **Classify a reply** (Messaging) — `classify-reply`: career-ops' `reply-watch` labels, the member accepts the tracker change.
 
 ## Field by field
 
-| Portal | career-ops file · key | Read by |
-|---|---|---|
-| Narrative › Contact (name, phone, email, LinkedIn, GitHub, location, portfolio) | `config/profile.yml` → `candidate.*` | CV header (`pdf`), cover-letter contact block, form autofill (`apply`): "authoritative, never overridden by any CV" |
-| Narrative › Headline | `profile.yml` → `narrative.headline` | CV summary, LinkedIn |
-| Narrative › Bridge story | `profile.yml` → `narrative.exit_story`; `_profile.md` → *Your Exit Narrative* | "This frames everything": PDF summaries, STAR stories, first draft answer |
-| Narrative › Core competencies | `profile.yml` → `narrative.superpowers`; `_profile.md` → *Your Cross-cutting Advantage* | Block B match, level strategy |
-| Narrative › Proof points | `profile.yml` → `narrative.proof_points[]`; `article-digest.md`; `_brief.md` → *Proof Points*; `_profile.md` → *Portfolio / Demo* | Block B evidence ("exact metrics in matching"); article metrics beat `cv.md` |
-| True North › Target roles › Job title | `profile.yml` → `target_roles.primary[]`; `portals.yml` → `title_filter.positive` | scan title filter |
-| True North › Target roles › Archetypes (name — level — fit — what they buy) | `profile.yml` → `target_roles.archetypes[]`; `_profile.md` → *Your Target Roles*; `_brief.md` → *Target Archetypes* | **Block A archetype classification and the North Star dimension** — direct hit 4–5, adjacent 3, mismatch 1–2 |
-| True North › Target roles › Adaptive framing | `_profile.md` → *Your Adaptive Framing* | Block H / tailoring: what to emphasise per archetype and which CV line proves it |
-| True North › Target roles › Keywords to include / Titles to exclude | `portals.yml` → `title_filter.positive / negative` | `scan.mjs` filters every scanned title |
-| True North › Seniority (+ natural level by stage) | `archetypes[].level`; `_profile.md` → *Natural Level & Company-Stage Calibration* | Block C level strategy, `gambit` |
-| True North › Salary (range, currency, floor, script) | `profile.yml` → `compensation.target_range / currency / minimum`; `_profile.md` → *Comp Targets*, *Negotiation Scripts*; `_brief.md` → *Comp Strategy* | **Hard-rule gate** (`compensation.minimum`), Comp dimension, offer stage |
-| True North › Location (base, timezone, policy) | `profile.yml` → `location.city / timezone`, `compensation.location_flexibility`; `_profile.md` → *Your Location Policy*; `_brief.md` → *Location Scoring* | Block A Remote row, location scoring |
-| True North › Work rights (authorised in, needs sponsorship, visa status) | `profile.yml` → `location.authorized_in[] / needs_sponsorship / visa_status` | **Work-authorisation check**: ⛔ No sponsorship outside `authorized_in` is a hard stop; ⚠️ unstated is neutral |
-| True North › Company type (+ culture signals required) | `profile.yml` → `preferences.company_type`, `culture_screen.require[]` | Cultural-signals dimension: contradicted criteria cap it at 2/5 |
-| True North › Boundaries › Dealbreakers | `profile.yml` → `dealbreakers[]` | **Hard-rule gate** before Block A |
-| True North › Boundaries › Red flags | `_profile.md` → *Location Policy* notes | Red-flags dimension |
-| True North › Boundaries › Do-not-apply companies | `data/blacklist.md` | `scan`, `oferta`, `apply` stop on a match; never a scoring input |
-| Target companies › Top 3 / 10 / 40 (Company — careers URL) | `portals.yml` → `tracked_companies[]` (`name`, `careers_url`, `tier`, `enabled`) | the scanner — a company without a URL is exported `enabled: false` |
-| Target companies › Watchlist | `portals.yml` → `tracked_companies[]` | the scanner |
-| Artefacts › Master CV | `cv.md` | **ALWAYS** — Block B pass 2, every tailored CV, every answer. The allowlist nothing may exceed |
-| Artefacts › Story Bank | `interview-prep/story-bank.md` (`### ` blocks, `**A (Action):**` required) | `apply`/`match-star`, interview modes, `npm run star` |
-| Artefacts › LinkedIn | — | stays on the portal (career-ops has no LinkedIn file) |
+| Portal | What reads it |
+|---|---|
+| Narrative › Contact (name, phone, email, LinkedIn, GitHub, location, portfolio) | The tailored CV header; outreach drafts |
+| Narrative › Headline | Tailored CV summary; LinkedIn page |
+| Narrative › Bridge story | "This frames everything": the tailored CV summary, interview answers, the first draft of any outreach |
+| Narrative › Core competencies | Block B match; level strategy |
+| Narrative › Proof points | Block B evidence ("exact metrics in matching"); the allowlist a tailored CV may claim from, with the Master CV |
+| True North › Target roles › Job title | Archetype classification; the True North statement |
+| True North › Target roles › Archetypes (name — level — fit — what they buy) | **Block A archetype classification and the North Star dimension** — direct hit 4–5, adjacent 3, mismatch 1–2 |
+| True North › Target roles › Adaptive framing | Tailoring: what to emphasise per archetype and which CV line proves it |
+| True North › Target roles › Keywords to include / Titles to exclude | The member's own title filter when they look at postings (the scanner's `title_filter`, once Discover exists) |
+| True North › Seniority (+ natural level by stage) | Block A level comparison; level strategy |
+| True North › Salary (range, currency, floor, script) | **Hard-rule gate** (the floor), the Comp dimension, the offer stage |
+| True North › Location (base, timezone, policy) | Block A Remote row; location scoring |
+| True North › Work rights (authorised in, needs sponsorship, visa status) | **Work-authorisation check**: ⛔ no sponsorship outside the authorised list is a hard stop; ⚠️ unstated is neutral |
+| True North › Company type (+ culture signals required) | Cultural-signals dimension: contradicted criteria cap it at 2/5 |
+| True North › Boundaries › Dealbreakers | **Hard-rule gate** before Block A |
+| True North › Boundaries › Red flags | Red-flags dimension |
+| True North › Boundaries › Do-not-apply companies | The first gate: a match ends the evaluation as Skip with a hard stop |
+| Target companies › Tracked companies (Company — careers URL) | career-ops' `tracked_companies`; the URL is a click away on the page, and the list Discover will scan |
+| Target companies › Watchlist | Boards and careers pages to check by hand |
+| Artefacts › Master CV | **ALWAYS** — Block B pass 2, every tailored CV, every answer. The allowlist nothing may exceed |
+| Artefacts › Story Bank | Interview-prep block of the evaluation (which story answers which question); outreach drafts |
+| Artefacts › LinkedIn | The LinkedIn page — a JobHackers extra with no career-ops counterpart |
 
 ## Intake — how the documents get in
 
-career-ops fills the user layer two ways: the first-run onboarding questions (`modes/_onboarding.md` Steps 2 and 5, written by `onboard-write.mjs`) and the `intake` mode (`modes/intake.md` + `intake.mjs`): documents in `documents/` — CV, LinkedIn "Save to PDF", diplomas, references, an AI assistant's export of what it remembers (`docs/INTAKE_AI_EXPORT.md`) — extracted to text, mapped to proposals, confirmed one by one, written with a source annotation, and fingerprinted so a re-run proposes only new material. The portal's **Intake** page (`/intake`, `components/intake/IntakeView.tsx`) is the same flow laid over the Compass and Artefacts:
+The portal's **Intake** page (`/intake`, `components/intake/IntakeView.tsx`) is career-ops' `intake` mode and first-run onboarding laid over the Compass and Artefacts:
 
-| career-ops | Portal |
+| Step | Portal |
 |---|---|
-| `documents/{cv,linkedin,diplomas,references,ai-export}/` | Add files (.pdf / .docx / .md / .txt) or paste; each tagged with its kind (`lib/intake/targets.ts` → `SOURCE_KINDS`) |
-| `intake.mjs` text extraction (`pdftotext`; no OCR) | `app/api/intake/extract` (`unpdf`, `mammoth`; a scan with no text layer is refused with the same advice: paste it) |
-| `modes/intake.md` Step 3 mapping — CV → experience/skills, LinkedIn → certifications/about, diplomas → degrees, references → competency language, AI export → dated facts with their own confidence | `app/api/intake/propose`: Haiku, forced tool call with a fixed schema; one proposal per registry field (`INTAKE_TARGETS` = every field of every section), each with `source` and `confidence`, conflicts in `note` |
-| Step 4 proposal table, confirm per item, never silently overwrite | Proposals grouped Compass/Artefacts › page › section; ticked by default only when stated directly and the field is blank; a proposal that would replace a value shows "what's there now" and starts unticked; every value editable |
-| Step 5 write + `data/intake-state.json` fingerprints | `Apply` merges field by field into `users/{uid}/workbook/sections`; `users/{uid}/intake/state` records each source's SHA-256 so the same document shows "brought in {date}" next time |
-| Onboarding Step 2 (name, email, location, timezone, target roles, salary range + currency) and Step 5 (superpower, what excites/drains, deal-breakers, best achievement, published work) | `INTAKE_QUESTIONS`: the same questions, each pointing at the section that holds the answer, listed on Intake while still blank (`openQuestions`) |
+| Documents in | Add files (.pdf / .docx / .md / .txt) or paste; each tagged with its kind (`lib/intake/targets.ts` → `SOURCE_KINDS`): CV, LinkedIn "Save to PDF", diploma, reference letter, an AI assistant's export (`lib/intake/aiExportPrompt.ts`), something else |
+| Text extraction | `app/api/intake/extract` (`unpdf`, `mammoth`; a scan with no text layer is refused: paste it instead) |
+| Mapping | `app/api/intake/propose`: Haiku, forced tool call with a fixed schema; one proposal per registry field (`INTAKE_TARGETS` = every field of every section), each with `source` and `confidence`, conflicts in `note` |
+| Confirmation | Proposals grouped Compass/Artefacts › page › section; ticked by default only when stated directly and the field is blank; a proposal that would replace a value shows "what's there now" and starts unticked; every value editable |
+| Write | `Apply` merges field by field into `users/{uid}/workbook/sections`; `users/{uid}/intake/state` records each source's SHA-256 so the same document shows "brought in {date}" next time |
+| Onboarding questions | `INTAKE_QUESTIONS`: name/email/location, target roles, salary range and floor, base and timezone, work rights, superpower, best achievement, deal-breakers, company stage, the story, the archetypes — listed on Intake while still blank (`openQuestions`) |
 
-What the onboarding asks that the portal keeps elsewhere: `spend_tier` (the portal runs one model), `years_of_experience` / `experience_filter` and `location_filter` (scanner settings — `portals.yml` from the export carries title and company filters only), `cv.max_pages` (a PDF concern; the portal has no PDF).
+## What career-ops has that the portal does not
 
-## What career-ops reads that the portal does not hold
-
-| career-ops | Why not | Where it would go |
-|---|---|---|
-| `voice-dna.md`, `writing-samples/` | Writing voice is a separate workflow (career-ops' `voice` mode) | A Narrative › Voice section, later |
-| `modes/_custom.md` house rules | Procedural, grows from `retro` corrections | Not applicable to a web member |
-| `config/cv-facts.json` allowlist | Derived from `cv.md`; the in-app tailoring enforces the same rule in the prompt | — |
-| `portals.yml` → `provider` / `api` per company | Needs ATS detection per careers URL | career-ops' `discover-ats.mjs` fills it from the URLs the export provides |
-
-## Gaps closed in this pass
-
-Before this change the Compass had one reader — the coach's system prompt. Fields career-ops scores against that the portal did not capture: proof points, archetype level and fit, adaptive framing, structured work rights (`authorized_in`, `needs_sponsorship`), positive title keywords, currency, culture signals, the do-not-apply list, GitHub. All added, and every one has a column above.
+| career-ops | Status |
+|---|---|
+| Portal scanner (`scan.mjs`, `portals.yml`) | Not in the app. Postings are pasted into *Evaluate a posting*; the Target companies page holds the URLs to check |
+| PDF CV / cover letter | Not in the app. The tailored CV is Markdown on the row |
+| `voice-dna.md`, writing samples | A Narrative › Voice section, later |
+| `modes/_custom.md` house rules, `retro` | Not applicable to a web member |
+| Liveness / repost checks, `deep` company research, interview suite, offer-prep | Not yet |

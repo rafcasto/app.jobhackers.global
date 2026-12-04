@@ -14,7 +14,7 @@ import { EmptyState, Mono, ScoreMark, SectionHeading, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ReplySheet from "./ReplySheet";
 
-// Home is a to-do, not a dashboard (docs/UX_RECOMMENDATION.md §2): three short lists and nothing else.
+// Home is a to-do, not a dashboard: three short lists and nothing else.
 export default function TodayView() {
   const p = usePipeline();
   const { user } = useAuth();
@@ -59,7 +59,7 @@ export default function TodayView() {
 
           <section className="space-y-3" aria-label="Replies to answer">
             <SectionHeading count={replied.length}>Replies to answer</SectionHeading>
-            {replied.length === 0 ? <p className="text-sm text-jh-mute">Nobody's waiting on you.</p> : (
+            {replied.length === 0 ? <p className="text-sm text-jh-mute">Nobody&rsquo;s waiting on you.</p> : (
               <ol className="rows">{replied.map((t) => (
                 <li key={t.contact.id} className="row grid-cols-[minmax(0,1fr)_auto]">
                   <button type="button" onClick={() => setReply(t)} className="min-w-0 text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">

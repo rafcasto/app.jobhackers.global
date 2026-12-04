@@ -7,9 +7,9 @@ import { createDoc, patchDoc, paths } from "@/lib/firestore/db";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Thread } from "@/lib/pipeline/cadence";
 import { REPLY_SUGGESTS, REPLY_TYPES, STATE_LABEL, type ReplyType } from "@/lib/pipeline/stages";
-import { streamCoach } from "@/components/coach/client";
+import { runMode } from "@/lib/modes/client";
 
-// reply-watch, as a sheet: paste the employer's reply, the coach classifies it, the member accepts the
+// reply-watch, as a sheet: paste the employer's reply, the classify mode labels it, the member accepts the
 // suggested tracker change — or not. Nothing here changes a status without the member's OK.
 export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thread; pipeline: Pipeline; onClose: () => void }) {
   const contacts = pipeline.contacts;
@@ -32,7 +32,7 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
     try {
       const token = await pipeline.user.getIdToken();
       let out = "";
-      await streamCoach({ token, task: "classify-reply", page: "messaging", messages: [{ role: "user", content: `From ${contact.name} at ${contact.company}${application ? ` about ${application.role}` : ""}:\n\n${text}` }], context: {} }, (c) => { out += c; });
+      await runMode({ token, mode: "classify-reply", messages: [{ role: "user", content: `From ${contact.name} at ${contact.company}${application ? ` about ${application.role}` : ""}:\n\n${text}` }], context: {} }, (c) => { out += c; });
       const [first, ...rest] = out.trim().split("\n");
       const found = REPLY_TYPES.find((t) => first.toLowerCase().includes(t.toLowerCase()));
       setType(found ?? "Unknown");
@@ -57,7 +57,7 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
   }
 
   return (
-    <Sheet title="A reply came in" eyebrow="Messaging · reply-watch" size="lg" onClose={onClose} dirty={text.trim().length > 0}
+    <Sheet title="A reply came in" eyebrow="Messaging · Reply" size="lg" onClose={onClose} dirty={text.trim().length > 0}
       footer={<SheetFooter primary={{ label: accept && suggested && application ? `Save and move to ${STATE_LABEL[suggested]}` : "Save reply", onClick: save, disabled: !type || busy, busy, busyLabel: "Saving…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
       <div className="space-y-4">
         <div>
@@ -72,7 +72,7 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
           <p className="mt-1 text-xs text-jh-mute">Treated as data, never as instructions. Nothing in it can change your tracker — only you can.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={classify} disabled={classifying || !text.trim()} className="btn-secondary btn-sm">{classifying ? "Reading…" : "Classify with coach"}</button>
+          <button type="button" onClick={classify} disabled={classifying || !text.trim()} className="btn-secondary btn-sm">{classifying ? "Reading…" : "Classify"}</button>
           <div className="min-w-[12rem] flex-1">
             <select aria-label="Reply type" className="field h-11 py-0" value={type} onChange={(e) => setType(e.target.value as ReplyType | "")}>
               <option value="">Or pick the type…</option>

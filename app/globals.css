@@ -15,12 +15,11 @@
 
 :root {
   --jh-red: #e12120; --jh-red-hover: #8a0016; --jh-ink: #191c27; --jh-body: #3a3f4d;
-  --jh-red-soft: #f6e0e3; --jh-blue-grey: #e2ebfb;
+  --jh-red-soft: #f6e0e3;
   --jh-paper: #fafafa; --jh-mist: #f3f5fa; --jh-line: #e6e8ef; --jh-line-2: #d4d8e2;
   --jh-mute: #6b7280; --jh-mute-2: #9aa0ad;
-  --rb-red:#e12120; --rb-orange:#f08a1c; --rb-yellow:#f5d000;
-  --rb-green-light:#6bbf6b; --rb-green-dark:#2f7a3a; --rb-blue:#0033cc; --rb-violet:#7a1ec2;
-  /* The one custom curve the portal uses — the funnel count-settle (docs/UX_RECOMMENDATION.md §4.3). */
+  --rb-green-dark:#2f7a3a;
+  /* The one custom curve the portal uses — the funnel count-settle. */
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -66,17 +65,16 @@
   .section-label { @apply block font-display font-semibold text-xs tracking-[0.08em] uppercase text-jh-mute; }
 
   .pill { @apply inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-semibold; }
-  .pill-hidden { @apply pill bg-jh-blue-grey text-rb-violet; }
   .pill-visible { @apply pill bg-jh-mist text-jh-ink; }
   .pill-neutral { @apply pill bg-jh-mist text-jh-mute; }
 
-  /* The portal's one list: rows under hairlines (DESIGN_SYSTEM_JOBHACKING.md §8). */
+  /* The portal's one list: rows under hairlines. */
   .rows { @apply divide-y divide-jh-line border-t border-jh-line; }
   .row { @apply grid min-h-[44px] items-start gap-3 py-2; }
 
-  /* Stat row (Dashboard §4.3): the label recedes, the value leads. */
+  /* Stat row (Dashboard): the label recedes, the value leads. */
   .stat-value { @apply font-display font-semibold text-3xl leading-none text-jh-ink tabular-nums; }
-  /* The funnel count — one of the two 10:1 moments the recommendation allows. */
+  /* The funnel count — one of the two large-type moments. */
   .funnel-count { @apply font-display font-semibold text-4xl leading-none text-jh-ink tabular-nums; }
 }
 
@@ -84,6 +82,28 @@
 input[type="date"].field { -webkit-appearance: none; appearance: none; min-height: calc(1.5em + 1.5rem + 2px); }
 input[type="date"].field::-webkit-date-and-time-value { text-align: left; margin: 0; }
 input[type="date"].field::-webkit-calendar-picker-indicator { margin-left: auto; }
+
+/* ===== Print view — the tailored CV or cover letter as a document (career-ops' pdf, by way of the browser) =====
+   One column, real text, the brand faces: ATS-readable when saved as PDF. The chrome hides on paper. */
+.print-doc { max-width: 190mm; margin: 0 auto; padding: 24px 20px 48px; color: #191c27; font-family: Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; }
+.print-doc h1, .print-doc h2, .print-doc h3 { font-family: Poppins, "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.01em; margin: 0; }
+.print-doc h1 { font-size: 20pt; font-weight: 700; margin-bottom: 4px; }
+.print-doc h2 { font-size: 12pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #191c27; }
+.print-doc h3 { font-size: 11pt; font-weight: 600; margin: 10px 0 2px; }
+.print-doc p { margin: 4px 0; }
+.print-doc ul { margin: 4px 0 6px; padding-left: 16px; }
+.print-doc li { margin: 2px 0; }
+.print-doc hr { border: 0; border-top: 1px solid #d4d8e2; margin: 10px 0; }
+.print-doc a { color: inherit; text-decoration: none; }
+.print-doc strong { font-weight: 600; }
+@page { size: A4; margin: 16mm 18mm; }
+@media print {
+  body { background: #fff; }
+  .print-chrome { display: none !important; }
+  .print-doc { max-width: none; padding: 0; font-size: 10pt; }
+  .print-doc h2, .print-doc h3 { break-after: avoid; }
+  .print-doc li, .print-doc p { break-inside: avoid; }
+}
 
 /* Focus ring is global and never removed: 2px red at 40%, 2px offset. */
 :focus-visible { outline: 2px solid rgba(225, 33, 32, 0.4); outline-offset: 2px; }
@@ -101,26 +121,10 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 36px;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
   background-repeat: no-repeat; background-position: right 12px center; }
 
-/* The live-write highlight: the row a coach just wrote fades through mist and back — once. */
-@keyframes jh-flash {
-  0% { background-color: transparent; }
-  25% { background-color: theme('colors.jh.mist'); }
-  100% { background-color: transparent; }
-}
-.jh-flash { animation: jh-flash 600ms ease-out 1; }
-
 /* The funnel's bars settle in from zero — 600 ms expo-out, staggered 60 ms a row. The one place motion is spent. */
 @keyframes jh-settle { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .jh-settle { transform-origin: left center; animation: jh-settle 600ms var(--ease-expo-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
 
 @media (prefers-reduced-motion: reduce) {
-  .jh-flash, .jh-settle { animation: none; }
-}
-
-/* Share document on paper: chrome goes, the column takes the sheet. */
-@media print {
-  .share-doc { max-width: none; padding: 0; }
-  .share-doc .share-chrome { display: none; }
-  .share-doc a { text-decoration: none; color: inherit; }
-  .share-doc section { break-inside: avoid-page; }
+  .jh-settle { animation: none; }
 }

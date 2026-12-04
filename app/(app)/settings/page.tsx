@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
-import { db } from "@/lib/firebase/client";
 import { DEFAULT_CADENCE } from "@/lib/pipeline/cadence";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
-import { deleteSampleData } from "@/lib/pipeline/sample";
 import type { CadenceSettings, Profile } from "@/lib/pipeline/types";
-import { ConfirmBand } from "@/components/tracker/Sheet";
 import Link from "next/link";
 import { Shield } from "lucide-react";
 import { ADMIN_HREF } from "@/lib/nav";
@@ -32,23 +29,15 @@ export default function SettingsPage() {
   const [name, setName] = useState({ firstName: "", lastName: "", country: "" });
   const [cad, setCad] = useState<CadenceSettings>(DEFAULT_CADENCE);
   const [saved, setSaved] = useState<"profile" | "cadence" | null>(null);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { setName({ firstName: profile?.firstName ?? "", lastName: profile?.lastName ?? "", country: profile?.country ?? "" }); }, [profile]);
-  useEffect(() => { setCad(p.cadence); }, [p.cadence]);
-
-  const sample = {
-    applications: p.applications.filter((a) => (a as { sample?: boolean }).sample).map((a) => a.id),
-    statusEvents: p.events.filter((e) => (e as { sample?: boolean }).sample).map((e) => e.id),
-    contacts: p.contacts.filter((c) => (c as { sample?: boolean }).sample).map((c) => c.id),
-    touches: p.touches.filter((t) => (t as { sample?: boolean }).sample).map((t) => t.id),
-  };
-  const hasSample = sample.applications.length > 0;
+  // The forms follow what is saved until the member types: reset when the saved document changes.
+  const [seenProfile, setSeenProfile] = useState(profile);
+  if (seenProfile !== profile) { setSeenProfile(profile); setName({ firstName: profile?.firstName ?? "", lastName: profile?.lastName ?? "", country: profile?.country ?? "" }); }
+  const [seenCadence, setSeenCadence] = useState(p.cadence);
+  if (seenCadence !== p.cadence) { setSeenCadence(p.cadence); setCad(p.cadence); }
 
   async function saveProfile(e: React.FormEvent) { e.preventDefault(); if (!uid) return; await mergeDoc(paths.profile(uid), name); flash("profile"); }
   async function saveCadence(e: React.FormEvent) { e.preventDefault(); if (!uid) return; await mergeDoc(paths.cadence(uid), { ...cad }); flash("cadence"); }
   function flash(k: "profile" | "cadence") { setSaved(k); setTimeout(() => setSaved(null), 2500); }
-  async function removeSample() { if (!uid) return; setBusy(true); try { await deleteSampleData(db, uid, sample); setConfirm(false); } finally { setBusy(false); } }
 
   return (
     <div className="space-y-8">
@@ -95,16 +84,6 @@ export default function SettingsPage() {
           </div>
         </form>
       </section>
-
-      {hasSample && (
-        <section className="space-y-3" aria-labelledby="s-sample">
-          <h2 id="s-sample" className="text-lg">Sample search</h2>
-          <div className="card space-y-3 p-5">
-            <p className="text-sm text-jh-body">{sample.applications.length} sample applications, {sample.contacts.length} contacts and their messages are in your account so the Pipeline had something to show. Remove them when your own search is under way.</p>
-            {confirm ? <ConfirmBand text="Remove the sample search? Your own rows stay." confirmLabel="Remove" cancelLabel="Keep" onConfirm={removeSample} onCancel={() => setConfirm(false)} busy={busy} /> : <button type="button" onClick={() => setConfirm(true)} className="quiet hover:text-jh-red">Remove the sample search</button>}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

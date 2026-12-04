@@ -20,7 +20,7 @@ export default function AddApplicationSheet({ uid, today, onClose }: { uid: stri
       const score = f.score.trim() === "" ? null : Number(f.score);
       const ref = await createDoc(paths.applications(uid), {
         company: f.company.trim(), role: f.role.trim(), url: f.url.trim(), industry: f.industry.trim(), source: f.source.trim(),
-        score: Number.isFinite(score as number) ? score : null, state: f.state, stateAt: f.at, discoveredAt: f.at, appliedAt: f.state === "applied" ? f.at : null, rejectPattern: null, notes: "", updatedAt: Date.now(),
+        score: Number.isFinite(score as number) ? score : null, state: f.state, stateAt: f.at, discoveredAt: f.at, appliedAt: f.state === "applied" ? f.at : null, discardReason: null, notes: "", updatedAt: Date.now(),
       });
       await createDoc(paths.statusEvents(uid), { applicationId: ref.id, from: null, to: f.state, at: f.at, source: "web", note: "" });
       onClose();

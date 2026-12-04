@@ -37,7 +37,7 @@ export default function AdminPage() {
     try { setMembers(((await call()) as { members: MemberRow[] }).members); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't load members."); setMembers((m) => m ?? []); }
   }, [user, call]);
-  useEffect(() => { if (isAdmin) void load(); }, [isAdmin, load]);
+  useEffect(() => { if (isAdmin) { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); } }, [isAdmin, load]);
 
   async function set(uid: string, patch: { admin?: boolean; disabled?: boolean }) {
     setBusy(uid); setError(null);
@@ -51,7 +51,7 @@ export default function AdminPage() {
     try {
       await call({ method: "DELETE", body: JSON.stringify({ uid: m.uid }) });
       setRemoving(null);
-      setNotice(`${m.email || m.uid} removed — account, Compass, tracker, contacts, messages and coach transcripts.`);
+      setNotice(`${m.email || m.uid} removed — account, Compass, tracker, contacts and messages.`);
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't remove the member."); }
     finally { setBusy(null); }
