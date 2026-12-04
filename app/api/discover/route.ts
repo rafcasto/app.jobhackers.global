@@ -1,5 +1,6 @@
 import { adminAuth } from "@/lib/firebase/admin";
 import { FetchRefused, safeFetch, safeFetchJson } from "@/lib/server/safeFetch";
+import { robotsVerdict } from "@/lib/server/robots";
 import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, workdayBody, workdayTotal, ATS_LABEL, WORKDAY_PAGE, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
 export const runtime = "nodejs";
@@ -56,19 +57,25 @@ async function readBoard(board: Board): Promise<BoardJob[]> {
   return all;
 }
 
-/** A careers page that isn't a feed: the board it embeds, else the first vendor board that answers to the company's name with at least one role. */
-async function resolveBoard(name: string, url: string): Promise<{ board: Board; note: string } | null> {
-  try {
-    const page = await safeFetch(/^https?:\/\//i.test(url) ? url : `https://${url}`, { timeoutMs: PROBE_TIMEOUT });
-    if (page.status === 200) { const b = boardFromPage(page.text); if (b) return { board: b, note: `${ATS_LABEL[b.ats]} board embedded on the page` }; }
-  } catch { /* an unreadable page proves nothing — try the name */ }
-  for (const b of boardCandidates(name).slice(0, 10)) {
+/** A careers page that isn't a feed: the board it embeds (if its robots.txt lets us read the page), else the first vendor board that answers to the company's name with at least one role. */
+async function resolveBoard(name: string, url: string): Promise<{ board: Board; note: string } | { refused: string } | null> {
+  const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  // The company's own page is read only where its robots.txt allows it (robots-check.mjs). The vendors' public job-board APIs are built to be read.
+  const robots = await robotsVerdict(full);
+  if (robots.allowed) {
+    try {
+      const page = await safeFetch(full, { timeoutMs: PROBE_TIMEOUT });
+      if (page.status === 200) { const b = boardFromPage(page.text); if (b) return { board: b, note: `${ATS_LABEL[b.ats]} board embedded on the page` }; }
+    } catch { /* an unreadable page proves nothing — try the name */ }
+  }
+  // A short name ("ASB", "ANZ") matches other companies' boards too easily; only a name with some length is probed.
+  for (const b of (name.replace(/[^A-Za-z0-9]/g, "").length >= 4 ? boardCandidates(name) : []).slice(0, 10)) {
     try {
       const { status, json } = await safeFetchJson(b.listUrl, { timeoutMs: PROBE_TIMEOUT, maxBytes: MAX_BYTES });
       if (status === 200 && parseBoardJobs(b, json).length > 0) return { board: b, note: `${ATS_LABEL[b.ats]} board found by name (${b.slug})` };
     } catch { /* next candidate */ }
   }
-  return null;
+  return robots.allowed ? null : { refused: robots.reason };
 }
 
 export async function POST(req: Request) {
@@ -94,7 +101,10 @@ export async function POST(req: Request) {
       let board = detectBoard(url), note: string | undefined;
       if (!board) {
         const resolved = await resolveBoard(name, url);
-        if (!resolved) { results[i] = { name, url, ats: null, atsLabel: null, status: "unsupported", error: "not a feed we can read, nothing readable embedded on the page, and no board answers to the company's name", total: 0, matched: 0, jobs: [] }; continue; }
+        if (!resolved || "refused" in resolved) {
+          results[i] = { name, url, ats: null, atsLabel: null, status: "unsupported", error: resolved ? `${resolved.refused} — open it by hand; a site that asks not to be read isn't read` : "not a feed we can read, nothing readable embedded on the page, and no board answers to the company's name", total: 0, matched: 0, jobs: [] };
+          continue;
+        }
         board = resolved.board; note = resolved.note;
       }
       try {
