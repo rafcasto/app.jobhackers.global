@@ -21,15 +21,16 @@ export default function ExtensionPrivacyPage() {
 
       <h2 className="mt-8 mb-2 text-lg">What it reads</h2>
       <ul className="mb-4 list-disc space-y-1 pl-5">
-        <li>The page you are on <strong>when you click the icon</strong> — its address, title and HTML. It uses the browser&rsquo;s <em>activeTab</em> permission, which grants access to that one tab for that one click. It does not read pages in the background, other tabs, your history, or any page you haven&rsquo;t clicked on.</li>
-        <li>On <code>app.jobhackers.global/extension/connect</code> only, a one-time sign-in message the page posts to itself after you say yes. That is the only page where it has a content script.</li>
+        <li>The page you are on <strong>when you click the icon</strong> — its address, title and HTML. It uses the browser&rsquo;s <em>activeTab</em> permission, which grants access to that one tab for that one click. It does not read other tabs, your history, or any page you haven&rsquo;t clicked on.</li>
+        <li>Your <strong>own tracked careers pages</strong>, when you run <em>My boards</em> or <em>Scan in browser</em>: each opens in a hidden tab, is read once the list has drawn, and is closed. Only sites you have allowed in a browser prompt, which lists every one; you can revoke that in your browser&rsquo;s extension settings.</li>
+        <li>On <code>app.jobhackers.global</code> pages only: the one-time sign-in message the connect page posts to itself after you say yes, and requests from the Discover page to start or watch a scan of your own tracked careers pages. That is the only site where it has a content script.</li>
       </ul>
 
       <h2 className="mt-8 mb-2 text-lg">What it sends, and where</h2>
       <p className="mb-4">Only to <code>app.jobhackers.global</code>: the page you captured, so it can be read; the roles you chose to keep; the company you chose to track. It sends the page to no one else, and includes no analytics, advertising or tracking code. Sign-in uses Firebase Authentication (Google), the same service the JobHackers site uses.</p>
 
       <h2 className="mt-8 mb-2 text-lg">What it keeps</h2>
-      <p className="mb-4">In your browser&rsquo;s extension storage: your JobHackers session (so you don&rsquo;t sign in each time) and, for ten minutes while connecting, a one-time code. It keeps no copy of any page. What you choose to keep lives in your JobHackers account, like anything else you put there.</p>
+      <p className="mb-4">In your browser&rsquo;s extension storage: your JobHackers session (so you don&rsquo;t sign in each time), the titles and links from your last scan of your own tracked careers pages, your daily-scan setting if you turn it on, and, for ten minutes while connecting, a one-time code. It keeps no copy of any page. What you choose to keep lives in your JobHackers account, like anything else you put there.</p>
 
       <h2 className="mt-8 mb-2 text-lg">Turning it off</h2>
       <p className="mb-4"><em>Disconnect</em> in the extension signs it out. <em>Disconnect</em> under <Link href="/settings" className="link">Settings</Link> in JobHackers cuts the extension off from your account even if you no longer have the browser. Removing the extension from your browser deletes everything it stored.</p>

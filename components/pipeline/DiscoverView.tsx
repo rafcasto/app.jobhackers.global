@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Inbox, Radar, X } from "lucide-react";
+import { ExternalLink, Inbox, Puzzle, Radar, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { useAuth } from "@/components/AuthProvider";
@@ -12,6 +12,9 @@ import type { Workbook } from "@/lib/pipeline/types";
 import type { DiscoverBoard, DiscoverResult } from "@/app/api/discover/route";
 import type { BoardJob } from "@/lib/posting/ats";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
+import { cancelScan, scanStatus, startScan, useExtensionBridge } from "@/lib/extension/bridge";
+import { discoverResultFromScan, scanSummary } from "@/lib/extension/discoverMap";
+import type { ScanProgress } from "@/lib/extension/contract";
 
 type Tab = "new" | "boards";
 /** A URL, or a bare host like careers.acme.com — the thing on a company line that isn't the name. */
@@ -32,6 +35,11 @@ export default function DiscoverView() {
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // The browser extension, when it's installed here: a second engine that reads the boards in hidden tabs — the
+  // member's own session renders them, so script-drawn lists and signed-in sites read like any other.
+  const ext = useExtensionBridge();
+  const [browserScan, setBrowserScan] = useState<ScanProgress | null>(null);
+  const [engine, setEngine] = useState<"server" | "browser" | null>(null);
 
   const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
   const parts = (l: string) => l.split(/\s+[—–|]\s+|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
@@ -47,7 +55,7 @@ export default function DiscoverView() {
 
   const scan = useCallback(async () => {
     if (!user || boards.length === 0) return;
-    setScanning(true); setError(null);
+    setScanning(true); setError(null); setEngine("server"); setBrowserScan(null);
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards, include, exclude }) });
@@ -56,6 +64,27 @@ export default function DiscoverView() {
     } catch (e) { setError(e instanceof Error ? e.message : "The scan didn't complete."); }
     finally { setScanning(false); }
   }, [user, boards, include, exclude]);
+
+  const scanInBrowser = useCallback(async () => {
+    if (!ext || boards.length === 0) return;
+    setError(null); setEngine("browser"); setResult(null);
+    const r = await startScan({ boards: boards.map((b) => ({ name: b.name || hostOf(b.url), url: b.url })), include, exclude });
+    if (!r.ok) { setError(r.error); setEngine(null); return; }
+    setBrowserScan(r.value); setResult(discoverResultFromScan(r.value));
+  }, [ext, boards, include, exclude]);
+  // While the extension scans, follow along: its progress becomes the result the tabs below already know how to show.
+  const browserBusy = engine === "browser" && !!browserScan && !browserScan.finishedAt;
+  const inProgress = scanning || browserBusy;
+  useEffect(() => {
+    if (!browserBusy) return;
+    const t = setInterval(async () => {
+      const r = await scanStatus();
+      if (!r.ok || !r.value) return;
+      setBrowserScan(r.value); setResult(discoverResultFromScan(r.value));
+    }, 800);
+    return () => clearInterval(t);
+  }, [browserBusy]);
+  const progress = browserBusy && browserScan ? scanSummary(browserScan) : null;
 
   const key = (url: string) => url.replace(/\/+$/, "").toLowerCase();
   const onTracker = useMemo(() => new Set(p.applications.map((a) => key(a.url ?? "")).filter(Boolean)), [p.applications]);
@@ -68,7 +97,7 @@ export default function DiscoverView() {
     setBusy(j.url);
     try {
       const ref = await createDoc(paths.applications(uid), { company: b.name, role: j.title, url: j.url, source: b.atsLabel ?? "scan", industry: "", score: null, state: "discovered", stateAt: p.today, discoveredAt: j.postedAt ?? p.today, appliedAt: null, discardReason: null, notes: j.location ? `Location: ${j.location}` : "", updatedAt: Date.now() });
-      await createDoc(paths.statusEvents(uid), { applicationId: ref.id, from: null, to: "discovered", at: p.today, source: "mode", note: `Found by Discover on ${b.atsLabel}` });
+      await createDoc(paths.statusEvents(uid), { applicationId: ref.id, from: null, to: "discovered", at: p.today, source: "mode", note: `Found by Discover on ${b.atsLabel}` }); // atsLabel reads "…, read in your browser" for the extension's scan
     } finally { setBusy(null); }
   }
   async function dismiss(j: BoardJob) {
@@ -84,7 +113,10 @@ export default function DiscoverView() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="JobHacking" title="Discover" intro="Your tracked companies' careers pages, read when you ask and filtered by your title keywords. What you keep lands in the inbox; what you dismiss never comes back."
-        actions={<button type="button" onClick={scan} disabled={scanning || boards.length === 0} className="btn-primary btn-sm"><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {scanning ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>} />
+        actions={<>
+          {ext && <button type="button" onClick={scanInBrowser} disabled={inProgress || boards.length === 0} className="btn-primary btn-sm" title={ext.signedIn ? "The extension opens each board in a hidden tab in this browser and reads it as you'd see it" : "Connect the extension first — click its icon"}><Puzzle className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress && engine === "browser" ? "Scanning in browser…" : "Scan in browser"}</button>}
+          <button type="button" onClick={scan} disabled={inProgress || boards.length === 0} className={`${ext ? "btn-secondary" : "btn-primary"} btn-sm`}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress && engine === "server" ? "Scanning…" : result && engine === "server" ? "Scan again" : ext ? "Scan on the server" : result ? "Scan again" : "Scan now"}</button>
+        </>} />
 
       {boards.length === 0 ? (
         <div className="card p-5"><EmptyState title="Nothing to scan yet" body="Add your target companies with their careers page URLs, and the title keywords that say which postings are yours." action={<><Link href="/compass/companies?section=tracked" className="btn-secondary btn-sm">Tracked companies</Link><Link href="/compass/true-north?section=roles" className="btn-secondary btn-sm">Title keywords</Link></>} /></div>
@@ -96,11 +128,20 @@ export default function DiscoverView() {
             {exclude.length > 0 && <> · dropped: {exclude.join(" · ")}</>}
           </p>
 
+          {progress && (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-jh-mute" role="status">
+              <span>Reading in your browser — <Mono className="text-jh-ink">{progress.done}</Mono> of <Mono>{progress.total}</Mono> boards{progress.reading.length ? <> · now {progress.reading.slice(0, 2).join(", ")}</> : null}</span>
+              <button type="button" onClick={() => cancelScan()} className="quiet text-sm">Stop</button>
+            </p>
+          )}
+          {engine === "browser" && browserScan?.finishedAt && browserScan.needsPermission.length > 0 && (
+            <p className="text-sm text-jh-mute" role="status"><Mono className="text-jh-ink">{browserScan.needsPermission.length}</Mono> site{browserScan.needsPermission.length === 1 ? " wasn't" : "s weren't"} read: the extension needs your OK first. Click its icon → <span className="text-jh-ink">My boards</span> → <span className="text-jh-ink">Allow</span>, then scan again.</p>
+          )}
           <Segmented items={tabs} value={tab} onChange={setTab} fill label="Discover views" />
           {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
           {tab === "new" && (
-            !result ? <div className="card p-5"><EmptyState title="Not scanned yet" body="Scan now reads every board that sits on Greenhouse, Ashby, Lever, Workable or SmartRecruiters — no tokens, a few seconds." action={<button type="button" onClick={scan} disabled={scanning} className="btn-secondary btn-sm">{scanning ? "Scanning…" : "Scan now"}</button>} /></div>
+            !result ? <div className="card p-5"><EmptyState title="Not scanned yet" body={ext ? "Scan in browser opens each careers page in a hidden tab and reads it as you'd see it — lists drawn by script and signed-in sites included. Scan on the server reads the public ATS feeds in a few seconds." : "Scan now reads every board that sits on Greenhouse, Ashby, Lever, Workable or SmartRecruiters — no tokens, a few seconds. For careers pages the server can't read, the browser extension can."} action={<button type="button" onClick={ext ? scanInBrowser : scan} disabled={inProgress} className="btn-secondary btn-sm">{inProgress ? "Scanning…" : ext ? "Scan in browser" : "Scan now"}</button>} /></div>
             : fresh.length === 0 ? (() => {
                 const ok = result.boards.filter((b) => b.status === "ok"), open = ok.reduce((n, b) => n + b.total, 0), matched = ok.reduce((n, b) => n + b.matched, 0);
                 const why = ok.length === 0
@@ -147,7 +188,7 @@ export default function DiscoverView() {
                       <span className="min-w-0">
                         <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{b.name || hostOf(b.url)}</span>
                         <span className="block truncate text-sm text-jh-mute">
-                          {!r ? (scanning ? "scanning…" : "not scanned yet") : r.status === "unsupported" ? `Can't read it — ${r.error ?? "not a feed we can read"}. Open it by hand, or paste the ATS board's own URL.` : r.status === "error" ? <span className="text-jh-red">{r.atsLabel ? `${r.atsLabel}: ` : ""}{r.error}</span> : <>{r.atsLabel}{r.note ? ` (${r.note})` : ""} · <Mono className="text-jh-ink">{r.total}</Mono> open · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles</>}
+                          {!r ? (inProgress ? "scanning…" : "not scanned yet") : r.status === "unsupported" ? `Can't read it — ${r.error ?? "not a feed we can read"}. Open it by hand, or paste the ATS board's own URL.` : r.status === "error" ? <span className="text-jh-red">{r.atsLabel ? `${r.atsLabel}: ` : ""}{r.error}</span> : <>{r.atsLabel}{r.note ? ` (${r.note})` : ""} · <Mono className="text-jh-ink">{r.total}</Mono> open · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles</>}
                         </span>
                       </span>
                       <a href={b.url} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={`Open ${b.name || b.url}`}><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a>

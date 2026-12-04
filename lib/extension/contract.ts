@@ -88,6 +88,8 @@ export interface MeResponse {
   /** Normalised URL keys (see `urlKey`) of every tracker row that has a URL, with the row's id — so the popup can say "on your tracker" and open it. */
   tracker: { key: string; id: string }[];
   trackedCompanies: { name: string; url: string }[];
+  /** Compass › Target companies › Watchlist: careers pages and boards without a company line. */
+  watchlist: string[];
 }
 
 /** One role to put in the inbox — from a posting (with its text and verdict) or a listing row (title and URL). */
@@ -109,3 +111,80 @@ export const INBOX_MAX_ITEMS = 50;
 /** `users/{uid}/extension/connection` — written by /api/extension/token, stamped by /me and /disconnect. Connected ⇔ connectedAt > (revokedAt ?? 0). */
 export interface ExtensionConnection { connectedAt: number; lastSeenAt?: number; revokedAt?: number; browser?: string; version?: string; userAgent?: string }
 export const isConnected = (c: ExtensionConnection | null | undefined): boolean => !!c && c.connectedAt > (c.revokedAt ?? 0);
+
+// ---- Scanning in the member's browser — career-ops' Playwright read, done by the extension ----
+// Discover (or the popup, or a nightly alarm) asks the extension to read a set of careers pages the way a person
+// would: open each in a hidden tab, wait for the list to stop changing, snapshot, follow "next" a few times, and hand
+// every page to /api/capture — the same classification as a click. The server never fetches; the member's own
+// browser does, with their own session. Nothing is written until the member confirms into the inbox.
+
+export interface ScanBoard { name: string; url: string }
+export interface ScanRequest {
+  boards: ScanBoard[];
+  include: string[]; exclude: string[];
+  /** Pages to follow per board, counting the first. Default SCAN_DEFAULTS.maxPages. */
+  maxPages?: number;
+}
+export type ScanBoardStatus =
+  | "queued"
+  /** Waiting on the member's OK to read this site (optional host permission not granted). */
+  | "permission"
+  | "opening" | "reading" | "paging"
+  | "ok" | "error" | "cancelled";
+export interface ScanBoardResult {
+  name: string; url: string; status: ScanBoardStatus;
+  /** Pages read, the URL the last one settled on, and how it was read. */
+  pages: number; finalUrl: string | null; board: CaptureBoard | null;
+  total: number; matched: number; jobs: CaptureJob[];
+  /** A note for the member — which hop was followed, why it stopped. */
+  note?: string; error?: string;
+}
+export interface ScanProgress {
+  id: string; startedAt: string; finishedAt: string | null;
+  boards: ScanBoardResult[];
+  /** Origins the member still has to allow before those boards can be read — the popup asks for them in one go. */
+  needsPermission: string[];
+}
+export const SCAN_DEFAULTS = {
+  maxPages: 5, maxBoards: 40, parallel: 2,
+  /** Per page: navigation plus settle. */
+  pageTimeoutMs: 20_000,
+  /** The list is "settled" when the DOM has been quiet this long. */
+  quietMs: 1_500,
+  /** …or when this much time has passed since the page loaded, quiet or not. */
+  settleMaxMs: 8_000,
+  /** Between pages of one board, so a site sees a reader, not a crawler. */
+  pausePerPageMs: 800,
+} as const;
+
+// ---- The app page ↔ extension bridge ----
+// The extension's content script runs on the app's own pages (host permission the extension already has). A page posts
+// a request envelope to its window; the content script relays it to the background and posts the reply back under the
+// same id. On load the content script also says hello, so Discover can offer "Scan in browser" the moment it's there.
+// Only these request types cross the bridge — a page can start and watch a scan, nothing else.
+
+export const BRIDGE_HELLO = "jobhackers:extension:hello";
+export const BRIDGE_REQUEST = "jobhackers:extension:request";
+export const BRIDGE_REPLY = "jobhackers:extension:reply";
+
+export type BridgeRequest = { type: "ping" } | { type: "scan"; request: ScanRequest } | { type: "scan-status" } | { type: "scan-cancel" };
+export interface BridgePing { version: string; signedIn: boolean; email: string | null }
+export type BridgeReply<T = unknown> = { ok: true; value: T } | { ok: false; error: string };
+
+export interface BridgeHello { type: typeof BRIDGE_HELLO; v: typeof CONTRACT_VERSION; version: string }
+export interface BridgeRequestEnvelope { type: typeof BRIDGE_REQUEST; v: typeof CONTRACT_VERSION; id: string; request: BridgeRequest }
+export interface BridgeReplyEnvelope { type: typeof BRIDGE_REPLY; v: typeof CONTRACT_VERSION; id: string; reply: BridgeReply }
+
+const BRIDGE_TYPES = new Set<BridgeRequest["type"]>(["ping", "scan", "scan-status", "scan-cancel"]);
+export function isBridgeRequest(v: unknown): v is BridgeRequestEnvelope {
+  const m = v as Partial<BridgeRequestEnvelope> | null;
+  return !!m && typeof m === "object" && m.type === BRIDGE_REQUEST && m.v === CONTRACT_VERSION && typeof m.id === "string" && !!m.id && !!m.request && typeof m.request === "object" && BRIDGE_TYPES.has((m.request as BridgeRequest).type);
+}
+export function isBridgeReply(v: unknown): v is BridgeReplyEnvelope {
+  const m = v as Partial<BridgeReplyEnvelope> | null;
+  return !!m && typeof m === "object" && m.type === BRIDGE_REPLY && m.v === CONTRACT_VERSION && typeof m.id === "string" && !!m.reply && typeof m.reply === "object" && typeof (m.reply as BridgeReply).ok === "boolean";
+}
+export function isBridgeHello(v: unknown): v is BridgeHello {
+  const m = v as Partial<BridgeHello> | null;
+  return !!m && typeof m === "object" && m.type === BRIDGE_HELLO && m.v === CONTRACT_VERSION && typeof m.version === "string";
+}

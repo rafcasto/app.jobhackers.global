@@ -28,6 +28,7 @@ export async function GET(req: Request) {
       keywords: { include: lines(w.roles?.keywords), exclude: lines(w.roles?.exclude) },
       tracker: tracker.slice(0, 5000),
       trackedCompanies: parseTracked(w.tracked?.companies).filter((c) => c.url),
+      watchlist: lines(w.watchlist?.urls),
     };
     if (user.claims.ext === true) await db.doc(`users/${user.uid}/extension/connection`).set({ lastSeenAt: Date.now() }, { merge: true }).catch(() => { /* a note, not a step */ });
     return Response.json(out, { headers: { "cache-control": "no-store" } });

@@ -32,7 +32,7 @@ const version = base.version;
 const manifests = {
   chrome: { ...base, background: { service_worker: "background.js", type: "module" } },
   // Firefox runs MV3 backgrounds as event pages, not service workers, and wants an id to sign the build.
-  firefox: { ...base, background: { scripts: ["background.js"], type: "module" }, browser_specific_settings: { gecko: { id: "extension@jobhackers.global", strict_min_version: "121.0" } } },
+  firefox: (() => { const { optional_host_permissions, ...rest } = base; return { ...rest, optional_permissions: optional_host_permissions, background: { scripts: ["background.js"], type: "module" }, browser_specific_settings: { gecko: { id: "extension@jobhackers.global", strict_min_version: "121.0" } } }; })(),
 };
 
 const define = {
@@ -43,7 +43,7 @@ const define = {
 const common = { bundle: true, sourcemap: watch ? "inline" : false, minify: !watch, target: ["chrome120", "firefox121"], define, logLevel: "info" };
 const entries = (outdir) => [
   { ...common, entryPoints: [path.join(here, "src/background/index.ts")], outfile: path.join(outdir, "background.js"), format: "esm" },
-  { ...common, entryPoints: [path.join(here, "src/content/connect.ts")], outfile: path.join(outdir, "connect.js"), format: "iife" },
+  { ...common, entryPoints: [path.join(here, "src/content/app.ts")], outfile: path.join(outdir, "app.js"), format: "iife" },
   { ...common, entryPoints: [path.join(here, "src/popup/popup.ts")], outfile: path.join(outdir, "popup.js"), format: "iife" },
 ];
 

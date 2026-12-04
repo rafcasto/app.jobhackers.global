@@ -6,6 +6,11 @@ import { CONNECT_PATH, STATE_RE, isConnectMessage } from "../../../lib/extension
 import { fail, ok, type Request, type ReplyFor, type SessionState } from "../shared/messages";
 import { currentUser, signInWithConnectToken, signOut } from "./auth";
 import { ApiError, capture, inbox, me, trackCompany } from "./api";
+import { freshJobs, runScan } from "./scan";
+import { SCHEDULE_ALARM, badgeText, boardsFromMe, nextRunAt, normalizeSchedule, shouldCatchUp, type ScheduleSettings } from "./schedule";
+import type { ScheduleState } from "../shared/messages";
+import { browserDriver } from "./scanDriver";
+import type { ScanProgress, ScanRequest } from "../../../lib/extension/contract";
 
 const PENDING_KEY = "connect.pending";
 const PENDING_TTL_MS = 10 * 60 * 1000;
@@ -60,6 +65,81 @@ async function captureTab(tabId: number) {
   return { result, me: who };
 }
 
+// ---- Scanning: one at a time; the latest progress stays for the popup to show, in memory and in storage ----
+const SCAN_KEY = "scan.last";
+let scanning: { progress: ScanProgress; abort: AbortController; done: Promise<ScanProgress> } | null = null;
+async function startScan(request: ScanRequest, gesture: boolean): Promise<ScanProgress> { return (await beginScan(request, gesture)).progress; }
+/** Starts a scan (or joins the running one) and hands back its progress now and its completion later. */
+async function beginScan(request: ScanRequest, gesture: boolean): Promise<{ progress: ScanProgress; done: Promise<ScanProgress> }> {
+  if (scanning) return { progress: scanning.progress, done: scanning.done };
+  const abort = new AbortController();
+  const driver = browserDriver({ gesture });
+  let latest: ScanProgress | null = null;
+  const run = runScan(request, driver, { signal: abort.signal, onProgress: (p) => { latest = p; if (scanning) scanning.progress = p; void ext.storage.local.set({ [SCAN_KEY]: p }); } });
+  // The first report arrives synchronously from runScan's permission pass; hold the handle until then.
+  // A service worker idles out after ~30 s without events; a page that takes a while to settle is one such gap.
+  // Touching an extension API resets the clock, so keep touching it while the scan runs.
+  const keepAlive = setInterval(() => { void ext.runtime.getPlatformInfo(); }, 20_000);
+  const done = run.then(async (p) => { scanning = null; await ext.storage.local.set({ [SCAN_KEY]: p }); return p; }).finally(() => clearInterval(keepAlive));
+  done.catch(() => { scanning = null; });
+  scanning = { progress: latest ?? { id: "", startedAt: new Date().toISOString(), finishedAt: null, boards: request.boards.map((b) => ({ ...b, status: "queued" as const, pages: 0, finalUrl: null, board: null, total: 0, matched: 0, jobs: [] })), needsPermission: [] }, abort, done };
+  return { progress: scanning.progress, done };
+}
+async function scanStatus(): Promise<ScanProgress | null> {
+  if (scanning) return scanning.progress;
+  const stored = (await ext.storage.local.get(SCAN_KEY))[SCAN_KEY] as ScanProgress | undefined;
+  if (!stored) return null;
+  // Unfinished in storage but nothing running here: the worker was restarted mid-scan. Close it out honestly.
+  if (!stored.finishedAt) {
+    for (const b of stored.boards) if (!["ok", "error", "permission", "cancelled"].includes(b.status)) { b.status = "cancelled"; b.error = "the browser suspended the extension mid-scan — scan again"; }
+    stored.finishedAt = new Date().toISOString();
+    await ext.storage.local.set({ [SCAN_KEY]: stored });
+  }
+  return stored;
+}
+
+// ---- The daily scan: an alarm while the browser is open, a badge with what's new, cleared when the member looks ----
+const SCHEDULE_KEY = "schedule";
+async function getSchedule(): Promise<ScheduleSettings> { return normalizeSchedule((await ext.storage.local.get(SCHEDULE_KEY))[SCHEDULE_KEY]); }
+async function applySchedule(s: ScheduleSettings): Promise<ScheduleState> {
+  await ext.storage.local.set({ [SCHEDULE_KEY]: s });
+  await ext.alarms.clear(SCHEDULE_ALARM);
+  if (!s.enabled) return { settings: s, nextRunAt: null };
+  const when = nextRunAt(s.hour);
+  await ext.alarms.create(SCHEDULE_ALARM, { when: when.getTime(), periodInMinutes: 24 * 60 });
+  return { settings: s, nextRunAt: when.toISOString() };
+}
+async function scheduleState(): Promise<ScheduleState> {
+  const s = await getSchedule();
+  const a = s.enabled ? await ext.alarms.get(SCHEDULE_ALARM) : undefined;
+  return { settings: s, nextRunAt: a ? new Date(a.scheduledTime).toISOString() : s.enabled ? nextRunAt(s.hour).toISOString() : null };
+}
+async function setBadge(n: number) {
+  await ext.action.setBadgeBackgroundColor({ color: "#e12120" });
+  await ext.action.setBadgeText({ text: badgeText(n) });
+}
+/** The scheduled scan: signed in, nothing running, boards from the member's Compass — no permission prompts (no gesture). */
+async function scheduledScan(): Promise<void> {
+  if (scanning || !(await currentUser())) return;
+  const who = await me().catch(() => null);
+  if (!who) return;
+  const boards = boardsFromMe(who);
+  if (!boards.length) return;
+  const { done } = await beginScan({ boards, include: who.keywords.include, exclude: who.keywords.exclude }, false);
+  const p = await done.catch(() => null);
+  if (!p) return;
+  await setBadge(freshJobs(p, new Set(who.tracker.map((t) => t.key))).length);
+}
+ext.alarms.onAlarm.addListener((a) => { if (a.name === SCHEDULE_ALARM) void scheduledScan(); });
+ext.runtime.onInstalled.addListener(() => { void getSchedule().then(applySchedule); });
+// The browser was closed at the hour: alarms fire late, but to be sure, a stale last scan runs on startup.
+ext.runtime.onStartup.addListener(async () => {
+  const s = await getSchedule();
+  await applySchedule(s);
+  const last = await scanStatus();
+  if (shouldCatchUp(last?.finishedAt, s.enabled)) void scheduledScan();
+});
+
 async function handle(req: Request, sender: chrome.runtime.MessageSender): Promise<ReplyFor<Request>> {
   try {
     switch (req.type) {
@@ -71,6 +151,12 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       case "inbox": return ok(await inbox({ items: req.items, today: req.today }));
       case "track": return ok(await trackCompany({ name: req.name, url: req.url }));
       case "open": await ext.tabs.create({ url: `${APP_ORIGIN}${req.path}` }); return ok(null);
+      case "scan": return ok(await startScan(req.request, req.gesture));
+      case "scan-status": { const p = await scanStatus(); if (p?.finishedAt) void setBadge(0); return ok(p); } // the member is looking — the badge has done its job
+      case "scan-cancel": scanning?.abort.abort(); return ok(null);
+      case "capture-me": return ok(await me());
+      case "schedule-get": return ok(await scheduleState());
+      case "schedule-set": return ok(await applySchedule(normalizeSchedule(req.settings)));
     }
   } catch (e) {
     if (e instanceof ApiError) return fail(e.message, e.code);
