@@ -142,3 +142,49 @@ test("extension versions compare by numeric segment", () => {
   assert.ok(!versionAtLeast("0.0.9", "0.1.0"));
   assert.ok(!versionAtLeast("garbage", "0.1.0"));
 });
+
+// A SnapHire posting page (careers.asbgroup.co.nz/jobdetails/…) as served on 2026-12-04: its own Print / Email / Back
+// controls point at posting-shaped URLs. They are controls, not a listing.
+const ASB_JOB = `<!DOCTYPE html><html><head><title>Data Risk Manager - ASB Careers</title></head><body>
+<header><a href="/home">Home</a></header>
+<div class="job-tools"><a href="/jobdetailsprint/ajid/2dm9x/Data-Risk-Manager,VP166364?unlisted=vtoC4k5&amp;tracker=1">Print</a> <a href="/email-to-friend?ajid=2dm9x&amp;tracker=1">Email this job to a friend</a> <a href="/search">Back to search result</a></div>
+<main><h1>Data Risk Manager</h1>${para(6)}<p>Posted on 04 Dec 2026 | Closing on 10 Dec 2026</p><a class="btn" href="/apply/ajid/2dm9x">Apply now</a></main>
+<div class="similar"><h3>Similar roles</h3><a href="/jobdetails/ajid/aaa1x/Risk-Analyst,VP1.html">Risk Analyst</a> <a href="/jobdetails/ajid/bbb2x/Data-Governance-Lead,VP2.html">Data Governance Lead</a> <a href="/jobdetails/ajid/ccc3x/Compliance-Manager,VP3.html">Compliance Manager</a></div>
+<footer><a href="/privacy">Privacy</a></footer></body></html>`;
+
+test("a posting page with print/email/share controls and a 'similar roles' box is one posting, not a listing", () => {
+  const r = captureFromHtml({ url: "https://careers.asbgroup.co.nz/jobdetails/ajid/2dm9x/Data-Risk-Manager,VP166364.html", html: ASB_JOB, today: TODAY, now: NOW });
+  assert.equal(r.kind, "posting"); if (r.kind !== "posting") return;
+  assert.equal(r.confidence, "medium");
+  assert.equal(r.posting.title, "Data Risk Manager");
+  assert.equal(r.posting.liveness.result, "active");
+  // The controls never count as postings; the similar roles still do, elsewhere.
+  const l = extractListingFor(ASB_JOB, "https://careers.asbgroup.co.nz/jobdetails/ajid/2dm9x/x.html");
+  assert.deepEqual(l.map((j) => j.title), ["Risk Analyst", "Data Governance Lead", "Compliance Manager"]);
+});
+
+test("a posting-shaped address needs an identifier or a path after the posting word; a bare /jobs is a listing's", () => {
+  assert.ok(looksLikePostingUrl("https://careers.asbgroup.co.nz/jobdetails/ajid/2dm9x/Data-Risk-Manager,VP166364.html"));
+  assert.ok(looksLikePostingUrl("https://acme.com/jobs/550123"));
+  assert.ok(looksLikePostingUrl("https://acme.com/vacancy/senior-engineer"));
+  assert.ok(looksLikePostingUrl("https://acme.com/p?jobid=77"));
+  assert.ok(!looksLikePostingUrl("https://acme.com/jobs"));
+  assert.ok(!looksLikePostingUrl("https://acme.com/jobs/"));
+  assert.ok(!looksLikePostingUrl("https://acme.com/careers"));
+  assert.ok(!looksLikePostingUrl("https://careers.asbgroup.co.nz/search"));
+});
+
+test("a careers index at a bare /jobs with many links is still a listing", () => {
+  const r = captureFromHtml({ url: "https://www.acme.com/jobs", html: REACT_LIST, today: TODAY, now: NOW });
+  assert.equal(r.kind, "listing");
+});
+import { extractListing as _extract } from "../lib/posting/listing";
+const extractListingFor = (html: string, url: string) => _extract(html, url).jobs;
+
+test("a careers home with nothing to keep says where the job list is", () => {
+  const home = `<html><head><title>Acme Careers</title></head><body><nav><a href="/">Home</a></nav><main><h1>Join us.</h1><a href="/search">Search jobs</a></main></body></html>`;
+  const r = captureFromHtml({ url: "https://careers.acme.com/home", html: home, now: NOW });
+  assert.equal(r.kind, "none"); if (r.kind !== "none") return;
+  assert.equal(r.listingUrl, "https://careers.acme.com/search");
+  assert.equal(r.listingLabel, "Search jobs");
+});

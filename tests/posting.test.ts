@@ -123,3 +123,12 @@ test("a company name becomes slug guesses and vendor candidates", () => {
   assert.ok(c.some((b) => b.ats === "greenhouse" && b.slug === "datadog"));
   assert.ok(c.every((b) => b.ats !== "workday"));
 });
+
+import { metaRefreshTarget } from "../lib/posting/html";
+test("a <meta refresh> splash page gives up its real address — same host only", () => {
+  assert.equal(metaRefreshTarget(`<html><head><meta http-equiv="refresh" content="0 URL=/" /></head><body></body></html>`, "https://careers.asbgroup.co.nz/asb/home"), "https://careers.asbgroup.co.nz/");
+  assert.equal(metaRefreshTarget(`<meta http-equiv="Refresh" content="5; url=https://careers.acme.com/search?x=1#top">`, "https://careers.acme.com/"), "https://careers.acme.com/search?x=1");
+  assert.equal(metaRefreshTarget(`<meta http-equiv="refresh" content="0;url=https://elsewhere.example/">`, "https://careers.acme.com/"), null);
+  assert.equal(metaRefreshTarget(`<meta http-equiv="refresh" content="0; url=/home">`, "https://careers.acme.com/home"), null); // itself
+  assert.equal(metaRefreshTarget(`<meta name="viewport" content="width=device-width">`, "https://careers.acme.com/"), null);
+});

@@ -87,7 +87,7 @@ export default function CaptureView() {
       </form>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
-      {result?.kind === "none" && <div className="card p-5"><EmptyState title={result.title || "This page"} body={`Nothing to keep here — ${result.reason}. If the page draws its roles with script or asks you to prove you're human, the browser extension can read it where the server can't.`} /></div>}
+      {result?.kind === "none" && <div className="card p-5"><EmptyState title={result.title || "This page"} body={result.listingUrl ? `Nothing to keep on this page — its job list is behind “${result.listingLabel || "its search page"}”.` : `Nothing to keep here — ${result.reason}. If the page draws its roles with script or asks you to prove you're human, the browser extension can read it where the server can't.`} action={result.listingUrl ? <button type="button" className="btn-secondary btn-sm" onClick={() => { setUrl(result.listingUrl!); void read(result.listingUrl!); }}>Read {result.listingLabel || "the job list"}</button> : undefined} /></div>}
 
       {result?.kind === "posting" && (() => {
         const r = result, po = r.posting, have = onTracker(po.finalUrl || r.url);
