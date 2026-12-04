@@ -1,0 +1,164 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { ExternalLink, Inbox, Radar, X } from "lucide-react";
+import PageHeader from "@/components/shell/PageHeader";
+import Segmented from "@/components/shell/Segmented";
+import { useAuth } from "@/components/AuthProvider";
+import { createDoc, mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
+import { usePipeline } from "@/lib/pipeline/usePipeline";
+import type { Workbook } from "@/lib/pipeline/types";
+import type { DiscoverBoard, DiscoverResult } from "@/app/api/discover/route";
+import type { BoardJob } from "@/lib/posting/ats";
+import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
+
+type Tab = "new" | "boards";
+interface Seen { dismissed?: Record<string, string> }
+
+// career-ops' scan, as a page: the tracked companies' careers feeds, read when the member asks, filtered by
+// their title keywords, minus what is already on the tracker or was dismissed. One click puts a role in the
+// inbox (Discovered); nothing is evaluated until the member says so.
+export default function DiscoverView() {
+  const p = usePipeline();
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const { data: workbook } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
+  const { data: seen } = useLiveDoc<Seen>(uid ? paths.discoverSeen(uid) : null);
+  const [tab, setTab] = useState<Tab>("new");
+  const [result, setResult] = useState<DiscoverResult | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const parts = (l: string) => l.split(/\s+[—–|]\s+|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+  const boards = useMemo(() => {
+    const out: { name: string; url: string }[] = [];
+    for (const l of lines(workbook?.tracked?.companies)) { const ps = parts(l); const url = ps.find((x) => /^(https?:\/\/|[a-z0-9.-]+\.[a-z]{2,})/i.test(x) && x !== ps[0]); if (url) out.push({ name: ps[0], url }); }
+    for (const u of lines(workbook?.watchlist?.urls)) out.push({ name: "", url: u });
+    return out;
+  }, [workbook]);
+  const companiesWithoutUrl = useMemo(() => lines(workbook?.tracked?.companies).filter((l) => !parts(l).some((x, i) => i > 0 && /^(https?:\/\/|[a-z0-9.-]+\.[a-z]{2,})/i.test(x))).length, [workbook]);
+  const include = lines(workbook?.roles?.keywords);
+  const exclude = lines(workbook?.roles?.exclude);
+
+  const scan = useCallback(async () => {
+    if (!user || boards.length === 0) return;
+    setScanning(true); setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards, include, exclude }) });
+      if (!res.ok) throw new Error((await res.text()) || `The scan answered ${res.status}.`);
+      setResult((await res.json()) as DiscoverResult);
+    } catch (e) { setError(e instanceof Error ? e.message : "The scan didn't complete."); }
+    finally { setScanning(false); }
+  }, [user, boards, include, exclude]);
+
+  const key = (url: string) => url.replace(/\/+$/, "").toLowerCase();
+  const onTracker = useMemo(() => new Set(p.applications.map((a) => key(a.url ?? "")).filter(Boolean)), [p.applications]);
+  const dismissed = seen?.dismissed ?? {};
+  const fresh = useMemo(() => (result?.boards ?? []).map((b) => ({ ...b, jobs: b.jobs.filter((j) => !onTracker.has(key(j.url)) && !dismissed[hash(j.url)]) })).filter((b) => b.status === "ok" && b.jobs.length > 0), [result, onTracker, dismissed]);
+  const freshCount = fresh.reduce((n, b) => n + b.jobs.length, 0);
+
+  async function addToInbox(b: DiscoverBoard, j: BoardJob) {
+    if (!uid) return;
+    setBusy(j.url);
+    try {
+      const ref = await createDoc(paths.applications(uid), { company: b.name, role: j.title, url: j.url, source: b.atsLabel ?? "scan", industry: "", score: null, state: "discovered", stateAt: p.today, discoveredAt: j.postedAt ?? p.today, appliedAt: null, discardReason: null, notes: j.location ? `Location: ${j.location}` : "", updatedAt: Date.now() });
+      await createDoc(paths.statusEvents(uid), { applicationId: ref.id, from: null, to: "discovered", at: p.today, source: "mode", note: `Found by Discover on ${b.atsLabel}` });
+    } finally { setBusy(null); }
+  }
+  async function dismiss(j: BoardJob) {
+    if (!uid) return;
+    await mergeDoc(paths.discoverSeen(uid), { dismissed: { [hash(j.url)]: p.today } });
+  }
+
+  const tabs = [
+    { key: "new" as Tab, label: "New roles", badge: freshCount ? { n: freshCount, tone: "alert" as const } : undefined },
+    { key: "boards" as Tab, label: "Boards", badge: boards.length ? { n: boards.length } : undefined },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader eyebrow="JobHacking" title="Discover" intro="Your tracked companies' careers feeds, read when you ask, filtered by your title keywords. What you keep lands in the inbox; what you dismiss never comes back."
+        actions={<button type="button" onClick={scan} disabled={scanning || boards.length === 0} className="btn-primary btn-sm"><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {scanning ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>} />
+
+      {boards.length === 0 ? (
+        <div className="card p-5"><EmptyState title="Nothing to scan yet" body="Add your target companies with their careers page URLs, and the title keywords that say which postings are yours." action={<><Link href="/compass/companies?section=tracked" className="btn-secondary btn-sm">Tracked companies</Link><Link href="/compass/true-north?section=roles" className="btn-secondary btn-sm">Title keywords</Link></>} /></div>
+      ) : (
+        <>
+          <p className="text-sm text-jh-mute">
+            <Mono className="text-jh-ink">{boards.length}</Mono> careers page{boards.length === 1 ? "" : "s"}{companiesWithoutUrl > 0 && <> · <Mono>{companiesWithoutUrl}</Mono> tracked compan{companiesWithoutUrl === 1 ? "y" : "ies"} without a URL (not scanned)</>}
+            {include.length > 0 ? <> · titles must carry one of <span className="text-jh-ink">{include.join(" · ")}</span></> : <> · <Link href="/compass/true-north?section=roles" className="link text-sm">no title keywords</Link> — every role comes back</>}
+            {exclude.length > 0 && <> · dropped: {exclude.join(" · ")}</>}
+          </p>
+
+          <Segmented items={tabs} value={tab} onChange={setTab} fill label="Discover views" />
+          {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
+
+          {tab === "new" && (
+            !result ? <div className="card p-5"><EmptyState title="Not scanned yet" body="Scan now reads every board that sits on Greenhouse, Ashby, Lever, Workable or SmartRecruiters — no tokens, a few seconds." action={<button type="button" onClick={scan} disabled={scanning} className="btn-secondary btn-sm">{scanning ? "Scanning…" : "Scan now"}</button>} /></div>
+            : fresh.length === 0 ? <div className="card p-5"><EmptyState title="Nothing new" body={`Scanned ${fmtDateTime(result.scannedAt)}. Every matching role is already on your tracker or was dismissed.`} /></div>
+            : (
+              <div className="space-y-8">
+                {fresh.map((b) => (
+                  <section key={b.url} className="space-y-3" aria-label={b.name}>
+                    <SectionHeading count={`${b.jobs.length} new · ${b.matched} of ${b.total} match`} right={<a href={b.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1">{b.atsLabel} <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>}>{b.name}</SectionHeading>
+                    <ol className="rows">
+                      {b.jobs.map((j) => (
+                        <li key={j.url} className="row grid-cols-[minmax(0,1fr)_auto]">
+                          <a href={j.url} target="_blank" rel="noopener noreferrer" className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                            <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{j.title}</span>
+                            <span className="block truncate text-sm text-jh-mute">{[j.location, j.postedAt ? `posted ${fmtDate(j.postedAt)}` : ""].filter(Boolean).join(" · ")}</span>
+                          </a>
+                          <span className="flex items-center gap-1">
+                            <button type="button" onClick={() => addToInbox(b, j)} disabled={busy === j.url} className="btn-secondary btn-sm"><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === j.url ? "Adding…" : "Inbox"}</button>
+                            <button type="button" onClick={() => dismiss(j)} className="icon-btn" aria-label={`Dismiss ${j.title}`} title="Not for me — never show again"><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                ))}
+                <p className="text-xs text-jh-mute">Scanned {fmtDateTime(result.scannedAt)}. Inbox puts the role on the tracker as Discovered; evaluate it from there.</p>
+              </div>
+            )
+          )}
+
+          {tab === "boards" && (
+            <section className="space-y-3" aria-label="Boards">
+              <SectionHeading count={boards.length}>Careers pages</SectionHeading>
+              <ol className="rows">
+                {boards.map((b) => {
+                  const r = result?.boards.find((x) => x.url === b.url);
+                  return (
+                    <li key={b.url} className="row grid-cols-[minmax(0,1fr)_auto]">
+                      <span className="min-w-0">
+                        <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{b.name || hostOf(b.url)}</span>
+                        <span className="block truncate text-sm text-jh-mute">
+                          {!r ? (scanning ? "scanning…" : "not scanned yet") : r.status === "unsupported" ? "Not a feed we can read — open it by hand" : r.status === "error" ? <span className="text-jh-red">{r.error}</span> : <>{r.atsLabel} · <Mono className="text-jh-ink">{r.total}</Mono> open · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles</>}
+                        </span>
+                      </span>
+                      <a href={b.url} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={`Open ${b.name || b.url}`}><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a>
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="text-xs text-jh-mute">Readable feeds: Greenhouse, Ashby, Lever, Workable, SmartRecruiters — the public job-board APIs. A company on another ATS stays a link you check yourself. Edit the list under <Link href="/compass/companies?section=tracked" className="link text-xs">Tracked companies</Link>.</p>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function hash(s: string): string {
+  // FNV-1a — a short stable key for a URL inside a Firestore map field (dots and slashes can't be field names).
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36) + s.length.toString(36);
+}
+function hostOf(url: string): string { try { return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return url; } }
+function fmtDateTime(iso: string): string { const d = new Date(iso); return d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }

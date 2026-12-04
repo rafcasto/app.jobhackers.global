@@ -25,12 +25,12 @@ Everything else — Intake (incl. the AI-assistant export prompt), evaluation or
 
 | Mode / script | What it does | Priority | Status |
 |---|---|---|---|
-| `cover` | Cover letter with keyword mirroring, angle prompts, approval gate | High | — |
-| `apply` / `application-answers` | Draft every form question's answer from CV + story bank; the member submits | High | — |
-| `email` | Formal application / recruiter email with attachment checklist | High | — |
-| `scan` + `providers/` | Zero-token discovery from public ATS feeds → the inbox | High | — |
-| `check-liveness`, `detect-reposts`, `posting-guard` | Still open? A repost? Before a token is spent | High | — |
-| `fetch-jd` / `browser-extract` | Paste a URL, get the posting text | High | — |
+| `cover` | Cover letter with keyword mirroring, angle prompts, approval gate | High | Done — `cover` mode, Kit › Cover letter (four answers first) |
+| `apply` / `application-answers` | Draft every form question's answer from CV + story bank; the member submits | High | Done — `answers` mode, Kit › Form answers |
+| `email` | Formal application / recruiter email with attachment checklist | High | Done — `email` mode, five variants, Kit › Email |
+| `scan` + `providers/` | Zero-token discovery from public ATS feeds → the inbox | High | Done — Discover page, on demand; Greenhouse · Ashby · Lever · Workable · SmartRecruiters |
+| `check-liveness`, `detect-reposts`, `posting-guard` | Still open? A repost? Before a token is spent | High | Done — liveness on fetch (closed → Discarded · posting_closed), repost check against the tracker |
+| `fetch-jd` / `browser-extract` | Paste a URL, get the posting text | High | Done — `/api/posting`: ATS API → JSON-LD → page text |
 | `pdf` | ATS CV + cover letter as PDF | Medium (print view) | — |
 | `deep` | Company research with web search | Medium (cost decision) | — |
 | `interview-prep`, `interview`, `interview-redflag`, `match-star` | Prep plan, practice with feedback, debrief, red-flag detector | Medium | — |
@@ -43,6 +43,6 @@ Everything else — Intake (incl. the AI-assistant export prompt), evaluation or
 ## Order of work
 
 1. Realign (A1–A5, A9, A12) — done.
-2. High row of B: cover, apply answers, email, URL fetch + liveness, scan → inbox.
+2. High row of B: cover, apply answers, email, URL fetch + liveness, scan → inbox — done.
 3. Medium row: print-view PDF, interview suite, offer stage, research.
 4. Hygiene: README, ESLint, tests for the pure libs, trim the design-system doc.

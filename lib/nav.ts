@@ -1,4 +1,4 @@
-import { Archive, BarChart3, Compass, Inbox, Kanban, MessageSquare, Shield, Sun } from "lucide-react";
+import { Archive, BarChart3, Compass, Inbox, Kanban, MessageSquare, Radar, Shield, Sun } from "lucide-react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { PAGES } from "@/lib/compass/sections";
 
@@ -6,6 +6,7 @@ import { PAGES } from "@/lib/compass/sections";
 export const SETTINGS_HREF = "/settings";
 
 export const PIPELINE = [
+  { key: "discover", label: "Discover", href: "/pipeline/discover", icon: Radar },
   { key: "messaging", label: "Messaging", href: "/pipeline/messaging", icon: MessageSquare },
   { key: "tracker", label: "Tracker", href: "/pipeline/tracker", icon: Kanban },
   { key: "dashboard", label: "Dashboard", href: "/pipeline/dashboard", icon: BarChart3 },
