@@ -1,0 +1,29 @@
+// A scan the extension ran, in the shape Discover already renders — so the page's New roles and Boards tabs, its
+// tracker/dismissed filtering and its Inbox button work unchanged whichever engine read the boards.
+
+import type { DiscoverBoard, DiscoverResult } from "../../app/api/discover/route";
+import type { ScanBoardResult, ScanProgress } from "./contract";
+
+export const IN_BROWSER = "your browser";
+
+function board(b: ScanBoardResult): DiscoverBoard {
+  const atsLabel = b.board ? `${b.board.label}, read in your browser` : IN_BROWSER;
+  const base = { name: b.name, url: b.url, ats: b.board?.ats ?? ("page" as const), atsLabel, note: b.note, total: b.total, matched: b.matched };
+  switch (b.status) {
+    case "ok": return { ...base, status: "ok", jobs: b.jobs.filter((j) => j.matches).map(({ id, title, url, location, postedAt }) => ({ id, title, url, location, postedAt })) };
+    case "permission": return { ...base, status: "unsupported", error: "the extension needs your OK to read this site — open it, My boards, Allow", jobs: [] };
+    case "cancelled": return { ...base, status: "error", error: b.error ?? "cancelled", jobs: [] };
+    case "error": return { ...base, status: "error", error: b.error ?? "couldn't read the board", jobs: [] };
+    default: return { ...base, status: "error", error: b.status === "queued" ? "waiting…" : `${b.status}…`, jobs: [] };
+  }
+}
+
+export function discoverResultFromScan(p: ScanProgress): DiscoverResult {
+  return { boards: p.boards.map(board), scannedAt: p.finishedAt ?? p.startedAt };
+}
+
+/** "3 of 12 read" — for the line under the buttons while it runs. */
+export function scanSummary(p: ScanProgress): { done: number; total: number; reading: string[] } {
+  const final = new Set(["ok", "error", "permission", "cancelled"]);
+  return { done: p.boards.filter((b) => final.has(b.status)).length, total: p.boards.length, reading: p.boards.filter((b) => b.status === "reading" || b.status === "paging" || b.status === "opening").map((b) => b.name || b.url) };
+}

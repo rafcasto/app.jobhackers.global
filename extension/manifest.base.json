@@ -28,10 +28,10 @@
   "content_scripts": [
     {
       "matches": [
-        "__APP_ORIGIN__/extension/connect*"
+        "__APP_ORIGIN__/*"
       ],
       "js": [
-        "connect.js"
+        "app.js"
       ],
       "run_at": "document_idle"
     }

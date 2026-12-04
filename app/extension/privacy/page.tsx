@@ -21,8 +21,9 @@ export default function ExtensionPrivacyPage() {
 
       <h2 className="mt-8 mb-2 text-lg">What it reads</h2>
       <ul className="mb-4 list-disc space-y-1 pl-5">
-        <li>The page you are on <strong>when you click the icon</strong> — its address, title and HTML. It uses the browser&rsquo;s <em>activeTab</em> permission, which grants access to that one tab for that one click. It does not read pages in the background, other tabs, your history, or any page you haven&rsquo;t clicked on.</li>
-        <li>On <code>app.jobhackers.global/extension/connect</code> only, a one-time sign-in message the page posts to itself after you say yes. That is the only page where it has a content script.</li>
+        <li>The page you are on <strong>when you click the icon</strong> — its address, title and HTML. It uses the browser&rsquo;s <em>activeTab</em> permission, which grants access to that one tab for that one click. It does not read other tabs, your history, or any page you haven&rsquo;t clicked on.</li>
+        <li>Your <strong>own tracked careers pages</strong>, when you run <em>My boards</em> or <em>Scan in browser</em>: each opens in a hidden tab, is read once the list has drawn, and is closed. Only sites you have allowed in a browser prompt, which lists every one; you can revoke that in your browser&rsquo;s extension settings.</li>
+        <li>On <code>app.jobhackers.global</code> pages only: the one-time sign-in message the connect page posts to itself after you say yes, and requests from the Discover page to start or watch a scan of your own tracked careers pages. That is the only site where it has a content script.</li>
       </ul>
 
       <h2 className="mt-8 mb-2 text-lg">What it sends, and where</h2>

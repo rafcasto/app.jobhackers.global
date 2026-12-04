@@ -43,7 +43,7 @@ const define = {
 const common = { bundle: true, sourcemap: watch ? "inline" : false, minify: !watch, target: ["chrome120", "firefox121"], define, logLevel: "info" };
 const entries = (outdir) => [
   { ...common, entryPoints: [path.join(here, "src/background/index.ts")], outfile: path.join(outdir, "background.js"), format: "esm" },
-  { ...common, entryPoints: [path.join(here, "src/content/connect.ts")], outfile: path.join(outdir, "connect.js"), format: "iife" },
+  { ...common, entryPoints: [path.join(here, "src/content/app.ts")], outfile: path.join(outdir, "app.js"), format: "iife" },
   { ...common, entryPoints: [path.join(here, "src/popup/popup.ts")], outfile: path.join(outdir, "popup.js"), format: "iife" },
 ];
 
