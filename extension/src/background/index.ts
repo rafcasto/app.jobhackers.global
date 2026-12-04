@@ -74,12 +74,23 @@ async function startScan(request: ScanRequest, gesture: boolean): Promise<ScanPr
   const run = runScan(request, driver, { signal: abort.signal, onProgress: (p) => { latest = p; if (scanning) scanning.progress = p; void ext.storage.local.set({ [SCAN_KEY]: p }); } });
   // The first report arrives synchronously from runScan's permission pass; hold the handle until then.
   scanning = { progress: latest ?? { id: "", startedAt: new Date().toISOString(), finishedAt: null, boards: request.boards.map((b) => ({ ...b, status: "queued" as const, pages: 0, finalUrl: null, board: null, total: 0, matched: 0, jobs: [] })), needsPermission: [] }, abort };
-  run.then((p) => { scanning = null; return ext.storage.local.set({ [SCAN_KEY]: p }); }).catch(() => { scanning = null; });
+  // A service worker idles out after ~30 s without events; a page that takes a while to settle is one such gap.
+  // Touching an extension API resets the clock, so keep touching it while the scan runs.
+  const keepAlive = setInterval(() => { void ext.runtime.getPlatformInfo(); }, 20_000);
+  run.then((p) => { scanning = null; return ext.storage.local.set({ [SCAN_KEY]: p }); }).catch(() => { scanning = null; }).finally(() => clearInterval(keepAlive));
   return scanning.progress;
 }
 async function scanStatus(): Promise<ScanProgress | null> {
   if (scanning) return scanning.progress;
-  return ((await ext.storage.local.get(SCAN_KEY))[SCAN_KEY] as ScanProgress | undefined) ?? null;
+  const stored = (await ext.storage.local.get(SCAN_KEY))[SCAN_KEY] as ScanProgress | undefined;
+  if (!stored) return null;
+  // Unfinished in storage but nothing running here: the worker was restarted mid-scan. Close it out honestly.
+  if (!stored.finishedAt) {
+    for (const b of stored.boards) if (!["ok", "error", "permission", "cancelled"].includes(b.status)) { b.status = "cancelled"; b.error = "the browser suspended the extension mid-scan — scan again"; }
+    stored.finishedAt = new Date().toISOString();
+    await ext.storage.local.set({ [SCAN_KEY]: stored });
+  }
+  return stored;
 }
 
 async function handle(req: Request, sender: chrome.runtime.MessageSender): Promise<ReplyFor<Request>> {
@@ -96,6 +107,7 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       case "scan": return ok(await startScan(req.request, req.gesture));
       case "scan-status": return ok(await scanStatus());
       case "scan-cancel": scanning?.abort.abort(); return ok(null);
+      case "capture-me": return ok(await me());
     }
   } catch (e) {
     if (e instanceof ApiError) return fail(e.message, e.code);

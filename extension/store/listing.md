@@ -33,6 +33,7 @@ Requires a JobHackers account.
 | `activeTab` | To read the careers page the member is on, only when they click the icon. No background access, no other tabs. |
 | `scripting` | To run the one-shot snapshot (`document.documentElement.outerHTML`) in that tab under `activeTab`. No persistent content scripts on third-party sites. |
 | `storage` | To hold the member's session and, for ten minutes while connecting, a one-time code. |
+| Optional host permissions `https://*/*` | *My boards* reads the member's own tracked careers pages in hidden tabs. Nothing is granted at install; the member allows each site in a prompt listing every host, from a click in the popup, and can revoke in the browser's extension settings. |
 | Host permission `https://app.jobhackers.global/*` | To call the member's own account (the API) and to relay the sign-in message on the connect page. The only host the extension talks to. |
 
 - **Single purpose:** capture job postings and careers pages into the member's JobHackers tracker.

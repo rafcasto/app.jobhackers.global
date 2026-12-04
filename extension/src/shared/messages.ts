@@ -19,7 +19,8 @@ export type Request =
   /** Start a scan in hidden tabs. `gesture`: the member clicked, so missing site permissions may be asked for. */
   | { type: "scan"; request: ScanRequest; gesture: boolean }
   | { type: "scan-status" }
-  | { type: "scan-cancel" };
+  | { type: "scan-cancel" }
+  | { type: "capture-me" };
 
 export type Failure = { ok: false; error: string; code?: "signed_out" | "upgrade" | "unsupported_page" | "network" | "server" };
 export type Reply<T> = { ok: true; value: T } | Failure;
@@ -36,6 +37,7 @@ export type ReplyFor<R extends Request> =
   : R extends { type: "scan" } ? Reply<ScanProgress>
   : R extends { type: "scan-status" } ? Reply<ScanProgress | null>
   : R extends { type: "scan-cancel" } ? Reply<null>
+  : R extends { type: "capture-me" } ? Reply<MeResponse>
   : never;
 
 export const fail = (error: string, code?: Failure["code"]): Failure => ({ ok: false, error, code });

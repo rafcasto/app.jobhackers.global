@@ -88,6 +88,8 @@ export interface MeResponse {
   /** Normalised URL keys (see `urlKey`) of every tracker row that has a URL, with the row's id — so the popup can say "on your tracker" and open it. */
   tracker: { key: string; id: string }[];
   trackedCompanies: { name: string; url: string }[];
+  /** Compass › Target companies › Watchlist: careers pages and boards without a company line. */
+  watchlist: string[];
 }
 
 /** One role to put in the inbox — from a posting (with its text and verdict) or a listing row (title and URL). */
