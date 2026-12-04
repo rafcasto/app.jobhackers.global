@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
@@ -29,8 +29,11 @@ export default function SettingsPage() {
   const [name, setName] = useState({ firstName: "", lastName: "", country: "" });
   const [cad, setCad] = useState<CadenceSettings>(DEFAULT_CADENCE);
   const [saved, setSaved] = useState<"profile" | "cadence" | null>(null);
-  useEffect(() => { setName({ firstName: profile?.firstName ?? "", lastName: profile?.lastName ?? "", country: profile?.country ?? "" }); }, [profile]);
-  useEffect(() => { setCad(p.cadence); }, [p.cadence]);
+  // The forms follow what is saved until the member types: reset when the saved document changes.
+  const [seenProfile, setSeenProfile] = useState(profile);
+  if (seenProfile !== profile) { setSeenProfile(profile); setName({ firstName: profile?.firstName ?? "", lastName: profile?.lastName ?? "", country: profile?.country ?? "" }); }
+  const [seenCadence, setSeenCadence] = useState(p.cadence);
+  if (seenCadence !== p.cadence) { setSeenCadence(p.cadence); setCad(p.cadence); }
 
   async function saveProfile(e: React.FormEvent) { e.preventDefault(); if (!uid) return; await mergeDoc(paths.profile(uid), name); flash("profile"); }
   async function saveCadence(e: React.FormEvent) { e.preventDefault(); if (!uid) return; await mergeDoc(paths.cadence(uid), { ...cad }); flash("cadence"); }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check } from "lucide-react";
 import type { FieldDef, SectionDef } from "@/lib/compass/sections";
 import type { SectionValues } from "@/lib/pipeline/types";
@@ -12,7 +12,9 @@ export default function SectionPanel({ def, values, onSave }: { def: SectionDef;
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setDraft(fromValues(def, values)); }, [def, values]);
+  // When the saved values change under the editor (a save, an intake apply), the draft resets to them.
+  const [seen, setSeen] = useState({ def, values });
+  if (seen.def !== def || seen.values !== values) { setSeen({ def, values }); setDraft(fromValues(def, values)); }
 
   const dirty = def.fields.some((f) => (draft[f.key] ?? "") !== (values?.[f.key] ?? ""));
   const over = def.fields.some((f) => f.limit && (draft[f.key] ?? "").length > f.limit);

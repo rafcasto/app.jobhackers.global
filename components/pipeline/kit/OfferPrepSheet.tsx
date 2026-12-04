@@ -26,7 +26,7 @@ export default function OfferPrepSheet({ app, pipeline, onClose }: { app: Applic
       title={`Offer walk-through — ${app.company}`} eyebrow={`Tracker · ${app.role}`} runLabel="Walk me through it"
       description="Every clause quoted and put in plain English, what's missing, where it differs from what you were told or what was posted, the questions for your lawyer, the items to raise with them. No verdict — the decision is yours."
       ready={ready} notReady="Paste the whole contract or offer letter as text. A scanned PDF needs its text extracted first."
-      prelude={<p className="fact">This is a structured reading, not legal advice. It never says whether to sign or whether a clause is enforceable — those are questions for a lawyer where you'll work, and it writes them down for you.</p>}
+      prelude={<p className="fact">This is a structured reading, not legal advice. It never says whether to sign or whether a clause is enforceable — those are questions for a lawyer where you&rsquo;ll work, and it writes them down for you.</p>}
       inputs={<>
         <div>
           <label className="label" htmlFor="op-contract">The contract or offer letter</label>

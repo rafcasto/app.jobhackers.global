@@ -25,7 +25,7 @@ export default function AnswersSheet({ app, pipeline, onClose }: { app: Applicat
       ready={ready} notReady="Paste the questions first."
       inputs={
         <div>
-          <label className="label" htmlFor="ans-q">The form's questions</label>
+          <label className="label" htmlFor="ans-q">The form&rsquo;s questions</label>
           <textarea id="ans-q" className="field resize-none text-[15px]" rows={8} value={questions} onChange={(e) => setQuestions(e.target.value)} placeholder={"Why do you want to work at Acme? (max 1,500 characters)\nDescribe a time you shipped under pressure.\nAre you authorised to work in New Zealand?\nSalary expectation"} />
           <p className="mt-1 text-xs text-jh-mute">Legal, demographic, work-rights, visa, salary and relocation questions are answered only from your Compass; otherwise they come back as a question for you.</p>
         </div>

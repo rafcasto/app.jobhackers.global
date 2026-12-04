@@ -4,8 +4,8 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef, useState,
 import { ArrowLeft, X } from "lucide-react";
 
 
-// Shared bottom-sheet (mobile) / centred modal (desktop) used by every Progress-tab
-// dialog: add / edit job, add / edit contact, reminders, job detail and CSV import.
+// Shared bottom-sheet (mobile) / centred modal (desktop) used by every dialog on the portal:
+// the tracker row, add application, contacts, the composer, every draft sheet.
 //
 // Anatomy — three parts so the title and the actions never scroll away:
 //   header (sticky)  ← back · eyebrow · title · description · headerActions · ×
@@ -58,7 +58,7 @@ function onDocKey(e: KeyboardEvent) {
   else if (!e.shiftKey && (active === last || !top.el.contains(active))) { e.preventDefault(); first.focus(); }
 }
 
-// A docked sheet (the coach panel) leaves the page scrollable and interactive beside it.
+// A docked sheet (a draft beside the tracker) leaves the page scrollable and interactive beside it.
 const syncScrollLock = () => { document.body.style.overflow = stack.some((e) => e.lock) ? "hidden" : ""; };
 function push(entry: Entry) {
   stack.push(entry);
@@ -110,7 +110,7 @@ export function Sheet({
   /**
    * "right": docked to the right edge on sm+ — full height, 440 px, no scrim, no scroll
    * lock, the page stays interactive beside it.
-   * "wide": the same sheet expanded to the whole viewport on sm+ (docs/UX_COACH_AGENTIC.md §11) —
+   * "wide": the same sheet expanded to the whole viewport on sm+ —
    * the page is covered, so the body stops scrolling while it is wide; switching between the two
    * on a mounted sheet keeps everything inside it (a streaming turn included).
    * Below sm both are the same full-height bottom sheet as every dialog.
@@ -134,10 +134,12 @@ export function Sheet({
 
   // Latest callbacks without re-registering the entry.
   const closeRef = useRef<(r: SheetCloseReason) => void>(() => {});
-  closeRef.current = (reason) => {
-    if (reason === "backdrop" && isDirty) return;
-    onClose(reason);
-  };
+  useEffect(() => {
+    closeRef.current = (reason) => {
+      if (reason === "backdrop" && isDirty) return;
+      onClose(reason);
+    };
+  });
 
   useEffect(() => {
     const el = ref.current;

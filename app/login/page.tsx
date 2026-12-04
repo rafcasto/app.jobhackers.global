@@ -22,7 +22,8 @@ export default function LoginPage() {
 
   useEffect(() => { if (!loading && user) router.replace("/today"); }, [user, loading, router]);
   // Coming back from a Google redirect (the popup was blocked): finish the sign-in and write the profile.
-  useEffect(() => { getRedirectResult(auth).then((cred) => { if (cred) return afterGoogle(cred); }).catch((e) => setErr(clean(e instanceof Error ? e.message : "Google sign-in didn't complete."))); }, []);
+  useEffect(() => { getRedirectResult(auth).then((cred) => { if (cred) return afterGoogle(cred); }).catch((e) => setErr(clean(e instanceof Error ? e.message : "Google sign-in didn't complete."))); // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on return from the redirect
+  }, []);
   if (loading || user) return <div className="min-h-screen grid place-items-center bg-jh-paper text-jh-mute"><span className="animate-pulse font-display font-semibold">Opening…</span></div>;
 
   const clean = (m: string) => m.replace(/^Firebase:\s*/i, "").replace(/\s*\(auth\/[^)]+\)\.?$/, "").trim();

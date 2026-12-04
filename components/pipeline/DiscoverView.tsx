@@ -57,7 +57,7 @@ export default function DiscoverView() {
 
   const key = (url: string) => url.replace(/\/+$/, "").toLowerCase();
   const onTracker = useMemo(() => new Set(p.applications.map((a) => key(a.url ?? "")).filter(Boolean)), [p.applications]);
-  const dismissed = seen?.dismissed ?? {};
+  const dismissed = useMemo(() => seen?.dismissed ?? {}, [seen]);
   const fresh = useMemo(() => (result?.boards ?? []).map((b) => ({ ...b, jobs: b.jobs.filter((j) => !onTracker.has(key(j.url)) && !dismissed[hash(j.url)]) })).filter((b) => b.status === "ok" && b.jobs.length > 0), [result, onTracker, dismissed]);
   const freshCount = fresh.reduce((n, b) => n + b.jobs.length, 0);
 

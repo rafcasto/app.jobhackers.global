@@ -58,7 +58,7 @@ export default function MessagingView() {
           {tab === "contacts" && (
             <div className="space-y-8">
               <ThreadList threads={lists.contacts} empty={{ title: "No contacts", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={setCompose} onOpen={setCompose} />
-              {never.length > 0 && tab === "contacts" && <p className="text-xs text-jh-mute">{never.length} contact{never.length === 1 ? "" : "s"} you haven't written to yet.</p>}
+              {never.length > 0 && tab === "contacts" && <p className="text-xs text-jh-mute">{never.length} contact{never.length === 1 ? "" : "s"} you haven&rsquo;t written to yet.</p>}
             </div>
           )}
         </>

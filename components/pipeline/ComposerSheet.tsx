@@ -78,7 +78,7 @@ export default function ComposerSheet({ thread, pipeline, onClose }: { thread: T
 
         <section className="space-y-3" aria-label="Thread">
           <SectionHeading count={history.length}>Thread</SectionHeading>
-          {history.length === 0 ? <p className="text-sm text-jh-mute">You haven't written to {contact.name.split(" ")[0]} yet.</p> : (
+          {history.length === 0 ? <p className="text-sm text-jh-mute">You haven&rsquo;t written to {contact.name.split(" ")[0]} yet.</p> : (
             <ol className="rows">
               {history.map((t) => (
                 <li key={t.id} className="row grid-cols-[5.5rem_minmax(0,1fr)]">

@@ -62,7 +62,7 @@ export default function SalaryGapSheet({ app, pipeline, onClose }: { app: Applic
           <div><label className="label" htmlFor="sg-actual">Offered</label><input id="sg-actual" className="field h-11 py-0 font-mono" value={actual} onChange={(e) => setActual(e.target.value)} placeholder="185,000" /></div>
         </div>
         <div><label className="label" htmlFor="sg-comp">Competing offer (optional)</label><input id="sg-comp" className="field h-11 py-0" value={competing} onChange={(e) => setCompeting(e.target.value)} placeholder="Only if real: company and number" /></div>
-        <p className="text-xs text-jh-mute">Base figures, same currency{cur ? ` (${cur})` : ""}. Nothing here estimates a market rate — the comparison is to your own numbers and the posting's.</p>
+        <p className="text-xs text-jh-mute">Base figures, same currency{cur ? ` (${cur})` : ""}. Nothing here estimates a market rate — the comparison is to your own numbers and the posting&rsquo;s.</p>
       </>}
       buildAsk={buildAsk} />
   );

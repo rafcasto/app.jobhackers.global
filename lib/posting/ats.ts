@@ -54,6 +54,14 @@ export function detectPosting(postingUrl: string): PostingRef | null {
   return null;
 }
 
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+/** portals.yml title_filter: a positive list (any match keeps; empty keeps everything) and a negative list (any match drops). */
+export function titlePasses(title: string, include: string[], exclude: string[]): boolean {
+  const t = norm(title);
+  if (exclude.some((k) => k && t.includes(norm(k)))) return false;
+  return include.length === 0 || include.some((k) => k && t.includes(norm(k)));
+}
+
 /** One open role on a board, in the shape Discover shows. */
 export interface BoardJob { id: string; title: string; url: string; location: string; postedAt: string | null }
 

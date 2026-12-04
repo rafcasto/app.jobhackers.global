@@ -1,6 +1,6 @@
 import { adminAuth } from "@/lib/firebase/admin";
 import { FetchRefused, safeFetchJson } from "@/lib/server/safeFetch";
-import { detectBoard, parseBoardJobs, ATS_LABEL, type Ats, type BoardJob } from "@/lib/posting/ats";
+import { detectBoard, parseBoardJobs, titlePasses, ATS_LABEL, type Ats, type BoardJob } from "@/lib/posting/ats";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -25,14 +25,6 @@ export interface DiscoverBoard {
   jobs: BoardJob[];
 }
 export interface DiscoverResult { boards: DiscoverBoard[]; scannedAt: string }
-
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-/** portals.yml title_filter: a positive list (any match keeps; empty keeps everything) and a negative list (any match drops). */
-export function titlePasses(title: string, include: string[], exclude: string[]): boolean {
-  const t = norm(title);
-  if (exclude.some((k) => k && t.includes(norm(k)))) return false;
-  return include.length === 0 || include.some((k) => k && t.includes(norm(k)));
-}
 
 export async function POST(req: Request) {
   const authz = req.headers.get("authorization") ?? "";

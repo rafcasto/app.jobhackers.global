@@ -45,4 +45,4 @@ Everything else — Intake (incl. the AI-assistant export prompt), evaluation or
 1. Realign (A1–A5, A9, A12) — done.
 2. High row of B: cover, apply answers, email, URL fetch + liveness, scan → inbox — done.
 3. Medium row: print-view PDF, interview suite, offer stage, research — done.
-4. Hygiene: README, ESLint, tests for the pure libs, trim the design-system doc.
+4. Hygiene: README, ESLint (`eslint-config-next`, flat config), `node:test` suites for the pure libs (27 tests), the design-system doc rewritten to what exists, the pre-realignment UX docs archived under `docs/archive/` — done.
