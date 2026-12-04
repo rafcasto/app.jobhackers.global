@@ -32,7 +32,7 @@ const version = base.version;
 const manifests = {
   chrome: { ...base, background: { service_worker: "background.js", type: "module" } },
   // Firefox runs MV3 backgrounds as event pages, not service workers, and wants an id to sign the build.
-  firefox: { ...base, background: { scripts: ["background.js"], type: "module" }, browser_specific_settings: { gecko: { id: "extension@jobhackers.global", strict_min_version: "121.0" } } },
+  firefox: (() => { const { optional_host_permissions, ...rest } = base; return { ...rest, optional_permissions: optional_host_permissions, background: { scripts: ["background.js"], type: "module" }, browser_specific_settings: { gecko: { id: "extension@jobhackers.global", strict_min_version: "121.0" } } }; })(),
 };
 
 const define = {

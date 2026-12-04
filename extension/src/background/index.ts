@@ -6,6 +6,9 @@ import { CONNECT_PATH, STATE_RE, isConnectMessage } from "../../../lib/extension
 import { fail, ok, type Request, type ReplyFor, type SessionState } from "../shared/messages";
 import { currentUser, signInWithConnectToken, signOut } from "./auth";
 import { ApiError, capture, inbox, me, trackCompany } from "./api";
+import { runScan } from "./scan";
+import { browserDriver } from "./scanDriver";
+import type { ScanProgress, ScanRequest } from "../../../lib/extension/contract";
 
 const PENDING_KEY = "connect.pending";
 const PENDING_TTL_MS = 10 * 60 * 1000;
@@ -60,6 +63,25 @@ async function captureTab(tabId: number) {
   return { result, me: who };
 }
 
+// ---- Scanning: one at a time; the latest progress stays for the popup to show, in memory and in storage ----
+const SCAN_KEY = "scan.last";
+let scanning: { progress: ScanProgress; abort: AbortController } | null = null;
+async function startScan(request: ScanRequest, gesture: boolean): Promise<ScanProgress> {
+  if (scanning) return scanning.progress;
+  const abort = new AbortController();
+  const driver = browserDriver({ gesture });
+  let latest: ScanProgress | null = null;
+  const run = runScan(request, driver, { signal: abort.signal, onProgress: (p) => { latest = p; if (scanning) scanning.progress = p; void ext.storage.local.set({ [SCAN_KEY]: p }); } });
+  // The first report arrives synchronously from runScan's permission pass; hold the handle until then.
+  scanning = { progress: latest ?? { id: "", startedAt: new Date().toISOString(), finishedAt: null, boards: request.boards.map((b) => ({ ...b, status: "queued" as const, pages: 0, finalUrl: null, board: null, total: 0, matched: 0, jobs: [] })), needsPermission: [] }, abort };
+  run.then((p) => { scanning = null; return ext.storage.local.set({ [SCAN_KEY]: p }); }).catch(() => { scanning = null; });
+  return scanning.progress;
+}
+async function scanStatus(): Promise<ScanProgress | null> {
+  if (scanning) return scanning.progress;
+  return ((await ext.storage.local.get(SCAN_KEY))[SCAN_KEY] as ScanProgress | undefined) ?? null;
+}
+
 async function handle(req: Request, sender: chrome.runtime.MessageSender): Promise<ReplyFor<Request>> {
   try {
     switch (req.type) {
@@ -71,6 +93,9 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       case "inbox": return ok(await inbox({ items: req.items, today: req.today }));
       case "track": return ok(await trackCompany({ name: req.name, url: req.url }));
       case "open": await ext.tabs.create({ url: `${APP_ORIGIN}${req.path}` }); return ok(null);
+      case "scan": return ok(await startScan(req.request, req.gesture));
+      case "scan-status": return ok(await scanStatus());
+      case "scan-cancel": scanning?.abort.abort(); return ok(null);
     }
   } catch (e) {
     if (e instanceof ApiError) return fail(e.message, e.code);
