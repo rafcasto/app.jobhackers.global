@@ -2,8 +2,9 @@
 // server's answers turned into the popup's failure codes (signed out · update me · the server said no).
 
 import { APP_ORIGIN, VERSION } from "../shared/browser";
-import { HEADER_EXTENSION_VERSION, type CaptureRequest, type CaptureResult, type InboxRequest, type InboxResponse, type MeResponse, type TrackCompanyRequest, type TrackCompanyResponse, type UpgradeRequired } from "../../../lib/extension/contract";
+import { CAPTURE_HTML_MAX_BYTES, HEADER_EXTENSION_VERSION, type CaptureRequest, type CaptureResult, type InboxRequest, type InboxResponse, type MeResponse, type TrackCompanyRequest, type TrackCompanyResponse, type UpgradeRequired } from "../../../lib/extension/contract";
 import { idToken, signOut } from "./auth";
+import { trimPageHtml } from "../../../lib/posting/html";
 import type { Failure } from "../shared/messages";
 
 export class ApiError extends Error { constructor(message: string, public code: Failure["code"], public status: number) { super(message); } }
@@ -22,6 +23,7 @@ async function call<T>(path: string, body?: unknown, method: "GET" | "POST" = bo
 }
 
 export const me = () => call<MeResponse>("/api/extension/me");
-export const capture = (req: CaptureRequest) => call<CaptureResult>("/api/capture", req);
+/** The page goes over cut to what the server reads (trimPageHtml) — a rendered careers page can run past the limit on script state alone. */
+export const capture = (req: CaptureRequest) => call<CaptureResult>("/api/capture", req.html === undefined ? req : { ...req, html: trimPageHtml(req.html, CAPTURE_HTML_MAX_BYTES) });
 export const inbox = (req: InboxRequest) => call<InboxResponse>("/api/extension/inbox", req);
 export const trackCompany = (req: TrackCompanyRequest) => call<TrackCompanyResponse>("/api/extension/track-company", req);

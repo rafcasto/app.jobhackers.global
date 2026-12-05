@@ -188,3 +188,33 @@ test("a careers home with nothing to keep says where the job list is", () => {
   assert.equal(r.listingUrl, "https://careers.acme.com/search");
   assert.equal(r.listingLabel, "Search jobs");
 });
+
+import { trimPageHtml } from "../lib/posting/html";
+import { CAPTURE_HTML_MAX_BYTES } from "../lib/extension/contract";
+test("a page too large to send is cut to what the classifier reads — JSON-LD, script sources, links and text stay; script state, styles and data URIs go", () => {
+  const state = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: "x".repeat(1_500_000) })}</script>`;
+  const big = `<!DOCTYPE html><html><head><title>Careers | Acme</title><!-- a comment -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Acme","url":"https://www.acme.com"}</script>
+<script src="https://boards.greenhouse.io/embed/job_board/js?for=acme"></script>
+<style>${".a{color:red}".repeat(40_000)}</style>${state}</head>
+<body><img src="data:image/png;base64,${"A".repeat(300_000)}"><main style="display:flex;${"padding:0;".repeat(50)}"><svg viewBox="0 0 1 1"><path d="${"M0 0".repeat(50_000)}"/></svg>
+<ul class="jobs"><li><a href="/careers/jobs/1" style="color:red">Staff Engineer</a></li><li><a href="/careers/jobs/2">Head of People</a></li></ul>${para(5)}</main></body></html>`;
+  assert.ok(big.length > CAPTURE_HTML_MAX_BYTES, "the fixture is over the limit");
+  const small = trimPageHtml(big, CAPTURE_HTML_MAX_BYTES);
+  assert.ok(small.length < CAPTURE_HTML_MAX_BYTES * 0.5, `trimmed to ${small.length}`);
+  assert.match(small, /application\/ld\+json">\{"@context":"https:\/\/schema\.org","@type":"Organization","name":"Acme","url":"https:\/\/www\.acme\.com"\}<\/script>/, "JSON-LD stays whole");
+  assert.match(small, /<script src="https:\/\/boards\.greenhouse\.io\/embed\/job_board\/js\?for=acme"><\/script>/, "script sources stay for board detection");
+  assert.match(small, /<script id="__NEXT_DATA__" type="application\/json"><\/script>/, "inline script state goes, the tag stays");
+  assert.doesNotMatch(small, /<style>|<svg|base64,A|padding:0|<!--/);
+  assert.match(small, /<main>\s*<ul class="jobs"><li><a href="\/careers\/jobs\/1">Staff Engineer<\/a>/);
+  const r = captureFromHtml({ url: "https://www.acme.com/careers", html: small, now: NOW });
+  assert.equal(r.kind, "listing"); if (r.kind !== "listing") return;
+  assert.equal(r.board?.slug, "acme");
+  assert.deepEqual(r.jobs.map((j) => j.title), ["Staff Engineer", "Head of People"]);
+  // Under the limit nothing is touched; far over it even after cleaning, the page is cut at a tag, well under the limit.
+  assert.equal(trimPageHtml(HOMEPAGE, CAPTURE_HTML_MAX_BYTES), HOMEPAGE);
+  const text = `<html><body><main>${"<p>words and more words</p>".repeat(120_000)}</main></body></html>`;
+  const cut = trimPageHtml(text, CAPTURE_HTML_MAX_BYTES);
+  assert.ok(cut.length <= CAPTURE_HTML_MAX_BYTES * 0.85 && cut.length > CAPTURE_HTML_MAX_BYTES * 0.8);
+  assert.ok(cut.endsWith("</p>"), "cut at a tag boundary");
+});
