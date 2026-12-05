@@ -2,7 +2,7 @@
 
 import { ext } from "../shared/browser";
 import type { Request, ReplyFor, SessionState } from "../shared/messages";
-import type { InboxItem, MeResponse } from "../../../lib/extension/contract";
+import type { CaptureJob, InboxItem, MeResponse } from "../../../lib/extension/contract";
 import { urlKey } from "../../../lib/extension/inbox";
 
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -13,6 +13,8 @@ export const fmtTime = (iso: string) => { const d = new Date(iso); return Number
 /** The member's calendar day, not UTC's — the row's `stateAt` should match what Today shows them. */
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
+/** The archetype a role matched, as a small tag beside its title — an adjacent one a shade fainter. Nothing when none matched. */
+export const archetypeTag = (j: Pick<CaptureJob, "archetype" | "fit">) => (j.archetype ? ` <span class="tag${j.fit === "adjacent" ? " adj" : ""}" title="${esc(j.fit ?? "")}">${esc(j.archetype)}</span>` : "");
 
 export const state: { session: SessionState | null; me: MeResponse | null } = { session: null, me: null };
 export const onTracker = (url: string) => state.me?.tracker.find((t) => t.key === urlKey(url))?.id ?? null;

@@ -36,7 +36,7 @@ test("?next= goes only to our own paths", () => {
 });
 
 // ---- inbox helpers ----
-import { appendTracked, applicationFromItem, companyFromHost, eventForCapture, isIsoDay, parseTracked, urlKey } from "../lib/extension/inbox";
+import { appendTracked, applicationFromItem, companyFromHost, companyKey, eventForCapture, isIsoDay, parseTracked, urlKey } from "../lib/extension/inbox";
 
 test("one key per posting: case, www, hash, tracking params and trailing slashes don't make two", () => {
   const k = urlKey("https://www.Acme.com/jobs/123/");
@@ -83,6 +83,36 @@ test("tracked companies: parse the Compass lines, append one per host, never twi
   const first = appendTracked(undefined, "", "https://careers.acme.com/search");
   assert.ok(first.added); assert.equal(first.text, "Acme — https://careers.acme.com/search");
   assert.ok(isIsoDay("2026-12-04")); assert.ok(!isIsoDay("2026-13-40")); assert.ok(!isIsoDay("yesterday"));
+});
+
+test("a company's key is its host — or host/company on a board many companies share", () => {
+  assert.equal(companyKey("https://careers.acme.com/search?q=x"), "careers.acme.com");
+  assert.equal(companyKey("https://www.Acme.com/careers/"), "acme.com");
+  assert.equal(companyKey("https://boards.greenhouse.io/acme"), "boards.greenhouse.io/acme");
+  assert.equal(companyKey("https://boards.greenhouse.io/Acme/jobs/4012345?gh_jid=1"), "boards.greenhouse.io/acme");
+  assert.equal(companyKey("https://boards.greenhouse.io/embed/job_board?for=acme"), "boards.greenhouse.io/acme");
+  assert.equal(companyKey("https://jobs.lever.co/globex/1a2b3c4d-1111-2222-3333-444455556666"), "jobs.lever.co/globex");
+  assert.equal(companyKey("https://jobs.ashbyhq.com/initech"), "jobs.ashbyhq.com/initech");
+  assert.equal(companyKey("https://www.linkedin.com/company/initech/jobs/"), "linkedin.com/company/initech");
+  assert.equal(companyKey("https://nz.indeed.com/cmp/Initech/jobs"), "nz.indeed.com"); // a regional host is the company's own key — not in the shared list
+  assert.equal(companyKey("https://www.indeed.com/cmp/Initech/jobs"), "indeed.com/cmp/initech");
+  assert.equal(companyKey("https://www.seek.co.nz/companies/initech-432"), "seek.co.nz/companies/initech-432");
+  assert.equal(companyKey("https://jobs.lever.co/"), "jobs.lever.co"); // the board's front door, no company
+  assert.equal(companyKey("nonsense url"), "");
+});
+
+test("two companies on the same job board are both tracked; the same company by another job path is not tracked twice", () => {
+  const a = appendTracked(undefined, "Acme", "https://boards.greenhouse.io/acme");
+  assert.ok(a.added);
+  const b = appendTracked(a.text, "Globex", "https://boards.greenhouse.io/globex");
+  assert.ok(b.added, "a second company on the same host is a different company");
+  assert.equal(b.text, "Acme — https://boards.greenhouse.io/acme\nGlobex — https://boards.greenhouse.io/globex");
+  const again = appendTracked(b.text, "Acme", "https://boards.greenhouse.io/acme/jobs/4012345?gh_src=abc");
+  assert.ok(!again.added, "a job on an already tracked board is the same company");
+  assert.equal(again.text, b.text);
+  const lever = appendTracked(b.text, "", "https://jobs.lever.co/acme");
+  assert.ok(lever.added, "the same company name on a different board is another board to scan");
+  assert.equal(lever.line, "Lever — https://jobs.lever.co/acme"); // the honest host-derived name; the popup passes the board's slug when it has one
 });
 
 import { isConnected } from "../lib/extension/contract";

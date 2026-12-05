@@ -5,6 +5,7 @@ import { captureFromHtml, normalizeUrl } from "@/lib/posting/capture";
 import { detectPosting } from "@/lib/posting/ats";
 import { metaRefreshTarget } from "@/lib/posting/html";
 import { CAPTURE_HTML_MAX_BYTES, EXTENSION_MIN_VERSION, HEADER_EXTENSION_VERSION, versionAtLeast, type CaptureRequest, type CaptureResult, type UpgradeRequired } from "@/lib/extension/contract";
+import { cleanArchetypes } from "@/lib/search/archetypes";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -35,21 +36,21 @@ export async function POST(req: Request) {
   if (!url) return new Response("That isn't a web address we can read.", { status: 400 });
   if (body.html !== undefined && body.html.length > CAPTURE_HTML_MAX_BYTES) return new Response(`The page is too large to send (${Math.round(body.html.length / 1024)} KB; the limit is ${CAPTURE_HTML_MAX_BYTES / 1024} KB).`, { status: 413 });
   const list = (v: unknown) => (Array.isArray(v) ? v.map((s) => String(s).trim()).filter(Boolean).slice(0, 50) : []);
-  const include = list(body.include), exclude = list(body.exclude);
+  const include = list(body.include), exclude = list(body.exclude), archetypes = cleanArchetypes(body.archetypes);
   const title = typeof body.title === "string" ? body.title.slice(0, 300) : "";
 
   let result: CaptureResult;
   try {
     const ats = detectPosting(url) ? await readAtsPosting(url).catch(() => null) : null;
     if (ats) result = { v: 1, url, capturedAt: new Date().toISOString(), kind: "posting", confidence: "high", posting: ats };
-    else if (body.html !== undefined) result = captureFromHtml({ url, html: body.html, title, include, exclude });
+    else if (body.html !== undefined) result = captureFromHtml({ url, html: body.html, title, include, exclude, archetypes });
     else {
       let page = await safeFetch(url, { timeoutMs: 15_000 });
       const refresh = page.status === 200 ? metaRefreshTarget(page.text, page.finalUrl) : null;
       if (refresh) page = await safeFetch(refresh, { timeoutMs: 15_000 });
       const isHtml = /text\/html|application\/xhtml/i.test(page.contentType) || /^\s*<!doctype html|<html/i.test(page.text.slice(0, 500));
       if (!isHtml && page.status < 400) return new Response(`That link isn't a web page (${page.contentType.split(";")[0] || "unknown type"}).`, { status: 415 });
-      result = captureFromHtml({ url, html: page.text, title, include, exclude, status: page.status, finalUrl: page.finalUrl });
+      result = captureFromHtml({ url, html: page.text, title, include, exclude, archetypes, status: page.status, finalUrl: page.finalUrl });
     }
   } catch (e) {
     if (e instanceof FetchRefused) return new Response(e.message, { status: e.status });

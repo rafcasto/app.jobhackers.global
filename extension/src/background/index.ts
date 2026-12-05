@@ -56,12 +56,12 @@ async function captureTab(tabId: number) {
   const tab = await ext.tabs.get(tabId);
   if (!tab.url || !/^https?:/.test(tab.url)) throw new ApiError("This isn't a web page we can read.", "unsupported_page", 0);
   if (new URL(tab.url).origin === APP_ORIGIN) throw new ApiError("That's JobHackers itself.", "unsupported_page", 0);
-  // The member's keywords and tracker come with the page: the listing is filtered by their titles, and the popup can
-  // say which roles are already on the tracker.
+  // The member's keywords, archetypes and tracker come with the page: the listing is filtered by their titles, and the
+  // popup can say which roles are already on the tracker.
   const [[r], who] = await Promise.all([ext.scripting.executeScript({ target: { tabId }, func: snapshot }), me()]);
   const page = r?.result as ReturnType<typeof snapshot> | undefined;
   if (!page?.html) throw new ApiError("Couldn't read this page — the browser doesn't let extensions read it.", "unsupported_page", 0);
-  const result = await capture({ url: page.url, html: page.html, title: page.title, include: who.keywords.include, exclude: who.keywords.exclude });
+  const result = await capture({ url: page.url, html: page.html, title: page.title, include: who.keywords.include, exclude: who.keywords.exclude, archetypes: who.archetypes });
   return { result, me: who };
 }
 
@@ -125,7 +125,7 @@ async function scheduledScan(): Promise<void> {
   if (!who) return;
   const boards = boardsFromMe(who);
   if (!boards.length) return;
-  const { done } = await beginScan({ boards, include: who.keywords.include, exclude: who.keywords.exclude }, false);
+  const { done } = await beginScan({ boards, include: who.keywords.include, exclude: who.keywords.exclude, archetypes: who.archetypes }, false);
   const p = await done.catch(() => null);
   if (!p) return;
   await setBadge(freshJobs(p, new Set(who.tracker.map((t) => t.key))).length);

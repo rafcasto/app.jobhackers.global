@@ -3,7 +3,8 @@
 // server can't read (lists drawn by script, bot walls, LinkedIn) arrive already rendered. Pure: no fetching;
 // the ATS API enrichment for a known posting URL happens in the route.
 
-import { detectBoard, detectPosting, boardFromPage, titlePasses, ATS_LABEL } from "./ats";
+import { detectBoard, detectPosting, boardFromPage, ATS_LABEL } from "./ats";
+import { matchTitle, type SearchArchetype } from "../search/archetypes";
 import { jobPostingFromLd, pageBodyText } from "./html";
 import { extractListing, listingLinkFrom, looksLikePostingUrl } from "./listing";
 import { bareTitle, postingFromPage } from "./posting";
@@ -17,7 +18,7 @@ const NONE_BELOW = 200;
 /** A posting page often carries a "similar roles" box; fewer links than this on a posting-shaped URL don't make it a listing. */
 const RELATED_MAX = 6;
 
-export interface CaptureInput { url: string; html: string; title?: string; include?: string[]; exclude?: string[]; today?: string; now?: Date; /** The HTTP status the page answered with, when the server fetched it; the browser's copy is 200. */ status?: number; finalUrl?: string }
+export interface CaptureInput { url: string; html: string; title?: string; include?: string[]; exclude?: string[]; archetypes?: SearchArchetype[]; today?: string; now?: Date; /** The HTTP status the page answered with, when the server fetched it; the browser's copy is 200. */ status?: number; finalUrl?: string }
 
 export function normalizeUrl(raw: string): string | null {
   try {
@@ -28,7 +29,7 @@ export function normalizeUrl(raw: string): string | null {
   } catch { return null; }
 }
 
-export function captureFromHtml({ url: raw, html, title: docTitle = "", include = [], exclude = [], today, now = new Date(), status = 200, finalUrl }: CaptureInput): CaptureResult {
+export function captureFromHtml({ url: raw, html, title: docTitle = "", include = [], exclude = [], archetypes = [], today, now = new Date(), status = 200, finalUrl }: CaptureInput): CaptureResult {
   const url = normalizeUrl(raw) ?? raw;
   finalUrl = finalUrl ?? url;
   const base = { v: CONTRACT_VERSION, url, capturedAt: now.toISOString() } as const;
@@ -52,7 +53,7 @@ export function captureFromHtml({ url: raw, html, title: docTitle = "", include 
   const postingShaped = looksLikePostingUrl(url);
   if (boardRef || (listing.jobs.length >= LISTING_MIN && !(postingShaped && listing.jobs.length < RELATED_MAX))) {
     const board: CaptureBoard | null = boardRef && boardRef.ats !== "page" ? { ats: boardRef.ats, label: ATS_LABEL[boardRef.ats], slug: boardRef.slug, listUrl: boardRef.listUrl } : null;
-    const jobs = listing.jobs.map((j) => ({ ...j, matches: titlePasses(j.title, include, exclude) }));
+    const jobs = listing.jobs.map((j) => { const m = matchTitle(j.title, include, exclude, archetypes); return { ...j, matches: m.matches, ...(m.archetype ? { archetype: m.archetype, fit: m.fit } : {}) }; });
     return { ...base, kind: "listing", board, jobs, total: jobs.length, matched: jobs.filter((j) => j.matches).length, next: listing.next, title };
   }
 

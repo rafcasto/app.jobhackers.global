@@ -8,7 +8,8 @@ export const runtime = "nodejs";
 export const maxDuration = 15;
 
 // "Track this company": the careers page the member is on joins Compass › Target companies › Tracked companies as a
-// "Name — URL" line, which is what Discover scans. One line per host; asking twice changes nothing.
+// "Name — URL" line, which is what Discover scans. One line per company (a host, or host/company on a shared board —
+// see `companyKey`); asking twice changes nothing.
 
 export async function POST(req: Request) {
   const user = await requireUser(req);
