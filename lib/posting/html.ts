@@ -33,6 +33,25 @@ export function pageBodyText(html: string): { title: string; text: string } {
   return { title, text: htmlToText(region) };
 }
 
+/**
+ * A rendered page, cut down to what the classifier reads, so a careers page's megabytes of script state, inline styles
+ * and base64 images don't push it past /api/capture's size limit. Kept: JSON-LD blocks (jobPostingFromLd), every tag and
+ * its `src`/`href` (boardFromPage, extractListing), the text. Dropped: comments, <style>/<svg>/<template>, inline script
+ * bodies, `style=` attributes, data: URIs. Still too big after that: cut at a tag boundary, well under the limit, so the
+ * JSON envelope and multi-byte text fit too.
+ */
+export function trimPageHtml(html: string, max: number): string {
+  if (html.length <= max) return html;
+  let s = html.replace(/<!--[\s\S]*?-->/g, "");
+  s = s.replace(/<(style|svg|template)\b[\s\S]*?<\/\1>/gi, "");
+  s = s.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (m, attrs: string) => (/type\s*=\s*["']application\/ld\+json["']/i.test(attrs) ? m : `<script${attrs}></script>`));
+  s = s.replace(/\s+style\s*=\s*("[^"]*"|'[^']*')/gi, "");
+  s = s.replace(/=\s*(["'])data:[^"']*\1/gi, '=$1data:,$1');
+  const cap = Math.floor(max * 0.85);
+  if (s.length > cap) { const cut = s.lastIndexOf("<", cap); s = s.slice(0, cut > cap / 2 ? cut : cap); }
+  return s;
+}
+
 export interface JobPostingLd { title: string; company: string; description: string; datePosted: string | null; validThrough: string | null; location: string }
 
 /** The first schema.org JobPosting in the page's JSON-LD, if any (upstream lib/jd-page-fetch.mjs). */
