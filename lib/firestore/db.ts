@@ -26,6 +26,8 @@ export const paths = {
   intake: (uid: string) => doc(db, "users", uid, "intake", "state"),
   /** The browser extension's connection: when, which browser — written by /api/extension/token. */
   extensionConnection: (uid: string) => doc(db, "users", uid, "extension", "connection"),
+  /** The member's archetypes as the AI read them (lib/search/expand.ts) — written by the server, shown under the Compass box and used by every scan. */
+  searchProfile: (uid: string) => doc(db, "users", uid, "extension", "searchProfile"),
 };
 
 export function useLiveCollection<T extends { id: string }>(uid: string | undefined, pathFn: (uid: string) => CollectionReference, orderField = "createdAt") {

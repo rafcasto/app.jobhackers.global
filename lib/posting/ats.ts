@@ -5,6 +5,7 @@
 // Nothing here fetches.
 
 import { decodeEntities } from "./html";
+import { matchTitle, type SearchArchetype } from "../search/archetypes";
 
 /** The six public job-board APIs, plus `page`: a careers page read as a listing (browser-extract.mjs --mode listing). */
 export type Ats = "greenhouse" | "ashby" | "lever" | "workable" | "smartrecruiters" | "workday" | "page";
@@ -141,12 +142,9 @@ export function boardCandidates(name: string): Board[] {
   return out;
 }
 
-const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-/** portals.yml title_filter: a positive list (any match keeps; empty keeps everything) and a negative list (any match drops). */
-export function titlePasses(title: string, include: string[], exclude: string[]): boolean {
-  const t = norm(title);
-  if (exclude.some((k) => k && t.includes(norm(k)))) return false;
-  return include.length === 0 || include.some((k) => k && t.includes(norm(k)));
+/** portals.yml title_filter, by whole words (lib/search/archetypes.ts): a positive list (any match keeps; empty keeps everything), a negative list (any match drops), and the member's archetypes when given. */
+export function titlePasses(title: string, include: string[], exclude: string[], archetypes: readonly SearchArchetype[] = []): boolean {
+  return matchTitle(title, include, exclude, archetypes).matches;
 }
 
 /** One open role on a board, in the shape Discover shows. */

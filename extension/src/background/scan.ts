@@ -5,7 +5,7 @@
 
 import type { CaptureJob, CaptureRequest, CaptureResult, ScanBoardResult, ScanProgress, ScanRequest } from "../../../lib/extension/contract";
 import { SCAN_DEFAULTS } from "../../../lib/extension/contract";
-import { titlePasses } from "../../../lib/posting/ats";
+import { matchTitle } from "../../../lib/search/archetypes";
 import { urlKey } from "../../../lib/extension/inbox";
 
 export interface PageSnapshot { url: string; html: string; title: string }
@@ -81,7 +81,7 @@ export async function runScan(req: ScanRequest, driver: ScanDriver, opts: ScanOp
         if (seenPages.has(key)) break; seenPages.add(key);
         r.status = r.pages === 0 ? "reading" : "paging"; report();
         const page = await driver.goTo(tabId, href, pageTimeoutMs);
-        const res = await driver.capture({ url: page.url, html: page.html, title: page.title, include: req.include, exclude: req.exclude });
+        const res = await driver.capture({ url: page.url, html: page.html, title: page.title, include: req.include, exclude: req.exclude, archetypes: req.archetypes });
         r.pages++; r.finalUrl = page.url;
         if (res.kind === "listing") {
           r.board ??= res.board;
@@ -92,7 +92,8 @@ export async function runScan(req: ScanRequest, driver: ScanDriver, opts: ScanOp
         if (res.kind === "posting") {
           // The "board" was one posting — keep it as one job, matched by title like the rest.
           const p = res.posting; const url = p.finalUrl || res.url;
-          byKey.set(urlKey(url), { id: url, title: p.title, url, location: p.location, postedAt: p.postedAt, matches: titlePasses(p.title, req.include, req.exclude) });
+          const m = matchTitle(p.title, req.include, req.exclude, req.archetypes ?? []);
+          byKey.set(urlKey(url), { id: url, title: p.title, url, location: p.location, postedAt: p.postedAt, matches: m.matches, ...(m.archetype ? { archetype: m.archetype, fit: m.fit } : {}) });
           break;
         }
         // Nothing on this page — but it points at the site's job list: one hop, once.

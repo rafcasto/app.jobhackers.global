@@ -7,7 +7,7 @@ import { freshJobs, originOf } from "../background/scan";
 import { boardsFromMe } from "../background/schedule";
 import type { ScanBoard, ScanProgress, ScanBoardResult, InboxItem } from "../../../lib/extension/contract";
 import { companyFromHost } from "../../../lib/extension/inbox";
-import { $, esc, fmtDate, fmtTime, hostOf, loadMe, onTracker, rowHref, send, state, toInbox } from "./shared";
+import { $, archetypeTag, esc, fmtDate, fmtTime, hostOf, loadMe, onTracker, rowHref, send, state, toInbox } from "./shared";
 
 let poll: ReturnType<typeof setInterval> | undefined;
 export function leaveScanView() { if (poll) clearInterval(poll); poll = undefined; }
@@ -40,10 +40,14 @@ async function renderStart(main: HTMLElement, boards: ScanBoard[], last: ScanPro
     return;
   }
   const missing = await missingOrigins(boards);
-  const kw = state.me!.keywords;
+  const kw = state.me!.keywords, archetypes = state.me!.archetypes ?? [];
+  const against = archetypes.length
+    ? `Matched against your archetypes: ${esc(archetypes.map((a) => a.name).join(" · "))}${kw.include.length ? ` — plus the keywords ${esc(kw.include.join(" · "))}` : ""}.`
+    : kw.include.length ? `Titles must carry: ${esc(kw.include.join(" · "))}.` : `No archetypes or title keywords set — every role counts as a match.`;
   main.innerHTML = `<div class="card">
     <h1>Scan ${boards.length} board${boards.length === 1 ? "" : "s"} in this browser</h1>
-    <p class="muted">Each careers page opens in a hidden tab, as you'd see it — script-drawn lists and signed-in sites included — then closes. ${kw.include.length ? `Titles must carry: ${esc(kw.include.join(" · "))}.` : `No title keywords set — every role counts as a match.`}</p>
+    <p class="muted">Each careers page opens in a hidden tab, as you'd see it — script-drawn lists and signed-in sites included — then closes.</p>
+    <p class="muted small">${against}</p>
     ${missing.length ? `<p class="muted small">First, let the extension read ${missing.length} site${missing.length === 1 ? "" : "s"}: <span class="mono">${missing.map((o) => esc(hostOf(o))).join(", ")}</span>. One prompt, once.</p>
       <div class="actions"><button id="allow" class="primary">Allow ${missing.length} site${missing.length === 1 ? "" : "s"}</button></div>` : `<div class="actions"><button id="start" class="primary">Scan now</button></div>`}
     <p id="scan-note" class="muted small"></p>
@@ -69,7 +73,7 @@ async function renderStart(main: HTMLElement, boards: ScanBoard[], last: ScanPro
     renderStart(main, boards, last);
   });
   $("start")?.addEventListener("click", async () => {
-    const r = await send({ type: "scan", request: { boards, include: kw.include, exclude: kw.exclude }, gesture: false });
+    const r = await send({ type: "scan", request: { boards, include: kw.include, exclude: kw.exclude, archetypes }, gesture: false });
     if (!r.ok) { $("scan-note").innerHTML = `<span class="error">${esc(r.error)}</span>`; return; }
     watch(main, boards);
   });
@@ -105,7 +109,7 @@ function renderProgress(main: HTMLElement, p: ScanProgress) {
 function renderLast(p: ScanProgress): string {
   const fresh = freshJobs(p, new Set(state.me!.tracker.map((t) => t.key)));
   const problems = p.boards.filter((b) => b.status !== "ok");
-  const rows = fresh.slice(0, 80).map(({ board, job }, i) => `<div class="row" data-row="${i}"><a href="${esc(job.url)}" target="_blank" rel="noopener"><span class="t">${esc(job.title)}</span><br><span class="m">${esc([board.name || hostOf(board.url), job.location, job.postedAt ? `posted ${fmtDate(job.postedAt)}` : ""].filter(Boolean).join(" · "))}</span></a><button class="sm" data-i="${i}">Inbox</button></div>`).join("");
+  const rows = fresh.slice(0, 80).map(({ board, job }, i) => `<div class="row" data-row="${i}"><a href="${esc(job.url)}" target="_blank" rel="noopener"><span class="t">${esc(job.title)}</span>${archetypeTag(job)}<br><span class="m">${esc([board.name || hostOf(board.url), job.location, job.postedAt ? `posted ${fmtDate(job.postedAt)}` : ""].filter(Boolean).join(" · "))}</span></a><button class="sm" data-i="${i}">Inbox</button></div>`).join("");
   return `<div class="card">
     <h1>${fresh.length ? `${fresh.length} new role${fresh.length === 1 ? "" : "s"}` : "Nothing new"}</h1>
     <p class="muted small">Scanned ${esc(fmtTime(p.finishedAt!))} · ${p.boards.filter((b) => b.status === "ok").length} of ${p.boards.length} boards read · ${p.boards.reduce((n, b) => n + b.total, 0)} roles seen, ${p.boards.reduce((n, b) => n + b.matched, 0)} match your titles.</p>

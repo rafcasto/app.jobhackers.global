@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import SectionsPage from "@/components/profile/SectionsPage";
@@ -12,6 +12,10 @@ import { ARTEFACTS_ICON, PAGES, findPage, listCount, sectionHref, sectionState, 
 import type { Profile, SectionValues, Workbook } from "@/lib/pipeline/types";
 import SectionPanel from "./SectionPanel";
 import TrueNorthStatement from "./TrueNorthStatement";
+import ArchetypePreview from "./ArchetypePreview";
+
+/** Saving any of these changes what the AI reads the archetypes with (lib/server/searchProfile.ts) — so the cache is refreshed after. */
+const PROFILE_SECTIONS = new Set(["roles", "seniority", "industry"]);
 
 // Every Compass and Artefacts page is this component with a different key: the registry gives it
 // the sections, the workbook gives it the values, SectionsPage gives it the layout.
@@ -45,9 +49,25 @@ export default function CompassPage({ page }: { page: PageKey }) {
     return { key: s.key, state: sectionState(s, v), summary: sectionSummary(s, v), count: n ? String(n) : undefined };
   });
 
+  // After True North › Target roles (or its context) is saved, the server reads the archetypes text again and the
+  // preview under the box follows the cached profile. A failure here is a note, not a failed save.
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const refreshProfile = useCallback(async () => {
+    if (!user) return;
+    setRefreshing(true); setRefreshError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/search/profile", { method: "POST", headers: { authorization: `Bearer ${token}` } });
+      if (!res.ok) setRefreshError((await res.text().catch(() => "")) || "Couldn't read your archetypes just now.");
+    } catch { setRefreshError("Couldn't reach the server to read your archetypes."); }
+    finally { setRefreshing(false); }
+  }, [user]);
+
   async function save(section: string, values: SectionValues) {
     if (!uid) return;
     await mergeDoc(paths.workbook(uid), { [section]: values });
+    if (PROFILE_SECTIONS.has(section)) void refreshProfile();
   }
 
   const isArtefact = def.group === "artefacts";
@@ -65,7 +85,11 @@ export default function CompassPage({ page }: { page: PageKey }) {
       active={active && sections.some((s) => s.key === active) ? active : null}
       loading={loading}
       parent={isArtefact ? { label: "Artefacts", href: PAGES.find((p) => p.group === "artefacts")!.href, mobileOnly: true } : undefined}
-      panel={(key) => { const s = sections.find((x) => x.key === key)!; return <SectionPanel def={s} values={workbook?.[key]} onSave={(v) => save(key, v)} />; }}
+      panel={(key) => {
+        const s = sections.find((x) => x.key === key)!;
+        const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null) : undefined;
+        return <SectionPanel def={s} values={workbook?.[key]} onSave={(v) => save(key, v)} under={under} />;
+      }}
     />
   );
 }

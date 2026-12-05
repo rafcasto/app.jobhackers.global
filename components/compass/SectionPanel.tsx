@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { FieldDef, SectionDef } from "@/lib/compass/sections";
 import type { SectionValues } from "@/lib/pipeline/types";
 
 // One editor for every section: the fields the registry names, one Save, a saved line.
 // Labels recede (.label), values lead (15px ink). A counter is mono and red only over its limit.
-export default function SectionPanel({ def, values, onSave }: { def: SectionDef; values: SectionValues | undefined; onSave: (next: SectionValues) => Promise<void> }) {
+export default function SectionPanel({ def, values, onSave, under }: { def: SectionDef; values: SectionValues | undefined; onSave: (next: SectionValues) => Promise<void>; /** Something to show under a field, given the field and its draft — a preview, a reading. */ under?: (field: FieldDef, draft: string) => ReactNode }) {
   const [draft, setDraft] = useState<SectionValues>(() => fromValues(def, values));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -37,6 +37,7 @@ export default function SectionPanel({ def, values, onSave }: { def: SectionDef;
           {!single && <label htmlFor={`${def.key}-${f.key}`} className="label">{f.label}</label>}
           <Field id={`${def.key}-${f.key}`} def={f} value={draft[f.key] ?? ""} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))} ariaLabel={single ? f.label : undefined} />
           <Under def={f} value={draft[f.key] ?? ""} />
+          {under?.(f, draft[f.key] ?? "")}
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-3 pt-1">

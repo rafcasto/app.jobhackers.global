@@ -4,8 +4,8 @@
 import { ext } from "../shared/browser";
 import type { Captured } from "../shared/messages";
 import type { CaptureJob, CaptureListing, CapturePosting, CaptureResult, InboxItem } from "../../../lib/extension/contract";
-import { companyFromHost, urlKey } from "../../../lib/extension/inbox";
-import { $, esc, fmtDate, onTracker, rowHref, rowPath, send, state, toInbox } from "./shared";
+import { companyFromHost, companyKey } from "../../../lib/extension/inbox";
+import { $, archetypeTag, esc, fmtDate, onTracker, rowHref, rowPath, send, state, toInbox } from "./shared";
 import { leaveScanView, renderScanView } from "./scanView";
 
 const main = $("main");
@@ -111,12 +111,16 @@ function renderListing(r: CaptureListing) {
     const have = onTracker(j.url);
     const meta = [j.location, j.postedAt ? `posted ${fmtDate(j.postedAt)}` : ""].filter(Boolean).join(" · ");
     const action = have ? `<a href="${esc(rowHref(have))}" target="_blank" rel="noopener" class="muted small">On tracker</a>` : `<button class="sm" data-i="${i}">Inbox</button>`;
-    return `<div class="row${j.matches ? "" : " dim"}" data-row="${i}"><a href="${esc(j.url)}" target="_blank" rel="noopener"><span class="t">${esc(j.title)}</span>${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}</a>${action}</div>`;
+    return `<div class="row${j.matches ? "" : " dim"}" data-row="${i}"><a href="${esc(j.url)}" target="_blank" rel="noopener"><span class="t">${esc(j.title)}</span>${archetypeTag(j)}${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}</a>${action}</div>`;
   };
   const fresh = shown.filter((j) => j.matches && !onTracker(j.url));
-  const tracked = me?.trackedCompanies.some((c) => urlKey(c.url).split("/")[0] === urlKey(r.url).split("/")[0]);
+  const here = companyKey(r.url);
+  const tracked = !!here && !!me?.trackedCompanies.some((c) => companyKey(c.url) === here);
   const board = r.board ? `<p class="muted small">A ${esc(r.board.label)} board${tracked ? " — already under your Target companies." : `. <button id="track" class="sm">Track this company</button> <span id="track-status"></span>`}</p>` : `<p class="muted small">${tracked ? "Already under your Target companies." : `<button id="track" class="sm">Track this careers page</button> <span id="track-status"></span>`}</p>`;
-  const kw = me && (me.keywords.include.length || me.keywords.exclude.length) ? `<p class="muted small">${r.matched} match your titles${me.keywords.include.length ? ` (${esc(me.keywords.include.join(" · "))})` : ""}.</p>` : `<p class="muted small">No title keywords yet — every role shows as a match. Set them under True North › Target roles.</p>`;
+  const archetypes = me?.archetypes ?? [];
+  const kw = archetypes.length ? `<p class="muted small">${r.matched} match your archetypes (${esc(archetypes.map((a) => a.name).join(" · "))}).</p>`
+    : me && (me.keywords.include.length || me.keywords.exclude.length) ? `<p class="muted small">${r.matched} match your titles${me.keywords.include.length ? ` (${esc(me.keywords.include.join(" · "))})` : ""}.</p>`
+    : `<p class="muted small">No archetypes or title keywords yet — every role shows as a match. Describe your roles under True North › Target roles.</p>`;
   render(`<div class="card">
     <h1>${esc(r.title || "Open roles")}</h1>
     <p class="muted">${r.total} role${r.total === 1 ? "" : "s"} on this page${r.next ? " · there's a next page" : ""}</p>

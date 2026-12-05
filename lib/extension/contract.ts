@@ -6,6 +6,8 @@
 import type { Ats } from "../posting/ats";
 import type { BoardJob } from "../posting/ats";
 import type { PostingFetch } from "../posting/posting";
+import type { ArchetypeFit, SearchArchetype } from "../search/archetypes";
+export type { ArchetypeFit, SearchArchetype } from "../search/archetypes";
 
 export const CONTRACT_VERSION = 1 as const;
 export const EXTENSION_MIN_VERSION = "0.1.0";
@@ -13,7 +15,7 @@ export const HEADER_EXTENSION_VERSION = "x-jh-extension-version";
 /** The rendered DOM of a careers page, as the browser hands it over. Postings run 100–600 KB; this is headroom, not a target. */
 export const CAPTURE_HTML_MAX_BYTES = 2 * 1024 * 1024;
 
-/** What the browser sends: the page it is on, as rendered. `include`/`exclude` are the member's title keywords, when the extension has them. */
+/** What the browser sends: the page it is on, as rendered. `include`/`exclude` are the member's title keywords and `archetypes` their archetypes as read from their words (MeResponse), when the extension has them. */
 export interface CaptureRequest {
   url: string;
   /** The page as rendered, from the extension. Absent from the share target: the server fetches the page itself (and can't get past script-drawn lists or bot walls — the extension can). */
@@ -22,10 +24,12 @@ export interface CaptureRequest {
   title?: string;
   include?: string[];
   exclude?: string[];
+  archetypes?: SearchArchetype[];
 }
 
 export type CaptureConfidence = "high" | "medium" | "low";
-export interface CaptureJob extends BoardJob { matches: boolean }
+/** A listing row: whether its title passes, and — when an archetype matched it — which one and how close. */
+export interface CaptureJob extends BoardJob { matches: boolean; archetype?: string; fit?: ArchetypeFit }
 export interface CaptureBoard { ats: Ats; label: string; slug: string; listUrl: string }
 
 interface CaptureBase { v: typeof CONTRACT_VERSION; url: string; capturedAt: string }
@@ -80,11 +84,13 @@ export const STATE_RE = /^[A-Za-z0-9_-]{16,128}$/;
 
 import type { Liveness } from "../posting/liveness";
 
-/** The member, as the popup needs them: title keywords for the listing filter, what is already on the tracker, the companies they track. */
+/** The member, as the popup needs them: title keywords and archetypes for the listing filter, what is already on the tracker, the companies they track. */
 export interface MeResponse {
   v: typeof CONTRACT_VERSION;
   email: string | null;
   keywords: { include: string[]; exclude: string[] };
+  /** True North › Target roles › Role archetypes, as the AI read them — what listing titles are matched against, with the keywords on top. */
+  archetypes?: SearchArchetype[];
   /** Normalised URL keys (see `urlKey`) of every tracker row that has a URL, with the row's id — so the popup can say "on your tracker" and open it. */
   tracker: { key: string; id: string }[];
   trackedCompanies: { name: string; url: string }[];
@@ -122,6 +128,7 @@ export interface ScanBoard { name: string; url: string }
 export interface ScanRequest {
   boards: ScanBoard[];
   include: string[]; exclude: string[];
+  archetypes?: SearchArchetype[];
   /** Pages to follow per board, counting the first. Default SCAN_DEFAULTS.maxPages. */
   maxPages?: number;
 }

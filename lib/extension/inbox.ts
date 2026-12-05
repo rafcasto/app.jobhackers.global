@@ -1,5 +1,5 @@
 // Pure helpers behind /api/extension/inbox, /track-company and /me — and the popup, which imports `urlKey` to say
-// "on your tracker" before asking. No Firestore here; the routes do the reading and writing.
+// "on your tracker" and `companyKey` to say "already tracked" before asking. No Firestore here; the routes do the reading and writing.
 
 import type { CaptureVia, InboxItem } from "./contract";
 import type { Application, StatusEvent } from "../pipeline/types";
@@ -57,7 +57,33 @@ export function eventForCapture(applicationId: string, url: string, today: strin
 // ---- Tracked companies: the Compass list, one line per company, "Name — careers URL" ----
 const SEP = /\s+[—–|]\s+|\s+-\s+/;
 const URL_RE = /^(https?:\/\/\S+|[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?)$/i;
-const hostOf = (u: string) => { try { return new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
+
+/** Hosts many companies share — a board there is "host/company", not "host". A company's own careers site is just its host. */
+const SHARED_HOSTS = new Set(["boards.greenhouse.io", "job-boards.greenhouse.io", "boards.eu.greenhouse.io", "job-boards.eu.greenhouse.io", "jobs.lever.co", "jobs.eu.lever.co", "jobs.ashbyhq.com", "apply.workable.com", "jobs.smartrecruiters.com", "careers.smartrecruiters.com", "jobs.jobvite.com", "linkedin.com", "seek.co.nz", "seek.com.au", "wellfound.com", "indeed.com"]);
+/** Path words that come before the company on a shared host — linkedin.com/company/initech, indeed.com/cmp/initech — kept in the key, never taken for the company. */
+const COMPANY_PREFIX = /^(company|companies|cmp|jobs?|careers?|employers?|org|co|embed|job_board)$/i;
+
+/**
+ * One key per company: the host (lower-case, no www.) — except on hosts many companies share, where the company's
+ * own path segment joins it. boards.greenhouse.io/acme/jobs/1 → boards.greenhouse.io/acme; linkedin.com/company/initech/jobs
+ * → linkedin.com/company/initech; careers.acme.com/search → careers.acme.com. "" when the URL can't be read.
+ */
+export function companyKey(url: string): string {
+  try {
+    const u = new URL(/^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    if (!SHARED_HOSTS.has(host)) return host;
+    // Greenhouse's embed form names the board in a query: boards.greenhouse.io/embed/job_board?for=acme
+    const embedded = u.searchParams.get("for");
+    if (/greenhouse\.io$/.test(host) && u.pathname.split("/").includes("embed") && embedded) return `${host}/${embedded.toLowerCase()}`;
+    const segs = u.pathname.split("/").filter(Boolean);
+    let i = 0;
+    while (i < segs.length && COMPANY_PREFIX.test(segs[i])) i++;
+    const company = segs[i];
+    if (!company) return host;
+    return `${host}/${[...segs.slice(0, i), company].join("/")}`.toLowerCase();
+  } catch { return ""; }
+}
 
 export function parseTracked(text: string | undefined): { name: string; url: string }[] {
   return (text ?? "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -67,12 +93,12 @@ export function parseTracked(text: string | undefined): { name: string; url: str
   });
 }
 
-/** Append "Name — url" unless a line already points at that host. Returns the new text and whether anything changed. */
+/** Append "Name — url" unless a line already points at that company (see `companyKey`). Returns the new text and whether anything changed. */
 export function appendTracked(text: string | undefined, name: string, url: string): { text: string; added: boolean; line: string } {
-  const host = hostOf(url);
+  const key = companyKey(url);
   const line = `${name.trim() || companyFromHost(url)} — ${url.trim()}`;
   const existing = parseTracked(text);
-  if (host && existing.some((e) => hostOf(e.url) === host)) return { text: text ?? "", added: false, line };
+  if (key && existing.some((e) => companyKey(e.url) === key)) return { text: text ?? "", added: false, line };
   const base = (text ?? "").replace(/\s+$/, "");
   return { text: base ? `${base}\n${line}` : line, added: true, line };
 }
