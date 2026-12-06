@@ -7,6 +7,7 @@ import { recordUsage } from "@/lib/server/usage";
 import { contextText } from "@/lib/modes/context";
 import { ENGINE_RULES } from "@/lib/modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS } from "@/lib/modes/evaluatePrompt";
+import { STOP_NOTE_PREFIX } from "@/lib/pipeline/evaluation";
 import { PDF_INSTRUCTIONS, PDF_MAX_TOKENS } from "@/lib/modes/pdfPrompt";
 
 export const runtime = "nodejs";
@@ -266,9 +267,15 @@ export async function POST(req: Request) {
   const sources = new Map<string, string>();
   const readable = new ReadableStream<Uint8Array>({
     start(controller) {
-      let closed = false;
+      let closed = false, textLength = 0, halted: string | null = null;
       const close = () => { if (!closed) { closed = true; controller.close(); } };
-      stream.on("text", (delta) => controller.enqueue(encoder.encode(delta)));
+      stream.on("text", (delta) => { textLength += delta.length; controller.enqueue(encoder.encode(delta)); });
+      // Why the model stopped, when it is not "it finished": the member sees the reason instead of a half report with no explanation.
+      stream.on("finalMessage", (m) => {
+        if (m.stop_reason === "max_tokens") halted = `max_tokens — the output cap (${mode.maxTokens} tokens) was reached before the end`;
+        else if (m.stop_reason === "refusal") halted = `refusal — the model declined${m.stop_details?.category ? ` (${m.stop_details.category})` : ""}`;
+        else if (textLength === 0) halted = `no text — the model returned nothing${m.stop_reason ? ` (${m.stop_reason})` : ""}`;
+      });
       if (useSearch) {
         stream.on("citation", (c) => { if (c.type === "web_search_result_location" && c.url) sources.set(c.url, c.title ?? c.url); });
         stream.on("contentBlock", (block) => {
@@ -277,6 +284,7 @@ export async function POST(req: Request) {
       }
       stream.on("error", (err) => { controller.enqueue(encoder.encode(`\n\n_${anthropicErrorMessage(err)}_`)); close(); });
       stream.on("end", () => {
+        if (halted) controller.enqueue(encoder.encode(`${STOP_NOTE_PREFIX}${halted}_`));
         // The evaluation's Machine Summary must stay last: its sources go to the console, not the report.
         if (sources.size && modeName !== "evaluate") controller.enqueue(encoder.encode(`\n\n### Sources read\n${[...sources].map(([url, title]) => `- [${title}](${url})`).join("\n")}\n`));
         close();

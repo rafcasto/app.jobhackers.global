@@ -7,7 +7,7 @@ import remarkGfm from "remark-gfm";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { createDoc, paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
-import { displayReport, finishReport, parseMachineSummary, parseNeedsConfirmation, priorContactLines, reportDrift, summaryForRow, type MachineSummary, type NeedsConfirmation } from "@/lib/pipeline/evaluation";
+import { displayReport, finishReport, hasReport, parseMachineSummary, parseNeedsConfirmation, parseStopNote, priorContactLines, reportDrift, summaryForRow, type MachineSummary, type NeedsConfirmation } from "@/lib/pipeline/evaluation";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { bandForScore, BAND_LABEL, STATE_LABEL } from "@/lib/pipeline/stages";
@@ -90,6 +90,12 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
       const raw = await runMode({ token, mode: "evaluate", messages: [{ role: "user", content: ask(a) }], context: workbook ?? {} }, (c) => setReport((r) => r + c));
       const stop = parseNeedsConfirmation(raw);
       if (stop) { setGate(stop); setPhase("gate"); return; }
+      // No report, or one the model did not finish: say why, and append nothing to it — the posting is not archived onto an empty answer.
+      const halted = parseStopNote(raw);
+      if (halted || !hasReport(raw)) {
+        setError(`${halted ? `The model stopped before finishing: ${halted}.` : "The model returned no report."} Evaluate again. If it repeats, the model is the cause: the evaluation runs on the standard tier (Admin › Models) — career-ops puts it there for a reason.`);
+        setPhase("done"); return;
+      }
       // What career-ops' scripts append after the model: role clarity, keyword coverage against the Master CV, the archived JD.
       setReport(finishReport(raw, { jd: jd.trim(), cv: workbook?.["master-cv"]?.cv ?? "" }));
       setPhase("done");
