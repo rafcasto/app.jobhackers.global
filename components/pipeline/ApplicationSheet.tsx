@@ -24,7 +24,7 @@ import { createDoc, mergeDoc, patchDoc, paths, removeDoc, useLiveDoc } from "@/l
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { DISCARD_REASONS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, TRIAGE_LABEL, isExit, type ApplicationState, type DiscardReason } from "@/lib/pipeline/stages";
-import { appendStories, readableReport, storiesFromReport } from "@/lib/pipeline/evaluation";
+import { appendStories, displayReport, storiesFromReport } from "@/lib/pipeline/evaluation";
 import { fmtDate, Mono, ScoreMark, SectionHeading, StatePill } from "./shared";
 
 type View = "timeline" | "edit" | "report" | "kit" | "interview";
@@ -191,7 +191,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
               {app.tailoredCv && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> A tailored CV is saved on this row. <button type="button" onClick={() => setTailoring(true)} className="link text-sm">Open ›</button></p>}
               {stories.length > 0 && <p className="flex flex-wrap items-center gap-2 text-sm text-jh-mute">Block F drafted <Mono className="text-jh-ink">{stories.length}</Mono> STAR+R stor{stories.length === 1 ? "y" : "ies"}. <button type="button" onClick={addStories} className="link text-sm">Add them to your Story Bank ›</button>{storiesNote && <span className="text-rb-green-dark">{storiesNote}</span>}</p>}
               <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-th:text-xs prose-th:uppercase prose-th:tracking-[0.08em] prose-th:text-jh-mute prose-td:text-sm prose-code:text-xs">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{readableReport(app.report)}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{displayReport(app.report)}</ReactMarkdown>
               </div>
             </div>
           ) : (
