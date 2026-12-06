@@ -12,7 +12,7 @@ import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 
 export type KitKey = "coverLetter" | "answers" | "email" | "tailoredCv";
-export type DraftKey = KitKey | "research" | "interviewPrep" | "practice" | "debrief" | "redFlags" | "offerPrep" | "salaryGap";
+export type DraftKey = KitKey | "cvPayload" | "research" | "interviewPrep" | "practice" | "debrief" | "redFlags" | "offerPrep" | "salaryGap";
 /** Drafts that have a print view (an ATS-clean page the browser saves as PDF). */
 export const PRINTABLE: Partial<Record<DraftKey, "cv" | "cover">> = { tailoredCv: "cv", coverLetter: "cover" };
 

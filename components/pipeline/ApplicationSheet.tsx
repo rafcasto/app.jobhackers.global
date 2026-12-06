@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import EvaluateSheet from "./EvaluateSheet";
 import TailorSheet from "./TailorSheet";
+import PdfSheet from "./kit/PdfSheet";
 import CoverSheet from "./kit/CoverSheet";
 import AnswersSheet from "./kit/AnswersSheet";
 import EmailSheet from "./kit/EmailSheet";
@@ -32,6 +33,7 @@ type View = "timeline" | "edit" | "report" | "kit" | "interview";
 const KIT: { key: DraftKey; label: string; body: string }[] = [
   { key: "research", label: "Company research", body: "What they build, what moved lately, how engineering works, who they're up against — and your angle." },
   { key: "tailoredCv", label: "Tailored CV", body: "Your Master CV reordered for this posting — nothing added." },
+  { key: "cvPayload", label: "CV PDF", body: "career-ops' PDF: the tailored CV in the ATS-clean template, rendered and downloaded." },
   { key: "coverLetter", label: "Cover letter", body: "Four answers from you, then 350–420 words from your CV." },
   { key: "answers", label: "Form answers", body: "Paste the form's questions; get one answer each, ready to paste." },
   { key: "email", label: "Email", body: "To a recruiter, a referral, a cold reach, or when something broke." },
@@ -58,7 +60,8 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [tailoring, setTailoring] = useState(false);
-  const [kit, setKit] = useState<Exclude<DraftKey, "tailoredCv"> | null>(null);
+  const [pdf, setPdf] = useState(false);
+  const [kit, setKit] = useState<Exclude<DraftKey, "tailoredCv" | "cvPayload"> | null>(null);
   const [edit, setEdit] = useState({ company: app.company, role: app.role, url: app.url ?? "", industry: app.industry ?? "", source: app.source ?? "", score: app.score?.toString() ?? "", notes: app.notes ?? "" });
   const [triaging, setTriaging] = useState(false);
   const [storiesNote, setStoriesNote] = useState<string | null>(null);
@@ -166,7 +169,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
             <ol className="rows">
               {(view === "kit" ? KIT : INTERVIEW).map((k) => {
                 const done = !!app[k.key];
-                const open = () => (k.key === "tailoredCv" ? setTailoring(true) : setKit(k.key));
+                const open = () => (k.key === "tailoredCv" ? setTailoring(true) : k.key === "cvPayload" ? setPdf(true) : setKit(k.key));
                 return (
                   <li key={k.key} className="row grid-cols-[minmax(0,1fr)_auto]">
                     <button type="button" onClick={open} className="min-w-0 text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
@@ -256,6 +259,7 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
       </div>
       {evaluating && <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => setEvaluating(false)} onSaved={() => setView("report")} />}
       {tailoring && <TailorSheet app={app} pipeline={pipeline} onClose={() => setTailoring(false)} />}
+      {pdf && <PdfSheet app={app} pipeline={pipeline} onClose={() => setPdf(false)} />}
       {kit === "coverLetter" && <CoverSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
       {kit === "answers" && <AnswersSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
       {kit === "email" && <EmailSheet app={app} pipeline={pipeline} onClose={() => setKit(null)} />}
