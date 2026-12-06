@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendStories, archiveJd, displayReport, finishReport, insertKeywordCoverage, insertRoleClarity, machineSummaryStart, parseMachineSummary, parseNeedsConfirmation, priorContactLines, readableReport, reportDrift, storiesFromReport, summaryForRow } from "../lib/pipeline/evaluation";
+import { appendStories, archiveJd, displayReport, finishReport, hasReport, insertKeywordCoverage, insertRoleClarity, machineSummaryStart, parseMachineSummary, parseNeedsConfirmation, parseStopNote, priorContactLines, readableReport, reportDrift, STOP_NOTE_PREFIX, storiesFromReport, summaryForRow } from "../lib/pipeline/evaluation";
 import { SAMPLE_REPORT_MD } from "../lib/modes/careerops/upstream.generated";
 
 const FULL = `company: "Acme"
@@ -210,4 +210,13 @@ test("displayReport ends the header fields in hard breaks and the view at the Ve
   const shownDraft = displayReport(withDraft);
   assert.ok(!shownDraft.includes("Cover Letter Draft") && !shownDraft.includes("**Opening** text"));
   assert.deepEqual(reportDrift(withDraft), []);
+});
+
+test("a run that stopped short carries the route's stop note; an answer with no title is not a report", () => {
+  const cut = `${SAMPLE_REPORT_MD.slice(0, 4000)}${STOP_NOTE_PREFIX}max_tokens — the output cap (24000 tokens) was reached before the end_`;
+  assert.equal(parseStopNote(cut), "max_tokens — the output cap (24000 tokens) was reached before the end");
+  assert.equal(parseStopNote(SAMPLE_REPORT_MD), null);
+  assert.equal(parseStopNote(`${STOP_NOTE_PREFIX}no text — the model returned nothing (end_turn)_`), "no text — the model returned nothing (end_turn)");
+  assert.ok(hasReport(SAMPLE_REPORT_MD) && hasReport(cut));
+  assert.ok(!hasReport("") && !hasReport("needs_confirmation: blacklist \"Acme\" - rerun with \"evaluate anyway\"") && !hasReport("Here is my evaluation:\n\n## A) Role Summary"));
 });

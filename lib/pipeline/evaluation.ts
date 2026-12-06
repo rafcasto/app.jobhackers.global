@@ -179,6 +179,18 @@ export function parseNeedsConfirmation(report: string): NeedsConfirmation | null
   return null;
 }
 
+// ---- A run that did not finish ----
+
+/** The modes route ends a stream that stopped short with one italic line: `_Stopped before finishing: {reason}_`. */
+export const STOP_NOTE_PREFIX = "\n\n_Stopped before finishing: ";
+/** The reason the route appended, or null when the model finished on its own. */
+export function parseStopNote(raw: string): string | null {
+  const m = String(raw ?? "").match(/^_Stopped before finishing: ([^\n]*?)_\s*$/m);
+  return m ? m[1] : null;
+}
+/** Whether the text is a report at all — the title career-ops' format opens with. A gate stop, a refusal and an empty answer are not. */
+export function hasReport(raw: string): boolean { return /^# Evaluation: /m.test(String(raw ?? "")); }
+
 // ---- The report as shown, and whether it kept career-ops' shape ----
 
 const HEADER_FIELD = /^\*\*[^*\n]+:\*\*/;
