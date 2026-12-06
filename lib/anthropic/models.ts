@@ -25,6 +25,16 @@ export const modelInfo = (id: string): ModelInfo | undefined => MODELS.find((m) 
 /** USD per web search (the server tool), on top of the tokens it adds. */
 export const WEB_SEARCH_USD = 0.01;
 
+export type Effort = "low" | "medium" | "high";
+/**
+ * The effort a mode asks for, adjusted to the model. Thinking tokens count against max_tokens, and on the economy model a
+ * "high" run of the evaluation spent the whole 24K cap thinking and emitted no text (stop_reason max_tokens, empty output).
+ * Haiku's own default is medium; that is where its thinking fits the budget and the report still comes out.
+ */
+export function effortFor(model: string, requested: Effort): Effort {
+  return /haiku/.test(model) && requested === "high" ? "medium" : requested;
+}
+
 /** The web-search tool type a model takes: the dynamic-filtering variant on Sonnet and Opus, the basic one on Haiku. */
 export function webSearchToolType(model: string): "web_search_20260209" | "web_search_20250305" {
   return /haiku/.test(model) ? "web_search_20250305" : "web_search_20260209";

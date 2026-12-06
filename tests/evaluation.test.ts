@@ -218,5 +218,6 @@ test("a run that stopped short carries the route's stop note; an answer with no 
   assert.equal(parseStopNote(SAMPLE_REPORT_MD), null);
   assert.equal(parseStopNote(`${STOP_NOTE_PREFIX}no text — the model returned nothing (end_turn)_`), "no text — the model returned nothing (end_turn)");
   assert.ok(hasReport(SAMPLE_REPORT_MD) && hasReport(cut));
+  assert.ok(!displayReport(cut).includes("Stopped before finishing"), "the sheet says it once, in its own words");
   assert.ok(!hasReport("") && !hasReport("needs_confirmation: blacklist \"Acme\" - rerun with \"evaluate anyway\"") && !hasReport("Here is my evaluation:\n\n## A) Role Summary"));
 });

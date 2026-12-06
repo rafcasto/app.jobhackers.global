@@ -201,10 +201,11 @@ const HEADER_FIELD = /^\*\*[^*\n]+:\*\*/;
  * `## Cover Letter Draft` section (older reports) is left out, as career-ops' sample report carries none. The view ends with the
  * `## Verdict (lead)` block, the answer the report exists for; what follows it (Risk Summary, Score Evidence, Keywords, Keyword
  * Coverage, the archived JD, the Machine Summary) stays in the saved report, where the tracker row and the coverage check read it.
+ * The route's stop note is left out too: the sheet reads it and says so itself.
  */
 export function displayReport(markdown: string): string {
   // Reports saved before the mode stopped writing the Cover Letter Draft inline: the draft is Kit › Cover letter's, not the reader's.
-  const lines = endAtVerdict(dropSection(readableReport(markdown), "Cover Letter Draft")).split("\n");
+  const lines = endAtVerdict(dropSection(readableReport(markdown), "Cover Letter Draft")).replace(/^_Stopped before finishing: [^\n]*_\s*$/m, "").replace(/\s+$/, "").split("\n");
   for (let i = 0; i < lines.length - 1; i++) if (HEADER_FIELD.test(lines[i]) && HEADER_FIELD.test(lines[i + 1]) && !/ {2}$/.test(lines[i])) lines[i] = `${lines[i]}  `;
   return lines.join("\n");
 }
