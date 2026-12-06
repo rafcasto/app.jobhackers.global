@@ -186,13 +186,24 @@ const HEADER_FIELD = /^\*\*[^*\n]+:\*\*/;
  * The member's view, ready for a GFM renderer: consecutive `**Field:** value` lines (the header, Block C's level lines) end
  * in hard breaks, since GFM joins single newlines into one paragraph and the header would read as one run-on line.
  * career-ops' web view parses the header into fields instead; the break keeps the Markdown as the mode wrote it. A
- * `## Cover Letter Draft` section (older reports) is left out, as career-ops' sample report carries none.
+ * `## Cover Letter Draft` section (older reports) is left out, as career-ops' sample report carries none. The view ends with the
+ * `## Verdict (lead)` block, the answer the report exists for; what follows it (Risk Summary, Score Evidence, Keywords, Keyword
+ * Coverage, the archived JD, the Machine Summary) stays in the saved report, where the tracker row and the coverage check read it.
  */
 export function displayReport(markdown: string): string {
   // Reports saved before the mode stopped writing the Cover Letter Draft inline: the draft is Kit › Cover letter's, not the reader's.
-  const lines = dropSection(readableReport(markdown), "Cover Letter Draft").split("\n");
+  const lines = endAtVerdict(dropSection(readableReport(markdown), "Cover Letter Draft")).split("\n");
   for (let i = 0; i < lines.length - 1; i++) if (HEADER_FIELD.test(lines[i]) && HEADER_FIELD.test(lines[i + 1]) && !/ {2}$/.test(lines[i])) lines[i] = `${lines[i]}  `;
   return lines.join("\n");
+}
+
+/** The report up to the end of its `## Verdict (lead)` block; a report with no such block is returned whole. */
+function endAtVerdict(markdown: string): string {
+  const v = markdown.match(/^##[ \t]+Verdict \(lead\)[^\n]*$/im);
+  if (!v || v.index === undefined) return markdown;
+  const rest = markdown.slice(v.index + v[0].length);
+  const next = rest.search(NEXT_H2);
+  return (next === -1 ? markdown : markdown.slice(0, v.index + v[0].length + next)).replace(/\s+$/, "");
 }
 
 /** The level-2 headings career-ops' Report format requires, in order (H and the Cover Letter Draft are conditional, Keyword Coverage is the app's). */
