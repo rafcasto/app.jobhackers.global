@@ -69,26 +69,45 @@ const REPORT_COMPONENTS: Components = {
   tbody: ({ node: _node, ...props }) => <tbody {...props} className="block space-y-3 sm:table-row-group sm:space-y-0" />,
   tr: ({ node: _node, ...props }) => <tr {...props} className="block rounded-sm border border-jh-line p-3 sm:table-row sm:rounded-none sm:border-0 sm:border-b sm:p-0" />,
   th: ({ node: _node, className, ...props }) => <th {...props} className={`border-b border-jh-line px-3 py-2 align-bottom text-xs font-semibold uppercase tracking-[0.08em] text-jh-mute first:pl-0 ${className ?? "[overflow-wrap:anywhere]"}`} />,
-  td: ({ node: _node, ...props }) => <td {...props} className="block py-1 leading-relaxed text-jh-body [overflow-wrap:anywhere] before:block before:text-xs before:font-semibold before:uppercase before:tracking-[0.08em] before:text-jh-mute before:content-[attr(data-label)] first:font-semibold first:text-jh-ink first:before:hidden sm:table-cell sm:px-3 sm:py-2.5 sm:align-top sm:before:hidden sm:first:pl-0" />,
+  td: ({ node: _node, className, ...props }) => <td {...props} className={`block py-1 leading-relaxed text-jh-body ${className ?? "[overflow-wrap:anywhere]"} before:block before:text-xs before:font-semibold before:uppercase before:tracking-[0.08em] before:text-jh-mute before:content-[attr(data-label)] first:font-semibold first:text-jh-ink first:before:hidden sm:table-cell sm:px-3 sm:py-2.5 sm:align-top sm:before:hidden sm:first:pl-0`} />,
 };
 
-// Block B's "Match with CV" table: Importance and Match hold one or two short words that must sit on one line, so they
-// get fixed room; JD signal and Evidence / gap are long prose and give up the width. Keyed by header name, so column
-// order doesn't matter. Only applies from sm up (the phone layout stacks rows into cards).
-const CV_MATCH_WIDTHS: Record<string, string> = { requirement: "21%", importance: "16%", match: "14%", "jd signal": "19%", "evidence / gap": "30%", "evidence/gap": "30%" };
+// Every evaluation-report table gets fixed column widths, so short columns (Importance, Match, Status, Weight) keep
+// room for their words and the long prose columns give up the width. A profile matches a table by its exact set of
+// header names (order doesn't matter); a table with no profile keeps the browser's automatic layout. In a sized table
+// words break only when a single word can't fit its column. All of this applies from sm up — on a phone rows stack.
+const COLUMN_PROFILES: Record<string, string>[] = [
+  // B) Match with CV
+  { requirement: "21%", importance: "16%", match: "14%", "jd signal": "19%", "evidence / gap": "30%" },
+  // E) Customization Plan and the LinkedIn changes table
+  { "#": "5%", section: "18%", "current status": "25%", "proposed change": "29%", why: "23%" },
+  // G) Posting Legitimacy
+  { signal: "26%", finding: "56%", weight: "18%" },
+  // Role clarity
+  { point: "28%", status: "16%", evidence: "56%" },
+  // A) Role Summary
+  { field: "22%", value: "78%" },
+  // D) Comp and Demand
+  { "data point": "26%", value: "40%", source: "34%" },
+  // F) Interview Plan
+  { "#": "4%", "jd requirement": "13%", "star+r story": "13%", s: "12%", t: "12%", a: "14%", r: "13%", reflection: "19%" },
+  // Lead checks summary
+  { signal: "45%", status: "55%" },
+  // Score evidence
+  { dimension: "18%", status: "14%", "source or observation": "36%", "unresolved question": "32%" },
+];
+const headerKey = (h: string) => h.replace(/[*_`]/g, "").replace(/\s*\/\s*/g, " / ").replace(/\s+/g, " ").trim().toLowerCase();
+const WHOLE_WORDS = "[overflow-wrap:break-word]";
 function sizeColumns(table: HastNode, head: string[]) {
-  const keys = head.map((h) => h.replace(/[*_`]/g, "").trim().toLowerCase());
-  if (!keys.includes("importance") || !keys.includes("match")) return;
-  table.properties = { ...table.properties, className: [...((table.properties?.className as string[] | undefined) ?? []), "sm:table-fixed"] };
-  const ths: HastNode[] = [];
-  const collect = (m: HastNode) => { if (m.type === "element" && m.tagName === "th") ths.push(m); else (m.children ?? []).forEach(collect); };
+  const keys = head.map(headerKey);
+  const profile = COLUMN_PROFILES.find((p) => Object.keys(p).length === keys.length && keys.every((k) => k in p));
+  if (!profile) return;
+  table.properties = { ...table.properties, className: ["sm:table-fixed"] };
+  const cells: HastNode[] = [];
+  const collect = (m: HastNode) => { if (m.type === "element" && (m.tagName === "th" || m.tagName === "td")) cells.push(m); else (m.children ?? []).forEach(collect); };
   collect(table);
-  ths.forEach((th, i) => {
-    const w = CV_MATCH_WIDTHS[keys[i]];
-    if (!w) return;
-    th.properties = { ...th.properties, style: `width:${w}` };
-    if (keys[i] === "importance" || keys[i] === "match") th.properties.className = ["[overflow-wrap:normal]"];
-  });
+  for (const c of cells) c.properties = { ...c.properties, className: [WHOLE_WORDS] };
+  cells.filter((c) => c.tagName === "th").forEach((th, i) => { th.properties = { ...th.properties, style: `width:${profile[keys[i]]}` }; });
 }
 
 /** A rehype step: each body cell carries its column's header text, so the stacked phone layout can name it. */

@@ -183,7 +183,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
           <Segmented items={nav.map((n) => ({ key: n.key, label: n.label }))} value={activeSection} onChange={(k) => go(...(k === "status" ? [] : [k]))} fill label="Application sections" />
         </div>
 
-        <div className={`min-w-0 ${section === "evaluation" ? "" : "max-w-3xl"}`}>
+        <div className={`min-w-0 ${section === "evaluation" || section === "kit" || section === "interview" ? "" : "max-w-3xl"}`}>
           <SheetInline>
             {section === "edit" ? <EditPanel app={app} pipeline={pipeline} onDone={() => go()} onDeleted={() => router.push("/pipeline/tracker")} />
               : section === "status" ? <StatusPanel app={app} pipeline={pipeline} onEdit={() => go("edit")} />
