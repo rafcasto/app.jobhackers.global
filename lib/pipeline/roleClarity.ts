@@ -136,17 +136,22 @@ export function analyzeRoleClarity(text: string): RoleClarity {
   return { emptyInput, points, counts, softVerbs: { count: hits.length, heavy: hits.length >= SOFT_VERB_HEAVY_THRESHOLD, hits }, askBeforeYouCommit, questions };
 }
 
-/** The sub-section oferta's role-clarity check puts under Block G: the six points, the soft verbs, the ask-before-you-commit list and a recruiter question draft. */
+/**
+ * The sub-section oferta's role-clarity check puts at the end of Block G, in the shape career-ops' reports carry it
+ * (examples/sample-report.md): `### Role clarity`, the six points as `| Point | Status | Evidence |`, the soft-verb hits
+ * when heavy, the ask-before-you-commit list and a recruiter question draft when three or more points are missing, and
+ * the advisory line.
+ */
 export function formatRoleClarityMarkdown(r: RoleClarity): string {
-  const icon: Record<PointStatus, string> = { present: "✅", partial: "🟡", missing: "❌" };
-  const out = ["### Role-clarity check (advisory, non-scoring)", "", "| Point | Status | Evidence |", "|---|---|---|"];
-  for (const p of r.points) out.push(`| ${p.label} | ${icon[p.status]} ${p.status} | ${p.evidence.map((e) => `"${e.replace(/\|/g, "\\|")}"`).join(" · ") || "—"} |`);
-  out.push("", `Soft-verb signal: ${r.softVerbs.count} hit${r.softVerbs.count === 1 ? "" : "s"}${r.softVerbs.heavy ? " (heavy)" : ""}.${r.softVerbs.heavy ? ` ${r.softVerbs.hits.slice(0, 6).map((h) => `${h.label}: "${h.evidence}"`).join("; ")}` : ""}`);
+  const cell = (s: string) => s.replace(/\|/g, "\\|");
+  const out = ["### Role clarity", "", "| Point | Status | Evidence |", "|-------|--------|----------|"];
+  for (const p of r.points) out.push(`| ${p.label} | ${p.status} | ${p.evidence.map((e) => `"${cell(e)}"`).join("; ") || "—"} |`);
+  if (r.softVerbs.heavy) out.push("", `Soft-verb hits (${r.softVerbs.count}): ${r.softVerbs.hits.slice(0, 6).map((h) => `${h.label}: "${h.evidence}"`).join("; ")}.`);
   if (r.askBeforeYouCommit) {
     out.push("", `**Ask before you commit** (${r.counts.missing} of 6 points missing):`, "");
     r.questions.forEach((q, i) => out.push(`${i + 1}. ${q.question}`));
-    out.push("", "**Recruiter question — draft** (yours to review; nothing is sent):", "", "> Thank you for the posting for {role} at {company}. Before I apply I'd like to understand a few things the description doesn't cover:", ...r.questions.map((q) => `> - ${q.question}`), "> Happy to take these on a short call if easier.");
+    out.push("", "**Recruiter question (draft — yours to review, nothing is sent):**", "", "> Thank you for the posting for {role} at {company}. Before I apply I'd like to understand a few things the description doesn't cover:", ...r.questions.map((q) => `> - ${q.question}`), "> Happy to take these on a short call if easier.");
   }
-  out.push("", "_Advisory only: keyword evidence from the posting text, no effect on the 1-5 score._");
+  out.push("", "Advisory only: this check has no effect on the score, the Assessment tier or the Verdict.");
   return out.join("\n");
 }

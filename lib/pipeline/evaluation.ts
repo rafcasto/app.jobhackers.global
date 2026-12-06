@@ -213,7 +213,7 @@ function dropSection(report: string, title: string): string {
 export function insertKeywordCoverage(report: string, cv: string): string {
   const keywords = extractKeywords(report);
   if (keywords.length === 0) return report;
-  const body = formatCoverageMarkdown(analyzeCoverage(keywords, cv), "your Master CV — a pre-tailoring gap list, not a verdict on the document you will send");
+  const body = formatCoverageMarkdown(analyzeCoverage(keywords, cv), "Master CV");
   const clean = dropSection(report, "Keyword Coverage");
   const kw = clean.match(H2("Keywords extracted"));
   if (kw && kw.index !== undefined) {
@@ -225,13 +225,13 @@ export function insertKeywordCoverage(report: string, cv: string): string {
   return putSection(clean, "Keyword Coverage", body, /^##[ \t]+Job Description\b/im);
 }
 
-/** The role-clarity sub-section at the end of Block G (oferta's advisory check), before `## Verdict (lead)`. */
+/** The role-clarity sub-section at the end of Block G (oferta's advisory check), before `## Verdict (lead)`. Replaces one already there (also the older `### Role-clarity check` heading). */
 export function insertRoleClarity(report: string, jd: string): string {
   const r = analyzeRoleClarity(jd);
   if (r.emptyInput) return report;
   const body = formatRoleClarityMarkdown(r);
   const verdict = report.search(/^##[ \t]+Verdict \(lead\)/im);
-  const existing = report.match(/^###[ \t]+Role-clarity check[^\n]*$/im);
+  const existing = report.match(/^###[ \t]+Role[- ]clarity\b[^\n]*$/im);
   if (existing && existing.index !== undefined) {
     const rest = report.slice(existing.index + existing[0].length);
     const next = rest.search(/^#{2,3}\s+/m);
@@ -262,6 +262,20 @@ export function archiveJd(report: string, jd: string): string {
   const block = `## Job Description (archived verbatim)\n\nPosted: not visible in source\n\n${text}\n\n`;
   if (ms === -1) return `${report.replace(/\s+$/, "")}\n\n${block}`;
   return `${report.slice(0, ms).replace(/\s+$/, "")}\n\n${block}${report.slice(ms)}`;
+}
+
+/**
+ * The report header's `**PDF:**` line (career-ops writes the rendered file's path there; the evaluation here writes
+ * `not generated`). Replaces the line, or adds it after the last header field when the report has none.
+ */
+export function setReportPdfLine(report: string, value: string): string {
+  const line = `**PDF:** ${value}`;
+  if (/^\*\*PDF:\*\*.*$/m.test(report)) return report.replace(/^\*\*PDF:\*\*.*$/m, () => line);
+  for (const field of ["Work Auth", "Legitimacy", "Decision", "Score"]) {
+    const m = report.match(new RegExp(`^\\*\\*${field}:\\*\\*.*$`, "m"));
+    if (m && m.index !== undefined) { const at = m.index + m[0].length; return `${report.slice(0, at)}\n${line}${report.slice(at)}`; }
+  }
+  return report;
 }
 
 /** Everything the app adds to the model's report after the stream ends. */
