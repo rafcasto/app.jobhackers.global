@@ -22,6 +22,8 @@ export const paths = {
   touch: (uid: string, id: string) => doc(db, "users", uid, "touches", id),
   /** Discover: postings the member dismissed, by URL, so a scan never shows them again (career-ops' scan-history). */
   discoverSeen: (uid: string) => doc(db, "users", uid, "discover", "seen"),
+  /** Discover: the latest scan's result, whichever engine read the boards — so the page reopens on it (lib/extension/discoverMap.ts → StoredScan). */
+  discoverLast: (uid: string) => doc(db, "users", uid, "discover", "lastScan"),
   /** Intake ledger: which documents were brought in, by hash, so a re-run proposes only new material. */
   intake: (uid: string) => doc(db, "users", uid, "intake", "state"),
   /** The browser extension's connection: when, which browser — written by /api/extension/token. */

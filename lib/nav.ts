@@ -25,7 +25,7 @@ export function sidebarItems(pathname: string, isAdmin = false): TabItem[] {
     ...PAGES.filter((p) => p.group === "compass").map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "JobHacker Compass", active: active(p.href, pathname) })),
     ...PAGES.filter((p) => p.group === "artefacts").map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "Artefacts", active: active(p.href, pathname) })),
     ...PIPELINE.map((p) => ({ key: p.key, label: p.label, href: p.href, icon: p.icon, group: "Pipeline", active: active(p.href, pathname) })),
-    ...(isAdmin ? [{ key: "admin", label: "Members", href: ADMIN_HREF, icon: Shield, group: "Admin", active: active(ADMIN_HREF, pathname) }] : []),
+    ...(isAdmin ? [{ key: "admin", label: "Admin", href: ADMIN_HREF, icon: Shield, group: "Admin", active: active(ADMIN_HREF, pathname) }] : []),
   ];
 }
 

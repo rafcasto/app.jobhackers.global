@@ -1,11 +1,13 @@
+import { after } from "next/server";
 import { requireUser, isResponse } from "@/lib/server/auth";
+import { triageMany } from "@/lib/server/triage";
 import { adminDb } from "@/lib/firebase/admin";
 import { CONTRACT_VERSION, INBOX_MAX_ITEMS, type InboxItem, type InboxRequest, type InboxResponse } from "@/lib/extension/contract";
 import { normalizeUrl } from "@/lib/posting/capture";
 import { applicationFromItem, eventForCapture, isIsoDay, urlKey } from "@/lib/extension/inbox";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 120;
 
 // Roles into the inbox — one from a posting, several from a listing — as Discover's "Inbox" writes them: a row in
 // `discovered`, a line in the status ledger. Idempotent on the URL: a role already on the tracker (by normalised URL)
@@ -53,6 +55,8 @@ export async function POST(req: Request) {
     }
     if (out.added.length) await batch.commit();
     console.info(JSON.stringify({ at: "extension.inbox", uid: user.uid, via, added: out.added.length, existing: out.existing.length }));
+    // career-ops' first pass on every new inbox row — after the answer goes back, so the popup never waits on the model.
+    if (out.added.length) { const ids = out.added.map((a) => a.id); after(() => triageMany(user.uid, user.email, ids).then(() => undefined)); }
     return Response.json(out, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     return new Response(`Couldn't write to your tracker: ${e instanceof Error ? e.message : "unknown error"}`, { status: 500 });

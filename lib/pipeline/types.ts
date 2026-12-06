@@ -1,4 +1,4 @@
-import type { ApplicationState, ContactType, DiscardReason, ReplyType } from "./stages";
+import type { ApplicationState, ContactType, DiscardReason, ReplyType, TriageVerdict } from "./stages";
 
 // Everything the Pipeline stores, under users/{uid}. Dates are ISO `YYYY-MM-DD` strings
 // (the member's calendar day, as career-ops' ledger keeps them); timestamps are ms.
@@ -34,8 +34,15 @@ export interface Application {
   jd?: string;
   /** The in-app evaluation report (Markdown, ends with a Machine Summary). */
   report?: string;
-  /** What the report's Machine Summary said. */
-  summary?: { archetype: string; seniority: string; remote: string; risk_level: string; final_decision: string; hard_stop: boolean } | null;
+  /** What the report's Machine Summary said (career-ops' schema, the keys the row shows). */
+  summary?: {
+    archetype: string; seniority: string; remote: string; risk_level: string; final_decision: string; hard_stop: boolean;
+    legitimacy_tier?: string; work_auth?: string; confidence?: string; positioning_band?: string; via?: string | null; advertised_comp?: string | null; next_action?: string;
+  } | null;
+  /** career-ops' first pass (triage): the one TRIAGE line, read. Written by the server when the row enters the inbox. */
+  triage?: Triage | null;
+  triageStatus?: "pending" | "done" | "error" | null;
+  triageError?: string | null;
   /** The tailored CV for this posting (Markdown), when one has been drafted. */
   tailoredCv?: string;
   /** The application kit — each a Markdown draft saved on the row (career-ops' cover · apply answers · email modes). */
@@ -55,6 +62,23 @@ export interface Application {
   liveness?: { result: "active" | "closed" | "uncertain"; code: string; evidence: string; checkedAt: string } | null;
   createdAt?: number;
   updatedAt?: number;
+}
+
+/** The first-pass verdict on an inbox row — modes/triage.md's one line. The row stays Discovered whatever it says. */
+export interface Triage {
+  verdict: TriageVerdict;
+  /** 0–5, one decimal; 0 for an inaccessible posting. */
+  score: number | null;
+  reason: string;
+  /** The line as written, for the record. */
+  line: string;
+  /** ISO timestamp. */
+  at: string;
+  company?: string;
+  role?: string;
+  model?: string;
+  /** Set when the Priority Override List forced the PASS. */
+  override?: "priority";
 }
 
 /** The append-only ledger: one line per real status change (career-ops status-log.tsv). */

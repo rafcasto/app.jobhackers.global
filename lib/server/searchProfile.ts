@@ -2,7 +2,8 @@
 // `/api/search/profile` both call `searchProfileFor` with the member's workbook; the reading itself is lib/search/expand.ts.
 
 import { adminDb } from "../firebase/admin";
-import { refreshSearchProfile, type ProfileInputs, type ProfileStore, type SearchProfile } from "../search/expand";
+import { expandArchetypes, refreshSearchProfile, type ProfileInputs, type ProfileStore, type SearchProfile } from "../search/expand";
+import { recordUsage } from "./usage";
 
 type Workbook = Record<string, Record<string, string> | undefined>;
 
@@ -22,4 +23,7 @@ export function profileStore(uid: string): ProfileStore {
 }
 
 /** The member's profile, fresh for their workbook — cached when nothing changed. */
-export const searchProfileFor = (uid: string, workbook: Workbook): Promise<SearchProfile> => refreshSearchProfile(profileInputs(workbook), profileStore(uid));
+export const searchProfileFor = (uid: string, workbook: Workbook, email: string | null = null): Promise<SearchProfile> =>
+  refreshSearchProfile(profileInputs(workbook), profileStore(uid), {
+    expand: (inputs) => expandArchetypes(inputs, (usage, model, stopReason) => { void recordUsage({ uid, email, mode: "search-profile", model, usage, stopReason }); }),
+  });

@@ -41,6 +41,8 @@ export function applicationFromItem(item: InboxItem, today: string, now = Date.n
     company, role: item.title.trim(), url: item.url, source: via === "share" ? "share sheet" : "extension", industry: "", score: null,
     state: "discovered", stateAt: today, discoveredAt: item.postedAt ?? today, appliedAt: null, discardReason: null,
     notes: location ? `Location: ${location}` : "",
+    // career-ops' first pass runs on every inbox row once it is written (lib/server/triage.ts); the row says so until then.
+    triageStatus: "pending",
     createdAt: now, updatedAt: now,
   };
   if (jd) row.jd = jd;

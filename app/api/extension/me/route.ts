@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     ]);
     const w = (workbook.data() ?? {}) as Record<string, Record<string, string> | undefined>;
     // The archetypes as read — cached; a failure to read them leaves the keywords to do the filtering, as before.
-    const profile = await searchProfileFor(user.uid, w).catch(() => null);
+    const profile = await searchProfileFor(user.uid, w, user.email).catch(() => null);
     const tracker: MeResponse["tracker"] = [];
     for (const d of apps.docs) { const u = d.get("url"); if (typeof u === "string" && u.trim()) tracker.push({ key: urlKey(u), id: d.id }); }
     const out: MeResponse = {

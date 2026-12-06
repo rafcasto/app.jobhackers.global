@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   if (isResponse(user)) return user;
   try {
     const workbook = (await adminDb().doc(`users/${user.uid}/workbook/sections`).get()).data() ?? {};
-    const p = await searchProfileFor(user.uid, workbook as Record<string, Record<string, string> | undefined>);
+    const p = await searchProfileFor(user.uid, workbook as Record<string, Record<string, string> | undefined>, user.email);
     const out: SearchProfileResponse = { archetypes: p.archetypes, preview: previewLines(p.archetypes), source: p.source, updatedAt: p.updatedAt, ...(p.error ? { error: p.error } : {}) };
     console.info(JSON.stringify({ at: "search.profile", uid: user.uid, source: p.source, archetypes: p.archetypes.length }));
     return Response.json(out, { headers: { "cache-control": "no-store" } });
