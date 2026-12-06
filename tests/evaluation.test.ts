@@ -136,7 +136,7 @@ const BODY = `# Evaluation: Acme — Head of AI\n\n## A) Role Summary\n…\n\n##
 
 test("finishReport appends what career-ops' scripts append: role clarity under G, keyword coverage after the keywords, the JD verbatim, the summary still last", () => {
   const out = finishReport(report(FULL, BODY), { jd: JD, cv: "# CV\n## Skills\nPython, k8s" });
-  const iG = out.indexOf("## G)"), iRC = out.indexOf("### Role-clarity check"), iV = out.indexOf("## Verdict (lead)"), iKW = out.indexOf("## Keywords extracted"), iKC = out.indexOf("## Keyword Coverage"), iJD = out.indexOf("## Job Description (archived verbatim)"), iMS = out.indexOf("## Machine Summary");
+  const iG = out.indexOf("## G)"), iRC = out.indexOf("### Role clarity"), iV = out.indexOf("## Verdict (lead)"), iKW = out.indexOf("## Keywords extracted"), iKC = out.indexOf("## Keyword Coverage"), iJD = out.indexOf("## Job Description (archived verbatim)"), iMS = out.indexOf("## Machine Summary");
   assert.ok(iG < iRC && iRC < iV, "role clarity sits at the end of Block G");
   assert.ok(iKW < iKC && iKC < iJD, "keyword coverage follows the keyword list");
   assert.ok(iJD < iMS, "the Machine Summary stays last");
@@ -150,7 +150,7 @@ test("insertions are idempotent and a missing archive section is created before 
   const once = insertKeywordCoverage(insertKeywordCoverage(report(FULL, BODY), "Python"), "Python");
   assert.equal(once.match(/## Keyword Coverage/g)?.length, 1);
   const rc = insertRoleClarity(insertRoleClarity(BODY, JD), JD);
-  assert.equal(rc.match(/### Role-clarity check/g)?.length, 1);
+  assert.equal(rc.match(/### Role clarity/g)?.length, 1);
   const noArchive = archiveJd(report(FULL, "# Evaluation\n\n## A) Role Summary\n…\n"), "The posting.");
   assert.ok(noArchive.indexOf("## Job Description (archived verbatim)") < noArchive.indexOf("## Machine Summary"));
   assert.match(noArchive, /Posted: not visible in source\n\nThe posting\./);

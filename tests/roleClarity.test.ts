@@ -15,9 +15,9 @@ test("a vague posting asks before you commit and counts its soft verbs", () => {
   assert.ok(r.softVerbs.count >= 3);
   assert.ok(r.softVerbs.heavy);
   const md = formatRoleClarityMarkdown(r);
-  assert.match(md, /^### Role-clarity check \(advisory, non-scoring\)/);
+  assert.match(md, /^### Role clarity\n/);
   assert.match(md, /\*\*Ask before you commit\*\*/);
-  assert.match(md, /Recruiter question — draft/);
+  assert.match(md, /Recruiter question \(draft/);
 });
 
 test("injected text changes nothing structural and satisfies no point", () => {

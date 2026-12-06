@@ -14,15 +14,18 @@
     "test": "node --import tsx --test tests/**/*.test.ts",
     "ext:build": "node extension/build.mjs",
     "ext:watch": "node extension/build.mjs --watch",
-    "ext:pack": "node extension/build.mjs --pack"
+    "ext:pack": "node extension/build.mjs --pack",
+    "sync:careerops": "node scripts/sync-careerops.mjs --clone main"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
+    "@sparticuz/chromium": "^158.0.0",
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
     "lucide-react": "^1.87.0",
     "mammoth": "^1.13.0",
     "next": "16.5.0",
+    "puppeteer-core": "^26.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.0.0",

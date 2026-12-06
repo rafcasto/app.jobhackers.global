@@ -45,6 +45,13 @@ export interface Application {
   triageError?: string | null;
   /** The tailored CV for this posting (Markdown), when one has been drafted. */
   tailoredCv?: string;
+  /** career-ops' CV PDF: the render payload (modes/pdf.md's JSON Input Schema, as JSON text) the `pdf` mode emitted, so the same PDF downloads again without a model run. */
+  cvPayload?: string;
+  cvPdfFormat?: "a4" | "letter";
+  /** The mode's notes: requirements left unclaimed, wording to check. */
+  cvPdfNotes?: string;
+  /** The day the PDF was last downloaded. */
+  cvPdfAt?: string;
   /** The application kit — each a Markdown draft saved on the row (career-ops' cover · apply answers · email modes). */
   coverLetter?: string;
   answers?: string;
