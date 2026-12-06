@@ -13,6 +13,7 @@ import type { Profile, SectionValues, Workbook } from "@/lib/pipeline/types";
 import SectionPanel from "./SectionPanel";
 import { trackedCompaniesText } from "@/lib/discover/starter";
 import { SCAN_FILTERS_SECTION, scanFilterValues } from "@/lib/discover/scanFilters";
+import { JOB_BOARDS_SECTION, jobBoardNames } from "@/lib/discover/jobBoards";
 import TrueNorthStatement from "./TrueNorthStatement";
 import ArchetypePreview from "./ArchetypePreview";
 
@@ -49,7 +50,9 @@ export default function CompassPage({ page }: { page: PageKey }) {
   const trackedValues = useMemo(() => loading ? workbook?.tracked : { ...workbook?.tracked, companies: trackedCompaniesText(workbook?.tracked?.companies).text }, [workbook, loading]);
   // Scan filters read as their defaults (Work rights countries, 45 days) until saved — what Discover applies.
   const scanFilterVals = useMemo(() => loading ? workbook?.[SCAN_FILTERS_SECTION] : scanFilterValues(workbook).values, [workbook, loading]);
-  const valuesFor = (key: string) => key === "tracked" ? trackedValues : key === SCAN_FILTERS_SECTION ? scanFilterVals : workbook?.[key];
+  // Job boards read as career-ops' default (the template's enabled job_boards) until saved.
+  const jobBoardVals = useMemo(() => loading ? workbook?.[JOB_BOARDS_SECTION] : { ...workbook?.[JOB_BOARDS_SECTION], boards: jobBoardNames(workbook).names.join("\n") }, [workbook, loading]);
+  const valuesFor = (key: string) => key === "tracked" ? trackedValues : key === SCAN_FILTERS_SECTION ? scanFilterVals : key === JOB_BOARDS_SECTION ? jobBoardVals : workbook?.[key];
 
   const items: SectionItem[] = sections.map((s) => ({ key: s.key, label: s.label, title: s.title, ask: s.ask, href: sectionHref(def, s.key), icon: s.icon }));
   const rows: SectionRow[] = sections.map((s) => {

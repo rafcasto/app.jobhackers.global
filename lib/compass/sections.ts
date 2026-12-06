@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
-import { Archive, Award, BookOpen, Building2, Contact, Eye, Factory, FileText, Filter, IdCard, Layers, MapPin, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { Archive, Award, BookOpen, Building2, Contact, Eye, Factory, FileText, Filter, IdCard, Layers, MapPin, Newspaper, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { JOB_BOARD_CATALOG } from "../discover/jobBoards";
 import type { SectionValues, Workbook } from "@/lib/pipeline/types";
 
 // The Compass and the Artefacts as one registry: pages → sections → fields. Every sectioned
@@ -116,6 +117,9 @@ export const SECTIONS: readonly SectionDef[] = [
   { key: "watchlist", page: "companies", label: "Watchlist", title: "Watchlist", icon: Eye, summaryField: "urls",
     ask: "Boards and careers pages to check that aren't a target company, one URL per line.",
     fields: [{ key: "urls", label: "Careers pages and boards", kind: "list" }] },
+  { key: "job-boards", page: "companies", label: "Job boards", title: "Job boards", icon: Newspaper, summaryField: "boards",
+    ask: "Boards that list many employers' roles — career-ops' job_boards, read by the same providers as your tracked companies. Discover reads up to 10 of them each scan; their roles go through the same filters, scoring and inbox rule. Until you save this, career-ops' default is used.",
+    fields: [{ key: "boards", label: "Boards", kind: "list", help: `One per line, by name: ${JOB_BOARD_CATALOG.map((b) => b.name).join(" · ")}` }] },
   { key: "scan-filters", page: "companies", label: "Scan filters", title: "Scan filters", icon: Filter, summaryField: "countries",
     ask: "Where Discover keeps roles from, and how old a posting may be. career-ops' location filter and posting-age limit: roles in your countries always pass, roles in your cities pass, roles in a blocked place are dropped, and a role with no location passes. Until you save this, your Work rights countries and a 45-day limit are used.",
     fields: [
