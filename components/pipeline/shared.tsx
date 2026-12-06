@@ -5,6 +5,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { bandForScore, isBestFit, STATE_LABEL, TRIAGE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
+import { tidyReport } from "@/lib/pipeline/reportMarkdown";
 
 /** The score, mono, one decimal; ink at or above the apply line, mute below. Never red — a low score is information. */
 export function ScoreMark({ score }: { score: number | null | undefined }) {
@@ -94,7 +95,7 @@ interface HastNode { type: string; tagName?: string; value?: string; properties?
 export function Report({ markdown }: { markdown: string }) {
   return (
     <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-code:text-xs">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[labelCells]} components={REPORT_COMPONENTS}>{markdown}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[labelCells]} components={REPORT_COMPONENTS}>{tidyReport(markdown)}</ReactMarkdown>
     </div>
   );
 }
