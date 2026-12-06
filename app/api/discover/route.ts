@@ -4,6 +4,7 @@ import { robotsVerdict } from "@/lib/server/robots";
 import { extractListing, listingLinkFrom } from "@/lib/posting/listing";
 import { metaRefreshTarget } from "@/lib/posting/html";
 import { BOT_CHALLENGE } from "@/lib/posting/liveness";
+import { SCAN_MAX_BOARDS } from "@/lib/discover/starter";
 import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, workdayBody, workdayTotal, ATS_LABEL, WORKDAY_PAGE, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
 export const runtime = "nodejs";
@@ -15,7 +16,6 @@ export const maxDuration = 120;
 // filtered by the member's title keywords (portals.yml title_filter), and returned for the member to put
 // in the inbox. No AI, no storage here; the browser decides what to keep.
 
-const MAX_BOARDS = 40;
 const PARALLEL = 4;
 const MAX_JOBS_PER_BOARD = 300;
 const WORKDAY_MAX_PAGES = 15; // 300 postings, newest first
@@ -140,7 +140,7 @@ export async function POST(req: Request) {
   try { await auth.verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
 
   const body = await req.json().catch(() => null) as { boards?: { name?: string; url?: string }[]; include?: string[]; exclude?: string[] } | null;
-  const entries = (body?.boards ?? []).filter((b) => typeof b?.url === "string" && b.url.trim()).slice(0, MAX_BOARDS);
+  const entries = (body?.boards ?? []).filter((b) => typeof b?.url === "string" && b.url.trim()).slice(0, SCAN_MAX_BOARDS);
   if (!entries.length) return new Response("No careers pages to scan. Add them under Target companies.", { status: 400 });
   const include = (body?.include ?? []).map((s) => String(s).trim()).filter(Boolean);
   const exclude = (body?.exclude ?? []).map((s) => String(s).trim()).filter(Boolean);

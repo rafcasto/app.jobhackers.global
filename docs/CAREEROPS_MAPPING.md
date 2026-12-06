@@ -32,7 +32,8 @@ The modes that read the Compass, in the order a posting meets them:
 | True North › Boundaries › Dealbreakers | **Hard-rule gate** before Block A — the evaluation stops and asks "Evaluate anyway?"; the triage's Hard DQ list |
 | True North › Boundaries › Red flags | Red-flags dimension; the triage's soft red flags (−0.5 each) |
 | True North › Boundaries › Do-not-apply companies | The first gate: a match stops the evaluation and asks; a blacklist entry never changes a score |
-| Target companies › Tracked companies (Company — careers URL) | career-ops' `tracked_companies`; the URL is a click away on the page, and the list Discover will scan |
+| Target companies › Tracked companies (Company — careers URL) | career-ops' `tracked_companies`; the URL is a click away on the page, and the list Discover will scan. Until the member saves it, it holds the starter list taken from `templates/portals.example.yml` (`lib/discover/starter.ts`) |
+| Target companies › Scan filters (countries, cities, blocked places, maximum posting age) | portals.yml `location_filter` (countries → `always_allow` + `allow`, cities → `allow`, as `onboard-write.mjs` writes them) and `max_posting_age_days`; applied by career-ops' own vendored code (`lib/discover/careerops/`). Until saved: Work rights countries and 45 days |
 | Target companies › Watchlist | Boards and careers pages to check by hand |
 | Target companies › Priority companies | The triage's **Priority Override List**: a company here returns PASS whatever the score (enforced in code too); the full evaluation still scores it honestly |
 | Artefacts › Master CV | **ALWAYS** — Block B pass 2, every tailored CV, every answer. The allowlist nothing may exceed |

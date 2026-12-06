@@ -15,6 +15,8 @@ import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import { cancelScan, scanStatus, startScan, useExtensionBridge } from "@/lib/extension/bridge";
 import { compactScan, discoverResultFromScan, scanSummary, type ScanEngine, type StoredScan } from "@/lib/extension/discoverMap";
 import type { ScanProgress } from "@/lib/extension/contract";
+import { trackedCompaniesText } from "@/lib/discover/starter";
+import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
 
 type Tab = "new" | "boards";
 /** A URL, or a bare host like careers.acme.com — the thing on a company line that isn't the name. */
@@ -30,7 +32,7 @@ export default function DiscoverView() {
   const p = usePipeline();
   const { user } = useAuth();
   const uid = user?.uid;
-  const { data: workbook } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
+  const { data: workbook, loading: workbookLoading } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
   const { data: seen } = useLiveDoc<Seen>(uid ? paths.discoverSeen(uid) : null);
   const { data: stored } = useLiveDoc<StoredScan>(uid ? paths.discoverLast(uid) : null);
   const [tab, setTab] = useState<Tab>("new");
@@ -50,13 +52,16 @@ export default function DiscoverView() {
 
   const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
   const parts = (l: string) => l.split(/\s+[—–|]\s+|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
+  // The member's tracked companies, or career-ops' starter list until they have saved that section (lib/discover/starter.ts).
+  // Nothing until the workbook has loaded, so a member with their own list never sees the starter list flash by.
+  const tracked = useMemo(() => workbookLoading ? { text: "", starter: false } : trackedCompaniesText(workbook?.tracked?.companies, { reserve: lines(workbook?.watchlist?.urls).length }), [workbook, workbookLoading]);
   const boards = useMemo(() => {
     const out: { name: string; url: string }[] = [];
-    for (const l of lines(workbook?.tracked?.companies)) { const ps = parts(l); const url = ps.find((x) => URL_RE.test(x)); if (url) out.push({ name: ps.find((x) => x !== url) ?? hostOf(url), url }); }
+    for (const l of lines(tracked.text)) { const ps = parts(l); const url = ps.find((x) => URL_RE.test(x)); if (url) out.push({ name: ps.find((x) => x !== url) ?? hostOf(url), url }); }
     for (const u of lines(workbook?.watchlist?.urls)) out.push({ name: "", url: u });
     return out;
-  }, [workbook]);
-  const companiesWithoutUrl = useMemo(() => lines(workbook?.tracked?.companies).filter((l) => !parts(l).some((x) => URL_RE.test(x))).length, [workbook]);
+  }, [workbook, tracked]);
+  const companiesWithoutUrl = useMemo(() => lines(tracked.text).filter((l) => !parts(l).some((x) => URL_RE.test(x))).length, [tracked]);
   const include = lines(workbook?.roles?.keywords);
   const exclude = lines(workbook?.roles?.exclude);
 
@@ -103,7 +108,20 @@ export default function DiscoverView() {
   const key = (url: string) => url.replace(/\/+$/, "").toLowerCase();
   const onTracker = useMemo(() => new Set(p.applications.map((a) => key(a.url ?? "")).filter(Boolean)), [p.applications]);
   const dismissed = useMemo(() => seen?.dismissed ?? {}, [seen]);
-  const fresh = useMemo(() => (result?.boards ?? []).map((b) => ({ ...b, jobs: b.jobs.filter((j) => !onTracker.has(key(j.url)) && !dismissed[hash(j.url)]) })).filter((b) => b.status === "ok" && b.jobs.length > 0), [result, onTracker, dismissed]);
+  // career-ops' location filter and posting-age limit (Compass › Scan filters), on whichever engine's result: what
+  // fails them is counted, not shown — as scan.mjs counts its filtered_location / filtered_age rows.
+  const filters = useMemo(() => scanFilterConfig(workbook), [workbook]);
+  const { fresh, hidden } = useMemo(() => {
+    const verdict = makeScanFilter(filters);
+    const hidden = { location: 0, age: 0 };
+    const fresh = (result?.boards ?? []).map((b) => ({ ...b, jobs: b.jobs.filter((j) => {
+      if (onTracker.has(key(j.url)) || dismissed[hash(j.url)]) return false;
+      const v = verdict(j);
+      if (v !== "pass") { hidden[v]++; return false; }
+      return true;
+    }) })).filter((b) => b.status === "ok" && b.jobs.length > 0);
+    return { fresh, hidden };
+  }, [result, onTracker, dismissed, filters]);
   const freshCount = fresh.reduce((n, b) => n + b.jobs.length, 0);
 
   async function addToInbox(b: DiscoverBoard, j: BoardJob) {
@@ -133,7 +151,10 @@ export default function DiscoverView() {
           <button type="button" onClick={scan} disabled={inProgress || boards.length === 0} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
         } />
 
-      {boards.length === 0 ? (
+      {tracked.starter && (
+        <p className="text-sm text-jh-mute" role="note">Scanning the <span className="text-jh-ink">starter list</span>: {lines(tracked.text).length} companies from career-ops&rsquo; defaults, mostly AI and tech. Make it yours under <Link href="/compass/companies?section=tracked" className="link text-sm">Tracked companies</Link>: keep what fits, delete the rest, add your own.</p>
+      )}
+      {workbookLoading ? null : boards.length === 0 ? (
         <div className="card p-5"><EmptyState title="Nothing to scan yet" body="Add your target companies with their careers page URLs, and the title keywords that say which postings are yours." action={<><Link href="/compass/companies?section=tracked" className="btn-secondary btn-sm">Tracked companies</Link><Link href="/compass/true-north?section=roles" className="btn-secondary btn-sm">Title keywords</Link></>} /></div>
       ) : (
         <>
@@ -141,6 +162,8 @@ export default function DiscoverView() {
             <Mono className="text-jh-ink">{boards.length}</Mono> careers page{boards.length === 1 ? "" : "s"}{companiesWithoutUrl > 0 && <> · <Mono>{companiesWithoutUrl}</Mono> tracked compan{companiesWithoutUrl === 1 ? "y" : "ies"} without a URL (not scanned)</>}
             {include.length > 0 ? <> · titles must carry one of <span className="text-jh-ink">{include.join(" · ")}</span></> : <> · <Link href="/compass/true-north?section=roles" className="link text-sm">no title keywords</Link> — every role comes back</>}
             {exclude.length > 0 && <> · dropped: {exclude.join(" · ")}</>}
+            {" · "}<Link href="/compass/companies?section=scan-filters" className="link text-sm">{filters.location_filter?.allow?.length ? `roles in ${filters.location_filter.allow.join(" · ")}` : "roles from anywhere"}</Link>{filters.max_posting_age_days > 0 ? `, posted in the last ${filters.max_posting_age_days} days` : ""}
+            {(hidden.location > 0 || hidden.age > 0) && <> · hidden: {[hidden.location ? `${hidden.location} elsewhere` : "", hidden.age ? `${hidden.age} older` : ""].filter(Boolean).join(", ")}</>}
           </p>
 
           {progress && (
@@ -163,8 +186,10 @@ export default function DiscoverView() {
                   ? { title: "None of your careers pages could be read", body: `Scanned ${fmtDateTime(result.scannedAt)}. Each one says why under Boards — usually the page draws its list with script (nothing in its HTML to read), or it put up a bot wall. Those stay links you open yourself.` }
                   : matched === 0
                   ? { title: `${open} open role${open === 1 ? "" : "s"}, none match your titles`, body: include.length ? `Your title keywords are: ${include.join(" · ")}. Loosen them under True North › Target roles and scan again.` : `Your exclusions dropped every one: ${exclude.join(" · ")}.` }
+                  : hidden.location + hidden.age > 0
+                  ? { title: `${hidden.location + hidden.age} matching role${hidden.location + hidden.age === 1 ? "" : "s"} hidden by your scan filters`, body: `${[hidden.location ? `${hidden.location} outside the places you keep roles from` : "", hidden.age ? `${hidden.age} posted more than ${filters.max_posting_age_days} days ago` : ""].filter(Boolean).join(" · ")}. Change them under Target companies › Scan filters.` }
                   : { title: "Nothing new", body: `Scanned ${fmtDateTime(result.scannedAt)}. Every matching role is already on your tracker or was dismissed.` };
-                return <div className="card p-5"><EmptyState title={why.title} body={why.body} action={ok.length === 0 ? <button type="button" onClick={() => setTab("boards")} className="btn-secondary btn-sm">See the boards</button> : matched === 0 ? <Link href="/compass/true-north?section=roles" className="btn-secondary btn-sm">Title keywords</Link> : undefined} /></div>;
+                return <div className="card p-5"><EmptyState title={why.title} body={why.body} action={ok.length === 0 ? <button type="button" onClick={() => setTab("boards")} className="btn-secondary btn-sm">See the boards</button> : matched === 0 ? <Link href="/compass/true-north?section=roles" className="btn-secondary btn-sm">Title keywords</Link> : hidden.location + hidden.age > 0 ? <Link href="/compass/companies?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link> : undefined} /></div>;
               })()
             : (
               <div className="space-y-8">

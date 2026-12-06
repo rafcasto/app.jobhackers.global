@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { CONTRACT_VERSION, type TrackCompanyRequest, type TrackCompanyResponse } from "@/lib/extension/contract";
 import { normalizeUrl } from "@/lib/posting/capture";
 import { appendTracked } from "@/lib/extension/inbox";
+import { trackedCompaniesText } from "@/lib/discover/starter";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -25,7 +26,8 @@ export async function POST(req: Request) {
     const result = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const current = (snap.data() as Record<string, Record<string, string> | undefined> | undefined)?.tracked?.companies;
-      const r = appendTracked(current, name, url);
+      // Never saved: the member is still on the starter list, so the company joins it rather than replacing it.
+      const r = appendTracked(trackedCompaniesText(current).text, name, url);
       if (r.added) tx.set(ref, { tracked: { companies: r.text } }, { merge: true });
       return r;
     });
