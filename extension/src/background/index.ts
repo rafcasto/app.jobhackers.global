@@ -5,7 +5,7 @@ import { ext, APP_ORIGIN, VERSION, BROWSER } from "../shared/browser";
 import { CONNECT_PATH, STATE_RE, isConnectMessage } from "../../../lib/extension/contract";
 import { fail, ok, type Request, type ReplyFor, type SessionState } from "../shared/messages";
 import { currentUser, signInWithConnectToken, signOut } from "./auth";
-import { ApiError, capture, inbox, me, trackCompany } from "./api";
+import { ApiError, capture, inbox, keepScan, me, trackCompany } from "./api";
 import { freshJobs, runScan } from "./scan";
 import { SCHEDULE_ALARM, badgeText, boardsFromMe, nextRunAt, normalizeSchedule, shouldCatchUp, type ScheduleSettings } from "./schedule";
 import type { ScheduleState } from "../shared/messages";
@@ -80,7 +80,9 @@ async function beginScan(request: ScanRequest, gesture: boolean): Promise<{ prog
   // A service worker idles out after ~30 s without events; a page that takes a while to settle is one such gap.
   // Touching an extension API resets the clock, so keep touching it while the scan runs.
   const keepAlive = setInterval(() => { void ext.runtime.getPlatformInfo(); }, 20_000);
-  const done = run.then(async (p) => { scanning = null; await ext.storage.local.set({ [SCAN_KEY]: p }); return p; }).finally(() => clearInterval(keepAlive));
+  // Finished: kept locally for the popup, and sent to the app as the member's latest Discover result (best effort — a
+  // failed send loses nothing the popup can't still show).
+  const done = run.then(async (p) => { scanning = null; await ext.storage.local.set({ [SCAN_KEY]: p }); void keepScan(p).catch(() => { /* kept locally anyway */ }); return p; }).finally(() => clearInterval(keepAlive));
   done.catch(() => { scanning = null; });
   scanning = { progress: latest ?? { id: "", startedAt: new Date().toISOString(), finishedAt: null, boards: request.boards.map((b) => ({ ...b, status: "queued" as const, pages: 0, finalUrl: null, board: null, total: 0, matched: 0, jobs: [] })), needsPermission: [] }, abort, done };
   return { progress: scanning.progress, done };

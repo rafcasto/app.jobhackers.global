@@ -22,6 +22,27 @@ export function discoverResultFromScan(p: ScanProgress): DiscoverResult {
   return { boards: p.boards.map(board), scannedAt: p.finishedAt ?? p.startedAt };
 }
 
+// ---- The latest scan, kept — users/{uid}/discover/lastScan, whichever engine read the boards ----
+export type ScanEngine = "server" | "browser";
+export interface StoredScan { result: DiscoverResult; engine: ScanEngine; savedAt: string; /** Jobs dropped to fit the document, if any. */ truncated: number }
+/** The document under users/{uid} — the same path for the page's server scan and the extension's. */
+export const STORED_SCAN_DOC = "discover/lastScan";
+/** Matched jobs kept per board. A Firestore document holds a megabyte; forty boards of a few hundred matches would pass it. */
+export const STORED_JOBS_PER_BOARD = 150;
+
+/** The result cut to what the document can hold: the first jobs per board (they arrive newest first), a note on the board when some were dropped. */
+export function compactScan(result: DiscoverResult, engine: ScanEngine, savedAt = new Date().toISOString()): StoredScan {
+  let truncated = 0;
+  const boards = result.boards.map((b) => {
+    if (b.jobs.length <= STORED_JOBS_PER_BOARD) return b;
+    const dropped = b.jobs.length - STORED_JOBS_PER_BOARD;
+    truncated += dropped;
+    return { ...b, jobs: b.jobs.slice(0, STORED_JOBS_PER_BOARD), note: [b.note, `${dropped} more matching role${dropped === 1 ? "" : "s"} not kept — scan again to see them all`].filter(Boolean).join("; ") };
+  });
+  // A JSON round trip drops `undefined` fields (an absent note, an absent error), which Firestore refuses to store.
+  return JSON.parse(JSON.stringify({ result: { boards, scannedAt: result.scannedAt }, engine, savedAt, truncated })) as StoredScan;
+}
+
 /** "3 of 12 read" — for the line under the buttons while it runs. */
 export function scanSummary(p: ScanProgress): { done: number; total: number; reading: string[] } {
   const final = new Set(["ok", "error", "permission", "cancelled"]);

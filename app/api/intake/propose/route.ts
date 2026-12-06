@@ -1,4 +1,5 @@
 import { anthropicClient, anthropicConfigured, anthropicErrorMessage } from "@/lib/anthropic/client";
+import { recordUsage } from "@/lib/server/usage";
 import { adminAuth } from "@/lib/firebase/admin";
 import { findTarget, targetsForPrompt, type Proposal, type SourceKind } from "@/lib/intake/targets";
 
@@ -63,7 +64,8 @@ export async function POST(req: Request) {
   if (!token) return new Response("Sign in.", { status: 401 });
   let auth: ReturnType<typeof adminAuth>;
   try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
-  try { await auth.verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
+  let who: { uid: string; email: string | null };
+  try { const d = await auth.verifyIdToken(token); who = { uid: d.uid, email: d.email ?? null }; } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
   if (!anthropicConfigured()) return new Response("Intake isn't configured yet (ANTHROPIC_API_KEY).", { status: 503 });
 
   const body = (await req.json().catch(() => null)) as Body | null;
@@ -76,6 +78,7 @@ export async function POST(req: Request) {
   const current = JSON.stringify(body?.current ?? {}, Object.keys(body?.current ?? {}).sort(), 1).slice(0, MAX_CURRENT_CHARS);
 
   const client = anthropicClient();
+  const startedAt = Date.now();
   try {
     const message = await client.messages.stream({
       model: MODEL,
@@ -90,6 +93,7 @@ export async function POST(req: Request) {
       messages: [{ role: "user", content: `Here are my documents. Propose what they support.\n\n${docs}` }],
     }).finalMessage();
 
+    void recordUsage({ uid: who.uid, email: who.email, mode: "intake", model: MODEL, usage: message.usage, startedAt, stopReason: message.stop_reason });
     const call = message.content.find((c) => c.type === "tool_use");
     const input = (call && call.type === "tool_use" ? call.input : null) as { proposals?: Proposal[]; unknown?: string[] } | null;
     const proposals = (input?.proposals ?? [])

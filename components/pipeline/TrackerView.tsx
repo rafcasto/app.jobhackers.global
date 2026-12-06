@@ -10,7 +10,7 @@ import { funnelCounts } from "@/lib/pipeline/funnel";
 import { daysBetween } from "@/lib/pipeline/cadence";
 import { STAGES, STAGE_LABEL, isExit, stageOf, type Stage } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
-import { EmptyState, Mono, ScoreMark, StatePill, SectionHeading } from "./shared";
+import { EmptyState, Mono, ScoreMark, StatePill, SectionHeading, TriageMark } from "./shared";
 import ApplicationSheet from "./ApplicationSheet";
 import AddApplicationSheet from "./AddApplicationSheet";
 import EvaluateSheet from "./EvaluateSheet";
@@ -111,10 +111,10 @@ function Row({ app, today, onOpen }: { app: Application; today: string; onOpen: 
   return (
     <li>
       <button type="button" onClick={onOpen} className="row w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] text-left transition-colors duration-200 ease-out hover:bg-jh-mist/60 focus-visible:bg-jh-mist/60 -mx-2 px-2 rounded-sm">
-        <span className="pt-0.5 text-right"><ScoreMark score={app.score} /></span>
+        <span className="pt-0.5 text-right">{typeof app.score === "number" ? <ScoreMark score={app.score} /> : <TriageMark app={app} />}</span>
         <span className="min-w-0">
           <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{app.company} <span className="font-body text-sm font-normal text-jh-mute">— {app.role}</span></span>
-          <span className="block truncate text-sm text-jh-mute">{[app.industry, app.source].filter(Boolean).join(" · ")}</span>
+          <span className="block truncate text-sm text-jh-mute">{app.state === "discovered" && app.triage ? `first pass: ${app.triage.reason}` : app.state === "discovered" && app.triageStatus === "pending" ? "first pass running…" : app.state === "discovered" && app.triageStatus === "error" ? `first pass didn't run — ${app.triageError ?? "open the row"}` : [app.industry, app.source].filter(Boolean).join(" · ")}</span>
         </span>
         <span className="flex items-center gap-3">
           <span className="hidden sm:inline"><StatePill state={app.state} /></span>

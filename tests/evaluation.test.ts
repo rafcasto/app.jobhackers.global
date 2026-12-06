@@ -1,28 +1,181 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseMachineSummary } from "../lib/pipeline/evaluation";
+import { appendStories, archiveJd, finishReport, insertKeywordCoverage, insertRoleClarity, machineSummaryStart, parseMachineSummary, parseNeedsConfirmation, priorContactLines, readableReport, storiesFromReport, summaryForRow } from "../lib/pipeline/evaluation";
 
-const report = (yaml: string) => `# Head of AI — Acme\n\n## Scores\n…\n\n## Machine Summary\n\`\`\`yaml\n${yaml}\n\`\`\`\n`;
+const FULL = `company: "Acme"
+role: "Head of AI"
+job_facts_cache: null
+score: 4.25
+legitimacy_tier: "High Confidence"
+archetype: "AI Platform Lead"
+final_decision: "Apply"
+seniority: "Head"
+remote: "hybrid"
+hard_stops: []
+soft_gaps:
+  - "No Kubernetes in production"
+top_strengths:
+  - "Eval harness shipped"
+risk_level: "Low"
+confidence: "Medium"
+score_evidence:
+  cv_match: "supported"
+  north_star: "supported"
+  compensation: "unknown"
+  culture: "partial"
+  red_flags: "supported"
+confidence_gaps:
+  - "Confirm the base salary"
+positioning_band: "target"
+positioning_band_reason: "Same family, same band."
+evidence_freshness: "not_evaluated"
+next_action: "Apply this week"
+work_auth: "not_needed"
+discard_reasons: []
+via: null
+company_confidential: false
+advertised_comp: "180-200k NZD"
+reports_to: "CTO"
+posting_location: null
+requirement_importance:
+  - requirement: "Python"
+    jd_signal: "Python is required"
+    evidence: "stated"
+    importance: "critical"
+    match: "strong"
+  - requirement: "Kubernetes"
+    jd_signal: null
+    evidence: "inferred"
+    importance: "critical"
+    match: "missing"
+risk_summary:
+  legitimacy: "high_confidence"
+  classification: "clear"
+  culture: "caution"
+  interview_redflags: "not_evaluated"
+  ai_infra: "consistent"
+  ai_screening_disclosure: "not_evaluated"
+  fixed_term: "not_detected"
+  relocation_purchasing_power: "not_evaluated"
+  vacancy_disclosure: "not_evaluated"
+  unpaid_placement: "not_evaluated"
+  candidate_fees: "not_evaluated"
+  accommodation_notice: "not_evaluated"`;
 
-test("reads the Machine Summary, rounding the score to one decimal", () => {
-  const s = parseMachineSummary(report(`company: "Acme"\nrole: "Head of AI"\nscore: 4.25\nfinal_decision: "Apply"\narchetype: "AI Platform Lead"\nseniority: "Head"\nremote: "hybrid"\nrisk_level: "Low"\nhard_stop: false\ndiscard_reasons: []`));
+const report = (yaml: string, body = "# Evaluation: Acme — Head of AI\n\n## A) Role Summary\n…\n") => `${body}\n## Machine Summary\n\`\`\`yaml\n${yaml}\n\`\`\`\n`;
+
+test("reads career-ops' full Machine Summary schema, rounding the score to one decimal", () => {
+  const s = parseMachineSummary(report(FULL));
   assert.ok(s);
   assert.equal(s.company, "Acme");
   assert.equal(s.score, 4.3);
+  assert.equal(s.legitimacy_tier, "High Confidence");
+  assert.equal(s.work_auth, "not_needed");
+  assert.equal(s.confidence, "Medium");
+  assert.equal(s.advertised_comp, "180-200k NZD");
+  assert.equal(s.reports_to, "CTO");
+  assert.equal(s.posting_location, null);
+  assert.equal(s.via, null);
+  assert.equal(s.positioning_band, "target");
+  assert.deepEqual(s.soft_gaps, ["No Kubernetes in production"]);
+  assert.deepEqual(s.confidence_gaps, ["Confirm the base salary"]);
+  assert.equal(s.score_evidence.compensation, "unknown");
+  assert.equal(s.risk_summary.culture, "caution");
+  assert.equal(s.risk_summary.vacancy_disclosure, "not_evaluated");
   assert.equal(s.hard_stop, false);
-  assert.deepEqual(s.discard_reasons, []);
+  assert.equal(s.requirement_importance.length, 2);
+  // Block B's gate holds in the YAML: an inferred row can't be critical.
+  assert.equal(s.requirement_importance[1].importance, "meaningful");
+  assert.equal(s.requirement_importance[1].evidence, "inferred");
 });
 
-test("discard reasons: inline list, block list, a note after a colon, non-canonical ids kept apart", () => {
-  const inline = parseMachineSummary(report(`company: "Acme"\nscore: 2.1\nhard_stop: true\ndiscard_reasons: [salary_too_low, "geo_restriction: relocation required", vibes]`));
-  assert.deepEqual(inline?.discard_reasons, ["salary_too_low", "geo_restriction"]);
-  assert.deepEqual(inline?.other_reasons, ["vibes"]);
-  const block = parseMachineSummary(report(`company: "Acme"\nscore: 2.1\ndiscard_reasons:\n  - hybrid_required\n  - Seniority Mismatch\nrisk_level: "High"`));
-  assert.deepEqual(block?.discard_reasons, ["hybrid_required", "seniority_mismatch"]);
-  assert.equal(block?.risk_level, "High");
+test("hard stops: a non-empty hard_stops list is a hard stop; discard reasons split canonical from other", () => {
+  const s = parseMachineSummary(report(`company: "Acme"\nscore: 2.1\nfinal_decision: "Skip"\nhard_stops:\n  - "No sponsorship"\ndiscard_reasons: [geo_restriction, "salary_too_low: below floor", vibes]`));
+  assert.ok(s);
+  assert.equal(s.hard_stop, true);
+  assert.deepEqual(s.discard_reasons, ["geo_restriction", "salary_too_low"]);
+  assert.deepEqual(s.other_reasons, ["vibes"]);
+  assert.equal(s.risk_summary.legitimacy, "not_evaluated");
 });
 
-test("no Machine Summary → null; a bad score → null score", () => {
+test("the archived JD can carry its own Machine Summary heading — the report's own block, after the archive, wins", () => {
+  const r = `# Evaluation\n\n## Job Description (archived verbatim)\n\nWe hire.\n\n## Machine Summary\n\`\`\`yaml\nscore: 1.0\ncompany: "Trap"\n\`\`\`\n\nMore JD text.\n\n## Machine Summary\n\`\`\`yaml\nscore: 4.0\ncompany: "Real"\n\`\`\`\n`;
+  assert.equal(parseMachineSummary(r)?.company, "Real");
+  assert.ok(machineSummaryStart(r) > r.indexOf("Trap"));
+});
+
+test("the member's view ends where the Machine Summary begins; the saved report keeps it", () => {
+  const r = report(FULL, BODY);
+  const shown = readableReport(r);
+  assert.ok(!/## Machine Summary/.test(shown));
+  assert.ok(shown.endsWith("Archived on this row."));
+  assert.equal(parseMachineSummary(r)?.company, "Acme");
+  assert.equal(readableReport("# Just prose\n"), "# Just prose");
+});
+
+test("no Machine Summary → null; a bad score → null score; the row summary carries the schema's keys", () => {
   assert.equal(parseMachineSummary("# Nothing here"), null);
   assert.equal(parseMachineSummary(report(`score: n/a`))?.score, null);
+  const row = summaryForRow(parseMachineSummary(report(FULL))!);
+  assert.equal(row.legitimacy_tier, "High Confidence");
+  assert.equal(row.next_action, "Apply this week");
+});
+
+test("a gate stop ends with needs_confirmation — read from the last lines", () => {
+  const g = parseNeedsConfirmation(`## Gate\n**Dealbreaker:** "5 days on site" — the posting says "5 days a week in our Auckland office"\n\nneeds_confirmation: dealbreaker "5 days on site" - rerun with "evaluate anyway" to evaluate\n`);
+  assert.ok(g);
+  assert.equal(g.gate, "dealbreaker");
+  assert.equal(g.detail, `"5 days on site"`);
+  assert.match(g.resume, /evaluate anyway/);
+  assert.equal(parseNeedsConfirmation("# Evaluation\nAll good."), null);
+  assert.equal(parseNeedsConfirmation("needs_confirmation: agency Acme / Head of AI - rerun with the agency it came through")?.gate, "agency");
+});
+
+const JD = "Head of AI — Acme\n\nYou will own the ML platform. Reports to the CTO in the Engineering department. Weekly releases. Python and Kubernetes required. Participate in planning as needed.";
+const BODY = `# Evaluation: Acme — Head of AI\n\n## A) Role Summary\n…\n\n## G) Posting Legitimacy\n**Assessment:** High Confidence\n\n## Verdict (lead)\n**Apply.** Fit.\n\n## Risk Summary\n| Signal | Status |\n|---|---|\n\n## Keywords extracted\n- Python\n- Kubernetes\n- Terraform\n\n## Job Description (archived verbatim)\nPosted: 3 days ago\nArchived on this row.\n`;
+
+test("finishReport appends what career-ops' scripts append: role clarity under G, keyword coverage after the keywords, the JD verbatim, the summary still last", () => {
+  const out = finishReport(report(FULL, BODY), { jd: JD, cv: "# CV\n## Skills\nPython, k8s" });
+  const iG = out.indexOf("## G)"), iRC = out.indexOf("### Role-clarity check"), iV = out.indexOf("## Verdict (lead)"), iKW = out.indexOf("## Keywords extracted"), iKC = out.indexOf("## Keyword Coverage"), iJD = out.indexOf("## Job Description (archived verbatim)"), iMS = out.indexOf("## Machine Summary");
+  assert.ok(iG < iRC && iRC < iV, "role clarity sits at the end of Block G");
+  assert.ok(iKW < iKC && iKC < iJD, "keyword coverage follows the keyword list");
+  assert.ok(iJD < iMS, "the Machine Summary stays last");
+  assert.match(out, /ATS coverage: 67%/);
+  assert.match(out, /Missing \(1\):\*\* Terraform/);
+  assert.ok(out.includes("Posted: 3 days ago\n\n" + JD), "the posting text is archived verbatim under the kept Posted line");
+  assert.equal(parseMachineSummary(out)?.company, "Acme");
+});
+
+test("insertions are idempotent and a missing archive section is created before the summary", () => {
+  const once = insertKeywordCoverage(insertKeywordCoverage(report(FULL, BODY), "Python"), "Python");
+  assert.equal(once.match(/## Keyword Coverage/g)?.length, 1);
+  const rc = insertRoleClarity(insertRoleClarity(BODY, JD), JD);
+  assert.equal(rc.match(/### Role-clarity check/g)?.length, 1);
+  const noArchive = archiveJd(report(FULL, "# Evaluation\n\n## A) Role Summary\n…\n"), "The posting.");
+  assert.ok(noArchive.indexOf("## Job Description (archived verbatim)") < noArchive.indexOf("## Machine Summary"));
+  assert.match(noArchive, /Posted: not visible in source\n\nThe posting\./);
+});
+
+test("Block F's table becomes Story Bank blocks; titles already in the bank are skipped", () => {
+  const r = `## F) Interview Plan\n| # | JD Requirement | STAR+R Story | S | T | A | R | Reflection |\n|---|---|---|---|---|---|---|---|\n| 1 | Ship ML to prod | Eval harness | Regressions weekly | Own the gate | Built the harness | 40% fewer | Gate before model |\n| 2 | Lead a team | — | — | — | — | — | — |\n\n## G) Posting Legitimacy\n`;
+  const stories = storiesFromReport(r);
+  assert.equal(stories.length, 1);
+  assert.equal(stories[0].title, "Eval harness");
+  const { text, added } = appendStories("[Leadership] Eval harness\nS: x\nT: y\nA: z\nR: w\nReflection: v\nBest for: q", stories);
+  assert.equal(added, 0);
+  assert.equal(appendStories("", stories).added, 1);
+  assert.match(appendStories("", stories).text, /^\[Ship ML to prod\] Eval harness\nS: Regressions weekly/);
+  assert.ok(text.startsWith("[Leadership]"));
+});
+
+test("prior-contact lines come from the member's own tracker, per company, never for the row itself", () => {
+  const apps = [
+    { id: "a", company: "Acme", state: "applied" as const, appliedAt: "2026-11-01", stateAt: "2026-11-01" },
+    { id: "b", company: "ACME Ltd", state: "rejected" as const, appliedAt: "2026-10-01", stateAt: "2026-10-20" },
+    { id: "c", company: "Acme", state: "applied" as const, appliedAt: "2026-11-20", stateAt: "2026-11-20" },
+  ];
+  const lines = priorContactLines(apps, "Acme", "2026-12-06", "c");
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /silent-on-you: applied 2026-11-01, no response in 35 days/);
+  assert.deepEqual(priorContactLines(apps, "Other", "2026-12-06"), []);
 });

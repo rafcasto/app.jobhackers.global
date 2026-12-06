@@ -101,6 +101,20 @@ export function bandForScore(score: number | null | undefined): ScoreBand | null
 export const BAND_LABEL: Record<ScoreBand, string> = { strong_apply: "Strong apply", apply: "Apply", maybe: "Maybe", skip: "Skip" };
 export const isBestFit = (score: number | null | undefined) => typeof score === "number" && score >= APPLY_MIN;
 
+/** Inside Maybe, a score at or above this still gets a full evaluation — career-ops' TRIAGE_PASS_MIN. The Maybe floor stays the MARGINAL floor. */
+export const TRIAGE_PASS_MIN = 3.5;
+export const TRIAGE_VERDICTS = ["PASS", "MARGINAL", "FAIL", "SKIP"] as const;
+export type TriageVerdict = (typeof TRIAGE_VERDICTS)[number];
+/** PASS at or above the pass line, MARGINAL from the Maybe floor up to it, FAIL below — never a third cutoff. */
+export function triageVerdict(score: number | null | undefined, passMin = TRIAGE_PASS_MIN): Exclude<TriageVerdict, "SKIP"> | null {
+  if (typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > 5) return null;
+  const line = Number.isFinite(passMin) ? passMin : TRIAGE_PASS_MIN;
+  if (score >= line) return "PASS";
+  if (score >= MAYBE_MIN) return "MARGINAL";
+  return "FAIL";
+}
+export const TRIAGE_LABEL: Record<TriageVerdict, string> = { PASS: "Pass", MARGINAL: "Marginal", FAIL: "Fail", SKIP: "Skip" };
+
 // ---- Reply classification (career-ops modes/reply-watch.md) ----
 export const REPLY_TYPES = ["Interview", "Responded", "Need action", "Rejected", "Offer", "Auto-confirmation", "Noise", "Unknown"] as const;
 export type ReplyType = (typeof REPLY_TYPES)[number];

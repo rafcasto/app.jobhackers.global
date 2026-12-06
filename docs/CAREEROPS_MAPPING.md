@@ -2,9 +2,10 @@
 
 What each field on the portal does inside the app. Everything is managed here — there is no export, no import, no file on disk; the Compass, the Artefacts and the tracker are the member's documents in Firestore (`users/{uid}/…`), and the coach reads them straight from there. The rules the evaluation follows are career-ops' (`career-ops-hq/career-ops` — `modes/_shared.md` scoring, `modes/oferta.md` evaluation order, `lib/score-action.mjs` score bands), carried as the mode instructions in `app/api/modes/route.ts`. Each is a named, single-purpose mode — there is no chat.
 
-Four modes read the Compass:
+The modes that read the Compass, in the order a posting meets them:
 
-1. **Evaluate a posting** (Tracker) — `evaluate`: gates → Block A → work-authorisation tier → Block B two-pass evidence table → five dimensions → one global score → Machine Summary. Score bands: 4.5 strong apply · 4.0 apply · 3.0 maybe · below skip (`lib/pipeline/stages.ts`). The Machine Summary (`lib/pipeline/evaluation.ts`) becomes the tracker row.
+0. **First pass** (every inbox row, server-side) — `triage`: career-ops' `modes/triage.md` over a brief built from the Compass in `_brief.md`'s shape (`lib/pipeline/triage.ts` → `triageBrief`): identity, target archetypes (as the AI read them), proof points, comp strategy and hard floor, location scoring, hard DQs (Dealbreakers + Do-not-apply), soft red flags, the Priority Override List. Four weighted dimensions (archetype 35 · comp 25 · location 25 · CV match 15, red flags −0.5 each; unknown comp drops out and reweights), one `TRIAGE:` line; PASS ≥ 3.5 · MARGINAL ≥ 3.0 · FAIL below · SKIP when the posting can't be read. The row stays Discovered; the line sits on it (`Application.triage`).
+1. **Evaluate a posting** (Tracker) — `evaluate`: `modes/oferta.md` in full (`lib/modes/evaluatePrompt.ts`): liveness → blacklist → dealbreaker → agency gates (a hit stops and asks — `needs_confirmation`) → Step 0 archetype detection → A) Role Summary with the culture screen, geo-mismatch and work-authorisation checks → B) two-pass requirement table (importance bands · evidence tiers · the inferred cap · 12-row budget · Gaps) → C) level → D) company type, comp reliability, advertised figure first → E) customisation → F) STAR+R stories → G) legitimacy signals → Verdict (lead) → Risk Summary → Score Evidence (confidence tier, positioning band) → H) at 4.5+ → Cover Letter Draft → Keywords → the JD archived verbatim → the Machine Summary (`batch/batch-prompt.md`'s schema). Five dimensions, one holistic Global; bands 4.5 strong apply · 4.0 apply · 3.0 maybe · below skip (`lib/pipeline/stages.ts`). After the stream the app appends role clarity (`lib/pipeline/roleClarity.ts`) and keyword coverage against the Master CV (`lib/pipeline/keywords.ts`) and archives the JD (`lib/pipeline/evaluation.ts` → `finishReport`); the Machine Summary becomes the tracker row.
 2. **Tailor my CV** (an evaluated row) — `tailor-cv`: the Master CV reordered and reworded for one posting; every fact must already be in the Master CV or the proof points.
 
 3. **Draft outreach** (Messaging) — `outreach`: career-ops' `contacto`, one ≤300-character message per contact type.
@@ -28,11 +29,12 @@ Four modes read the Compass:
 | True North › Location (base, timezone, policy) | Block A Remote row; location scoring |
 | True North › Work rights (authorised in, needs sponsorship, visa status) | **Work-authorisation check**: ⛔ no sponsorship outside the authorised list is a hard stop; ⚠️ unstated is neutral |
 | True North › Company type (+ culture signals required) | Cultural-signals dimension: contradicted criteria cap it at 2/5 |
-| True North › Boundaries › Dealbreakers | **Hard-rule gate** before Block A |
-| True North › Boundaries › Red flags | Red-flags dimension |
-| True North › Boundaries › Do-not-apply companies | The first gate: a match ends the evaluation as Skip with a hard stop |
+| True North › Boundaries › Dealbreakers | **Hard-rule gate** before Block A — the evaluation stops and asks "Evaluate anyway?"; the triage's Hard DQ list |
+| True North › Boundaries › Red flags | Red-flags dimension; the triage's soft red flags (−0.5 each) |
+| True North › Boundaries › Do-not-apply companies | The first gate: a match stops the evaluation and asks; a blacklist entry never changes a score |
 | Target companies › Tracked companies (Company — careers URL) | career-ops' `tracked_companies`; the URL is a click away on the page, and the list Discover will scan |
 | Target companies › Watchlist | Boards and careers pages to check by hand |
+| Target companies › Priority companies | The triage's **Priority Override List**: a company here returns PASS whatever the score (enforced in code too); the full evaluation still scores it honestly |
 | Artefacts › Master CV | **ALWAYS** — Block B pass 2, every tailored CV, every answer. The allowlist nothing may exceed |
 | Artefacts › Story Bank | Interview-prep block of the evaluation (which story answers which question); outreach drafts |
 | Artefacts › LinkedIn | The LinkedIn page — a JobHackers extra with no career-ops counterpart |
@@ -58,4 +60,5 @@ The portal's **Intake** page (`/intake`, `components/intake/IntakeView.tsx`) is 
 | PDF CV / cover letter | Not in the app. The tailored CV is Markdown on the row |
 | `voice-dna.md`, writing samples | A Narrative › Voice section, later |
 | `modes/_custom.md` house rules, `retro` | Not applicable to a web member |
-| Liveness / repost checks, `deep` company research, interview suite, offer-prep | Not yet |
+| Block G signals 8–15, 17, 19–22 (the jurisdiction YAML tables) | Rendered `— not evaluated` until ported |
+| `spend_tier` | Admin › Models picks the model per mode; the tiers are the defaults |

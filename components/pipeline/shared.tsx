@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { bandForScore, isBestFit, STATE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
+import { bandForScore, isBestFit, STATE_LABEL, TRIAGE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
+import type { Application } from "@/lib/pipeline/types";
 
 /** The score, mono, one decimal; ink at or above the apply line, mute below. Never red — a low score is information. */
 export function ScoreMark({ score }: { score: number | null | undefined }) {
@@ -12,6 +13,17 @@ export function ScoreMark({ score }: { score: number | null | undefined }) {
       {score.toFixed(1)}
     </span>
   );
+}
+
+/** The first pass on an inbox row, where the score will sit once it is evaluated: the triage score in mono, the verdict as its title. Never red — a FAIL is information. */
+export function TriageMark({ app }: { app: Pick<Application, "triage" | "triageStatus"> }) {
+  if (app.triage) {
+    const t = app.triage;
+    const strong = t.verdict === "PASS";
+    return <span className={`font-mono text-sm tabular-nums ${strong ? "text-jh-ink font-semibold" : "text-jh-mute"}`} title={`First pass: ${TRIAGE_LABEL[t.verdict]}${t.override === "priority" ? " (priority company)" : ""}`} aria-label={`First pass ${TRIAGE_LABEL[t.verdict]}, ${t.score ?? "no score"} of 5`}>{t.verdict === "SKIP" ? "skip" : (t.score ?? 0).toFixed(1)}<span className="text-[10px] text-jh-mute-2">t</span></span>;
+  }
+  if (app.triageStatus === "pending") return <span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-label="First pass running" />;
+  return <span className="font-mono text-xs text-jh-mute-2 tabular-nums" aria-label="Not scored">—</span>;
 }
 
 export function StatePill({ state }: { state: ApplicationState }) {

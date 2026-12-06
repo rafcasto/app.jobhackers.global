@@ -116,6 +116,9 @@ export const SECTIONS: readonly SectionDef[] = [
   { key: "watchlist", page: "companies", label: "Watchlist", title: "Watchlist", icon: Eye, summaryField: "urls",
     ask: "Boards and careers pages to check that aren't a target company, one URL per line.",
     fields: [{ key: "urls", label: "Careers pages and boards", kind: "list" }] },
+  { key: "priority", page: "companies", label: "Priority companies", title: "Priority companies", icon: Sparkles, summaryField: "companies",
+    ask: "Companies you want surfaced whatever the first pass says — a warm intro, a specific interest. The triage returns Pass for them regardless of score; the full evaluation still scores them honestly.",
+    fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — reason (optional)." }] },
   // ---- Artefacts — the Master CV, the Story Bank, the LinkedIn profile ----
   { key: "story-bank", page: "story-bank", label: "Stories", title: "Stories", icon: BookOpen, summaryField: "stories",
     ask: "One story per block, separated by a blank line: a title line, then S: T: A: R: and Reflection: lines. Figures only if they are in the Master CV.",

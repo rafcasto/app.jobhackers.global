@@ -13,7 +13,7 @@ import type { DiscoverBoard, DiscoverResult } from "@/app/api/discover/route";
 import type { BoardJob } from "@/lib/posting/ats";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import { cancelScan, scanStatus, startScan, useExtensionBridge } from "@/lib/extension/bridge";
-import { discoverResultFromScan, scanSummary } from "@/lib/extension/discoverMap";
+import { compactScan, discoverResultFromScan, scanSummary, type ScanEngine, type StoredScan } from "@/lib/extension/discoverMap";
 import type { ScanProgress } from "@/lib/extension/contract";
 
 type Tab = "new" | "boards";
@@ -22,16 +22,22 @@ const URL_RE = /^(https?:\/\/\S+|[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?)$/i;
 interface Seen { dismissed?: Record<string, string> }
 
 // career-ops' scan, as a page: the tracked companies' careers feeds, read when the member asks, filtered by
-// their title keywords, minus what is already on the tracker or was dismissed. One click puts a role in the
-// inbox (Discovered); nothing is evaluated until the member says so.
+// their title keywords, minus what is already on the tracker or was dismissed. The latest result is kept
+// (users/{uid}/discover/lastScan — the server scan from here, the extension's from the extension), so the page
+// reopens on it. One click puts a role in the inbox (Discovered) and starts career-ops' first pass on it;
+// nothing is fully evaluated until the member says so.
 export default function DiscoverView() {
   const p = usePipeline();
   const { user } = useAuth();
   const uid = user?.uid;
   const { data: workbook } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
   const { data: seen } = useLiveDoc<Seen>(uid ? paths.discoverSeen(uid) : null);
+  const { data: stored } = useLiveDoc<StoredScan>(uid ? paths.discoverLast(uid) : null);
   const [tab, setTab] = useState<Tab>("new");
-  const [result, setResult] = useState<DiscoverResult | null>(null);
+  // This visit's scan, when there is one; until then the kept scan is the page's result — whichever engine read the boards, here or in the extension.
+  const [live, setResult] = useState<DiscoverResult | null>(null);
+  const [touched, setTouched] = useState(false);
+  const result = live ?? (!touched && stored?.result ? stored.result : null);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -39,7 +45,8 @@ export default function DiscoverView() {
   // member's own session renders them, so script-drawn lists and signed-in sites read like any other.
   const ext = useExtensionBridge();
   const [browserScan, setBrowserScan] = useState<ScanProgress | null>(null);
-  const [engine, setEngine] = useState<"server" | "browser" | null>(null);
+  const [liveEngine, setEngine] = useState<ScanEngine | null>(null);
+  const engine = liveEngine ?? (!touched && stored?.result ? stored.engine : null);
 
   const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
   const parts = (l: string) => l.split(/\s+[—–|]\s+|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
@@ -55,19 +62,22 @@ export default function DiscoverView() {
 
   const scan = useCallback(async () => {
     if (!user || boards.length === 0) return;
-    setScanning(true); setError(null); setEngine("server"); setBrowserScan(null);
+    setScanning(true); setError(null); setEngine("server"); setBrowserScan(null); setTouched(true);
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards, include, exclude }) });
       if (!res.ok) throw new Error((await res.text()) || `The scan answered ${res.status}.`);
-      setResult((await res.json()) as DiscoverResult);
+      const r = (await res.json()) as DiscoverResult;
+      setResult(r);
+      // Kept, so the page reopens on this scan. The extension keeps its own scans through /api/extension/scan.
+      if (uid) void mergeDoc(paths.discoverLast(uid), compactScan(r, "server") as unknown as Record<string, unknown>).catch(() => { /* shown anyway */ });
     } catch (e) { setError(e instanceof Error ? e.message : "The scan didn't complete."); }
     finally { setScanning(false); }
-  }, [user, boards, include, exclude]);
+  }, [user, uid, boards, include, exclude]);
 
   const scanInBrowser = useCallback(async () => {
     if (!ext || boards.length === 0) return;
-    setError(null); setEngine("browser"); setResult(null);
+    setError(null); setEngine("browser"); setResult(null); setTouched(true);
     const r = await startScan({ boards: boards.map((b) => ({ name: b.name || hostOf(b.url), url: b.url })), include, exclude });
     if (!r.ok) { setError(r.error); setEngine(null); return; }
     setBrowserScan(r.value); setResult(discoverResultFromScan(r.value));
@@ -96,8 +106,10 @@ export default function DiscoverView() {
     if (!uid) return;
     setBusy(j.url);
     try {
-      const ref = await createDoc(paths.applications(uid), { company: b.name, role: j.title, url: j.url, source: b.atsLabel ?? "scan", industry: "", score: null, state: "discovered", stateAt: p.today, discoveredAt: j.postedAt ?? p.today, appliedAt: null, discardReason: null, notes: j.location ? `Location: ${j.location}` : "", updatedAt: Date.now() });
+      const ref = await createDoc(paths.applications(uid), { company: b.name, role: j.title, url: j.url, source: b.atsLabel ?? "scan", industry: "", score: null, state: "discovered", stateAt: p.today, discoveredAt: j.postedAt ?? p.today, appliedAt: null, discardReason: null, notes: j.location ? `Location: ${j.location}` : "", triageStatus: "pending", updatedAt: Date.now() });
       await createDoc(paths.statusEvents(uid), { applicationId: ref.id, from: null, to: "discovered", at: p.today, source: "mode", note: `Found by Discover on ${b.atsLabel}` }); // atsLabel reads "…, read in your browser" for the extension's scan
+      // career-ops' first pass on the new row — the server fetches the posting, scores it against the Compass, writes the TRIAGE line on the row.
+      if (user) void user.getIdToken().then((token) => fetch("/api/triage", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ ids: [ref.id] }) })).catch(() => { /* the row shows "first pass pending"; it can be run again from the row */ });
     } finally { setBusy(null); }
   }
   async function dismiss(j: BoardJob) {
@@ -172,7 +184,7 @@ export default function DiscoverView() {
                     </ol>
                   </section>
                 ))}
-                <p className="text-xs text-jh-mute">Scanned {fmtDateTime(result.scannedAt)}. Inbox puts the role on the tracker as Discovered; evaluate it from there.</p>
+                <p className="text-xs text-jh-mute">Scanned {fmtDateTime(result.scannedAt)}{engine === "browser" ? " in your browser" : ""}{stored && !touched ? " — kept from your last scan" : ""}. Inbox puts the role on the tracker as Discovered and runs the first pass on it; the full evaluation is yours to start from the row.</p>
               </div>
             )
           )}

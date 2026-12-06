@@ -19,10 +19,11 @@ import SalaryGapSheet from "./kit/SalaryGapSheet";
 import type { DraftKey } from "./kit/DraftSheet";
 import { ConfirmBand, Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import Segmented from "@/components/shell/Segmented";
-import { createDoc, patchDoc, paths, removeDoc } from "@/lib/firestore/db";
+import { createDoc, mergeDoc, patchDoc, paths, removeDoc, useLiveDoc } from "@/lib/firestore/db";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
-import type { Application } from "@/lib/pipeline/types";
-import { DISCARD_REASONS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, isExit, type ApplicationState, type DiscardReason } from "@/lib/pipeline/stages";
+import type { Application, Workbook } from "@/lib/pipeline/types";
+import { DISCARD_REASONS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, TRIAGE_LABEL, isExit, type ApplicationState, type DiscardReason } from "@/lib/pipeline/stages";
+import { appendStories, readableReport, storiesFromReport } from "@/lib/pipeline/evaluation";
 import { fmtDate, Mono, ScoreMark, SectionHeading, StatePill } from "./shared";
 
 type View = "timeline" | "edit" | "report" | "kit" | "interview";
@@ -59,7 +60,29 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
   const [tailoring, setTailoring] = useState(false);
   const [kit, setKit] = useState<Exclude<DraftKey, "tailoredCv"> | null>(null);
   const [edit, setEdit] = useState({ company: app.company, role: app.role, url: app.url ?? "", industry: app.industry ?? "", source: app.source ?? "", score: app.score?.toString() ?? "", notes: app.notes ?? "" });
+  const [triaging, setTriaging] = useState(false);
+  const [storiesNote, setStoriesNote] = useState<string | null>(null);
   const uid = pipeline.uid!;
+  const { data: workbook } = useLiveDoc<Workbook>(pipeline.uid ? paths.workbook(pipeline.uid) : null);
+  const stories = useMemo(() => (app.report ? storiesFromReport(app.report) : []), [app.report]);
+
+  /** career-ops' first pass, again — after the posting text changed, or because it never ran. */
+  async function rerunTriage() {
+    if (!pipeline.user) return;
+    setTriaging(true);
+    try {
+      const token = await pipeline.user.getIdToken();
+      const res = await fetch("/api/triage", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ ids: [app.id], force: true }) });
+      if (!res.ok) throw new Error((await res.text()) || `The first pass answered ${res.status}.`);
+    } catch (e) { await patchDoc(paths.application(uid, app.id), { triageStatus: "error", triageError: e instanceof Error ? e.message : "didn't run" }); }
+    finally { setTriaging(false); }
+  }
+  /** Block F's stories into the Story Bank — what career-ops appends to story-bank.md; here, on the member's click, titles already there skipped. */
+  async function addStories() {
+    const r = appendStories(workbook?.["story-bank"]?.stories ?? "", stories);
+    await mergeDoc(paths.workbook(uid), { "story-bank": { stories: r.text } });
+    setStoriesNote(r.added ? `${r.added} stor${r.added === 1 ? "y" : "ies"} added to your Story Bank.` : "Every story is already in your Story Bank.");
+  }
 
   const timeline = useMemo(() => pipeline.events.filter((e) => e.applicationId === app.id).sort((a, b) => b.at.localeCompare(a.at) || (b.createdAt ?? 0) - (a.createdAt ?? 0)), [pipeline.events, app.id]);
   const contacts = useMemo(() => pipeline.contacts.filter((c) => c.applicationId === app.id), [pipeline.contacts, app.id]);
@@ -108,6 +131,14 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
           <Mono>discovered {fmtDate(app.discoveredAt)}</Mono>
           {app.appliedAt && <Mono>applied {fmtDate(app.appliedAt)}</Mono>}
         </div>
+        {(app.triage || app.triageStatus) && (
+          <p className="fact flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-semibold text-jh-ink">First pass{app.triage ? `: ${TRIAGE_LABEL[app.triage.verdict]}${app.triage.score !== null ? ` · ${app.triage.score.toFixed(1)} / 5` : ""}` : ""}</span>
+            {app.triage ? <span>{app.triage.reason}{app.triage.override === "priority" ? " (priority company — surfaced regardless of score)" : ""}</span> : app.triageStatus === "pending" || triaging ? <span className="text-jh-mute">running against your Compass…</span> : <span className="text-jh-red">{app.triageError ?? "didn't run"}</span>}
+            {app.triage && <Mono>{new Date(app.triage.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</Mono>}
+            {app.state === "discovered" && app.triageStatus !== "pending" && <button type="button" onClick={rerunTriage} disabled={triaging} className="quiet">{triaging ? "Running…" : "Run again"}</button>}
+          </p>
+        )}
 
         {view !== "edit" && (
           <Segmented items={[{ key: "timeline" as View, label: "Status" }, { key: "report" as View, label: app.report ? "Evaluation" : "Evaluate", icon: FileText }, { key: "kit" as View, label: "Kit", icon: Package }, { key: "interview" as View, label: "Interview", icon: Mic }]} value={view} onChange={setView} fill label="Application views" />
@@ -152,10 +183,12 @@ export default function ApplicationSheet({ app, pipeline, onClose }: { app: Appl
         ) : view === "report" ? (
           app.report ? (
             <div className="space-y-4">
-              {app.summary && <p className="text-sm text-jh-mute">{[app.summary.archetype && `archetype ${app.summary.archetype}`, app.summary.seniority, app.summary.remote, app.summary.risk_level && `risk ${app.summary.risk_level.toLowerCase()}`, app.discardReason && DISCARD_REASONS.find((r) => r.id === app.discardReason)?.label].filter(Boolean).join(" · ")}</p>}
+              {app.summary && <p className="text-sm text-jh-mute">{[app.summary.archetype && `archetype ${app.summary.archetype}`, app.summary.seniority, app.summary.remote, app.summary.legitimacy_tier, app.summary.work_auth && `work auth ${app.summary.work_auth.replace(/_/g, " ")}`, app.summary.confidence && `evidence ${app.summary.confidence.toLowerCase()}`, app.summary.positioning_band && app.summary.positioning_band !== "unknown" && `positioning ${app.summary.positioning_band.replace(/_/g, " ")}`, app.summary.via && `via ${app.summary.via}`, app.summary.risk_level && `risk ${app.summary.risk_level.toLowerCase()}`, app.discardReason && DISCARD_REASONS.find((r) => r.id === app.discardReason)?.label].filter(Boolean).join(" · ")}</p>}
+              {app.summary?.next_action && <p className="fact"><span className="font-semibold text-jh-ink">Next action:</span> {app.summary.next_action}</p>}
               {app.tailoredCv && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> A tailored CV is saved on this row. <button type="button" onClick={() => setTailoring(true)} className="link text-sm">Open ›</button></p>}
+              {stories.length > 0 && <p className="flex flex-wrap items-center gap-2 text-sm text-jh-mute">Block F drafted <Mono className="text-jh-ink">{stories.length}</Mono> STAR+R stor{stories.length === 1 ? "y" : "ies"}. <button type="button" onClick={addStories} className="link text-sm">Add them to your Story Bank ›</button>{storiesNote && <span className="text-rb-green-dark">{storiesNote}</span>}</p>}
               <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-th:text-xs prose-th:uppercase prose-th:tracking-[0.08em] prose-th:text-jh-mute prose-td:text-sm prose-code:text-xs">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{app.report}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{readableReport(app.report)}</ReactMarkdown>
               </div>
             </div>
           ) : (

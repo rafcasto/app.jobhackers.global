@@ -9,6 +9,7 @@
 // become, at worst, a badly named archetype.
 
 import { createHash } from "node:crypto";
+import type Anthropic from "@anthropic-ai/sdk";
 import { anthropicClient, anthropicConfigured, anthropicErrorMessage } from "../anthropic/client";
 import { ARCHETYPES_MAX, cleanArchetypes, isFit, type ArchetypeFit, type SearchArchetype } from "./archetypes";
 
@@ -121,7 +122,10 @@ const TOOL = {
 };
 
 /** The model's reading of the text — the archetypes, cleaned. Throws when the model can't be reached or answers nothing. */
-export async function expandArchetypes(inputs: ProfileInputs): Promise<ExpandedArchetype[]> {
+/** Called with the API's usage block once the reading returns — the usage ledger's hook (lib/server/usage.ts). */
+export type UsageHook = (usage: Anthropic.Usage, model: string, stopReason: string | null) => void;
+
+export async function expandArchetypes(inputs: ProfileInputs, onUsage?: UsageHook): Promise<ExpandedArchetype[]> {
   const n = normalizeInputs(inputs);
   if (!anthropicConfigured()) throw new Error("ANTHROPIC_API_KEY is not set");
   const context = [n.role && `Job title: ${n.role}`, n.seniority && `Seniority: ${n.seniority}`, n.industry && `Industry: ${n.industry}`].filter(Boolean).join("\n");
@@ -138,6 +142,7 @@ export async function expandArchetypes(inputs: ProfileInputs): Promise<ExpandedA
       messages: [{ role: "user", content: `${context ? `<context>\n${context}\n</context>\n\n` : ""}<archetypes>\n${n.archetypes.replace(/<\/?archetypes>/gi, "")}\n</archetypes>` }],
     }).finalMessage();
   } catch (e) { throw new Error(anthropicErrorMessage(e)); }
+  onUsage?.(message.usage, SEARCH_PROFILE_MODEL, message.stop_reason);
   const call = message.content.find((c) => c.type === "tool_use");
   const input = (call && call.type === "tool_use" ? call.input : null) as { archetypes?: unknown[] } | null;
   const raw = Array.isArray(input?.archetypes) ? input.archetypes : [];
