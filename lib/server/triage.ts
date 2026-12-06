@@ -17,7 +17,9 @@ import { TRIAGE_PASS_MIN } from "../pipeline/stages";
 // The row stays Discovered whatever the verdict: triage filters nothing on the member's behalf.
 
 const MIN_JD_CHARS = 200;
-const TRIAGE_MAX_TOKENS = 500;
+// Upstream caps triage at 500 tokens of OUTPUT. On a model that thinks before it answers, thinking counts against
+// max_tokens too, so the cap has to leave room for it or the line never gets written. The answer itself is one line.
+const TRIAGE_MAX_TOKENS = 4_000;
 const PARALLEL = 3;
 
 type Row = Application & { id: string };
@@ -100,7 +102,10 @@ export async function triageRow(uid: string, email: string | null, id: string, o
       if (usage) void recordUsage({ uid, email, mode: "triage", model, usage, startedAt, stopReason });
     }
     const parsed = parseTriageLine(text, TRIAGE_PASS_MIN);
-    if (!parsed) return fail("The first pass returned no TRIAGE line — run it again.");
+    if (!parsed) {
+      console.warn(JSON.stringify({ at: "triage.noline", uid, id, model, stopReason, chars: text.length, head: text.slice(0, 200) }));
+      return fail(stopReason === "max_tokens" ? "The first pass ran out of room before writing its line — run it again." : `The first pass returned no TRIAGE line${text.trim() ? ` (it wrote: “${text.trim().slice(0, 120)}”)` : " (it wrote nothing)"} — run it again.`);
+    }
     return done(applyPriorityOverride(parsed, row.company, priority), model);
   } catch (e) {
     return fail(e instanceof Error ? e.message : "The first pass didn't complete.");

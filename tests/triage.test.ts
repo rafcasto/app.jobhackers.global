@@ -23,6 +23,10 @@ test("the TRIAGE line is read from the last line that carries it; the verdict is
   assert.equal(parseTriageLine("TRIAGE: PASS | Initech | Sr PM | 3.2/5 | borderline")?.verdict, "MARGINAL");
   assert.equal(parseTriageLine("TRIAGE: SKIP | Umbrella | Program Manager | 0/5 | Posting redirected — expired")?.verdict, "SKIP");
   assert.equal(parseTriageLine("No line here."), null);
+  // Markdown around the line — a fence, bold, a bullet — is not the line.
+  assert.equal(parseTriageLine("```\nTRIAGE: FAIL | Hooli | VP | 2.0/5 | off-archetype\n```")?.verdict, "FAIL");
+  assert.equal(parseTriageLine("**TRIAGE: PASS | Acme | Head of AI | 4.1/5 | direct hit**")?.score, 4.1);
+  assert.equal(parseTriageLine("- TRIAGE: MARGINAL | Acme | PM | 3.2 / 5 | comp unknown")?.reason, "comp unknown");
 });
 
 test("the Priority Override List forces PASS, matching on the company half of a Compass line", () => {
