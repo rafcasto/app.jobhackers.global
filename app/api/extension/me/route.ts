@@ -2,6 +2,7 @@ import { requireUser, isResponse } from "@/lib/server/auth";
 import { adminDb } from "@/lib/firebase/admin";
 import { CONTRACT_VERSION, type MeResponse } from "@/lib/extension/contract";
 import { parseTracked, urlKey } from "@/lib/extension/inbox";
+import { trackedCompaniesText } from "@/lib/discover/starter";
 import { searchProfileFor } from "@/lib/server/searchProfile";
 import { toSearchArchetypes } from "@/lib/search/expand";
 
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
       keywords: { include: lines(w.roles?.keywords), exclude: lines(w.roles?.exclude) },
       archetypes: toSearchArchetypes(profile),
       tracker: tracker.slice(0, 5000),
-      trackedCompanies: parseTracked(w.tracked?.companies).filter((c) => c.url),
+      trackedCompanies: parseTracked(trackedCompaniesText(w.tracked?.companies, { reserve: lines(w.watchlist?.urls).length }).text).filter((c) => c.url),
       watchlist: lines(w.watchlist?.urls),
     };
     if (user.claims.ext === true) await db.doc(`users/${user.uid}/extension/connection`).set({ lastSeenAt: Date.now() }, { merge: true }).catch(() => { /* a note, not a step */ });

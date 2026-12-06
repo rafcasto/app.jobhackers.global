@@ -24,6 +24,9 @@ export const paths = {
   discoverSeen: (uid: string) => doc(db, "users", uid, "discover", "seen"),
   /** Discover: the latest scan's result, whichever engine read the boards — so the page reopens on it (lib/extension/discoverMap.ts → StoredScan). */
   discoverLast: (uid: string) => doc(db, "users", uid, "discover", "lastScan"),
+  /** Discover: each new role a scan found, its first pass and where it went — inbox (≥ 3.5), to decide, dismissed (lib/discover/candidates.ts). Also the scan history. */
+  discoverCandidates: (uid: string) => collection(db, "users", uid, "discoverCandidates"),
+  discoverCandidate: (uid: string, id: string) => doc(db, "users", uid, "discoverCandidates", id),
   /** Intake ledger: which documents were brought in, by hash, so a re-run proposes only new material. */
   intake: (uid: string) => doc(db, "users", uid, "intake", "state"),
   /** The browser extension's connection: when, which browser — written by /api/extension/token. */

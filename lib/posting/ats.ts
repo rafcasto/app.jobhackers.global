@@ -148,7 +148,8 @@ export function titlePasses(title: string, include: string[], exclude: string[],
 }
 
 /** One open role on a board, in the shape Discover shows. */
-export interface BoardJob { id: string; title: string; url: string; location: string; postedAt: string | null }
+/** `company`: set when the posting names its own employer — a job board's postings do; a company's board leaves it to the board's name. */
+export interface BoardJob { id: string; title: string; url: string; location: string; postedAt: string | null; company?: string }
 
 type Rec = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");

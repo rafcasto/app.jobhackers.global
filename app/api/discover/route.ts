@@ -4,6 +4,9 @@ import { robotsVerdict } from "@/lib/server/robots";
 import { extractListing, listingLinkFrom } from "@/lib/posting/listing";
 import { metaRefreshTarget } from "@/lib/posting/html";
 import { BOT_CHALLENGE } from "@/lib/posting/liveness";
+import { SCAN_MAX_BOARDS } from "@/lib/discover/starter";
+import { readerFor, readWith, boardEntry, type Reader } from "@/lib/server/careerops/readers";
+import { resolveJobBoards } from "@/lib/discover/jobBoards";
 import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, workdayBody, workdayTotal, ATS_LABEL, WORKDAY_PAGE, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
 export const runtime = "nodejs";
@@ -15,7 +18,6 @@ export const maxDuration = 120;
 // filtered by the member's title keywords (portals.yml title_filter), and returned for the member to put
 // in the inbox. No AI, no storage here; the browser decides what to keep.
 
-const MAX_BOARDS = 40;
 const PARALLEL = 4;
 const MAX_JOBS_PER_BOARD = 300;
 const WORKDAY_MAX_PAGES = 15; // 300 postings, newest first
@@ -23,9 +25,15 @@ const TIMEOUTS: Record<Ats, number> = { greenhouse: 20_000, ashby: 30_000, lever
 const LISTING_MAX_PAGES = 5; // the first page and up to four "next" pages — a listing, not a crawl
 const PROBE_TIMEOUT = 8_000;
 const MAX_BYTES = 64 * 1024 * 1024;
+/** A career-ops provider read: generous, since some page through a whole board (Himalayas, Workday). */
+const PROVIDER_TIMEOUT = 45_000;
 
 export interface DiscoverBoard {
   name: string; url: string; ats: Ats | null; atsLabel: string | null;
+  /** "board": a job_boards entry, whose postings name their own employers. Absent: a tracked company's careers page. */
+  kind?: "board";
+  /** The career-ops provider that read it, when one did (lib/server/careerops/readers.ts). */
+  provider?: string;
   status: "ok" | "unsupported" | "error";
   error?: string;
   /** How the board was found when the URL itself wasn't a feed: "embedded on the page" · "found by name". */
@@ -139,19 +147,49 @@ export async function POST(req: Request) {
   try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
   try { await auth.verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
 
-  const body = await req.json().catch(() => null) as { boards?: { name?: string; url?: string }[]; include?: string[]; exclude?: string[] } | null;
-  const entries = (body?.boards ?? []).filter((b) => typeof b?.url === "string" && b.url.trim()).slice(0, MAX_BOARDS);
-  if (!entries.length) return new Response("No careers pages to scan. Add them under Target companies.", { status: 400 });
+  const body = await req.json().catch(() => null) as { boards?: { name?: string; url?: string }[]; jobBoards?: string[]; include?: string[]; exclude?: string[] } | null;
+  const entries = (body?.boards ?? []).filter((b) => typeof b?.url === "string" && b.url.trim()).slice(0, SCAN_MAX_BOARDS);
+  const jobBoards = resolveJobBoards((body?.jobBoards ?? []).filter((n): n is string => typeof n === "string")).entries;
+  if (!entries.length && !jobBoards.length) return new Response("No careers pages or job boards to scan. Add them under Target companies.", { status: 400 });
   const include = (body?.include ?? []).map((s) => String(s).trim()).filter(Boolean);
   const exclude = (body?.exclude ?? []).map((s) => String(s).trim()).filter(Boolean);
 
-  const results: DiscoverBoard[] = new Array(entries.length);
+  const results: DiscoverBoard[] = new Array(entries.length + jobBoards.length);
+  const keep = (all: BoardJob[]) => all.filter((j) => titlePasses(j.title, include, exclude)).sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? "")).slice(0, MAX_JOBS_PER_BOARD);
   let next = 0;
   async function worker() {
     for (;;) {
-      const i = next++; if (i >= entries.length) return;
+      const i = next++; if (i >= results.length) return;
+      // A job board (portals.yml job_boards): always a career-ops provider; its postings carry their own employer.
+      if (i >= entries.length) {
+        const b = jobBoards[i - entries.length];
+        const reader = readerFor(boardEntry(b));
+        const base = { name: b.name, url: b.careers_url ?? "", kind: "board" as const, ats: null };
+        if (!reader || "error" in reader) { results[i] = { ...base, atsLabel: null, status: "unsupported", error: reader ? reader.error : "no career-ops provider reads this board", total: 0, matched: 0, jobs: [] }; continue; }
+        try {
+          const all = await readWith(reader, boardEntry(b), PROVIDER_TIMEOUT);
+          const kept = keep(all);
+          results[i] = { ...base, provider: reader.id, atsLabel: reader.label, status: "ok", total: all.length, matched: kept.length, jobs: kept };
+        } catch (err) {
+          results[i] = { ...base, provider: reader.id, atsLabel: reader.label, status: "error", error: err instanceof Error ? err.message : "couldn't read the board", total: 0, matched: 0, jobs: [] };
+        }
+        continue;
+      }
       const e = entries[i]; const url = e.url!.trim(); const name = (e.name ?? "").trim() || hostOf(url);
+      // career-ops' provider layer first — about 160 vendors and boards, routed by upstream's own detect(). Our six
+      // readers and the careers-page resolution below stay the fallback, for pages no provider claims or one that fails.
+      const reader = readerFor({ name, careers_url: /^https?:\/\//i.test(url) ? url : `https://${url}` });
+      let upstreamError: string | null = null;
+      if (reader && !("error" in reader)) {
+        try {
+          const all = await readWith(reader as Reader, { name, careers_url: /^https?:\/\//i.test(url) ? url : `https://${url}` }, PROVIDER_TIMEOUT);
+          const kept = keep(all);
+          results[i] = { name, url, ats: null, atsLabel: reader.label, provider: reader.id, status: "ok", total: all.length, matched: kept.length, jobs: kept };
+          continue;
+        } catch (err) { upstreamError = `${reader.label}: ${err instanceof Error ? err.message : "couldn't read the board"}`; }
+      }
       let board = detectBoard(url), note: string | undefined;
+      if (upstreamError && !board) { results[i] = { name, url, ats: null, atsLabel: reader && !("error" in reader) ? reader.label : null, provider: reader && !("error" in reader) ? reader.id : undefined, status: "error", error: upstreamError, total: 0, matched: 0, jobs: [] }; continue; }
       if (!board) {
         const resolved = await resolveBoard(name, url);
         if (!resolved || "refused" in resolved) {
@@ -162,14 +200,14 @@ export async function POST(req: Request) {
       }
       try {
         const all = await readBoard(board);
-        const kept = all.filter((j) => titlePasses(j.title, include, exclude)).sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? "")).slice(0, MAX_JOBS_PER_BOARD);
+        const kept = keep(all);
         results[i] = { name, url, ats: board.ats, atsLabel: ATS_LABEL[board.ats], status: "ok", note, total: all.length, matched: kept.length, jobs: kept };
       } catch (err) {
         results[i] = { name, url, ats: board.ats, atsLabel: ATS_LABEL[board.ats], status: "error", note, error: err instanceof FetchRefused ? err.message : err instanceof Error ? err.message : "couldn't read the board", total: 0, matched: 0, jobs: [] };
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, entries.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, results.length) }, worker));
   const out: DiscoverResult = { boards: results, scannedAt: new Date().toISOString() };
   return Response.json(out, { headers: { "cache-control": "no-store" } });
 }

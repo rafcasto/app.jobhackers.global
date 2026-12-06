@@ -11,6 +11,9 @@ import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
 import { ARTEFACTS_ICON, PAGES, findPage, listCount, sectionHref, sectionState, sectionSummary, sectionsFor, type PageKey } from "@/lib/compass/sections";
 import type { Profile, SectionValues, Workbook } from "@/lib/pipeline/types";
 import SectionPanel from "./SectionPanel";
+import { trackedCompaniesText } from "@/lib/discover/starter";
+import { SCAN_FILTERS_SECTION, scanFilterValues } from "@/lib/discover/scanFilters";
+import { JOB_BOARDS_SECTION, jobBoardNames } from "@/lib/discover/jobBoards";
 import TrueNorthStatement from "./TrueNorthStatement";
 import ArchetypePreview from "./ArchetypePreview";
 
@@ -41,9 +44,19 @@ export default function CompassPage({ page }: { page: PageKey }) {
     void mergeDoc(paths.workbook(uid), { tracked: { companies: merged.join("\n") }, ...Object.fromEntries(tiers.map((k) => [k, deleteField()])) });
   }, [uid, workbook, page]);
 
+  // Tracked companies reads as career-ops' starter list until the member saves it (lib/discover/starter.ts): the
+  // list Discover scans is the list shown here, and the first save makes it theirs.
+  // Memoised: SectionPanel resets its draft whenever `values` changes identity.
+  const trackedValues = useMemo(() => loading ? workbook?.tracked : { ...workbook?.tracked, companies: trackedCompaniesText(workbook?.tracked?.companies).text }, [workbook, loading]);
+  // Scan filters read as their defaults (Work rights countries, 45 days) until saved — what Discover applies.
+  const scanFilterVals = useMemo(() => loading ? workbook?.[SCAN_FILTERS_SECTION] : scanFilterValues(workbook).values, [workbook, loading]);
+  // Job boards read as career-ops' default (the template's enabled job_boards) until saved.
+  const jobBoardVals = useMemo(() => loading ? workbook?.[JOB_BOARDS_SECTION] : { ...workbook?.[JOB_BOARDS_SECTION], boards: jobBoardNames(workbook).names.join("\n") }, [workbook, loading]);
+  const valuesFor = (key: string) => key === "tracked" ? trackedValues : key === SCAN_FILTERS_SECTION ? scanFilterVals : key === JOB_BOARDS_SECTION ? jobBoardVals : workbook?.[key];
+
   const items: SectionItem[] = sections.map((s) => ({ key: s.key, label: s.label, title: s.title, ask: s.ask, href: sectionHref(def, s.key), icon: s.icon }));
   const rows: SectionRow[] = sections.map((s) => {
-    const v = workbook?.[s.key];
+    const v = valuesFor(s.key);
     const listField = s.fields.find((f) => f.kind === "list");
     const n = listField ? listCount(v, listField.key) : 0;
     return { key: s.key, state: sectionState(s, v), summary: sectionSummary(s, v), count: n ? String(n) : undefined };
@@ -88,7 +101,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
       panel={(key) => {
         const s = sections.find((x) => x.key === key)!;
         const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null) : undefined;
-        return <SectionPanel def={s} values={workbook?.[key]} onSave={(v) => save(key, v)} under={under} />;
+        return <SectionPanel def={s} values={valuesFor(key)} onSave={(v) => save(key, v)} under={under} />;
       }}
     />
   );

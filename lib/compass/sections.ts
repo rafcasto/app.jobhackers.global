@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
-import { Archive, Award, BookOpen, Building2, Contact, Eye, Factory, FileText, IdCard, Layers, MapPin, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { Archive, Award, BookOpen, Building2, Contact, Eye, Factory, FileText, Filter, IdCard, Layers, MapPin, Newspaper, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { JOB_BOARD_CATALOG } from "../discover/jobBoards";
 import type { SectionValues, Workbook } from "@/lib/pipeline/types";
 
 // The Compass and the Artefacts as one registry: pages → sections → fields. Every sectioned
@@ -111,11 +112,22 @@ export const SECTIONS: readonly SectionDef[] = [
     ] },
   // ---- Target companies — the tracked companies and the boards to check (career-ops' portals: tracked_companies) ----
   { key: "tracked", page: "companies", label: "Tracked companies", title: "Tracked companies", icon: Building2, summaryField: "companies",
-    ask: "The companies you'd take a call from, best first. Add the careers URL so each one is a click away when you check it.",
+    ask: "The companies you'd take a call from, best first. Add the careers URL so each one is a click away and Discover can scan it. Until you save this list it holds the starter list, 40 companies from career-ops' defaults that Discover can read, mostly AI and tech: keep what fits, delete the rest, add your own.",
     fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional)." }] },
   { key: "watchlist", page: "companies", label: "Watchlist", title: "Watchlist", icon: Eye, summaryField: "urls",
     ask: "Boards and careers pages to check that aren't a target company, one URL per line.",
     fields: [{ key: "urls", label: "Careers pages and boards", kind: "list" }] },
+  { key: "job-boards", page: "companies", label: "Job boards", title: "Job boards", icon: Newspaper, summaryField: "boards",
+    ask: "Boards that list many employers' roles — career-ops' job_boards, read by the same providers as your tracked companies. Discover reads up to 10 of them each scan; their roles go through the same filters, scoring and inbox rule. Until you save this, career-ops' default is used.",
+    fields: [{ key: "boards", label: "Boards", kind: "list", help: `One per line, by name: ${JOB_BOARD_CATALOG.map((b) => b.name).join(" · ")}` }] },
+  { key: "scan-filters", page: "companies", label: "Scan filters", title: "Scan filters", icon: Filter, summaryField: "countries",
+    ask: "Where Discover keeps roles from, and how old a posting may be. career-ops' location filter and posting-age limit: roles in your countries always pass, roles in your cities pass, roles in a blocked place are dropped, and a role with no location passes. Until you save this, your Work rights countries and a 45-day limit are used.",
+    fields: [
+      { key: "countries", label: "Countries", kind: "list", help: "One per line. A role naming one of these passes even if it also names a blocked place. Remote and Hybrid aren't places, so they're left out." },
+      { key: "cities", label: "Cities", kind: "list", help: "One per line, for roles that name only a city. Leave countries and cities empty to keep roles from anywhere." },
+      { key: "block", label: "Blocked places", kind: "list", help: "One per line. Roles that name only these places are dropped." },
+      { key: "maxAgeDays", label: "Maximum posting age (days)", kind: "text", placeholder: "45", help: "Older postings are hidden; a posting with no date is kept. 0 turns this off." },
+    ] },
   { key: "priority", page: "companies", label: "Priority companies", title: "Priority companies", icon: Sparkles, summaryField: "companies",
     ask: "Companies you want surfaced whatever the first pass says — a warm intro, a specific interest. The triage returns Pass for them regardless of score; the full evaluation still scores them honestly.",
     fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — reason (optional)." }] },
