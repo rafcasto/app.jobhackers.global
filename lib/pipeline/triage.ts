@@ -88,10 +88,12 @@ export interface TriageResult { verdict: TriageVerdict; company: string; role: s
 
 /** The last `TRIAGE:` line of the model's answer, or null. The verdict is re-derived from the score so the line and the bands never disagree. */
 export function parseTriageLine(text: string, passMin = TRIAGE_PASS_MIN): TriageResult | null {
-  const candidates = text.split("\n").map((l) => l.trim().replace(/^`+|`+$/g, "")).filter((l) => /^TRIAGE:/i.test(l));
+  // Markdown the model may wrap the line in — a fence, bold, a bullet, a quote — is stripped; the cells are read as written.
+  const clean = (l: string) => l.trim().replace(/^(?:[`*_>#\-\s]|\d+\.\s)+/, "").replace(/[`*_\s]+$/, "").replace(/\*\*/g, "").trim();
+  const candidates = text.split("\n").map(clean).filter((l) => /^TRIAGE\s*:/i.test(l));
   const line = candidates[candidates.length - 1];
   if (!line) return null;
-  const m = line.match(/^TRIAGE:\s*(PASS|MARGINAL|FAIL|SKIP)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*([\d.]+|N\/A|—)\s*\/\s*5\s*\|\s*(.*)$/i);
+  const m = line.match(/^TRIAGE\s*:\s*(PASS|MARGINAL|FAIL|SKIP)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*(?:score\s*:?\s*)?([\d.]+|N\/A|—)\s*(?:\/\s*5(?:\.0)?)?\s*\|\s*(.*)$/i);
   if (!m) return null;
   const written = m[1].toUpperCase() as TriageVerdict;
   const score = Number(m[4]);
