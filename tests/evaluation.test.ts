@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendStories, archiveJd, finishReport, insertKeywordCoverage, insertRoleClarity, machineSummaryStart, parseMachineSummary, parseNeedsConfirmation, priorContactLines, readableReport, storiesFromReport, summaryForRow } from "../lib/pipeline/evaluation";
+import { appendStories, archiveJd, displayReport, finishReport, insertKeywordCoverage, insertRoleClarity, machineSummaryStart, parseMachineSummary, parseNeedsConfirmation, priorContactLines, readableReport, reportDrift, storiesFromReport, summaryForRow } from "../lib/pipeline/evaluation";
+import { SAMPLE_REPORT_MD } from "../lib/modes/careerops/upstream.generated";
 
 const FULL = `company: "Acme"
 role: "Head of AI"
@@ -178,4 +179,25 @@ test("prior-contact lines come from the member's own tracker, per company, never
   assert.equal(lines.length, 1);
   assert.match(lines[0], /silent-on-you: applied 2026-11-01, no response in 35 days/);
   assert.deepEqual(priorContactLines(apps, "Other", "2026-12-06"), []);
+});
+
+test("career-ops' own sample report conforms; a report missing a block or with the verdict before G is named", () => {
+  assert.deepEqual(reportDrift(SAMPLE_REPORT_MD), []);
+  assert.deepEqual(reportDrift(finishReport(SAMPLE_REPORT_MD, { jd: "Senior AI Platform Engineer. Kubernetes required.", cv: "Kubernetes, AWS" })), []);
+  const noF = SAMPLE_REPORT_MD.replace(/^## F\) Interview Plan$/m, "## Interview stories");
+  assert.deepEqual(reportDrift(noF), ["missing ## F) Interview Plan"]);
+  const early = SAMPLE_REPORT_MD.replace(/^## Verdict \(lead\)\n\n\*\*Apply\.\*\*[^\n]*\n/m, "").replace(/^## A\) Role Summary$/m, "## Verdict (lead)\n\n**Apply.** Early.\n\n## A) Role Summary");
+  assert.ok(reportDrift(early).some((d) => /out of order/.test(d)), reportDrift(early).join("; "));
+  // Headings inside the archived posting are the posting's, not the report's.
+  const injected = SAMPLE_REPORT_MD.replace("## Job Description (archived verbatim)\n", "## Job Description (archived verbatim)\n\n## A) Role Summary\n\n## Verdict (lead)\n");
+  assert.deepEqual(reportDrift(injected), []);
+  assert.deepEqual(reportDrift("Just prose, no report."), ["no `# Evaluation:` title", ...["A) Role Summary", "B) Match with CV", "C) Level and Strategy", "D) Comp and Demand", "E) Customization Plan", "F) Interview Plan", "G) Posting Legitimacy", "Verdict (lead)", "Risk Summary", "Score Evidence", "Keywords extracted", "Job Description (archived verbatim)", "Machine Summary"].map((s) => `missing ## ${s}`)]);
+});
+
+test("displayReport ends the header fields in hard breaks and stops before the Machine Summary", () => {
+  const shown = displayReport(SAMPLE_REPORT_MD);
+  assert.ok(shown.includes("**Date:** 2026-10-29  \n**URL:**"), "consecutive header fields get a two-space hard break");
+  assert.ok(shown.includes("**PDF:** output/cv-alex-chen-acme-ai-2026-10-29.pdf\n\n**Apply.**"), "the last header line, followed by a blank line, is left alone");
+  assert.ok(!shown.includes("## Machine Summary"));
+  assert.equal(displayReport(shown), shown, "idempotent");
 });

@@ -179,6 +179,43 @@ export function parseNeedsConfirmation(report: string): NeedsConfirmation | null
   return null;
 }
 
+// ---- The report as shown, and whether it kept career-ops' shape ----
+
+const HEADER_FIELD = /^\*\*[^*\n]+:\*\*/;
+/**
+ * The member's view, ready for a GFM renderer: consecutive `**Field:** value` lines (the header, Block C's level lines) end
+ * in hard breaks, since GFM joins single newlines into one paragraph and the header would read as one run-on line.
+ * career-ops' web view parses the header into fields instead; the break keeps the Markdown as the mode wrote it.
+ */
+export function displayReport(markdown: string): string {
+  const lines = readableReport(markdown).split("\n");
+  for (let i = 0; i < lines.length - 1; i++) if (HEADER_FIELD.test(lines[i]) && HEADER_FIELD.test(lines[i + 1]) && !/ {2}$/.test(lines[i])) lines[i] = `${lines[i]}  `;
+  return lines.join("\n");
+}
+
+/** The level-2 headings career-ops' Report format requires, in order (H and the Cover Letter Draft are conditional, Keyword Coverage is the app's). */
+export const REPORT_SECTIONS = ["A) Role Summary", "B) Match with CV", "C) Level and Strategy", "D) Comp and Demand", "E) Customization Plan", "F) Interview Plan", "G) Posting Legitimacy", "Verdict (lead)", "Risk Summary", "Score Evidence", "Keywords extracted", "Job Description (archived verbatim)", "Machine Summary"] as const;
+
+/** Where the report departs from the Report format — a required heading missing or out of order, no `# Evaluation:` title. Empty when it conforms. */
+export function reportDrift(markdown: string): string[] {
+  const body = String(markdown ?? "");
+  const archive = body.search(/^##[ \t]+Job Description \(archived verbatim\)/im);
+  const own = archive === -1 ? body : body.slice(0, archive); // headings inside the archived posting are the posting's, not the report's
+  const out: string[] = [];
+  if (!/^# Evaluation: /m.test(own)) out.push("no `# Evaluation:` title");
+  let last = -1;
+  for (const title of REPORT_SECTIONS) {
+    let at: number;
+    if (title === "Machine Summary") at = machineSummaryStart(body);
+    else if (title === "Job Description (archived verbatim)") at = archive;
+    else { const m = own.match(new RegExp(`^##[ \\t]+${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "im")); at = m?.index ?? -1; }
+    if (at < 0) { out.push(`missing ## ${title}`); continue; }
+    if (at < last) out.push(`## ${title} out of order`);
+    last = Math.max(last, at);
+  }
+  return out;
+}
+
 // ---- Post-processing the report, as career-ops' post-evaluation steps do by script ----
 
 const H2 = (title: string) => new RegExp(`^##[ \\t]+${title}[^\\n]*$`, "im");

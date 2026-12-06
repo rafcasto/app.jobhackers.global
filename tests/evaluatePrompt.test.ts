@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_PREFACE } from "../lib/modes/evaluatePrompt";
-import { MACHINE_SUMMARY_MD, OFERTA_MD, SHARED_SCORING_MD, SIGNAL_16_MD, UPSTREAM } from "../lib/modes/careerops/upstream.generated";
+import { MACHINE_SUMMARY_MD, OFERTA_MD, SAMPLE_REPORT_MD, SHARED_SCORING_MD, SIGNAL_16_MD, UPSTREAM } from "../lib/modes/careerops/upstream.generated";
 
 // The evaluate mode runs career-ops' own text. These pin what the vendored copy must carry (the report contract) and what
 // the sync script must have cut (what only a shell can do), so a re-sync that drifts fails here, not in a member's report.
@@ -42,10 +42,17 @@ test("the Scoring System, the Machine Summary schema and signal 16 ride along ve
   assert.ok(SIGNAL_16_MD.startsWith("**16. Fixed-Term Contract Disclosure**"));
 });
 
-test("the instructions are the preface, then the four upstream texts, in that order", () => {
+test("the instructions are the preface, then the five upstream texts, the sample report last", () => {
   const at = (s: string) => { const i = EVALUATE_INSTRUCTIONS.indexOf(s); assert.ok(i >= 0, `missing ${JSON.stringify(s)}`); return i; };
   const preface = at("You are running career-ops' `oferta` mode"), oferta = at("==================== modes/oferta.md ===="), s16 = at("==================== modes/oferta-signals/16-"), shared = at("==================== modes/_shared.md"), ms = at("==================== batch/batch-prompt.md");
-  assert.ok(preface < oferta && oferta < s16 && s16 < shared && shared < ms);
+  const sample = at("==================== examples/sample-report.md");
+  assert.ok(preface < oferta && oferta < s16 && s16 < shared && shared < ms && ms < sample);
+  // The exemplar: one finished report, byte for byte, so the model has the shape in front of it and not only the rules.
+  assert.ok(SAMPLE_REPORT_MD.startsWith("# Evaluation: Acme AI"));
+  for (const s of ["| Field | Value |", "## Verdict (lead)", "## Risk Summary", "## Score Evidence", "## Machine Summary"]) assert.ok(SAMPLE_REPORT_MD.includes(s), `the sample should carry ${JSON.stringify(s)}`);
+  assert.ok(EVALUATE_INSTRUCTIONS.indexOf(SAMPLE_REPORT_MD) > ms);
+  // The drift the first reports showed, named in the preface: run commentary, "to add" reflections, numbered signals, second person.
+  for (const s of ["No commentary about this run", "never \`to add\`", "no numbering column", "never \"you\" or \"your\"", "`| Field | Value |`"]) at(s);
   // What the app does after the model, the preface says once, so the model leaves those parts out.
   for (const s of ["do not write it", "`**PDF:** not generated`", "Archived on this row — the posting as pasted.", "`seniority: \"{Block A's seniority}\"`", "needs_confirmation: posting_closed {url} - share a live posting to evaluate"]) at(s);
   // Every Compass section the mode's files map onto is named.

@@ -7,7 +7,7 @@ import remarkGfm from "remark-gfm";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { createDoc, paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
-import { finishReport, parseMachineSummary, parseNeedsConfirmation, priorContactLines, readableReport, summaryForRow, type MachineSummary, type NeedsConfirmation } from "@/lib/pipeline/evaluation";
+import { displayReport, finishReport, parseMachineSummary, parseNeedsConfirmation, priorContactLines, reportDrift, summaryForRow, type MachineSummary, type NeedsConfirmation } from "@/lib/pipeline/evaluation";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { bandForScore, BAND_LABEL, STATE_LABEL } from "@/lib/pipeline/stages";
@@ -38,6 +38,8 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
   const [busy, setBusy] = useState(false);
   const { data: workbook } = useLiveDoc<Workbook>(pipeline.uid ? paths.workbook(pipeline.uid) : null);
   const summary: MachineSummary | null = phase === "done" ? parseMachineSummary(report) : null;
+  // Where the report departs from career-ops' Report format (a heading missing or out of order) — shown, never silently saved.
+  const drift = useMemo(() => (phase === "done" ? reportDrift(report) : []), [phase, report]);
   const readiness = [["Master CV", !!workbook?.["master-cv"]?.cv?.trim()], ["Target roles", !!workbook?.roles?.role?.trim() || !!workbook?.roles?.archetypes?.trim()], ["Salary floor", !!workbook?.salary?.floor?.trim()], ["Work rights", !!workbook?.["work-rights"]?.authorizedIn?.trim()]] as const;
   const missing = readiness.filter(([, ok]) => !ok).map(([l]) => l);
 
@@ -238,8 +240,9 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
               </div>
             )}
             {phase === "done" && !summary && <p role="alert" className="text-sm text-jh-red">The report has no Machine Summary, so it can&rsquo;t be saved. Evaluate again.</p>}
+            {phase === "done" && summary && drift.length > 0 && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">The report departs from career-ops&rsquo; format</span> — {drift.join(", ")}. Evaluate again for a clean one, or save it as is.</p>}
             <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-th:text-xs prose-th:uppercase prose-th:tracking-[0.08em] prose-th:text-jh-mute prose-td:text-sm prose-code:text-xs">
-              {report ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{phase === "done" ? readableReport(report) : report}</ReactMarkdown> : <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading the posting…</p>}
+              {report ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{phase === "done" ? displayReport(report) : report}</ReactMarkdown> : <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading the posting…</p>}
             </div>
           </section>
         )}
