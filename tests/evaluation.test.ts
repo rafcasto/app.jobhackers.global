@@ -200,4 +200,11 @@ test("displayReport ends the header fields in hard breaks and stops before the M
   assert.ok(shown.includes("**PDF:** output/cv-alex-chen-acme-ai-2026-10-29.pdf\n\n**Apply.**"), "the last header line, followed by a blank line, is left alone");
   assert.ok(!shown.includes("## Machine Summary"));
   assert.equal(displayReport(shown), shown, "idempotent");
+  // An older report that still carries the inline draft: the reader does not see it; the saved text keeps it.
+  const withDraft = SAMPLE_REPORT_MD.replace("\n---\n\n## Keywords extracted", "\n## Cover Letter Draft\n\n> Draft generated at evaluation time.\n\n**Opening** text\n\n---\n\n## Keywords extracted");
+  assert.ok(withDraft.includes("## Cover Letter Draft"));
+  const shownDraft = displayReport(withDraft);
+  assert.ok(!shownDraft.includes("Cover Letter Draft") && !shownDraft.includes("**Opening** text"));
+  assert.ok(shownDraft.includes("## Keywords extracted"));
+  assert.deepEqual(reportDrift(withDraft), []);
 });

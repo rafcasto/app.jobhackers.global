@@ -185,10 +185,12 @@ const HEADER_FIELD = /^\*\*[^*\n]+:\*\*/;
 /**
  * The member's view, ready for a GFM renderer: consecutive `**Field:** value` lines (the header, Block C's level lines) end
  * in hard breaks, since GFM joins single newlines into one paragraph and the header would read as one run-on line.
- * career-ops' web view parses the header into fields instead; the break keeps the Markdown as the mode wrote it.
+ * career-ops' web view parses the header into fields instead; the break keeps the Markdown as the mode wrote it. A
+ * `## Cover Letter Draft` section (older reports) is left out, as career-ops' sample report carries none.
  */
 export function displayReport(markdown: string): string {
-  const lines = readableReport(markdown).split("\n");
+  // Reports saved before the mode stopped writing the Cover Letter Draft inline: the draft is Kit › Cover letter's, not the reader's.
+  const lines = dropSection(readableReport(markdown), "Cover Letter Draft").split("\n");
   for (let i = 0; i < lines.length - 1; i++) if (HEADER_FIELD.test(lines[i]) && HEADER_FIELD.test(lines[i + 1]) && !/ {2}$/.test(lines[i])) lines[i] = `${lines[i]}  `;
   return lines.join("\n");
 }
