@@ -2,8 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Check, Globe } from "lucide-react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { createDoc, paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
@@ -12,7 +10,7 @@ import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { bandForScore, BAND_LABEL, STATE_LABEL } from "@/lib/pipeline/stages";
 import type { PostingFetch } from "@/app/api/posting/route";
-import { fmtDate, Mono, ScoreMark } from "./shared";
+import { fmtDate, Mono, Report, ScoreMark } from "./shared";
 
 type Phase = "input" | "running" | "gate" | "done";
 /** What the member answered at a gate — carried into the next run (career-ops' "evaluate anyway" / the agency answer). */
@@ -184,7 +182,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
     : <SheetFooter primary={{ label: phase === "running" ? "Evaluating…" : "Evaluate", onClick: () => run(), disabled: phase === "running" || !jd.trim(), busy: phase === "running" }} secondary={{ label: "Cancel", onClick: onClose }} />;
 
   return (
-    <Sheet title={existing ? `Re-evaluate ${existing.company}` : "Evaluate a posting"} eyebrow="Tracker · Evaluation" size="lg" dock="right" onClose={onClose} dirty={jd.trim().length > 0}
+    <Sheet title={existing ? `Re-evaluate ${existing.company}` : "Evaluate a posting"} eyebrow="Tracker · Evaluation" size="xl" onClose={onClose} dirty={jd.trim().length > 0}
       description="Paste the URL and fetch it, or paste the posting. Liveness, then the gates (do-not-apply, dealbreakers, agency), then career-ops' A–H: role summary, requirements against your CV, level, comp, customisation, interview plan, legitimacy, one score." footer={footer}>
       <div className="space-y-5">
         {phase === "input" && (
@@ -226,9 +224,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
                 <input id="ev-agency" className="field h-11 py-0" value={agency} onChange={(e) => setAgency(e.target.value)} placeholder="Hays · Robert Half · the recruiter's firm" onKeyDown={(e) => { if (e.key === "Enter" && agency.trim()) { e.preventDefault(); void run({ ...answers, via: agency.trim(), direct: false }); } }} />
               </div>
             )}
-            <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-code:text-xs">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{report.replace(/`?needs_confirmation:[^\n]*`?\s*$/i, "")}</ReactMarkdown>
-            </div>
+            <Report markdown={report.replace(/`?needs_confirmation:[^\n]*`?\s*$/i, "")} />
             <p className="text-xs text-jh-mute"><Mono>{gate.line}</Mono></p>
           </section>
         )}
@@ -247,9 +243,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
             )}
             {phase === "done" && !summary && <p role="alert" className="text-sm text-jh-red">The report has no Machine Summary, so it can&rsquo;t be saved. Evaluate again.</p>}
             {phase === "done" && summary && drift.length > 0 && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">The report departs from career-ops&rsquo; format</span> — {drift.join(", ")}. Evaluate again for a clean one, or save it as is.</p>}
-            <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-th:text-xs prose-th:uppercase prose-th:tracking-[0.08em] prose-th:text-jh-mute prose-td:text-sm prose-code:text-xs">
-              {report ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{phase === "done" ? displayReport(report) : report}</ReactMarkdown> : <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading the posting…</p>}
-            </div>
+            {report ? <Report markdown={phase === "done" ? displayReport(report) : report} /> : <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading the posting…</p>}
           </section>
         )}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}

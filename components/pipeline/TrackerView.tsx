@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, Plus, Sparkles } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
@@ -11,9 +12,8 @@ import { daysBetween } from "@/lib/pipeline/cadence";
 import { STAGES, STAGE_LABEL, isExit, stageOf, type Stage } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
 import { EmptyState, Mono, ScoreMark, StatePill, SectionHeading, TriageMark } from "./shared";
-import ApplicationSheet from "./ApplicationSheet";
 import AddApplicationSheet from "./AddApplicationSheet";
-import EvaluateSheet from "./EvaluateSheet";
+import { appHref } from "@/lib/pipeline/routes";
 
 type Filter = "all" | "active" | "them" | "me" | "left";
 const FILTERS: { key: Filter; label: string }[] = [
@@ -26,10 +26,11 @@ export default function TrackerView() {
   const p = usePipeline();
   const [filter, setFilter] = useState<Filter>("all");
   const [stage, setStage] = useState<Stage | null>(null);
-  // ?open=<id> — a link straight to one row (the extension lands here after "Evaluate").
-  const [open, setOpen] = useState<string | null>(useSearchParams().get("open"));
+  const router = useRouter();
+  // ?open=<id> — the old link straight to one row (the extension and Capture still send it): now the row's own page.
+  const open = useSearchParams().get("open");
+  useEffect(() => { if (open) router.replace(appHref(open)); }, [open, router]);
   const [adding, setAdding] = useState(false);
-  const [evaluating, setEvaluating] = useState(false);
 
   const counts = useMemo(() => funnelCounts(p.applications, p.events), [p.applications, p.events]);
   // The strip counts rows by where they are now, not cumulatively — that is the Dashboard's job.
@@ -51,14 +52,12 @@ export default function TrackerView() {
     return order.filter((k) => g.has(k)).map((k) => ({ key: k, label: k === "left" ? "Left the funnel" : STAGE_LABEL[k as Stage], items: g.get(k)! }));
   }, [rows]);
 
-  const openApp = open ? p.applications.find((a) => a.id === open) ?? null : null;
-
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="JobHacking" title="Tracker" intro="From the inbox to the offer. Rows, not cards — a stage is a heading, a side exit is a footnote."
         actions={<>
           <button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add application</button>
-          <button type="button" onClick={() => setEvaluating(true)} className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</button>
+          <Link href="/pipeline/tracker/new" className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</Link>
         </>} />
 
       {/* Stage strip */}
@@ -82,7 +81,7 @@ export default function TrackerView() {
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
         <div className="card p-5">
-          <EmptyState title="No applications yet" body="Paste the posting you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<button type="button" onClick={() => setEvaluating(true)} className="btn-secondary btn-sm">Evaluate a posting</button>} />
+          <EmptyState title="No applications yet" body="Paste the posting you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<Link href="/pipeline/tracker/new" className="btn-secondary btn-sm">Evaluate a posting</Link>} />
         </div>
       ) : rows.length === 0 ? (
         <div className="card p-5"><EmptyState title="Nothing here" body="No application matches this filter." /></div>
@@ -92,25 +91,23 @@ export default function TrackerView() {
             <section key={g.key} className="space-y-3" aria-label={g.label}>
               <SectionHeading count={g.items.length}>{g.label}</SectionHeading>
               <ol className="rows">
-                {g.items.map((a) => <Row key={a.id} app={a} today={p.today} onOpen={() => setOpen(a.id)} />)}
+                {g.items.map((a) => <Row key={a.id} app={a} today={p.today} />)}
               </ol>
             </section>
           ))}
         </div>
       )}
 
-      {openApp && <ApplicationSheet app={openApp} pipeline={p} onClose={() => setOpen(null)} />}
       {adding && <AddApplicationSheet uid={p.uid!} today={p.today} onClose={() => setAdding(false)} />}
-      {evaluating && <EvaluateSheet pipeline={p} onClose={() => setEvaluating(false)} onSaved={(id) => setOpen(id)} />}
     </div>
   );
 }
 
-function Row({ app, today, onOpen }: { app: Application; today: string; onOpen: () => void }) {
+function Row({ app, today }: { app: Application; today: string }) {
   const inStage = daysBetween(app.stateAt, today);
   return (
     <li>
-      <button type="button" onClick={onOpen} className="row w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] text-left transition-colors duration-200 ease-out hover:bg-jh-mist/60 focus-visible:bg-jh-mist/60 -mx-2 px-2 rounded-sm">
+      <Link href={appHref(app.id)} className="row w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] text-left transition-colors duration-200 ease-out hover:bg-jh-mist/60 focus-visible:bg-jh-mist/60 -mx-2 px-2 rounded-sm">
         <span className="pt-0.5 text-right">{typeof app.score === "number" ? <ScoreMark score={app.score} /> : <TriageMark app={app} />}</span>
         <span className="min-w-0">
           <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{app.company} <span className="font-body text-sm font-normal text-jh-mute">— {app.role}</span></span>
@@ -121,7 +118,7 @@ function Row({ app, today, onOpen }: { app: Application; today: string; onOpen: 
           <Mono className="whitespace-nowrap">{inStage} d</Mono>
           <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden />
         </span>
-      </button>
+      </Link>
     </li>
   );
 }

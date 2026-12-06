@@ -1,0 +1,32 @@
+"use client";
+
+import { useRef } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronRight } from "lucide-react";
+import { SheetInline } from "@/components/tracker/Sheet";
+import { usePipeline } from "@/lib/pipeline/usePipeline";
+import EvaluateSheet from "./EvaluateSheet";
+import { appHref } from "@/lib/pipeline/routes";
+
+// A new posting, evaluated in the page's flow. Saving lands on the new row's evaluation; Cancel goes back to the tracker.
+export default function NewEvaluationPage() {
+  const pipeline = usePipeline();
+  const router = useRouter();
+  // EvaluateSheet calls onSaved, then onClose — the save's destination wins.
+  const saved = useRef(false);
+  return (
+    <div className="space-y-6">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-jh-mute">
+        <Link href="/pipeline/tracker" className="quiet">Tracker</Link>
+        <ChevronRight className="h-3.5 w-3.5 text-jh-mute-2" aria-hidden />
+        <span>Evaluate a posting</span>
+      </nav>
+      <div className="max-w-3xl">
+        <SheetInline>
+          <EvaluateSheet pipeline={pipeline} onSaved={(id) => { saved.current = true; router.push(appHref(id, "evaluation")); }} onClose={() => { if (!saved.current) router.push("/pipeline/tracker"); }} />
+        </SheetInline>
+      </div>
+    </div>
+  );
+}
