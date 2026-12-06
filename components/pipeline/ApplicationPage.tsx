@@ -1,0 +1,440 @@
+"use client";
+
+import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Check, ChevronRight, ExternalLink, FileText, ListChecks, Mic, Package, Sparkles } from "lucide-react";
+import EvaluateSheet from "./EvaluateSheet";
+import TailorSheet from "./TailorSheet";
+import PdfSheet from "./kit/PdfSheet";
+import CoverSheet from "./kit/CoverSheet";
+import AnswersSheet from "./kit/AnswersSheet";
+import EmailSheet from "./kit/EmailSheet";
+import ResearchSheet from "./kit/ResearchSheet";
+import InterviewPrepSheet from "./kit/InterviewPrepSheet";
+import PracticeSheet from "./kit/PracticeSheet";
+import DebriefSheet from "./kit/DebriefSheet";
+import RedFlagSheet from "./kit/RedFlagSheet";
+import OfferPrepSheet from "./kit/OfferPrepSheet";
+import SalaryGapSheet from "./kit/SalaryGapSheet";
+import type { DraftKey } from "./kit/DraftSheet";
+import { ConfirmBand, Sheet, SheetFooter, SheetInline } from "@/components/tracker/Sheet";
+import Segmented from "@/components/shell/Segmented";
+import { createDoc, mergeDoc, patchDoc, paths, removeDoc, useLiveDoc } from "@/lib/firestore/db";
+import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
+import type { Application, Workbook } from "@/lib/pipeline/types";
+import { APPLY_MIN, BAND_LABEL, DISCARD_REASONS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, TRIAGE_LABEL, bandForScore, isExit, type ApplicationState, type DiscardReason } from "@/lib/pipeline/stages";
+import { appHref } from "@/lib/pipeline/routes";
+import { appendStories, displayReport, storiesFromReport } from "@/lib/pipeline/evaluation";
+import { EmptyState, fmtDate, Mono, Report, SectionHeading, StatePill } from "./shared";
+
+type Section = "status" | "evaluation" | "kit" | "interview";
+interface Tool { key: DraftKey; slug: string; label: string; body: string }
+
+// The application kit: what career-ops drafts for one posting once it scores — in the order you need them.
+const KIT: Tool[] = [
+  { key: "research", slug: "research", label: "Company research", body: "What they build, what moved lately, how engineering works, who they're up against — and your angle." },
+  { key: "tailoredCv", slug: "tailored-cv", label: "Tailored CV", body: "Your Master CV reordered for this posting — nothing added." },
+  { key: "cvPayload", slug: "cv-pdf", label: "CV PDF", body: "career-ops' PDF: the tailored CV in the ATS-clean template, rendered and downloaded." },
+  { key: "coverLetter", slug: "cover-letter", label: "Cover letter", body: "Four answers from you, then 350–420 words from your CV." },
+  { key: "answers", slug: "answers", label: "Form answers", body: "Paste the form's questions; get one answer each, ready to paste." },
+  { key: "email", slug: "email", label: "Email", body: "To a recruiter, a referral, a cold reach, or when something broke." },
+];
+// The interview and offer stages — career-ops' interview suite and offer-prep, in the order they happen.
+const INTERVIEW: Tool[] = [
+  { key: "interviewPrep", slug: "prep", label: "Interview prep", body: "Who you'll meet, what each is checking, the questions with your answers, which story answers which." },
+  { key: "practice", slug: "practice", label: "Practice a round", body: "A mock interview, one question at a time, feedback after each answer." },
+  { key: "debrief", slug: "debrief", label: "Debrief a round", body: "What was asked, what landed, the gaps to close before the next one." },
+  { key: "redFlags", slug: "red-flags", label: "Red flags", body: "Even if you win — is the company safe to join? From how the interviewers behaved." },
+  { key: "offerPrep", slug: "offer", label: "Offer walk-through", body: "Every clause in plain English, the questions for your lawyer, the items to raise." },
+  { key: "salaryGap", slug: "salary-gap", label: "Salary gap", body: "The offer against your range, your floor and the posted band — and what to say." },
+];
+
+
+// One application, one page. The overview sections (status, the evaluation, the kit, the interview suite) sit
+// beside a section list; every long task — evaluating, tailoring the CV, each draft — opens IN the page's work
+// column as a panel with its own sticky actions (the same sheets, rendered inline), never as a window over a window.
+// Windows are kept for the short tasks only. The URL says where you are, so Back, refresh and links all work.
+export default function ApplicationPage({ id, view }: { id: string; view: string[] }) {
+  const pipeline = usePipeline();
+  const app = pipeline.applications.find((a) => a.id === id) ?? null;
+
+  if (!app) {
+    return (
+      <div className="space-y-6">
+        <Crumbs />
+        {pipeline.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : (
+          <div className="card p-5"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline/tracker" className="btn-secondary btn-sm">Back to the tracker</Link>} /></div>
+        )}
+      </div>
+    );
+  }
+  return <Workspace key={app.id} app={app} pipeline={pipeline} view={view} />;
+}
+
+function Crumbs({ app }: { app?: Application }) {
+  return (
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm text-jh-mute">
+      <Link href="/pipeline/tracker" className="quiet">Tracker</Link>
+      {app && <><ChevronRight className="h-3.5 w-3.5 shrink-0 text-jh-mute-2" aria-hidden /><span className="truncate">{app.company}</span></>}
+    </nav>
+  );
+}
+
+function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeline; view: string[] }) {
+  const router = useRouter();
+  const uid = pipeline.uid!;
+  const [section, sub] = [(["status", "evaluation", "kit", "interview", "edit"].includes(view[0] ?? "") ? view[0] : "status") as Section | "edit", view[1] ?? null];
+  const go = (...rest: string[]) => router.push(appHref(app.id, ...rest));
+  const tool = section === "kit" ? KIT.find((t) => t.slug === sub) : section === "interview" ? INTERVIEW.find((t) => t.slug === sub) : undefined;
+  const running = section === "edit" || !!tool || (section === "evaluation" && sub === "run");
+  const [skipping, setSkipping] = useState(false);
+
+  // The one primary action on the page: the next step for this row. Hidden while a task is open — that task's own footer is the primary then.
+  const next = !app.report
+    ? { label: "Evaluate", icon: Sparkles, onClick: () => go("evaluation", "run") }
+    : typeof app.score === "number" && app.score >= APPLY_MIN
+    ? { label: app.tailoredCv ? "Open the tailored CV" : "Tailor my CV", icon: FileText, onClick: () => go("kit", "tailored-cv") }
+    : !isExit(app.state)
+    ? { label: "Mark as Skip", icon: null, onClick: () => setSkipping(true) }
+    : null;
+  async function markSkip() {
+    await createDoc(paths.statusEvents(uid), { applicationId: app.id, from: app.state, to: "skip", at: pipeline.today, source: "web", note: `Scored ${app.score?.toFixed(1) ?? "—"} — under the ${APPLY_MIN.toFixed(1)} apply line` });
+    await patchDoc(paths.application(uid, app.id), { state: "skip", stateAt: pipeline.today });
+    setSkipping(false);
+  }
+
+  const kitDone = KIT.filter((k) => app[k.key]).length, interviewDone = INTERVIEW.filter((k) => app[k.key]).length;
+  const nav: { key: Section; label: string; icon: typeof FileText; meta?: string; tools?: Tool[] }[] = [
+    { key: "status", label: "Status", icon: ListChecks },
+    { key: "evaluation", label: app.report ? "Evaluation" : "Evaluate", icon: FileText, meta: typeof app.score === "number" ? app.score.toFixed(1) : undefined },
+    { key: "kit", label: "Kit", icon: Package, meta: `${kitDone}/${KIT.length}`, tools: KIT },
+    { key: "interview", label: "Interview", icon: Mic, meta: `${interviewDone}/${INTERVIEW.length}`, tools: INTERVIEW },
+  ];
+  const activeSection: Section = section === "edit" ? "status" : section;
+  const band = bandForScore(app.score);
+
+  return (
+    <div className="space-y-6">
+      <Crumbs app={app} />
+
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 items-start gap-5">
+          {/* The score is the one large thing — the rest of the header is small and grey. */}
+          <div className="shrink-0 text-center">
+            <p className={`font-mono text-4xl font-semibold leading-none tabular-nums ${typeof app.score === "number" && app.score >= APPLY_MIN ? "text-jh-ink" : "text-jh-mute"}`}>{typeof app.score === "number" ? app.score.toFixed(1) : "—"}</p>
+            <p className="mt-1.5 text-xs text-jh-mute">{band ? BAND_LABEL[band] : "not scored"}</p>
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-2xl leading-tight md:text-3xl">{app.company}</h1>
+            <p className="mt-1 text-base text-jh-body">{app.role}</p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-jh-mute">
+              <StatePill state={app.state} />
+              <span>discovered {fmtDate(app.discoveredAt)}</span>
+              {app.appliedAt && <span>applied {fmtDate(app.appliedAt)}</span>}
+              {app.url && <a href={app.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1">posting <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>}
+            </p>
+          </div>
+        </div>
+        {next && !running && (
+          <button type="button" onClick={next.onClick} className="btn-primary shrink-0 self-start sm:self-end">
+            {next.icon && <next.icon className="h-4 w-4" strokeWidth={1.5} aria-hidden />} {next.label}
+          </button>
+        )}
+      </header>
+
+      {skipping && <ConfirmBand text={`Mark ${app.company} as Skip? It scored under ${APPLY_MIN.toFixed(1)}. You can change the status later.`} confirmLabel="Mark as Skip" cancelLabel="Keep it" onConfirm={markSkip} onCancel={() => setSkipping(false)} />}
+
+      <FirstPass app={app} pipeline={pipeline} />
+
+      <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
+        {/* Section list: a column on desktop (the active section's tools under it), a segmented row on a phone. */}
+        <nav aria-label="Application sections" className="hidden lg:block">
+          <ul className="sticky top-6 space-y-1">
+            {nav.map((n) => {
+              const active = n.key === activeSection;
+              return (
+                <li key={n.key}>
+                  <Link href={appHref(app.id, ...(n.key === "status" ? [] : [n.key]))} aria-current={active && !sub ? "page" : undefined}
+                    className={`flex items-center gap-2.5 rounded-sm px-3 py-2 font-display text-sm font-semibold transition-colors duration-200 ease-out ${active ? "bg-jh-mist text-jh-ink" : "text-jh-mute hover:bg-jh-mist/60 hover:text-jh-ink"}`}>
+                    <n.icon className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                    <span className="flex-1">{n.label}</span>
+                    {n.meta && <span className="font-mono text-xs font-normal tabular-nums text-jh-mute">{n.meta}</span>}
+                  </Link>
+                  {active && n.tools && (
+                    <ul className="mb-2 mt-1 space-y-0.5 border-l border-jh-line pl-3 ml-5">
+                      {n.tools.map((t) => (
+                        <li key={t.slug}>
+                          <Link href={appHref(app.id, n.key, t.slug)} aria-current={sub === t.slug ? "page" : undefined}
+                            className={`flex items-center justify-between gap-2 rounded-xs px-2 py-1.5 text-sm transition-colors duration-200 ease-out ${sub === t.slug ? "bg-jh-mist font-medium text-jh-ink" : "text-jh-mute hover:text-jh-ink"}`}>
+                            <span className="truncate">{t.label}</span>
+                            {app[t.key] && <Check className="h-3.5 w-3.5 shrink-0 text-rb-green-dark" strokeWidth={2} aria-label="drafted" />}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="lg:hidden">
+          <Segmented items={nav.map((n) => ({ key: n.key, label: n.label }))} value={activeSection} onChange={(k) => go(...(k === "status" ? [] : [k]))} fill label="Application sections" />
+        </div>
+
+        <div className="min-w-0 max-w-3xl">
+          <SheetInline>
+            {section === "edit" ? <EditPanel app={app} pipeline={pipeline} onDone={() => go()} onDeleted={() => router.push("/pipeline/tracker")} />
+              : section === "status" ? <StatusPanel app={app} pipeline={pipeline} onEdit={() => go("edit")} />
+              : section === "evaluation" ? (sub === "run"
+                ? <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => go("evaluation")} onSaved={() => go("evaluation")} />
+                : <EvaluationPanel app={app} pipeline={pipeline} onRun={() => go("evaluation", "run")} />)
+              : tool ? <ToolSheet tool={tool.key} app={app} pipeline={pipeline} onClose={() => go(section)} />
+              : <ToolList section={section} app={app} onOpen={(slug) => go(section, slug)} />}
+          </SheetInline>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** An overview panel: the same white card and header as an inline sheet, without a close button or a sticky footer. */
+function Panel({ title, description, actions, children }: { title: string; description?: string; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="card px-5 sm:px-8" aria-label={title}>
+      <header className="flex flex-col gap-3 border-b border-jh-line pb-5 pt-6 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-xl leading-tight md:text-2xl">{title}</h2>
+          {description && <p className="mt-2 max-w-prose text-sm leading-relaxed text-jh-mute">{description}</p>}
+        </div>
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      </header>
+      <div className="space-y-8 py-6">{children}</div>
+    </section>
+  );
+}
+
+function FirstPass({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
+  const [triaging, setTriaging] = useState(false);
+  if (!app.triage && !app.triageStatus) return null;
+  /** career-ops' first pass, again — after the posting text changed, or because it never ran. */
+  async function rerunTriage() {
+    if (!pipeline.user || !pipeline.uid) return;
+    setTriaging(true);
+    try {
+      const token = await pipeline.user.getIdToken();
+      const res = await fetch("/api/triage", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ ids: [app.id], force: true }) });
+      if (!res.ok) throw new Error((await res.text()) || `The first pass answered ${res.status}.`);
+    } catch (e) { await patchDoc(paths.application(pipeline.uid, app.id), { triageStatus: "error", triageError: e instanceof Error ? e.message : "didn't run" }); }
+    finally { setTriaging(false); }
+  }
+  return (
+    <p className="fact flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="font-semibold text-jh-ink">First pass{app.triage ? `: ${TRIAGE_LABEL[app.triage.verdict]}${app.triage.score !== null ? ` · ${app.triage.score.toFixed(1)} / 5` : ""}` : ""}</span>
+      {app.triage ? <span>{app.triage.reason}{app.triage.override === "priority" ? " (priority company — surfaced regardless of score)" : ""}</span> : app.triageStatus === "pending" || triaging ? <span className="text-jh-mute">running against your Compass…</span> : <span className="text-jh-red">{app.triageError ?? "didn't run"}</span>}
+      {app.triage && <Mono>{new Date(app.triage.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</Mono>}
+      {app.state === "discovered" && app.triageStatus !== "pending" && <button type="button" onClick={rerunTriage} disabled={triaging} className="quiet">{triaging ? "Running…" : "Run again"}</button>}
+    </p>
+  );
+}
+
+// The status section: a status change appends a ledger line (never edits one), the timeline is that ledger.
+function StatusPanel({ app, pipeline, onEdit }: { app: Application; pipeline: Pipeline; onEdit: () => void }) {
+  const uid = pipeline.uid!;
+  const [state, setState] = useState<ApplicationState>(app.state);
+  const [at, setAt] = useState(pipeline.today);
+  const [note, setNote] = useState("");
+  const [reason, setReason] = useState<DiscardReason | "">(app.discardReason ?? "");
+  const [busy, setBusy] = useState(false);
+  const changed = state !== app.state;
+  const timeline = useMemo(() => pipeline.events.filter((e) => e.applicationId === app.id).sort((a, b) => b.at.localeCompare(a.at) || (b.createdAt ?? 0) - (a.createdAt ?? 0)), [pipeline.events, app.id]);
+  const contacts = useMemo(() => pipeline.contacts.filter((c) => c.applicationId === app.id), [pipeline.contacts, app.id]);
+
+  async function saveStatus() {
+    if (!changed) return;
+    setBusy(true);
+    try {
+      await createDoc(paths.statusEvents(uid), { applicationId: app.id, from: app.state, to: state, at, source: "web", note: note.trim() });
+      const patch: Record<string, unknown> = { state, stateAt: at };
+      if (state === "applied" && !app.appliedAt) patch.appliedAt = at;
+      if (isExit(state)) patch.discardReason = reason || null;
+      await patchDoc(paths.application(uid, app.id), patch);
+      setNote("");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Panel title="Status" actions={<button type="button" onClick={onEdit} className="btn-secondary btn-sm">Edit details</button>}>
+      <form className="space-y-4" aria-label="Change status" onSubmit={(e) => { e.preventDefault(); void saveStatus(); }}>
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
+          <div>
+            <label className="label" htmlFor="st">New status</label>
+            <select id="st" className="field h-11 py-0" value={state} onChange={(e) => setState(e.target.value as ApplicationState)}>
+              {STATE_GROUPS.map((g) => <optgroup key={g.label} label={g.label}>{g.states.map((s) => <option key={s} value={s}>{STATE_LABEL[s]}</option>)}</optgroup>)}
+            </select>
+            <p className="mt-1 text-xs text-jh-mute">{STATE_DESCRIPTION[state]}</p>
+          </div>
+          <div><label className="label" htmlFor="st-at">On</label><input id="st-at" type="date" className="field h-11 py-0" value={at} max={pipeline.today} onChange={(e) => setAt(e.target.value)} /></div>
+        </div>
+        {isExit(state) && (
+          <div>
+            <label className="label" htmlFor="st-reason">Why?</label>
+            <select id="st-reason" className="field h-11 py-0" value={reason} onChange={(e) => setReason(e.target.value as DiscardReason | "")}>
+              <option value="">Not sure yet</option>
+              {DISCARD_REASONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-jh-mute">{reason ? DISCARD_REASONS.find((r) => r.id === reason)?.when : "Tallied on the Dashboard — the reason that keeps winning is the targeting to change."}</p>
+          </div>
+        )}
+        <div><label className="label" htmlFor="st-note">Note</label><input id="st-note" className="field h-11 py-0" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Recruiter screen booked for Thursday" /></div>
+        <div className="flex justify-end"><button type="submit" disabled={!changed || busy} className="btn-secondary btn-sm">{busy ? "Saving…" : "Save status"}</button></div>
+      </form>
+
+      <section className="space-y-3" aria-label="Timeline">
+        <SectionHeading count={timeline.length}>Timeline</SectionHeading>
+        {timeline.length === 0 ? <p className="text-sm text-jh-mute">No status changes recorded yet.</p> : (
+          <ol className="rows">
+            {timeline.map((e) => (
+              <li key={e.id} className="row grid-cols-[5.5rem_minmax(0,1fr)]">
+                <Mono className="pt-1">{fmtDate(e.at)}</Mono>
+                <div className="min-w-0">
+                  <p className="text-[15px] text-jh-ink"><span className="text-jh-mute">{e.from ? STATE_LABEL[e.from] : "—"} →</span> <span className="font-display font-semibold">{STATE_LABEL[e.to]}</span></p>
+                  {e.note && <p className="text-sm text-jh-mute">{e.note}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      {contacts.length > 0 && (
+        <section className="space-y-3" aria-label="Contacts">
+          <SectionHeading count={contacts.length}>People</SectionHeading>
+          <ul className="rows">{contacts.map((c) => <li key={c.id} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{c.name}</span><span className="block truncate text-sm text-jh-mute">{c.title}</span></span><span className="pill-neutral">{c.type}</span></li>)}</ul>
+        </section>
+      )}
+
+      {app.notes && <section className="space-y-3"><SectionHeading>Notes</SectionHeading><p className="fact whitespace-pre-wrap">{app.notes}</p></section>}
+      {app.state === "hired" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> You landed it.</p>}
+    </Panel>
+  );
+}
+
+// The row's facts. Uses the inline sheet for its sticky Save / Cancel / Delete footer; the destructive confirm is a band, not a modal.
+function EditPanel({ app, pipeline, onDone, onDeleted }: { app: Application; pipeline: Pipeline; onDone: () => void; onDeleted: () => void }) {
+  const uid = pipeline.uid!;
+  const [edit, setEdit] = useState({ company: app.company, role: app.role, url: app.url ?? "", industry: app.industry ?? "", source: app.source ?? "", score: app.score?.toString() ?? "", notes: app.notes ?? "" });
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  async function saveEdit() {
+    setBusy(true);
+    try {
+      const score = edit.score.trim() === "" ? null : Math.max(0, Math.min(5, Number(edit.score)));
+      await patchDoc(paths.application(uid, app.id), { company: edit.company.trim(), role: edit.role.trim(), url: edit.url.trim(), industry: edit.industry.trim(), source: edit.source.trim(), score: Number.isFinite(score as number) ? score : null, notes: edit.notes });
+      onDone();
+    } finally { setBusy(false); }
+  }
+  async function remove() {
+    setBusy(true);
+    try { await removeDoc(paths.application(uid, app.id)); onDeleted(); } finally { setBusy(false); }
+  }
+  return (
+    <Sheet title="Edit details" onClose={onDone} footer={<SheetFooter primary={{ label: "Save", form: "app-edit", busy, busyLabel: "Saving…" }} secondary={{ label: "Cancel", onClick: onDone }} danger={{ label: "Delete", onClick: () => setConfirmDelete(true) }} />}>
+      <div className="space-y-4">
+        {confirmDelete && <ConfirmBand text="Delete this application and its history?" confirmLabel="Delete" cancelLabel="Keep" onConfirm={remove} onCancel={() => setConfirmDelete(false)} busy={busy} />}
+        <form id="app-edit" className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveEdit(); }}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div><label className="label" htmlFor="e-company">Company</label><input id="e-company" className="field h-11 py-0" value={edit.company} onChange={(e) => setEdit({ ...edit, company: e.target.value })} required /></div>
+            <div><label className="label" htmlFor="e-role">Role</label><input id="e-role" className="field h-11 py-0" value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })} required /></div>
+            <div><label className="label" htmlFor="e-industry">Industry</label><input id="e-industry" className="field h-11 py-0" value={edit.industry} onChange={(e) => setEdit({ ...edit, industry: e.target.value })} /></div>
+            <div><label className="label" htmlFor="e-source">Source</label><input id="e-source" className="field h-11 py-0" value={edit.source} onChange={(e) => setEdit({ ...edit, source: e.target.value })} placeholder="Seek · LinkedIn · referral" /></div>
+            <div><label className="label" htmlFor="e-score">Score (1–5)</label><input id="e-score" className="field h-11 py-0 font-mono" inputMode="decimal" value={edit.score} onChange={(e) => setEdit({ ...edit, score: e.target.value })} placeholder="4.2" /></div>
+            <div><label className="label" htmlFor="e-url">Posting URL</label><input id="e-url" className="field h-11 py-0" value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })} /></div>
+          </div>
+          <div><label className="label" htmlFor="e-notes">Notes</label><textarea id="e-notes" className="field resize-none text-[15px]" rows={4} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></div>
+        </form>
+      </div>
+    </Sheet>
+  );
+}
+
+function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline: Pipeline; onRun: () => void }) {
+  const { data: workbook } = useLiveDoc<Workbook>(pipeline.uid ? paths.workbook(pipeline.uid) : null);
+  const stories = useMemo(() => (app.report ? storiesFromReport(app.report) : []), [app.report]);
+  const [storiesNote, setStoriesNote] = useState<string | null>(null);
+  /** Block F's stories into the Story Bank — what career-ops appends to story-bank.md; here, on the member's click, titles already there skipped. */
+  async function addStories() {
+    if (!pipeline.uid) return;
+    const r = appendStories(workbook?.["story-bank"]?.stories ?? "", stories);
+    await mergeDoc(paths.workbook(pipeline.uid), { "story-bank": { stories: r.text } });
+    setStoriesNote(r.added ? `${r.added} stor${r.added === 1 ? "y" : "ies"} added to your Story Bank.` : "Every story is already in your Story Bank.");
+  }
+  if (!app.report) {
+    return (
+      <Panel title="Evaluate">
+        <EmptyState title="Not evaluated yet" body="The posting is scored against your Compass and Master CV — gates, archetype, evidence, five dimensions, one number." action={<button type="button" onClick={onRun} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate this posting</button>} />
+      </Panel>
+    );
+  }
+  const s = app.summary;
+  const details = s ? [s.archetype && `archetype ${s.archetype}`, s.seniority, s.remote, s.legitimacy_tier, s.work_auth && `work auth ${s.work_auth.replace(/_/g, " ")}`, s.confidence && `evidence ${s.confidence.toLowerCase()}`, s.positioning_band && s.positioning_band !== "unknown" && `positioning ${s.positioning_band.replace(/_/g, " ")}`, s.via && `via ${s.via}`, s.risk_level && `risk ${s.risk_level.toLowerCase()}`, app.discardReason && DISCARD_REASONS.find((r) => r.id === app.discardReason)?.label].filter(Boolean).join(" · ") : "";
+  return (
+    <Panel title="Evaluation" description={details || undefined} actions={<button type="button" onClick={onRun} className="btn-secondary btn-sm">Re-evaluate</button>}>
+      {(s?.next_action || stories.length > 0) && (
+        <div className="space-y-3">
+          {s?.next_action && <p className="fact"><span className="font-semibold text-jh-ink">Next action:</span> {s.next_action}</p>}
+          {stories.length > 0 && <p className="flex flex-wrap items-center gap-2 text-sm text-jh-mute">Block F drafted <Mono className="text-jh-ink">{stories.length}</Mono> STAR+R stor{stories.length === 1 ? "y" : "ies"}. <button type="button" onClick={addStories} className="link text-sm">Add them to your Story Bank ›</button>{storiesNote && <span className="text-rb-green-dark">{storiesNote}</span>}</p>}
+        </div>
+      )}
+      <Report markdown={displayReport(app.report)} />
+    </Panel>
+  );
+}
+
+function ToolList({ section, app, onOpen }: { section: "kit" | "interview"; app: Application; onOpen: (slug: string) => void }) {
+  const tools = section === "kit" ? KIT : INTERVIEW;
+  const done = tools.filter((k) => app[k.key]).length;
+  return (
+    <Panel title={section === "kit" ? "Application kit" : "Interview and offer"} description={section === "kit" ? "Everything here is a draft you copy out. Nothing is submitted or sent from JobHackers." : "Drafts and readings for you. The offer walk-through never says whether to sign — that's yours and your lawyer's."}
+      actions={<Mono>{done} of {tools.length} drafted</Mono>}>
+      {section === "kit" && !app.report && <p className="fact">Evaluate the posting first — every draft reads the evaluation, and a score under {APPLY_MIN.toFixed(1)} is a reason not to draft at all.</p>}
+      {section === "interview" && !app.interviewPrep && <p className="text-sm text-jh-mute">Start with the prep; the mock interviewer and the debrief both read it.</p>}
+      <ol className="rows">
+        {tools.map((k) => {
+          const isDone = !!app[k.key];
+          return (
+            <li key={k.key}>
+              <button type="button" onClick={() => onOpen(k.slug)} className="row w-full grid-cols-[minmax(0,1fr)_auto] text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink">{k.label}{isDone && <Check className="h-4 w-4 text-rb-green-dark" strokeWidth={2} aria-label="drafted" />}</span>
+                  <span className="block truncate text-sm text-jh-mute">{isDone ? "Drafted and saved on this row." : k.body}</span>
+                </span>
+                {isDone ? <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden /> : <span className="btn-secondary btn-sm">Draft</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </Panel>
+  );
+}
+
+function ToolSheet({ tool, app, pipeline, onClose }: { tool: DraftKey; app: Application; pipeline: Pipeline; onClose: () => void }) {
+  const props = { app, pipeline, onClose };
+  switch (tool) {
+    case "tailoredCv": return <TailorSheet {...props} />;
+    case "cvPayload": return <PdfSheet {...props} />;
+    case "coverLetter": return <CoverSheet {...props} />;
+    case "answers": return <AnswersSheet {...props} />;
+    case "email": return <EmailSheet {...props} />;
+    case "research": return <ResearchSheet {...props} />;
+    case "interviewPrep": return <InterviewPrepSheet {...props} />;
+    case "practice": return <PracticeSheet {...props} />;
+    case "debrief": return <DebriefSheet {...props} />;
+    case "redFlags": return <RedFlagSheet {...props} />;
+    case "offerPrep": return <OfferPrepSheet {...props} />;
+    case "salaryGap": return <SalaryGapSheet {...props} />;
+    default: return null;
+  }
+}

@@ -23,10 +23,10 @@ import { ArrowLeft, X } from "lucide-react";
 //     changes, for sheets that swap views in place) and returns to the opener on close.
 //   • `dvh` + safe-area padding so the footer sits above the iOS keyboard / home bar.
 
-export type SheetSize = "sm" | "md" | "lg";
+export type SheetSize = "sm" | "md" | "lg" | "xl";
 export type SheetCloseReason = "esc" | "backdrop" | "button";
 
-const SIZE: Record<SheetSize, string> = { sm: "sm:max-w-sm", md: "sm:max-w-md", lg: "sm:max-w-xl" };
+const SIZE: Record<SheetSize, string> = { sm: "sm:max-w-sm", md: "sm:max-w-md", lg: "sm:max-w-xl", xl: "sm:max-w-3xl" };
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // ---- stack registry -----------------------------------------------------------
@@ -85,6 +85,16 @@ export function useSheetSlot(footer: ReactNode, dirty: boolean) {
   useEffect(() => () => { ctx?.setFooter(null); ctx?.setDirty(false); }, [ctx]);
 }
 
+// ---- inline host -----------------------------------------------------------------
+// Inside <SheetInline> a Sheet is not a dialog: it renders in the page's flow as a white panel — the same header,
+// body and footer, no scrim, no stack, no scroll lock, the footer sticky at the bottom of the viewport. A long task
+// (an evaluation, a draft, the CV) lives on the application's page this way instead of floating over it. A sheet
+// opened from inside an inline one is a dialog again.
+const InlineCtx = createContext(false);
+export function SheetInline({ children }: { children: ReactNode }) {
+  return <InlineCtx.Provider value={true}>{children}</InlineCtx.Provider>;
+}
+
 // ---- Sheet ----------------------------------------------------------------------
 export function Sheet({
   title, onClose, children, size = "md", eyebrow, description, onBack, headerActions, footer, dirty = false, viewKey, bodyClassName = "", dock,
@@ -93,7 +103,7 @@ export function Sheet({
   /** Called with why — Esc, a backdrop click, or the × — so a caller can step back instead of closing. */
   onClose: (reason: SheetCloseReason) => void;
   children: ReactNode;
-  /** sm 24rem (confirm) · md 28rem (forms) · lg 36rem (detail, import). One size per flow. */
+  /** sm 24rem (confirm) · md 28rem (forms) · lg 36rem (detail, import) · xl 48rem (a report with tables). One size per flow. */
   size?: SheetSize;
   /** Small uppercase line above the title — a step ("Step 1 of 3") or a parent record (company). */
   eyebrow?: string;
@@ -118,6 +128,7 @@ export function Sheet({
   dock?: "right" | "wide";
 }) {
 
+  const inline = useContext(InlineCtx);
   const docked = dock === "right" || dock === "wide";
   const wide = dock === "wide";
   const ref = useRef<HTMLDivElement>(null);
@@ -143,7 +154,7 @@ export function Sheet({
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || inline) return;
     const opener = document.activeElement as HTMLElement | null;
     const entry: Entry = { el, close: (r) => closeRef.current(r), lock: !docked };
     push(entry);
@@ -158,19 +169,52 @@ export function Sheet({
 
   // A wide sheet covers the page: lock the body while it is wide, and hand back to the stack's rule after.
   useEffect(() => {
-    if (!wide) return;
+    if (!wide || inline) return;
     document.body.style.overflow = "hidden";
     return () => syncScrollLock();
-  }, [wide]);
+  }, [wide, inline]);
 
   // Focus the first field on open and whenever the view inside the sheet changes.
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || inline) return;
     const first = el.querySelector<HTMLElement>("input, select, textarea") ?? el;
     if (first === el) el.setAttribute("tabindex", "-1");
     if (!el.contains(document.activeElement) || viewKey !== undefined) first.focus({ preventScroll: true });
-  }, [viewKey]);
+  }, [viewKey, inline]);
+
+  if (inline) {
+    return (
+      <section ref={ref} aria-labelledby={titleId} aria-describedby={description ? descId : undefined} className="card flex flex-col px-5 sm:px-8">
+        <header className="flex items-start gap-3 border-b border-jh-line pb-5 pt-6">
+          {onBack && (
+            <button type="button" onClick={onBack} aria-label="Back" className="icon-btn icon-btn-tight -ml-2">
+              <ArrowLeft className="h-5 w-5" strokeWidth={1.5} aria-hidden />
+            </button>
+          )}
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="text-xl leading-tight md:text-2xl">{title}</h2>
+            {description && <p id={descId} className="mt-2 max-w-prose text-sm leading-relaxed text-jh-mute">{description}</p>}
+          </div>
+          {headerActions && <div className="flex shrink-0 items-center gap-1">{headerActions}</div>}
+          <button type="button" onClick={() => closeRef.current("button")} aria-label="Close" className="icon-btn icon-btn-tight -mr-2">
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </header>
+        <SlotCtx.Provider value={slot}>
+          <InlineCtx.Provider value={false}>
+            <div className={`min-w-0 py-6 ${bodyClassName}`}>{children}</div>
+          </InlineCtx.Provider>
+        </SlotCtx.Provider>
+        {footerNode && (
+          // Sticky above the phone's tab bar; at the viewport's foot on desktop.
+          <footer className="sticky bottom-[calc(58px+env(safe-area-inset-bottom,0px))] z-10 -mx-5 rounded-b-md border-t border-jh-line bg-white px-5 py-4 sm:-mx-8 sm:px-8 md:bottom-0">
+            {footerNode}
+          </footer>
+        )}
+      </section>
+    );
+  }
 
   return (
     <div

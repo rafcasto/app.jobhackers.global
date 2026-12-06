@@ -1,6 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { bandForScore, isBestFit, STATE_LABEL, TRIAGE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
 
@@ -54,6 +56,45 @@ export function SectionHeading({ children, count, right }: { children: ReactNode
     <div className="flex items-baseline justify-between gap-3">
       <h3 className="section-label flex items-baseline gap-2">{children}{count !== undefined && <span className="font-mono text-xs font-normal normal-case tracking-normal text-jh-mute">{count}</span>}</h3>
       {right}
+    </div>
+  );
+}
+
+// Report tables never scroll sideways: on a sheet they fit the width and wrap inside their cells; on a phone each row
+// stacks into a small card, every cell under its column's name (copied onto the cell as data-label by `labelCells`).
+const REPORT_COMPONENTS: Components = {
+  table: ({ node: _node, ...props }) => <table {...props} className="not-prose my-5 block w-full border-collapse text-left text-sm sm:table" />,
+  thead: ({ node: _node, ...props }) => <thead {...props} className="hidden sm:table-header-group" />,
+  tbody: ({ node: _node, ...props }) => <tbody {...props} className="block space-y-3 sm:table-row-group sm:space-y-0" />,
+  tr: ({ node: _node, ...props }) => <tr {...props} className="block rounded-sm border border-jh-line p-3 sm:table-row sm:rounded-none sm:border-0 sm:border-b sm:p-0" />,
+  th: ({ node: _node, ...props }) => <th {...props} className="border-b border-jh-line px-3 py-2 align-bottom text-xs font-semibold uppercase tracking-[0.08em] text-jh-mute [overflow-wrap:anywhere] first:pl-0" />,
+  td: ({ node: _node, ...props }) => <td {...props} className="block py-1 leading-relaxed text-jh-body [overflow-wrap:anywhere] before:block before:text-xs before:font-semibold before:uppercase before:tracking-[0.08em] before:text-jh-mute before:content-[attr(data-label)] first:font-semibold first:text-jh-ink first:before:hidden sm:table-cell sm:px-3 sm:py-2.5 sm:align-top sm:before:hidden sm:first:pl-0" />,
+};
+
+/** A rehype step: each body cell carries its column's header text, so the stacked phone layout can name it. */
+function labelCells() {
+  const text = (n: HastNode): string => (n.type === "text" ? n.value ?? "" : (n.children ?? []).map(text).join(""));
+  const walk = (n: HastNode, headers: string[] | null) => {
+    if (n.type === "element" && n.tagName === "table") {
+      const head: string[] = [];
+      const collect = (m: HastNode) => { if (m.type === "element" && m.tagName === "th") head.push(text(m).trim()); else (m.children ?? []).forEach(collect); };
+      collect(n);
+      headers = head;
+    }
+    if (n.type === "element" && n.tagName === "tr" && headers) {
+      (n.children ?? []).filter((c) => c.type === "element" && c.tagName === "td").forEach((c, i) => { c.properties = { ...c.properties, dataLabel: headers![i] ?? "" }; });
+    }
+    (n.children ?? []).forEach((c) => walk(c, headers));
+  };
+  return (tree: HastNode) => walk(tree, null);
+}
+interface HastNode { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: HastNode[] }
+
+/** An evaluation report (or any long mode answer with tables), rendered as prose. */
+export function Report({ markdown }: { markdown: string }) {
+  return (
+    <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-code:text-xs">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[labelCells]} components={REPORT_COMPONENTS}>{markdown}</ReactMarkdown>
     </div>
   );
 }

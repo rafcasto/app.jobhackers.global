@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Inbox, Puzzle, Radar, X } from "lucide-react";
+import { ExternalLink, Inbox, Radar, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { useAuth } from "@/components/AuthProvider";
@@ -60,7 +60,8 @@ export default function DiscoverView() {
   const include = lines(workbook?.roles?.keywords);
   const exclude = lines(workbook?.roles?.exclude);
 
-  const scan = useCallback(async () => {
+  // The server's read of the public ATS feeds — the fallback when the extension isn't installed in this browser.
+  const scanOnServer = useCallback(async () => {
     if (!user || boards.length === 0) return;
     setScanning(true); setError(null); setEngine("server"); setBrowserScan(null); setTouched(true);
     try {
@@ -82,6 +83,9 @@ export default function DiscoverView() {
     if (!r.ok) { setError(r.error); setEngine(null); return; }
     setBrowserScan(r.value); setResult(discoverResultFromScan(r.value));
   }, [ext, boards, include, exclude]);
+  // One scan, one button: the extension reads the boards when it's here (it sees everything the server sees, and
+  // script-drawn and signed-in pages besides); without it, the server reads the public feeds.
+  const scan = ext ? scanInBrowser : scanOnServer;
   // While the extension scans, follow along: its progress becomes the result the tabs below already know how to show.
   const browserBusy = engine === "browser" && !!browserScan && !browserScan.finishedAt;
   const inProgress = scanning || browserBusy;
@@ -125,10 +129,9 @@ export default function DiscoverView() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="JobHacking" title="Discover" intro="Your tracked companies' careers pages, read when you ask and filtered by your title keywords. What you keep lands in the inbox; what you dismiss never comes back."
-        actions={<>
-          {ext && <button type="button" onClick={scanInBrowser} disabled={inProgress || boards.length === 0} className="btn-primary btn-sm" title={ext.signedIn ? "The extension opens each board in a hidden tab in this browser and reads it as you'd see it" : "Connect the extension first — click its icon"}><Puzzle className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress && engine === "browser" ? "Scanning in browser…" : "Scan in browser"}</button>}
-          <button type="button" onClick={scan} disabled={inProgress || boards.length === 0} className={`${ext ? "btn-secondary" : "btn-primary"} btn-sm`}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress && engine === "server" ? "Scanning…" : result && engine === "server" ? "Scan again" : ext ? "Scan on the server" : result ? "Scan again" : "Scan now"}</button>
-        </>} />
+        actions={
+          <button type="button" onClick={scan} disabled={inProgress || boards.length === 0} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
+        } />
 
       {boards.length === 0 ? (
         <div className="card p-5"><EmptyState title="Nothing to scan yet" body="Add your target companies with their careers page URLs, and the title keywords that say which postings are yours." action={<><Link href="/compass/companies?section=tracked" className="btn-secondary btn-sm">Tracked companies</Link><Link href="/compass/true-north?section=roles" className="btn-secondary btn-sm">Title keywords</Link></>} /></div>
@@ -153,7 +156,7 @@ export default function DiscoverView() {
           {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
           {tab === "new" && (
-            !result ? <div className="card p-5"><EmptyState title="Not scanned yet" body={ext ? "Scan in browser opens each careers page in a hidden tab and reads it as you'd see it — lists drawn by script and signed-in sites included. Scan on the server reads the public ATS feeds in a few seconds." : "Scan now reads every board that sits on Greenhouse, Ashby, Lever, Workable or SmartRecruiters — no tokens, a few seconds. For careers pages the server can't read, the browser extension can."} action={<button type="button" onClick={ext ? scanInBrowser : scan} disabled={inProgress} className="btn-secondary btn-sm">{inProgress ? "Scanning…" : ext ? "Scan in browser" : "Scan now"}</button>} /></div>
+            !result ? <div className="card p-5"><EmptyState title="Not scanned yet" body={ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it — lists drawn by script and signed-in sites included." : "Scan now reads every board on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday in a few seconds. Careers pages it can't read stay links you open yourself."} /></div>
             : fresh.length === 0 ? (() => {
                 const ok = result.boards.filter((b) => b.status === "ok"), open = ok.reduce((n, b) => n + b.total, 0), matched = ok.reduce((n, b) => n + b.matched, 0);
                 const why = ok.length === 0

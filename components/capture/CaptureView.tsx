@@ -13,6 +13,7 @@ import { sharedUrl } from "@/lib/extension/share";
 import { companyFromHost, urlKey } from "@/lib/extension/inbox";
 import type { CaptureJob, CaptureListing, CapturePosting, CaptureResult, InboxItem, InboxRequest, InboxResponse, TrackCompanyResponse } from "@/lib/extension/contract";
 import { EmptyState, fmtDate } from "@/components/pipeline/shared";
+import { appHref } from "@/lib/pipeline/routes";
 
 // /capture — where a shared link lands (the PWA's share target), and a paste-a-link page in its own right. The server
 // reads the page and the member gets the extension's choices: Inbox, Evaluate, Track this company. Rows already on the
@@ -58,7 +59,7 @@ export default function CaptureView() {
       const body: InboxRequest = { items, today: p.today, via: "share" };
       const r = await api<InboxResponse>("/api/extension/inbox", body);
       const first = r.added[0] ?? r.existing[0];
-      if (thenOpen && first) { router.push(`/pipeline/tracker?open=${encodeURIComponent(first.id)}`); return; }
+      if (thenOpen && first) { router.push(appHref(first.id)); return; }
       setNotes((n) => ({ ...n, [key]: r.added.length ? `${r.added.length} in your inbox as Discovered.` : "Already on your tracker." }));
     } catch (e) { setNotes((n) => ({ ...n, [key]: `✕ ${e instanceof Error ? e.message : "Couldn't add it."}` })); }
     finally { setBusy(null); }
@@ -100,7 +101,7 @@ export default function CaptureView() {
             <p className="text-sm"><span className={`rounded-full border px-2 py-0.5 text-xs ${live === "active" ? "border-green-200 bg-green-50 text-rb-green-dark" : live === "closed" ? "border-jh-red/30 bg-jh-red-soft text-jh-red" : "border-jh-line bg-jh-mist text-jh-mute"}`}>{live === "active" ? "Open" : live === "closed" ? "Closed" : "Unsure"}</span> <span className="text-jh-mute">{po.liveness.evidence}</span></p>
             {r.confidence !== "high" && <p className="text-xs text-jh-mute">{r.confidence === "medium" ? "Looks like a posting from its address; check the title before you keep it." : "This may not be a job posting — keep it only if it is."}</p>}
             <div className="flex flex-wrap items-center gap-3">
-              {have ? <Link href={`/pipeline/tracker?open=${encodeURIComponent(have)}`} className="btn-primary btn-sm">Already on your tracker — open the row</Link> : <>
+              {have ? <Link href={appHref(have)} className="btn-primary btn-sm">Already on your tracker — open the row</Link> : <>
                 <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromPosting(r)], "posting")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "posting" ? "Adding…" : "Inbox"}</button>
                 <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromPosting(r)], "posting", true)}>Evaluate</button>
               </>}
@@ -132,7 +133,7 @@ export default function CaptureView() {
                     <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{j.title}</span>
                     <span className="block truncate text-sm text-jh-mute">{[j.location, j.postedAt ? `posted ${fmtDate(j.postedAt)}` : "", notes[key]].filter(Boolean).join(" · ")}</span>
                   </a>
-                  {have || notes[key]?.startsWith("1 ") ? <Link href={`/pipeline/tracker?open=${encodeURIComponent(have ?? "")}`} className="quiet text-sm">On tracker</Link>
+                  {have || notes[key]?.startsWith("1 ") ? <Link href={have ? appHref(have) : "/pipeline/tracker"} className="quiet text-sm">On tracker</Link>
                     : <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromJob(r, j)], key)}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === key ? "Adding…" : "Inbox"}</button>}
                 </li>
               ); })}
