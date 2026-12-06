@@ -139,8 +139,8 @@ export function analyzeRoleClarity(text: string): RoleClarity {
 /**
  * The sub-section oferta's role-clarity check puts at the end of Block G, in the shape career-ops' reports carry it
  * (examples/sample-report.md): `### Role clarity`, the six points as `| Point | Status | Evidence |`, the soft-verb hits
- * when heavy, the ask-before-you-commit list and a recruiter question draft when three or more points are missing, and
- * the advisory line.
+ * when heavy, the ask-before-you-commit list when three or more points are missing (upstream's helper prints the list; the
+ * recruiter message is the email mode's, so one pointer line stands in for the quoted draft), and the advisory line.
  */
 export function formatRoleClarityMarkdown(r: RoleClarity): string {
   const cell = (s: string) => s.replace(/\|/g, "\\|");
@@ -150,7 +150,7 @@ export function formatRoleClarityMarkdown(r: RoleClarity): string {
   if (r.askBeforeYouCommit) {
     out.push("", `**Ask before you commit** (${r.counts.missing} of 6 points missing):`, "");
     r.questions.forEach((q, i) => out.push(`${i + 1}. ${q.question}`));
-    out.push("", "**Recruiter question (draft — yours to review, nothing is sent):**", "", "> Thank you for the posting for {role} at {company}. Before I apply I'd like to understand a few things the description doesn't cover:", ...r.questions.map((q) => `> - ${q.question}`), "> Happy to take these on a short call if easier.");
+    out.push("", "Recruiter question: Kit › Email drafts it from this list. Nothing is sent from here.");
   }
   out.push("", "Advisory only: this check has no effect on the score, the Assessment tier or the Verdict.");
   return out.join("\n");

@@ -52,7 +52,8 @@ test("the instructions are the preface, then the five upstream texts, the sample
   for (const s of ["| Field | Value |", "## Verdict (lead)", "## Risk Summary", "## Score Evidence", "## Machine Summary"]) assert.ok(SAMPLE_REPORT_MD.includes(s), `the sample should carry ${JSON.stringify(s)}`);
   assert.ok(EVALUATE_INSTRUCTIONS.indexOf(SAMPLE_REPORT_MD) > ms);
   // The drift the first reports showed, named in the preface: run commentary, "to add" reflections, numbered signals, second person.
-  for (const s of ["No commentary about this run", "never \`to add\`", "no numbering column", "never \"you\" or \"your\"", "`| Field | Value |`"]) at(s);
+  for (const s of ["No commentary about this run", "never \`to add\`", "no numbering column", "never \"you\" or \"your\"", "`| Field | Value |`", "`## Cover Letter Draft`: do not write it", "Say a thing once"]) at(s);
+  assert.ok(!EVALUATE_PREFACE.includes("here write it inside the report"), "the cover letter draft is no longer asked for inline");
   // What the app does after the model, the preface says once, so the model leaves those parts out.
   for (const s of ["do not write it", "`**PDF:** not generated`", "Archived on this row — the posting as pasted.", "`seniority: \"{Block A's seniority}\"`", "needs_confirmation: posting_closed {url} - share a live posting to evaluate"]) at(s);
   // Every Compass section the mode's files map onto is named.

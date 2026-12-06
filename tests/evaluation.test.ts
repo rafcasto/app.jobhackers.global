@@ -194,10 +194,20 @@ test("career-ops' own sample report conforms; a report missing a block or with t
   assert.deepEqual(reportDrift("Just prose, no report."), ["no `# Evaluation:` title", ...["A) Role Summary", "B) Match with CV", "C) Level and Strategy", "D) Comp and Demand", "E) Customization Plan", "F) Interview Plan", "G) Posting Legitimacy", "Verdict (lead)", "Risk Summary", "Score Evidence", "Keywords extracted", "Job Description (archived verbatim)", "Machine Summary"].map((s) => `missing ## ${s}`)]);
 });
 
-test("displayReport ends the header fields in hard breaks and stops before the Machine Summary", () => {
+test("displayReport ends the header fields in hard breaks and the view at the Verdict (lead) block", () => {
   const shown = displayReport(SAMPLE_REPORT_MD);
+  assert.ok(shown.endsWith("## Verdict (lead)\n\n**Apply.** The role's core is production ML platform work the CV already proves, no gap is a hard stop, and Block G returned High Confidence."), shown.slice(-200));
+  for (const s of ["## Risk Summary", "## Score Evidence", "## H)", "## Keywords extracted", "## Keyword Coverage", "## Job Description"]) assert.ok(!shown.includes(s), `${s} is the saved report's, not the reader's`);
+  assert.ok(shown.includes("## G) Posting Legitimacy") && shown.includes("### Role clarity"), "everything up to and including G stays");
+  assert.equal(displayReport("# Evaluation: X — Y\n\n**Date:** 2026-01-01\n\nNo verdict block here."), "# Evaluation: X — Y\n\n**Date:** 2026-01-01\n\nNo verdict block here.", "no Verdict block → shown whole");
   assert.ok(shown.includes("**Date:** 2026-10-29  \n**URL:**"), "consecutive header fields get a two-space hard break");
   assert.ok(shown.includes("**PDF:** output/cv-alex-chen-acme-ai-2026-10-29.pdf\n\n**Apply.**"), "the last header line, followed by a blank line, is left alone");
   assert.ok(!shown.includes("## Machine Summary"));
   assert.equal(displayReport(shown), shown, "idempotent");
+  // An older report that still carries the inline draft: the reader does not see it; the saved text keeps it.
+  const withDraft = SAMPLE_REPORT_MD.replace("\n---\n\n## Keywords extracted", "\n## Cover Letter Draft\n\n> Draft generated at evaluation time.\n\n**Opening** text\n\n---\n\n## Keywords extracted");
+  assert.ok(withDraft.includes("## Cover Letter Draft"));
+  const shownDraft = displayReport(withDraft);
+  assert.ok(!shownDraft.includes("Cover Letter Draft") && !shownDraft.includes("**Opening** text"));
+  assert.deepEqual(reportDrift(withDraft), []);
 });

@@ -17,7 +17,8 @@ test("a vague posting asks before you commit and counts its soft verbs", () => {
   const md = formatRoleClarityMarkdown(r);
   assert.match(md, /^### Role clarity\n/);
   assert.match(md, /\*\*Ask before you commit\*\*/);
-  assert.match(md, /Recruiter question \(draft/);
+  assert.match(md, /Recruiter question: Kit › Email drafts it/);
+  assert.doesNotMatch(md, /Thank you for the posting/, "the questions appear once — the quoted draft is the email mode's");
 });
 
 test("injected text changes nothing structural and satisfies no point", () => {
