@@ -90,7 +90,9 @@ Round 4 complete.
 ## Order, round 5 (the last items the doc still listed)
 
 30. ~~`modes` as a markets entry~~ **Done 2026-12-08:** modes/_markets.md's rule — Narrative › Language › Markets takes `modes` as a declared market with no localized set. It counts in the list and can be primary; first, it keeps `modes/oferta.md` / `apply.md` (no market mode file is layered); `_shared.md` stays the English baseline, never added a second time; a lone `modes` is the default and adds nothing.
-31. `voice-dna.md`: a home for the member's voice notes — read as their own wording by the voice check (`candidateOwnWords`) and by the writing modes, as upstream does.
+31. ~~`voice-dna.md`~~ **Done 2026-12-08:** Narrative › Voice DNA — optional Markdown, with "Start from career-ops' template" (`voice-dna.template.md`, vendored; upstream's onboarding copies it into place). It rides in the profile JSON as `voice-dna.dna`, mapped to `voice-dna.md` in every mode's file map, so the modes that load `_writing.md` (cover, email, LinkedIn outreach, apply answers, tailored CV, LaTeX, and the add / expand / proposal / gambit tools) apply its two tiers as written; the CV PDF mode gets Tier 1 only, as `_writing.md` scopes it. The voice check reads it through `candidateOwnWords` (its banned / patterns-to-avoid sections excluded, upstream's rule). Intake leaves it alone.
+
+Round 5 complete.
 
 Still out by nature: the commute filter (no commute time is kept) and a TeX engine (no binary on the server). The other regional mode sets: upstream ships one (`modes/regional/eu-swe.md`), already a Career tool.
 

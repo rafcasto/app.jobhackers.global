@@ -11,7 +11,8 @@ type ModeKey = keyof typeof MODE_TEXT;
 /** Where career-ops' files live in a hosted run — the same for every mode. */
 const FILE_MAP = `- \`cv.md\` → \`master-cv.cv\` in the profile JSON. \`config/profile.yml\`, \`modes/_profile.md\`, \`article-digest.md\` → the profile JSON, named by its key legend. \`interview-prep/story-bank.md\` → \`story-bank.stories\`.
 - The posting, the evaluation report, and any draft already saved on the application come in the member's message when they exist.
-- \`voice-dna.md\`, \`writing-samples/\`, \`modes/_custom.md\`, \`data/*\` files, \`output/\`, \`reports/\`: none. Treat them as absent, without saying so.
+- \`voice-dna.md\` → \`voice-dna.dna\` in the profile JSON, when the member wrote one; otherwise absent.
+- \`writing-samples/\`, \`modes/_custom.md\`, \`data/*\` files, \`output/\`, \`reports/\`: none. Treat them as absent, without saying so.
 - \`language.output\` / \`language.modes_dir\` → the "Output language and markets" block, when the member set them; otherwise English.
 - No shell, no scripts, no file writes, no PDF step, no tracker edit: the portal saves what you return and the member acts.`;
 
