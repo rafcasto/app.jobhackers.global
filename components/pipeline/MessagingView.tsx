@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { BellOff, CalendarClock, ChevronDown, ChevronRight, Inbox, Plus, X } from "lucide-react";
+import InvitePaste from "./InvitePaste";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
@@ -66,6 +67,8 @@ export default function MessagingView() {
           <button type="button" onClick={() => setReply(lists.replied[0] ?? p.threads[0] ?? null)} disabled={p.threads.length === 0} className="btn-secondary btn-sm"><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Paste a reply</button>
           <button type="button" onClick={() => setAdding(true)} className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add contact</button>
         </>} />
+
+      <InvitePaste pipeline={p} />
 
       <Segmented items={tabs} value={tab} onChange={setTab} fill label="Follow-up lists" />
 

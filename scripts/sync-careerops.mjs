@@ -636,22 +636,38 @@ export function huntTail({ memory = "", lines = [], query }) {
   const report = cut("const REPORT_URL_RE", "// --- Classify remote policy");
   const readLine = "  const raw = readTextIfExists(reportPath);\n";
   check(report.includes("function parseReport(reportPath) {\n" + readLine), "analyze-patterns.mjs: parseReport no longer starts with its file read");
+  const vocab = cut("/**\n * Canonical discard-reason ids", "// Spelling only: case, surrounding whitespace");
+  check(vocab.includes("loadYaml(readFileSync(file, 'utf8'))") && vocab.includes("file = DISCARD_REASONS_FILE"), "analyze-patterns.mjs: loadDiscardReasonVocabulary changed its read");
+  check(/^let MIN_VENDOR_N = 8;$/m.test(ap), "analyze-patterns.mjs: MIN_VENDOR_N default moved");
+  const tp = read("tracker-parse.mjs");
+  const viaFn = "export function normalizeVia(name) {\n  return normalizeTextKey(name);\n}\n";
+  check(tp.includes(viaFn), "tracker-parse.mjs: normalizeVia changed");
+  const yml = read("templates/discard-reasons.yml");
+  check(/^reasons:$/m.test(yml), "templates/discard-reasons.yml changed shape");
   const parts = [
+    `// templates/discard-reasons.yml, verbatim.\nconst DISCARD_REASONS_YML = ${JSON.stringify(yml)};\n// tracker-parse.mjs normalizeVia, verbatim; analyze-patterns' --min-vendor-n default.\n${viaFn.replace("export ", "")}const MIN_VENDOR_N = 8;\n`,
     fields,
     cut("function discardableBase(", "// Sample floors"),
+    cut("const SUBMITTED_STATUSES = new Set(", "// Print order for the CONVERSION FUNNEL"),
     cut("function normalizeList(", "// --- Via channel analysis"),
+    // Step 23: the Via channel analysis (agency vs direct advance rates), fed by the row's Machine Summary `via`.
+    cut("// --- Via channel analysis", "// --- Tech-stack-gap extraction"),
     cut("// --- Tech-stack-gap extraction", "/**\n * Run the in-process self-test"),
     // The one change: parseReport takes the report's text, not a path to read.
     report.replace(readLine, "  const raw = typeof reportPath === 'string' ? reportPath : null; // the app passes the report's text\n"),
     cut("export function extractBlockerType(", "// The vocabulary ships with the code"),
+    // Step 23: predicted discard reasons (#2785). The vocabulary is templates/discard-reasons.yml, embedded below
+    // instead of read from disk; loadDiscardReasonVocabulary parses that text with upstream's own body.
+    vocab.replace("loadYaml(readFileSync(file, 'utf8'))", "loadYaml(file)").replace("file = DISCARD_REASONS_FILE", "file = DISCARD_REASONS_YML"),
+    cut("// Spelling only: case, surrounding whitespace", "/**\n * Build the blocker, discard-reason, and technology signals"),
     cut("/**\n * Build the blocker, discard-reason, and technology signals", "// --- Main analysis ---"),
     cut("// --- Interview rate by role family", "export function analyze("),
   ];
   const body = parts.join("\n");
   check(!/\b(readFileSync|existsSync|readTextIfExists\(|process\.|CAREER_OPS)/.test(body), "analyze-patterns.mjs: a slice now reads files");
-  for (const fn of ["function buildPatternSignals(", "export function buildRoleFamilyInterviewRate(", "export function extractTechMentions(", "export function extractBlockerType(", "function parseReport(", "export function roleFamilyOf("]) check(body.includes(fn), `analyze-patterns.mjs lost ${fn}`);
-  const imports = 'import { parse as parseYaml } from "yaml";\nimport { machineSummarySection } from "../../pipeline/careerops/web/machine-summary-section.mjs";\nimport { parseStatusLogStages, recoverFunnelStages } from "./funnel-stages.mjs";\n// lib/yaml-document.mjs loadYaml: empty or comment-only text is an empty document (null); malformed YAML throws.\nconst loadYaml = (text) => (String(text ?? "").split("\\n").some((l) => l.trim() !== "" && !l.trim().startsWith("#")) ? parseYaml(String(text)) : null);\n';
-  writeFileSync(path.join(PA_DIR, "patterns-report.mjs"), head("analyze-patterns.mjs (MACHINE_SUMMARY_FIELDS, parseReport, tech / blocker / discard signals, role-family interview rate)") + imports + body + "\nexport { parseReport, buildPatternSignals };\n");
+  for (const fn of ["function buildPatternSignals(", "export function buildRoleFamilyInterviewRate(", "export function extractTechMentions(", "export function extractBlockerType(", "function parseReport(", "export function roleFamilyOf(", "export function buildPredictedDiscardReasonSignals(", "function buildViaChannelAnalysis(", "export function loadDiscardReasonVocabulary("]) check(body.includes(fn), `analyze-patterns.mjs lost ${fn}`);
+  const imports = 'import { parse as parseYaml } from "yaml";\nimport { machineSummarySection } from "../../pipeline/careerops/web/machine-summary-section.mjs";\nimport { parseStatusLogStages, recoverFunnelStages } from "./funnel-stages.mjs";\nimport { normalizeTextKey } from "../../discover/careerops/dedup.mjs";\n// lib/yaml-document.mjs loadYaml: empty or comment-only text is an empty document (null); malformed YAML throws.\nconst loadYaml = (text) => (String(text ?? "").split("\\n").some((l) => l.trim() !== "" && !l.trim().startsWith("#")) ? parseYaml(String(text)) : null);\n';
+  writeFileSync(path.join(PA_DIR, "patterns-report.mjs"), head("analyze-patterns.mjs (MACHINE_SUMMARY_FIELDS, parseReport, tech / blocker / discard signals, role-family interview rate)") + imports + body + "\nexport { parseReport, buildPatternSignals, buildViaChannelAnalysis, SUBMITTED_STATUSES, ADVANCED_STATUSES };\n");
   console.log("wrote lib/analytics/careerops/ (analyze-patterns report signals, funnel stages)");
 }
 
@@ -748,6 +764,41 @@ export function huntTail({ memory = "", lines = [], query }) {
   for (const f of ["export function detectReposts(", "export function titleIdentityKey(", "export function sourceHost(", "export function computePostingChurn(", "export function normalizeCompanyName(", "MIN_REPOST_SPAN_DAYS"]) check(body.includes(f), `repost slices lost ${f}`);
   writeFileSync(path.join(RP_DIR, "detect-reposts.mjs"), head("detect-reposts.mjs (detector), invite-match.mjs normalizeCompanyName, tracker-utils.mjs LEGAL_SUFFIXES / GENERIC_DESCRIPTORS, company-history.mjs computePostingChurn") + body);
   console.log("wrote lib/pipeline/careerops/web/detect-reposts.mjs (posting-churn axis)");
+}
+
+// ---- Step 22: paste an invite or rejection (invite-match.mjs) — the extractors, classifier, matcher, clarification
+// draft, analyzeInvite and the --apply confidence gate (selectApplyTarget), as verbatim slices; with lib/invite-evidence.mjs,
+// lib/parse-date.mjs and tracker-parse.mjs's REQ_NUMBER_RE / extractReqNumber. The tracker and report readers stay
+// behind: the app always passes the rows and the report reader, and four names those defaults touch are stubbed. ----
+{
+  const IM_DIR = path.join(path.dirname(OUT), "..", "..", "pipeline", "careerops", "web");
+  const head = (rel) => `// GENERATED by scripts/sync-careerops.mjs from career-ops-hq/career-ops ${rel} @ ${sha} (${date}) — do not edit.\n// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main\n// @ts-nocheck — upstream JavaScript, verbatim.\n`;
+  const imports = (src) => [...src.matchAll(/^import .* from ["'](.+?)["'];?$/gm)].map((m) => m[1]);
+  for (const [name, rel] of [["invite-evidence.mjs", "lib/invite-evidence.mjs"], ["parse-date.mjs", "lib/parse-date.mjs"]]) {
+    const src = read(rel);
+    check(imports(src).length === 0, `${rel} has imports now`);
+    writeFileSync(path.join(IM_DIR, name), head(rel) + src.replace(/^\/\/ @ts-check\n/, ""));
+  }
+  const tp = read("tracker-parse.mjs");
+  const r0 = tp.indexOf("export const REQ_NUMBER_RE"), r1 = tp.indexOf("\n}\n", tp.indexOf("export function extractReqNumber(")) + 3;
+  check(r0 !== -1 && r1 > r0, "tracker-parse.mjs: REQ_NUMBER_RE / extractReqNumber moved");
+  const im = read("invite-match.mjs");
+  const cut = (from, to) => { const a = im.indexOf(from), b = im.indexOf(to, a + 1); check(a !== -1 && b > a, `invite-match.mjs: "${from}" … "${to}" moved`); return im.slice(a, b); };
+  const parts = [
+    cut("const STATUS_PRIORITY = {", "function loadTracker("),
+    cut("/**\n * Core matcher:", "function readReportHeader("),
+    cut("/**\n * Build the pre-interview clarification", "/**\n * Advance a single tracker row"),
+    cut("const CLOSED_STATUSES = new Set(", "// --- Summary mode ---"),
+  ];
+  const body = parts.join("\n");
+  check(!/\b(readFileSync|existsSync|execFileSync|process\.)/.test(body), "invite-match.mjs: a slice now reads files or spawns");
+  check(body.includes("const CLOSED_STATUSES") && body.includes("export function formatInviteNote("), "invite-match.mjs: CLOSED_STATUSES / formatInviteNote outside the slices");
+  for (const f of ["export function analyzeInvite(", "export function matchInvite(", "export function classifyEmail(", "export function selectApplyTarget(", "export function buildClarificationDraft(", "export function extractConstraints("]) check(body.includes(f), `invite-match.mjs lost ${f}`);
+  check(/trackerRows \?\? loadTracker\(\)/.test(body) && /options\.readReport \?\? \(r => readReportHeader\(r\.report, \[dirname\(APPS_FILE\), CAREER_OPS\]\)\)/.test(body), "invite-match.mjs: analyzeInvite's defaults changed — revisit the stubs");
+  const stubs = "// The CLI's file-backed defaults, never reached: the app always passes the rows and options.readReport.\nconst loadTracker = () => [];\nconst readReportHeader = () => '';\nconst APPS_FILE = '';\nconst CAREER_OPS = '';\nconst dirname = (p) => p;\n";
+  writeFileSync(path.join(IM_DIR, "invite-match.mjs"), head("invite-match.mjs (extractors, classifyEmail, matchInvite, clarification draft, analyzeInvite, selectApplyTarget) + tracker-parse.mjs REQ_NUMBER_RE / extractReqNumber")
+    + 'import { LEGAL_SUFFIXES, GENERIC_DESCRIPTORS } from "./detect-reposts.mjs";\nimport { inviteEvidence } from "./invite-evidence.mjs";\nimport { parseDate } from "./parse-date.mjs";\n' + stubs + tp.slice(r0, r1) + "\n" + body);
+  console.log("wrote lib/pipeline/careerops/web/invite-match.mjs (invite / rejection matcher)");
 }
 
 // ---- Analytics: upstream web's metrics and Sankey (web/src/lib), verbatim — pure modules, relative imports kept. ----
