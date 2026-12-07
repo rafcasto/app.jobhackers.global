@@ -53,7 +53,7 @@ export default function LatexView({ id }: { id: string }) {
   );
 }
 
-function Output({ tex, stem, cjk, warnings, facts, workbook, uid }: { tex: string; stem: string; cjk: boolean; warnings: string[]; facts: FactResult | null; workbook: Workbook | null; uid?: string }) {
+function Output({ tex, stem, cjk, warnings, facts, workbook, uid, app }: { tex: string; stem: string; cjk: boolean; warnings: string[]; facts: FactResult | null; workbook: Workbook | null; uid?: string; app: Application }) {
   // build-cv-latex.mjs / generate-latex.mjs: a blocked document is not written.
   const blocked = facts?.verdict === "block";
   function download() {
@@ -65,7 +65,7 @@ function Output({ tex, stem, cjk, warnings, facts, workbook, uid }: { tex: strin
   return (
     <div className="space-y-3">
       {warnings.length > 0 && <ul className="space-y-1 text-xs text-jh-mute">{warnings.map((w) => <li key={w}>Warning: {w}</li>)}</ul>}
-      {facts && <FactGate result={facts} workbook={workbook} uid={uid} />}
+      {facts && <FactGate result={facts} workbook={workbook} uid={uid} app={app} />}
       {!blocked && <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={download} className="btn-primary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download .tex</button>
         {/* Overleaf's documented /docs endpoint: the file opens as a new project in your Overleaf account. */}
@@ -93,7 +93,7 @@ function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook
     setBusy(true); setError("");
     try {
       const token = await user.getIdToken();
-      const raw = await runMode({ token, mode: "tool", messages: [{ role: "user", content: `Build the LaTeX payload for my CV for this posting.\n${postingContext(app)}` }], context: workbook ?? {}, options: { toolId: "latex" } }, () => {});
+      const raw = await runMode({ token, mode: "tool", messages: [{ role: "user", content: `Build the LaTeX payload for my CV for this posting.\n${postingContext(app)}${app.factAllowAsk?.length ? `\nAsk-first cv.md entries approved for this application (--allow-ask): ${app.factAllowAsk.join(", ")}.` : ""}` }], context: workbook ?? {}, options: { toolId: "latex" } }, () => {});
       const payload = extractJson(raw);
       if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("The model's answer held no JSON payload. Build again.");
       const cjk = hasCjk(JSON.stringify(payload));
@@ -105,7 +105,7 @@ function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook
   }
 
   // build-cv-latex.mjs's structured gate on the payload's records; the .tex is kept on the row once it isn't blocked.
-  const facts = useMemo(() => (built && hasCv ? checkCvFacts(built.factSurface, workbook, { label: `${stem}.tex`, voice: { text: built.tex, mode: "latex" } }) : null), [built, hasCv, workbook, stem]);
+  const facts = useMemo(() => (built && hasCv ? checkCvFacts(built.factSurface, workbook, { label: `${stem}.tex`, voice: { text: built.tex, mode: "latex" }, allowAsk: app.factAllowAsk }) : null), [built, hasCv, workbook, stem, app.factAllowAsk]);
   useKeepTex(uid, app, built?.tex ?? null, facts);
 
   return (
@@ -117,7 +117,7 @@ function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook
       {built && (
         <>
           <p className="text-xs text-jh-mute">{built.counts.experience} roles · {built.counts.bullets} bullets · {built.counts.projects} projects · {built.counts.education} education · {built.counts.skills} skill lines{built.cjk ? " · CJK template (XeLaTeX)" : ""}</p>
-          <Output tex={built.tex} stem={stem} cjk={built.cjk} warnings={built.warnings} facts={facts} workbook={workbook} uid={uid} />
+          <Output tex={built.tex} stem={stem} cjk={built.cjk} warnings={built.warnings} facts={facts} workbook={workbook} uid={uid} app={app} />
         </>
       )}
     </section>
@@ -156,7 +156,7 @@ function OwnTex({ app, workbook, user, uid, stem }: { app: Application; workbook
 
   // generate-latex.mjs's gate on the patched .tex, with your own .tex counted as a source (latex-tex's --source).
   const hasCv = !!workbook?.["master-cv"]?.cv?.trim();
-  const facts = useMemo(() => (out && source && hasCv ? checkCvFacts(out.tex, workbook, { label: `${stem}.tex`, extraSources: { "source.tex": source.tex }, voice: { text: out.tex, mode: "latex" } }) : null), [out, source, hasCv, workbook, stem]);
+  const facts = useMemo(() => (out && source && hasCv ? checkCvFacts(out.tex, workbook, { label: `${stem}.tex`, extraSources: { "source.tex": source.tex }, voice: { text: out.tex, mode: "latex" }, allowAsk: app.factAllowAsk }) : null), [out, source, hasCv, workbook, stem, app.factAllowAsk]);
   useKeepTex(uid, app, out?.tex ?? null, facts);
 
   return (
@@ -176,7 +176,7 @@ function OwnTex({ app, workbook, user, uid, stem }: { app: Application; workbook
       {out && (
         <>
           <p className="text-xs text-jh-mute">{out.patched} slot{out.patched === 1 ? "" : "s"} changed.</p>
-          <Output tex={out.tex} stem={stem} cjk={hasCjk(out.tex)} warnings={[]} facts={facts} workbook={workbook} uid={uid} />
+          <Output tex={out.tex} stem={stem} cjk={hasCjk(out.tex)} warnings={[]} facts={facts} workbook={workbook} uid={uid} app={app} />
         </>
       )}
     </section>

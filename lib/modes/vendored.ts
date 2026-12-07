@@ -194,7 +194,8 @@ export const TOOL_INSTRUCTIONS: Record<string, string> = {
     map: `- Steps 1–2: the profile JSON (cv.md and the candidate's contact). Step 3: the posting is in the member's message; the duplicate check (precheck-duplicate.mjs) does not run — the tracker already holds this row.
 - Steps 4–10 as written, against cv.md only. NEVER add a skill, metric or award cv.md does not have.
 - Step 11 is your answer: the JSON payload, exactly the JSON Input Schema (this schema, not modes/pdf.md's). The portal runs Steps 12–14: upstream's build-cv-latex.mjs builders fill templates/cv-template.tex (or the CJK variant) and the member downloads the .tex. No /tmp file, no shell, no engine.
-- The CV fact gate (verify-cv-facts.mjs) does not run here: every claim must already be in cv.md, verbatim in substance.`,
+- The portal runs the CV fact gate (verify-cv-facts.mjs) on the payload's records and the built .tex: every claim must already be in cv.md, verbatim in substance.
+- A cv.md entry marked \`<!-- visibility: hidden -->\` never goes in the CV. One marked \`<!-- visibility: ask -->\` goes in only when the message lists it as approved for this application (pdf.md: the fact check refuses it otherwise); never edit or drop a marker.`,
     output: "One JSON object matching the JSON Input Schema, inside one ```json fence, and nothing else — no prose before or after. Keys exactly as the schema names them; `**…**` only inside bullets and coursework.",
   }),
   "latex-tex": vendoredMode({

@@ -76,3 +76,20 @@ test("fact rules (CV › Fact rules = config/cv-facts.json): forbidden blocks, w
   assert.equal(bad.verdict, "block");
   assert.match(bad.configError ?? "", /allow_swaps entries must read "source word -> CV word"/);
 });
+
+test("ask-first entries (--allow-ask): blocked until approved for this application; a stale approval is set aside, not applied", () => {
+  const cv = "# Jane\n\n## Experience\n### Acme — Platform Engineer\n- Cut deploy time by 40%\n\n### Stealth Startup\n<!-- visibility: ask -->\n- Built the billing system\n\n### Secret Labs\n<!-- visibility: hidden -->\n- Built a pager\n";
+  const w: Workbook = { "master-cv": { cv } };
+  const html = job("Built the billing system", "Stealth Startup");
+  const blocked = checkCvFacts(html, w);
+  assert.equal(blocked.verdict, "block");
+  const ask = blocked.unsupportedFacts.find((c) => c.kind === "ask-first");
+  assert.deepEqual([ask?.value, ask?.id], ["Stealth Startup", "stealth-startup"]);
+  const ok = checkCvFacts(html, w, { allowAsk: ["stealth-startup"] });
+  assert.equal(ok.verdict, "pass");
+  assert.deepEqual(ok.withheld.filter((e) => e.approved).map((e) => e.title), ["Stealth Startup"]);
+  const stale = checkCvFacts(html, w, { allowAsk: ["stealth-co", "secret-labs"] });
+  assert.deepEqual(stale.staleAsk, ["stealth-co", "secret-labs"], "a renamed heading and a hidden entry never pass as consent");
+  assert.equal(stale.verdict, "block");
+  assert.equal(stale.configError, undefined);
+});

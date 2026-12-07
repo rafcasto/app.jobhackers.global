@@ -1,4 +1,4 @@
-import { assertFacts, factSourceAdvice, scopeClaimAdvice, driftClaimAdvice, withheldClaimAdvice, setFactFiles, stripMarkup, verifyFacts } from "./careerops/facts/verify-cv-facts.mjs";
+import { assertFacts, factSourceAdvice, scopeClaimAdvice, driftClaimAdvice, withheldClaimAdvice, setFactFiles, stripMarkup, verifyFacts, withheldEntries } from "./careerops/facts/verify-cv-facts.mjs";
 import { candidateOwnWords, voiceDashWarning, voiceIssues, voiceTellMessage } from "./careerops/facts/cv-voice.mjs";
 import type { Workbook } from "../pipeline/types";
 
@@ -18,6 +18,10 @@ export interface FactResult {
   voice: { issues: { kind: "banned-phrase" | "em-dash" | "invented-number"; value: string }[]; tell: string | null; dash: string | null } | null;
   /** A rule under CV › Fact rules the gate refused, so nothing was checked. */
   configError?: string;
+  /** The hidden / ask-first entries in the sources, and whether this application approved each (upstream's `withheld`). */
+  withheld: { id: string; title: string; visibility: "hidden" | "ask"; approved: boolean }[];
+  /** Approvals saved on the application that no longer name exactly one ask-first entry (a renamed heading): not applied. */
+  staleAsk: string[];
 }
 export interface FactConfig { allow_metrics: string[]; allow_facts: string[]; allow_swaps: string[]; forbidden_phrases: string[]; warn_phrases: string[] }
 
@@ -49,9 +53,10 @@ export function factConfigText(workbook: Workbook | null | undefined): string | 
   return FACT_KEYS.some((k) => cfg[k].length) ? JSON.stringify(cfg, null, 2) : null;
 }
 
+const digestOf = (workbook: Workbook | null | undefined) => [workbook?.proof?.proof, workbook?.competencies?.competencies].map((s) => s?.trim()).filter(Boolean).join("\n\n");
+
 function load(workbook: Workbook | null | undefined, extra: Record<string, string>) {
-  const digest = [workbook?.proof?.proof, workbook?.competencies?.competencies].map((s) => s?.trim()).filter(Boolean).join("\n\n");
-  setFactFiles({ ...extra, "cv.md": workbook?.["master-cv"]?.cv ?? "", "article-digest.md": digest, "config/cv-facts.json": factConfigText(workbook) ?? undefined });
+  setFactFiles({ ...extra, "cv.md": workbook?.["master-cv"]?.cv ?? "", "article-digest.md": digestOf(workbook), "config/cv-facts.json": factConfigText(workbook) ?? undefined });
 }
 
 /**
@@ -59,23 +64,29 @@ function load(workbook: Workbook | null | undefined, extra: Record<string, strin
  * generate-latex.mjs's on a patched .tex — where latex-tex passes the member's own .tex as one more source
  * (`extraSources`, e.g. { "source.tex": text }).
  */
-export function checkCvFacts(doc: string, workbook: Workbook | null | undefined, { label = "CV", extraSources = {}, voice }: { label?: string; extraSources?: Record<string, string>; voice?: { text: string; mode: "pdf" | "latex" } } = {}): FactResult {
+export function checkCvFacts(doc: string, workbook: Workbook | null | undefined, { label = "CV", extraSources = {}, voice, allowAsk = [] }: { label?: string; extraSources?: Record<string, string>; voice?: { text: string; mode: "pdf" | "latex" }; allowAsk?: string[] | null } = {}): FactResult {
   load(workbook, extraSources);
-  const opts = { ...SOURCES, sourcePaths: [...SOURCES.sourcePaths, ...Object.keys(extraSources)] };
-  let r: Omit<FactResult, "message" | "voice">;
-  try { r = verifyFacts(doc, opts) as typeof r; }
+  // --allow-ask: upstream refuses an id that names no ask-first entry, a hidden one, or several. A saved approval goes
+  // stale when its heading is renamed, so it is set aside and reported rather than stopping the check.
+  const entries = [workbook?.["master-cv"]?.cv ?? "", digestOf(workbook)].flatMap((t) => withheldEntries(t) as { id: string; visibility: string }[]);
+  const valid = (id: string) => { const m = entries.filter((e) => e.id === id); return m.length === 1 && m[0].visibility === "ask"; };
+  const asked = [...new Set(allowAsk ?? [])];
+  const staleAsk = asked.filter((id) => !valid(id));
+  const opts = { ...SOURCES, sourcePaths: [...SOURCES.sourcePaths, ...Object.keys(extraSources)], allowAsk: asked.filter(valid) };
+  let r: Omit<FactResult, "message" | "voice" | "staleAsk">;
+  try { r = verifyFacts(doc, opts as never) as typeof r; }
   catch (e) {
     // loadFactConfig refuses a malformed rule (an allow_swaps line that isn't "source word -> CV word"): nothing is checked.
     const msg = e instanceof Error ? e.message.replace(/ in \/config\/cv-facts\.json/, "") : String(e);
-    return { verdict: "block", invented: [], unsupportedFacts: [], advisoryFacts: [], forbidden: [], warnings: [], coverage: null, configMissing: false, message: `Fact rules: ${msg}. Fix it under CV › Fact rules.`, voice: null, configError: msg };
+    return { verdict: "block", invented: [], unsupportedFacts: [], advisoryFacts: [], forbidden: [], warnings: [], coverage: null, configMissing: false, message: `Fact rules: ${msg}. Fix it under CV › Fact rules.`, voice: null, configError: msg, withheld: [], staleAsk };
   }
   let message: string | null = null;
   if (r.verdict === "block") {
-    try { assertFacts(doc, { ...opts, label }); } catch (e) { message = e instanceof Error ? e.message : String(e); }
+    try { assertFacts(doc, { ...opts, label } as never); } catch (e) { message = e instanceof Error ? e.message : String(e); }
   }
   const v = voice ? voiceCheck(voice.text, voice.mode, workbook, extraSources, label) : null;
   const verdict = v?.tell ? "block" : r.verdict === "pass" && v?.dash ? "warn" : r.verdict;
-  return { ...r, verdict, message: v?.tell ?? message, voice: v };
+  return { ...r, verdict, message: v?.tell ?? message, voice: v, staleAsk };
 }
 
 /**

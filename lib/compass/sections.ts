@@ -153,7 +153,7 @@ export const SECTIONS: readonly SectionDef[] = [
     ask: "One story per block, separated by a blank line: a title line, then S: T: A: R: and Reflection: lines. Figures only if they are in your CV.",
     fields: [{ key: "stories", label: "Stories", kind: "textarea", rows: 16, placeholder: "[Leadership] Turning around the eval pipeline\nS: Model regressions were reaching production weekly.\nT: Own the release gate.\nA: Built an eval harness and made it the merge check.\nR: Regressions fell 40% in a quarter.\nReflection: Ship the gate before the model.\nBest for: ambiguity, ownership" }] },
   { key: "master-cv", page: "master-cv", label: "cv.md", title: "cv.md", icon: FileText, summaryField: "cv",
-    ask: "Markdown. `## ` for sections, `### ` for each role with dates, bullets for outcomes with numbers. This is the one source every tailored CV and every evidence match reads.",
+    ask: "Markdown. `## ` for sections, `### ` for each role with dates, bullets for outcomes with numbers. This is the one source every tailored CV and every evidence match reads. To keep an entry out of generated CVs, put `<!-- visibility: hidden -->` on the line under its heading; `<!-- visibility: ask -->` lets you approve it per application.",
     fields: [{ key: "cv", label: "CV (Markdown)", kind: "textarea", rows: 24 }] },
   // ---- config/cv-facts.json — the CV fact gate's rules (verify-cv-facts.mjs, lib/pdf/factGate.ts) ----
   { key: "cv-facts", page: "master-cv", label: "Fact rules", title: "Fact rules", icon: ShieldCheck, summaryField: "forbidden_phrases", noIntake: true,

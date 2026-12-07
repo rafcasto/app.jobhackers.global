@@ -59,7 +59,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
   }, [printed, format]);
 
   // generate-pdf.mjs's fact gate and voice check on the exact HTML that prints: a block stops the download.
-  const facts = useMemo(() => (preview?.html && hasMaster ? checkCvFacts(preview.html, workbook, { label: `${app.company} CV`, voice: { text: preview.html, mode: "pdf" } }) : null), [preview, hasMaster, workbook, app.company]);
+  const facts = useMemo(() => (preview?.html && hasMaster ? checkCvFacts(preview.html, workbook, { label: `${app.company} CV`, voice: { text: preview.html, mode: "pdf" }, allowAsk: app.factAllowAsk }) : null), [preview, hasMaster, workbook, app.company, app.factAllowAsk]);
 
   async function build() {
     if (!pipeline.user || !pipeline.uid || !hasMaster) return;
@@ -69,6 +69,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
       const ask = [
         `Build the render payload for my CV PDF for this posting.`,
         postingContext(app),
+        app.factAllowAsk?.length ? `\nAsk-first cv.md entries approved for this application (--allow-ask): ${app.factAllowAsk.join(", ")}.` : "",
         gaps ? `\nThe zero-LLM skill-gap check (career-ops jd-skill-gap.mjs --summary, modes/pdf.md Step 4) already ran on the archived JD, and the member has seen it. "Already in Skills" is safe to lead with; "mentioned in resume prose" may enter the Skills section in the member's own words; a real gap is never claimed. A LOW CONFIDENCE block means nothing was classified — read the posting yourself for the required skills.\n\n${skillGapSummary(gaps)}` : "\nNo job description is archived on this row, so the skill-gap check could not run: read the posting context yourself for the required skills.",
         app.tailoredCv ? `\nThe tailored CV saved on this row — the source of the tailoring, convert it faithfully:\n\n${app.tailoredCv}` : "\nNo tailored CV is saved on this row — tailor from your CV.",
       ].join("\n");
@@ -142,7 +143,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
         {preview?.problem && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">Won&rsquo;t render:</span> {preview.problem}</p>}
         {(warnings.length > 0 || (preview?.warnings.length ?? 0) > 0) && <ul className="text-xs text-jh-mute list-disc pl-4">{[...warnings, ...(preview?.warnings ?? [])].map((w, i) => <li key={i}>{w}</li>)}</ul>}
         {notes && <section className="space-y-1"><p className="label">Notes from the tailoring</p><p className="fact whitespace-pre-wrap text-sm">{notes}</p></section>}
-        {facts && phase !== "building" && <FactGate result={facts} workbook={workbook} uid={pipeline.uid} />}
+        {facts && phase !== "building" && <FactGate result={facts} workbook={workbook} uid={pipeline.uid} app={app} />}
         {preview?.html ? (
           <div className="rounded-sm border border-jh-line bg-jh-mist/40 p-2">
             <iframe title="CV preview" srcDoc={preview.html} sandbox="" className="h-[70vh] w-full rounded-sm bg-white" />

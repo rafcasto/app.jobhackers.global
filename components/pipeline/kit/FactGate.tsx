@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, ShieldAlert, X } from "lucide-react";
-import { mergeDoc, paths } from "@/lib/firestore/db";
+import { mergeDoc, patchDoc, paths } from "@/lib/firestore/db";
 import { FACTS_SECTION, allowPatch, claimAdvice, exceptions, removePatch, type FactResult } from "@/lib/pdf/factGate";
-import type { Workbook } from "@/lib/pipeline/types";
+import type { Application, Workbook } from "@/lib/pipeline/types";
 
 const KIND: Record<string, string> = {
   tool: "tool", title: "title", employer: "employer", company: "employer", scope: "scope", drift: "wording", association: "pairing",
@@ -15,7 +15,7 @@ const KIND: Record<string, string> = {
 // The CV fact gate's verdict (verify-cv-facts.mjs), as generate-pdf.mjs prints it: block stops the document, warn lets
 // it through with the reasons, pass says so. A claim that is true but missing from the sources can be allowed here —
 // upstream's config/cv-facts.json allow lists — or, better, added to Profile › CV.
-export default function FactGate({ result, workbook, uid }: { result: FactResult; workbook: Workbook | null | undefined; uid?: string }) {
+export default function FactGate({ result, workbook, uid, app }: { result: FactResult; workbook: Workbook | null | undefined; uid?: string; app?: Pick<Application, "id" | "factAllowAsk"> }) {
   const [busy, setBusy] = useState(false);
   const allowed = exceptions(workbook);
   const voiceTells = (result.voice?.issues ?? []).filter((i) => i.kind === "banned-phrase").map((i) => i.value);
@@ -27,6 +27,16 @@ export default function FactGate({ result, workbook, uid }: { result: FactResult
     try { await mergeDoc(paths.workbook(uid), { [FACTS_SECTION]: patch }); } finally { setBusy(false); }
   }
   const allow = (kind: "metric" | "fact", value: string) => void save(allowPatch(workbook, kind, value));
+  // career-ops' --allow-ask=<id>: an ask-first cv.md entry, used for this application only after the member agrees.
+  async function setAsk(next: string[]) {
+    if (!uid || !app) return;
+    setBusy(true);
+    try { await patchDoc(paths.application(uid, app.id), { factAllowAsk: next }); } finally { setBusy(false); }
+  }
+  const asked = app?.factAllowAsk ?? [];
+  const approve = (id: string) => void setAsk([...new Set([...asked, id])]);
+  const revoke = (id: string) => void setAsk(asked.filter((x) => x !== id));
+  const approved = result.withheld.filter((w) => w.approved);
   const AllowBtn = ({ kind, value }: { kind: "metric" | "fact"; value: string }) => uid ? <button type="button" disabled={busy} onClick={() => allow(kind, value)} className="quiet shrink-0 text-xs">It&rsquo;s true — allow</button> : null;
 
   return (
@@ -42,7 +52,7 @@ export default function FactGate({ result, workbook, uid }: { result: FactResult
               <li key={`m:${m}`} className="flex items-start justify-between gap-3"><span><span className="font-mono text-xs text-jh-mute">number</span> <span className="text-jh-ink">{m}</span></span><AllowBtn kind="metric" value={m} /></li>
             ))}
             {result.unsupportedFacts.map((c) => {
-              const advice = claimAdvice(c);
+              const advice = c.kind === "ask-first" ? "Your CV marks this entry ask-first: use it only if you want it for this application." : claimAdvice(c);
               const withheld = c.kind === "hidden" || c.kind === "ask-first";
               return (
                 <li key={`f:${c.kind}:${c.value}`} className="flex items-start justify-between gap-3">
@@ -52,6 +62,7 @@ export default function FactGate({ result, workbook, uid }: { result: FactResult
                     {advice && <span className="block text-xs text-jh-mute">{advice[0].toUpperCase()}{advice.slice(1)}</span>}
                   </span>
                   {!withheld && <AllowBtn kind="fact" value={c.value} />}
+                  {c.kind === "ask-first" && c.id && uid && app && <button type="button" disabled={busy} onClick={() => approve(c.id!)} className="quiet shrink-0 text-xs">Use it for this application</button>}
                 </li>
               );
             })}
@@ -72,6 +83,12 @@ export default function FactGate({ result, workbook, uid }: { result: FactResult
             </li>
           ))}
           {result.coverage && <li>Not checked: {result.coverage.message}</li>}
+        </ul>
+      )}
+      {(approved.length > 0 || result.staleAsk.length > 0) && (
+        <ul className="space-y-1 text-xs text-jh-mute">
+          {approved.map((w) => <li key={w.id} className="flex items-center gap-2">Ask-first entry used for this application: <span className="text-jh-body">{w.title}</span>{uid && app && <button type="button" disabled={busy} onClick={() => revoke(w.id)} className="quiet text-xs">Stop using it</button>}</li>)}
+          {result.staleAsk.map((id) => <li key={id} className="flex items-center gap-2">An approval ({id}) no longer matches one ask-first entry in your CV — a renamed heading? Not applied.{uid && app && <button type="button" disabled={busy} onClick={() => revoke(id)} className="quiet text-xs">Remove</button>}</li>)}
         </ul>
       )}
       {allowed.length > 0 && (
