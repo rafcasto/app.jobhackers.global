@@ -1,0 +1,150 @@
+"use client";
+
+import { Building2, ChevronDown, CircleCheck, CircleHelp, CircleSlash, ExternalLink } from "lucide-react";
+import { prepQuestions, readMachineSummary, scoreLevers } from "@/lib/pipeline/careerops/web/machine-summary.mjs";
+import { ignoredByScore, leverCopy, scoreBandSummary, scoringDimensions } from "@/lib/pipeline/careerops/web/score-claims.mjs";
+import { companyCardModel, factLine, isConclusion } from "@/lib/pipeline/careerops/web/company-history.mjs";
+import { companyCardPayload } from "@/lib/pipeline/companyHistory";
+import type { Application, Touch } from "@/lib/pipeline/types";
+
+// career-ops' web report view, around the report (components/report-view.tsx): score levers above it, then the prep
+// pack, the company evidence card and the score methodology — upstream's pure modules (lib/pipeline/careerops/web,
+// vendored verbatim) do the reading; these are their components in the portal's look.
+
+type Lever = { text: string };
+
+function ItemList({ title, hint, items, dot, tag }: { title: string; hint: string; items: string[]; dot: string; tag?: string }) {
+  if (!items.length) return null;
+  return (
+    <div>
+      <p className="text-xs font-semibold text-jh-ink">{title}</p>
+      <p className="text-xs text-jh-mute">{hint}</p>
+      <ul className="mt-2 space-y-1.5">
+        {items.map((t) => (
+          <li key={t} className="flex items-start gap-2 text-sm text-jh-body">
+            <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden />
+            <span className="min-w-0 flex-1">{t}</span>
+            {tag && <span className="shrink-0 text-[11px] uppercase tracking-wide text-jh-mute-2">{tag}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** web score-levers.tsx: what holds the score down, the CV gaps, what works for you, what to verify. */
+export function ScoreLevers({ report }: { report: string }) {
+  const s = readMachineSummary(report);
+  if (!s) return null;
+  const { holding, close, verify, strengths } = scoreLevers(s) as { holding: Lever[]; close: Lever[]; verify: string[]; strengths: string[] };
+  if (holding.length + close.length + verify.length + strengths.length === 0) return null;
+  const copy = leverCopy();
+  return (
+    <section aria-label={copy.sectionTitle} className="card p-4">
+      <p className="section-label">{copy.sectionTitle}</p>
+      <div className="mt-3 grid gap-5 sm:grid-cols-2">
+        <ItemList title={copy.holdingTitle} hint={copy.holdingHint} items={holding.map((l) => l.text)} dot="bg-jh-red" tag="blocker" />
+        <ItemList title={copy.closeTitle} hint={copy.closeHint} items={close.map((l) => l.text)} dot="bg-amber-500" />
+        <ItemList title={copy.strengthsTitle} hint={copy.strengthsHint} items={strengths} dot="bg-rb-green-dark" />
+        <ItemList title={copy.verifyTitle} hint={copy.verifyHint} items={verify} dot="bg-sky-500" />
+      </div>
+    </section>
+  );
+}
+
+const MATCH_LABEL: Record<string, { text: string; className: string }> = {
+  strong: { text: "prove it", className: "text-rb-green-dark" },
+  partial: { text: "show depth", className: "text-amber-800" },
+  missing: { text: "gap plan", className: "text-jh-red" },
+};
+
+/** web prep-pack.tsx: one likely screening question per important requirement, from Block B's mirrored table. */
+export function PrepPack({ report, company }: { report: string; company: string }) {
+  const s = readMachineSummary(report);
+  const questions = (s ? prepQuestions(s) : []) as { requirement: string; importance: string; match: string; question: string }[];
+  if (!questions.length) return null;
+  return (
+    <details className="card group overflow-hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3">
+        <span className="text-sm font-semibold text-jh-ink">Interview prep</span>
+        <span className="hidden truncate text-xs text-jh-mute sm:inline">{questions.length} likely question{questions.length === 1 ? "" : "s"} from the requirements this role weighs most</span>
+        <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-jh-mute transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="border-t border-jh-line px-4 py-3">
+        <ol className="space-y-3">
+          {questions.map((q) => (
+            <li key={q.requirement} className="text-sm">
+              <p className="text-jh-ink">{q.question}</p>
+              <p className="mt-0.5 text-xs text-jh-mute">{q.requirement} · {q.importance} · <span className={MATCH_LABEL[q.match]?.className}>{MATCH_LABEL[q.match]?.text}</span></p>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-4 text-xs text-jh-mute">Pair each question with a STAR story from your Story bank. For drafted answers and a company brief, run Interview prep for {company || "this role"} under Interview and offer.</p>
+      </div>
+    </details>
+  );
+}
+
+type Verdict = { kind: "finding" | "absence" | "not-checked"; headline: string; detail: string | null };
+const ICON = { finding: CircleCheck, absence: CircleSlash, "not-checked": CircleHelp } as const;
+
+/** web company-evidence.tsx: what you already know about this company, from your own tracker. */
+export function CompanyEvidence({ company, applications, touches, today }: { company: string; applications: Application[]; touches: Touch[]; today: string }) {
+  const model = companyCardModel(companyCardPayload(applications, touches, company, today)) as { available: boolean; company: string | null; responsiveness: Verdict | null; churn: Verdict | null; facts: Record<string, unknown>[]; explanations: string[] };
+  if (!model.available) return null;
+  const lines = model.facts.slice(0, 5).map((f) => factLine(f) as string | null).filter((l): l is string => typeof l === "string");
+  return (
+    <section className="card p-4" aria-label="Company evidence">
+      <div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-jh-ink" strokeWidth={1.5} aria-hidden /><h2 className="font-display text-[15px] font-semibold text-jh-ink">What you already know about {model.company ?? company}</h2></div>
+      <div className="mt-3 grid gap-2.5">
+        {[model.responsiveness, model.churn].filter((v): v is Verdict => !!v).map((v) => {
+          const Icon = ICON[v.kind] ?? CircleHelp;
+          return (
+            <div key={v.headline} className="flex items-start gap-2.5">
+              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${isConclusion(v) ? "text-jh-ink" : "text-jh-mute-2"}`} strokeWidth={1.5} aria-hidden />
+              <div className="min-w-0"><p className={`text-sm ${isConclusion(v) ? "text-jh-ink" : "text-jh-mute"}`}>{v.headline}</p>{v.detail && <p className="text-xs text-jh-mute">{v.detail}</p>}</div>
+            </div>
+          );
+        })}
+      </div>
+      {lines.length > 0 && <ul className="mt-3 grid gap-1">{lines.map((l, i) => <li key={i} className="text-xs text-jh-mute">{l}</li>)}</ul>}
+      <p className="mt-3 text-xs text-jh-mute-2">Repeat postings are not checked here.</p>
+    </section>
+  );
+}
+
+const BLOCKS: [string, string][] = [
+  ["A", "Plain-English summary of the role"],
+  ["B", "A table of how your CV matches each requirement, how much each requirement matters for this posting, and the gaps. Importance does not change the 1 to 5 score."],
+  ["C", "Strategy. How to position yourself for this role."],
+  ["D", "Compensation. Unknown when the posting states no pay."],
+  ["E", "Personalization notes for your application"],
+  ["F", "Interview prep. STAR stories tailored to this job."],
+  ["G", "Posting legitimacy. A check that the listing is real. It does not change the 1 to 5 score."],
+];
+
+/** web score-methodology.tsx: the five dimensions, the bands, what does not move the score, what each block means. */
+export function ScoreMethodology() {
+  return (
+    <details className="card group overflow-hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-jh-ink">
+        How career-ops scored this, and why it is for you
+        <ChevronDown className="ml-auto h-4 w-4 text-jh-mute transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="space-y-5 border-t border-jh-line px-4 py-4 text-sm">
+        <p className="text-jh-mute">Every role is scored <strong className="text-jh-ink">1.0 to 5.0</strong> from five dimensions. The global score is that judgment. It is not a sixth input.</p>
+        <ul className="space-y-1 text-jh-mute">{(scoreBandSummary() as string[]).map((l) => <li key={l}>{l}</li>)}</ul>
+        <div>
+          <p className="section-label mb-2">The five dimensions</p>
+          <ul className="space-y-1.5">{(scoringDimensions() as { name: string; detail: string }[]).map((r) => <li key={r.name}><span className="font-semibold text-jh-ink">{r.name}.</span> <span className="text-jh-mute">{r.detail}</span></li>)}</ul>
+        </div>
+        <p className="text-jh-mute">These do not move the score: {(ignoredByScore() as string[]).join(", ")}.</p>
+        <div>
+          <p className="section-label mb-2">What each report block means</p>
+          <ul className="space-y-2">{BLOCKS.map(([k, v]) => <li key={k} className="flex items-start gap-2.5"><span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-jh-mist text-xs font-semibold text-jh-ink">{k}</span><span className="text-jh-mute">{v}</span></li>)}</ul>
+        </div>
+        <a href="https://career-ops.org/methodology" target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1 text-xs">Full methodology <ExternalLink className="h-3 w-3" aria-hidden /></a>
+      </div>
+    </details>
+  );
+}
