@@ -1,5 +1,6 @@
 "use client";
 
+import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, Copy, FileText, Upload, X } from "lucide-react";
@@ -99,6 +100,7 @@ export default function IntakeView() {
       const patch: Record<string, Record<string, string>> = {};
       for (const d of chosen) (patch[d.section] ??= {})[d.field] = d.value.trim();
       await mergeDoc(paths.workbook(uid), patch);
+      void recordSourceChanges(uid, Object.keys(patch));
       const at = new Date().toISOString();
       const led: Record<string, { name: string; kind: SourceKind; at: string; fields: number }> = {};
       for (const s of sources) led[s.hash] = { name: s.name, kind: s.kind, at, fields: chosen.filter((d) => d.source === s.name).length };

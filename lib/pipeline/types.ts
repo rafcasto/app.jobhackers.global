@@ -16,6 +16,9 @@ export interface Profile {
   triageMode?: "auto" | "manual";
   /** The scheduled scan (career-ops' web Scheduled scans), run on the server once a day at this local hour. */
   scanSchedule?: ScanSchedule | null;
+  /** The day each career-ops primary source last changed (cv.md, article-digest.md, config/profile.yml, modes/_profile.md),
+   *  recorded on save — reeval-candidates.mjs reads it from git or the file's mtime (lib/pipeline/sourceChanges.ts). */
+  sourcesChangedAt?: Record<string, string> | null;
 }
 
 export interface ScanSchedule {

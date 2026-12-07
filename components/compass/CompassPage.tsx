@@ -20,6 +20,7 @@ import DiscoverByName from "./DiscoverByName";
 import ArchetypePreview from "./ArchetypePreview";
 import CvLead from "./CvLead";
 import { VOICE_DNA_TEMPLATE } from "@/lib/modes/careerops/voice-dna-template.generated";
+import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 
 /** Saving any of these changes what the AI reads the archetypes with (lib/server/searchProfile.ts) — so the cache is refreshed after. */
 const PROFILE_SECTIONS = new Set(["roles", "seniority", "industry"]);
@@ -102,8 +103,9 @@ export default function CompassPage({ page }: { page: PageKey }) {
   async function save(section: string, values: SectionValues) {
     if (!uid) return;
     const st = sections.find((x) => x.key === section)?.storedIn;
-    if (st) { await mergeDoc(paths.workbook(uid), { [st.section]: Object.fromEntries(Object.entries(st.fields).map(([f, to]) => [to, values[f] ?? ""])) }); return; }
+    if (st) { await mergeDoc(paths.workbook(uid), { [st.section]: Object.fromEntries(Object.entries(st.fields).map(([f, to]) => [to, values[f] ?? ""])) }); void recordSourceChanges(uid, [st.section]); return; }
     await mergeDoc(paths.workbook(uid), { [section]: values });
+    void recordSourceChanges(uid, [section]);
     if (PROFILE_SECTIONS.has(section)) void refreshProfile();
   }
 

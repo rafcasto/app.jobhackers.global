@@ -19,6 +19,9 @@ import ComposerSheet from "./ComposerSheet";
 import ReplySheet from "./ReplySheet";
 import OnboardingBanner from "./OnboardingBanner";
 import { closingSoon } from "@/lib/pipeline/closingSoon";
+import { reevalCandidates } from "@/lib/pipeline/sourceChanges";
+
+const SOURCE_LABEL: Record<string, string> = { "cv.md": "your CV", "article-digest.md": "your proof points", "config/profile.yml": "your profile", "modes/_profile.md": "your narrative and targets" };
 import type { Workbook } from "@/lib/pipeline/types";
 
 // career-ops' Today (web /): your action queue — follow-ups due, replies to answer, fresh matches this week, and
@@ -43,10 +46,12 @@ export default function TodayView() {
   // closing-soon.mjs: evaluated roles whose posting closes within 7 days, from dates typed into the notes or the posting.
   const closing = useMemo(() => closingSoon(p.applications, p.today), [p.applications, p.today]);
   const closingCount = closing.closingSoon.length + closing.overdue.length;
+  // reeval-candidates.mjs: evaluated roles scored before the CV or profile last changed — worth evaluating again.
+  const reeval = useMemo(() => reevalCandidates(p.applications, p.events, profile?.sourcesChangedAt), [p.applications, p.events, profile?.sourcesChangedAt]);
   const name = profile?.firstName?.trim();
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const nothing = !p.loading && due.length === 0 && replied.length === 0 && fresh.length === 0 && bestFit.length === 0 && closingCount === 0 && closing.unparsed.length === 0;
+  const nothing = !p.loading && due.length === 0 && replied.length === 0 && fresh.length === 0 && bestFit.length === 0 && closingCount === 0 && closing.unparsed.length === 0 && reeval.candidates.length === 0;
 
   return (
     <div className="space-y-8">
@@ -141,6 +146,22 @@ export default function TodayView() {
               ))}</ol>
             )}
           </section>
+
+          {reeval.candidates.length > 0 && (
+            <section className="space-y-3" aria-label="Scored before your profile changed">
+              <SectionHeading count={reeval.candidates.length}>Scored before your profile changed</SectionHeading>
+              <ol className="rows">{reeval.candidates.map((c) => (
+                <li key={c.app.id}>
+                  <Link href={appHref(c.app.id)} className="row grid-cols-[2.5rem_minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                    <span className="pt-0.5 text-right"><ScoreMark score={c.app.score} /></span>
+                    <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{c.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {c.app.role}</span></span><span className="block truncate text-sm text-jh-mute">evaluated {fmtDate(c.evaluated)} · since then: {c.changedSince.map((x) => `${SOURCE_LABEL[x.source] ?? x.source} (${fmtDate(x.changed)})`).join(", ")}</span></span>
+                    <ChevronRight className="h-4 w-4 self-center text-jh-mute-2" aria-hidden />
+                  </Link>
+                </li>
+              ))}</ol>
+              <p className="text-xs text-jh-mute">The score was set against what your profile said then. Evaluate again where the change matters — nothing is re-scored for you.</p>
+            </section>
+          )}
         </>
       )}
 
