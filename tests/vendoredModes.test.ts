@@ -63,3 +63,19 @@ test("language.output and language.modes_dir: nothing by default; a language rul
   assert.match(de, /The first, `modes\/de`, is primary/);
   assert.equal(languageBlock({ language: { markets: "de" } }, { markets: false }), null);
 });
+
+test("evaluation options: full or absent → the full evaluation; a focused pick → upstream's scoped instructions; invalid → rejected", async () => {
+  const { focusedEvaluateInstructions, parseEvaluationOptions } = await import("../lib/modes/evaluatePrompt");
+  assert.equal(focusedEvaluateInstructions(undefined), null);
+  assert.equal(focusedEvaluateInstructions(["summary", "strategy", "research", "customization", "interview", "application", "keywords"]), null);
+  assert.equal(parseEvaluationOptions(["nope"]).ok, false);
+  const ess = focusedEvaluateInstructions(["summary"])!;
+  assert.match(ess, /USER-SELECTED EVALUATION SCOPE/);
+  assert.match(ess, /External salary\/company research is OFF/);
+  assert.match(ess, /## Block A — Role Summary/);
+  assert.ok(!ess.includes("## Block F — Interview Plan"));
+  assert.match(ess, /# Where|# What you were given instead of career-ops' files/);
+  const withResearch = focusedEvaluateInstructions(["summary", "research"])!;
+  assert.match(withResearch, /## Block G — Posting Legitimacy/);
+  assert.match(withResearch, /External research is enabled/);
+});

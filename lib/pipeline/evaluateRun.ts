@@ -48,7 +48,8 @@ export type BatchResult =
   | { kind: "error"; message: string };
 
 /** career-ops' batch, one headless worker: evaluate an inbox row end to end and update it, with the unattended gate defaults. */
-export async function evaluateRowHeadless(app: Application, ctx: { user: { getIdToken: () => Promise<string> }; uid: string; today: string; applications: Application[]; workbook: Workbook | null }): Promise<BatchResult> {
+export async function evaluateRowHeadless(app: Application, ctx: { user: { getIdToken: () => Promise<string> }; uid: string; today: string; applications: Application[]; workbook: Workbook | null; sections?: string[] }): Promise<BatchResult> {
+  const focused = !!ctx.sections && ctx.sections.length < 7;
   const token = await ctx.user.getIdToken();
   let jd = (app.jd ?? "").trim();
   let fetched: PostingFetch | null = null;
@@ -72,7 +73,7 @@ export async function evaluateRowHeadless(app: Application, ctx: { user: { getId
 
   const priors = priorRows(ctx.applications, { url: app.url ?? "", company: app.company, role: app.role, excludeId: app.id });
   const history = priorContactLines(ctx.applications, app.company, ctx.today, app.id);
-  const raw = await runMode({ token, mode: "evaluate", messages: [{ role: "user", content: evaluationAsk({ today: ctx.today, url: app.url ?? "", jd, fetched, existing: app, priors, history }) }], context: ctx.workbook ?? {} }, () => {});
+  const raw = await runMode({ token, mode: "evaluate", messages: [{ role: "user", content: evaluationAsk({ today: ctx.today, url: app.url ?? "", jd, fetched, existing: app, priors, history }) }], context: ctx.workbook ?? {}, ...(focused ? { options: { evaluationSections: ctx.sections } } : {}) }, () => {});
 
   const stop = parseNeedsConfirmation(raw);
   if (stop) {
@@ -102,6 +103,7 @@ export async function evaluateRowHeadless(app: Application, ctx: { user: { getId
   await ledger(state, `Batch-evaluated ${summary.score ?? "—"} / 5 · ${summary.final_decision}${summary.legitimacy_tier ? ` · ${summary.legitimacy_tier}` : ""}`);
   await row({
     company: summary.company || app.company, role: summary.role || app.role, jd, report, score: summary.score, summary: summaryForRow(summary), liveness,
+    evaluationScope: focused ? "focused" : "full", evaluationSections: ctx.sections ?? null,
     state, stateAt: ctx.today, ...(summary.discard_reasons[0] ? { discardReason: summary.discard_reasons[0] } : {}),
   });
   return { kind: "evaluated", score: summary.score, decision: summary.final_decision };

@@ -6,7 +6,8 @@
 // sub-section, keyword coverage and the JD archive — lib/pipeline/evaluation.ts → finishReport).
 
 import { MACHINE_SUMMARY_MD, OFERTA_MD, SAMPLE_REPORT_MD, SHARED_SCORING_MD, SIGNAL_16_MD, UPSTREAM } from "./careerops/upstream.generated";
-import { JURISDICTION_TABLES, OFERTA_SIGNALS } from "./careerops/modes.generated";
+import { BATCH_PROMPT_MD, JURISDICTION_TABLES, OFERTA_SIGNALS, SHARED_MD_FULL } from "./careerops/modes.generated";
+import { parseEvaluationOptions, selectedEvaluationInstructions } from "./careerops/evaluation-options.mjs";
 
 // A full report — Block B at its row budget, 6–10 STAR+R rows, the signals table, the cover letter draft, the Machine Summary — runs
 // 8–12K tokens; the cap leaves room so the summary is never the part that gets cut.
@@ -69,3 +70,28 @@ The texts follow, each under its career-ops path — \`oferta.md\`, its conditio
 const part = (file: string, text: string) => `\n\n==================== ${file} ====================\n\n${text}`;
 
 export const EVALUATE_INSTRUCTIONS = `${EVALUATE_PREFACE}${part(UPSTREAM.files.oferta, OFERTA_MD)}${part(UPSTREAM.files.signal16, SIGNAL_16_MD)}${Object.entries(OFERTA_SIGNALS).map(([f, t]) => part(`modes/oferta-signals/${f}`, t)).join("")}${Object.entries(JURISDICTION_TABLES).map(([f, t]) => part(`templates/${f}`, t)).join("")}${part(`${UPSTREAM.files.shared} — Scoring System`, SHARED_SCORING_MD)}${part(`${UPSTREAM.files.machineSummary} — Machine Summary`, MACHINE_SUMMARY_MD)}${part(`${UPSTREAM.files.sampleReport} — a finished report, for shape and register only`, SAMPLE_REPORT_MD)}`;
+
+// ---- Evaluation options: career-ops' focused evaluation (web "Evaluation options", web/src/lib/evaluation-options.mjs).
+// The fit score, evidence, posting checks and Machine Summary are always there; the member picks the optional sections.
+// Upstream's own function builds the scoped instructions from the canonical texts; the portal's preface still says where
+// the files are, what it cannot do and how the gates stop. Undefined or every section → the full evaluation above.
+
+const PREFACE_CORE = EVALUATE_PREFACE.slice(0, EVALUATE_PREFACE.indexOf("# Writing the report"));
+
+/** The evaluate instructions for a focused selection, or null when the selection is the full evaluation (or invalid). */
+export function focusedEvaluateInstructions(sections: unknown): string | null {
+  if (sections === undefined || sections === null) return null;
+  const parsed = parseEvaluationOptions(sections) as { ok: boolean; full?: boolean };
+  if (!parsed.ok || parsed.full) return null;
+  const scoped = selectedEvaluationInstructions({ mode: OFERTA_MD, canonicalMode: OFERTA_MD, shared: SHARED_MD_FULL, batch: BATCH_PROMPT_MD, sections }) as string | null;
+  if (!scoped) return null;
+  return `${PREFACE_CORE}# Writing the report — focused
+The member chose a focused evaluation. The USER-SELECTED EVALUATION SCOPE below replaces \`oferta.md\`'s Report format and the sample report: write what its report contract asks, in Markdown, in English, nothing before the \`# Evaluation:\` title, nothing after the YAML fence, no commentary about the run.
+- Header: write \`**PDF:** not generated\`. \`## Job Description (archived verbatim)\`: the heading, then exactly one line \`Archived on this row — the posting as pasted.\` — the app places the verbatim text there.
+- Do not write \`## Keyword Coverage\` or the Role-clarity check: the app appends them.
+- \`## Machine Summary\`: the schema in the scope, every key; \`job_facts_cache: null\`; \`evidence_freshness: "not_evaluated"\`; then \`seniority: "{the role's seniority}"\` and \`remote: "{full | hybrid | onsite | unstated}"\`, last.
+
+${part("web/src/lib/evaluation-options.mjs — the focused scope, built from the canonical texts", scoped)}`;
+}
+
+export { parseEvaluationOptions };

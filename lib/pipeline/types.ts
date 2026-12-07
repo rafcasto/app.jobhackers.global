@@ -1,4 +1,5 @@
 import type { OutcomeEntry } from "./calibrate";
+import type { StudioEdits } from "./cvStudio";
 import type { ApplicationState, ContactType, DiscardReason, ReplyType, TriageVerdict } from "./stages";
 
 // Everything the Pipeline stores, under users/{uid}. Dates are ISO `YYYY-MM-DD` strings
@@ -32,6 +33,13 @@ export interface Application {
   discardReason?: DiscardReason | null;
   /** A pinned next follow-up date (career-ops' "- next #N date (set …)"): wins over the cadence until a later follow-up is logged. */
   followupPin?: { date: string; setDate: string } | null;
+  /** The New application kit's outreach drafts (career-ops' web kit: recruiter note, hiring-manager message, referral, emails). */
+  outreach?: Record<string, string> | null;
+  /** The CV Studio's edits on the tailored CV (lib/pipeline/cvStudio.ts), bound to the cvPayload they were made against. */
+  cvStudioEdits?: StudioEdits | null;
+  /** Evaluation options: "focused" when the member picked sections (career-ops' evaluation-options), with the ids. */
+  evaluationScope?: "full" | "focused" | null;
+  evaluationSections?: string[] | null;
   /** career-ops' outcome journal (outcome.md): append-only, the last entry is the truth. */
   outcomes?: OutcomeEntry[];
   notes?: string;
@@ -153,4 +161,3 @@ export interface CadenceSettings {
 /** Field values of one profile / CV / story bank section — plain strings, one per field. */
 export type SectionValues = Record<string, string>;
 export type Workbook = Record<string, SectionValues>;
-

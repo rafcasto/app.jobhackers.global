@@ -6,6 +6,7 @@ import { Inbox, Layers, RotateCw, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { createDoc, mergeDoc, paths, useLiveCollection, useLiveDoc } from "@/lib/firestore/db";
 import { evaluateRowHeadless, type BatchResult } from "@/lib/pipeline/evaluateRun";
+import { loadScope } from "@/lib/pipeline/evaluationScope";
 import type { Workbook } from "@/lib/pipeline/types";
 import type { usePipeline } from "@/lib/pipeline/usePipeline";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
@@ -74,7 +75,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
     for (let i = 0; i < rows.length && !stopRef.current; i++) {
       setBatch({ done: i, total: rows.length, current: `${rows[i].company} — ${rows[i].role}`, results: [...results] });
       let result: BatchResult;
-      try { result = await evaluateRowHeadless(rows[i], { user, uid, today: p.today, applications: p.applications, workbook: workbook ?? null }); }
+      try { result = await evaluateRowHeadless(rows[i], { user, uid, today: p.today, applications: p.applications, workbook: workbook ?? null, sections: loadScope() }); }
       catch (e) { result = { kind: "error", message: e instanceof Error ? e.message : "The evaluation didn't complete." }; }
       results.push({ company: `${rows[i].company} — ${rows[i].role}`, result });
     }
