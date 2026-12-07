@@ -607,12 +607,19 @@ const basename = (p) => p.split("/").pop();
 const getCareerOpsRoot = () => "/";
 const process = { cwd: () => "/" };
 const createHash = () => { let text = ""; const h = { update: (t) => { text += t; return h; }, digest: () => sha256Hex(text) }; return h; };
+export { existsSync as factFileExists, readFileSync as factFileRead }; // cv-voice.mjs reads the same file set
 `;
   writeFileSync(path.join(VF_DIR, "verify-cv-facts.mjs"), head("verify-cv-facts.mjs (everything above the CLI)") + shim + body);
   const pf = read("lib/cv-payload-facts.mjs");
   check(pf.includes("import { hasRequiredFields } from './cv-payload-schema.mjs';") && pf.includes("export function latexPayloadFactHtml("), "lib/cv-payload-facts.mjs changed shape");
   writeFileSync(path.join(VF_DIR, "cv-payload-facts.mjs"), head("lib/cv-payload-facts.mjs") + pf.replace("'./cv-payload-schema.mjs'", "'../latex/cv-payload-schema.mjs'"));
-  console.log("wrote lib/pdf/careerops/facts/ (verify-cv-facts, cv-payload-facts)");
+  // Step 26: cv-voice.mjs — the voice check generate-pdf.mjs / generate-latex.mjs run beside the fact gate (banned
+  // stock phrases block, long dashes warn). Verbatim; its two file reads go to the same in-memory file set.
+  const cv = read("cv-voice.mjs");
+  const cvImports = "import { existsSync, readFileSync } from 'node:fs';\nimport { join } from 'node:path';\nimport { metricClaims, stripMarkup } from './verify-cv-facts.mjs';\n";
+  check(cv.startsWith(cvImports) && cv.includes("export function voiceIssues(") && cv.includes("export function candidateOwnWords("), "cv-voice.mjs changed shape");
+  writeFileSync(path.join(VF_DIR, "cv-voice.mjs"), head("cv-voice.mjs") + 'import { metricClaims, stripMarkup, factFileExists as existsSync, factFileRead as readFileSync } from "./verify-cv-facts.mjs";\nconst join = (...parts) => parts.join("/").replace(/\\/+/g, "/");\n' + cv.slice(cvImports.length));
+  console.log("wrote lib/pdf/careerops/facts/ (verify-cv-facts, cv-payload-facts, cv-voice)");
 }
 
 // ---- CV upload (web /cv › Upload PDF / TeX: api/cv/ingest's prompt, lib/cv/{upload,readiness}.mjs, lib/cv/quality.ts) —

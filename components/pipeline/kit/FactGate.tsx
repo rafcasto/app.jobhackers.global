@@ -19,6 +19,8 @@ export default function FactGate({ result, workbook, uid }: { result: FactResult
   const [busy, setBusy] = useState(false);
   const config = factConfigText(workbook);
   const allowed = exceptions(config);
+  const voiceTells = (result.voice?.issues ?? []).filter((i) => i.kind === "banned-phrase").map((i) => i.value);
+  const dashes = [...new Set((result.voice?.issues ?? []).filter((i) => i.kind === "em-dash").map((i) => i.value))];
 
   async function save(next: string) {
     if (!uid) return;
@@ -33,8 +35,9 @@ export default function FactGate({ result, workbook, uid }: { result: FactResult
       {result.verdict === "pass" && <p className="flex items-center gap-1.5 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Fact check passed — every number, employer, title and tool is in your CV or proof points.</p>}
       {result.verdict === "block" && (
         <>
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-jh-red"><ShieldAlert className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Fact check failed — this CV says things your CV and proof points don&rsquo;t back, so it can&rsquo;t be downloaded.</p>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-jh-red"><ShieldAlert className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {result.invented.length || result.unsupportedFacts.length || result.forbidden.length ? "Fact check failed — this CV says things your CV and proof points don’t back, so it can’t be downloaded." : "Voice check failed — this CV uses stock wording that isn’t yours, so it can’t be downloaded."}</p>
           <ul className="space-y-1.5 text-sm">
+            {voiceTells.map((v) => <li key={`v:${v}`} className="flex items-start justify-between gap-3"><span><span className="font-mono text-xs text-jh-mute">stock phrase</span> <span className="text-jh-ink">&ldquo;{v}&rdquo;</span> <span className="block text-xs text-jh-mute">Not in your CV. Keep your own words.</span></span><AllowBtn kind="fact" value={v} /></li>)}
             {result.invented.map((m) => (
               <li key={`m:${m}`} className="flex items-start justify-between gap-3"><span><span className="font-mono text-xs text-jh-mute">number</span> <span className="text-jh-ink">{m}</span></span><AllowBtn kind="metric" value={m} /></li>
             ))}
@@ -58,8 +61,9 @@ export default function FactGate({ result, workbook, uid }: { result: FactResult
         </>
       )}
       {result.verdict === "warn" && <p className="text-sm font-semibold text-jh-ink">Fact check passed with warnings — read these before you send it.</p>}
-      {result.verdict !== "pass" && (result.warnings.length > 0 || result.advisoryFacts.length > 0 || result.coverage) && (
+      {result.verdict !== "pass" && (result.warnings.length > 0 || result.advisoryFacts.length > 0 || result.coverage || dashes.length > 0) && (
         <ul className="space-y-1 text-xs text-jh-body">
+          {dashes.length > 0 && <li>Long dash ({dashes.join(", ")}) in wording that isn&rsquo;t from your CV — a common AI tell. Swap it for a comma, colon or full stop.</li>}
           {result.warnings.map((w) => <li key={`w:${w}`}>Advisory phrase: {w}</li>)}
           {result.advisoryFacts.map((c) => (
             <li key={`a:${c.kind}:${c.value}`}>

@@ -105,7 +105,7 @@ function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook
   }
 
   // build-cv-latex.mjs's structured gate on the payload's records; the .tex is kept on the row once it isn't blocked.
-  const facts = useMemo(() => (built && hasCv ? checkCvFacts(built.factSurface, workbook, { label: `${stem}.tex` }) : null), [built, hasCv, workbook, stem]);
+  const facts = useMemo(() => (built && hasCv ? checkCvFacts(built.factSurface, workbook, { label: `${stem}.tex`, voice: { text: built.tex, mode: "latex" } }) : null), [built, hasCv, workbook, stem]);
   useKeepTex(uid, app, built?.tex ?? null, facts);
 
   return (
@@ -156,7 +156,7 @@ function OwnTex({ app, workbook, user, uid, stem }: { app: Application; workbook
 
   // generate-latex.mjs's gate on the patched .tex, with your own .tex counted as a source (latex-tex's --source).
   const hasCv = !!workbook?.["master-cv"]?.cv?.trim();
-  const facts = useMemo(() => (out && source && hasCv ? checkCvFacts(out.tex, workbook, { label: `${stem}.tex`, extraSources: { "source.tex": source.tex } }) : null), [out, source, hasCv, workbook, stem]);
+  const facts = useMemo(() => (out && source && hasCv ? checkCvFacts(out.tex, workbook, { label: `${stem}.tex`, extraSources: { "source.tex": source.tex }, voice: { text: out.tex, mode: "latex" } }) : null), [out, source, hasCv, workbook, stem]);
   useKeepTex(uid, app, out?.tex ?? null, facts);
 
   return (

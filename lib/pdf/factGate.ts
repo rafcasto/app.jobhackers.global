@@ -1,4 +1,5 @@
-import { assertFacts, factSourceAdvice, scopeClaimAdvice, driftClaimAdvice, withheldClaimAdvice, setFactFiles, verifyFacts } from "./careerops/facts/verify-cv-facts.mjs";
+import { assertFacts, factSourceAdvice, scopeClaimAdvice, driftClaimAdvice, withheldClaimAdvice, setFactFiles, stripMarkup, verifyFacts } from "./careerops/facts/verify-cv-facts.mjs";
+import { candidateOwnWords, voiceDashWarning, voiceIssues, voiceTellMessage } from "./careerops/facts/cv-voice.mjs";
 import type { Workbook } from "../pipeline/types";
 
 // career-ops' CV fact gate (verify-cv-facts.mjs, vendored whole), as generate-pdf.mjs and build-cv-latex.mjs run it
@@ -11,8 +12,10 @@ export interface FactResult {
   verdict: "pass" | "warn" | "block";
   invented: string[]; unsupportedFacts: FactClaim[]; advisoryFacts: FactClaim[]; forbidden: string[]; warnings: string[];
   coverage: { message: string; spans: string[] } | null; configMissing: boolean;
-  /** assertFacts' message when the gate blocks. */
+  /** assertFacts' message when the gate blocks (the voice check's, when that is what blocked). */
   message: string | null;
+  /** cv-voice.mjs: banned stock phrases block (`tell`), long dashes warn (`dash`); null when it didn't run. */
+  voice: { issues: { kind: "banned-phrase" | "em-dash" | "invented-number"; value: string }[]; tell: string | null; dash: string | null } | null;
 }
 export interface FactConfig { allow_metrics: string[]; allow_facts: string[]; allow_swaps: string[]; forbidden_phrases: string[]; warn_phrases: string[] }
 
@@ -36,15 +39,30 @@ function load(workbook: Workbook | null | undefined, extra: Record<string, strin
  * generate-latex.mjs's on a patched .tex — where latex-tex passes the member's own .tex as one more source
  * (`extraSources`, e.g. { "source.tex": text }).
  */
-export function checkCvFacts(doc: string, workbook: Workbook | null | undefined, { label = "CV", extraSources = {} }: { label?: string; extraSources?: Record<string, string> } = {}): FactResult {
+export function checkCvFacts(doc: string, workbook: Workbook | null | undefined, { label = "CV", extraSources = {}, voice }: { label?: string; extraSources?: Record<string, string>; voice?: { text: string; mode: "pdf" | "latex" } } = {}): FactResult {
   load(workbook, extraSources);
   const opts = { ...SOURCES, sourcePaths: [...SOURCES.sourcePaths, ...Object.keys(extraSources)] };
-  const r = verifyFacts(doc, opts) as Omit<FactResult, "message">;
+  const r = verifyFacts(doc, opts) as Omit<FactResult, "message" | "voice">;
   let message: string | null = null;
   if (r.verdict === "block") {
     try { assertFacts(doc, { ...opts, label }); } catch (e) { message = e instanceof Error ? e.message : String(e); }
   }
-  return { ...r, message };
+  const v = voice ? voiceCheck(voice.text, voice.mode, workbook, extraSources, label) : null;
+  const verdict = v?.tell ? "block" : r.verdict === "pass" && v?.dash ? "warn" : r.verdict;
+  return { ...r, verdict, message: v?.tell ?? message, voice: v };
+}
+
+/**
+ * The wording the candidate wrote, as each renderer feeds cv-voice.mjs: generate-pdf.mjs reads cv.md as it is,
+ * generate-latex.mjs strips cv.md and each --source file on its own; both add candidateOwnWords (the cv-facts allow
+ * lists; voice-dna.md has no home here). article-digest.md backs facts, not phrasing.
+ */
+function voiceCheck(text: string, mode: "pdf" | "latex", workbook: Workbook | null | undefined, extraSources: Record<string, string>, label: string): FactResult["voice"] {
+  const cv = workbook?.["master-cv"]?.cv ?? "";
+  const own = candidateOwnWords("/") as string;
+  const source = mode === "pdf" ? `${cv}\n${own}` : [cv, ...Object.values(extraSources)].map((t) => `\n${stripMarkup(t, { keepLineBreaks: true }) as string}`).join("") + `\n${own}`;
+  const issues = voiceIssues(text, source) as NonNullable<FactResult["voice"]>["issues"];
+  return { issues, tell: voiceTellMessage(issues, label) as string | null, dash: voiceDashWarning(issues, label) as string | null };
 }
 
 /** The upstream advice line for one blocking fact (assertFacts' wording). */

@@ -40,3 +40,19 @@ test("fact gate on LaTeX: the payload's fact surface (cv-payload-facts.mjs); a m
   assert.equal(checkCvFacts(tex, wb()).verdict, "block");
   assert.equal(checkCvFacts(tex, wb(), { extraSources: { "source.tex": tex } }).verdict, "pass");
 });
+
+test("voice check (cv-voice.mjs): a stock phrase not in the CV blocks, a long dash warns, allow_facts makes it the member's words", () => {
+  const html = job("Spearheaded cutting deploy time by 40% across 12 services using Terraform");
+  const r = checkCvFacts(html, wb(), { label: "cv.pdf", voice: { text: html, mode: "pdf" } });
+  assert.equal(r.verdict, "block");
+  assert.deepEqual(r.voice?.issues.filter((i) => i.kind === "banned-phrase").map((i) => i.value), ["spearheaded"]);
+  assert.match(r.message ?? "", /^Voice check failed for cv\.pdf: "spearheaded"/);
+  const allowed = checkCvFacts(html, wb({ "cv-facts": { config: allowException(null, "fact", "spearheaded") } }), { voice: { text: html, mode: "pdf" } });
+  assert.equal(allowed.verdict, "pass");
+  const dash = job("Cut deploy time by 40% across 12 services — using Terraform");
+  const d = checkCvFacts(dash, wb(), { voice: { text: dash, mode: "pdf" } });
+  assert.equal(d.verdict, "warn");
+  assert.match(d.voice?.dash ?? "", /an em dash/);
+  const tex = "\\begin{document}\\resumeItem{Leveraged Terraform to cut deploy time by 40\\%}\\end{document}";
+  assert.equal(checkCvFacts(tex, wb(), { voice: { text: tex, mode: "latex" } }).voice?.tell?.includes('"leveraged"'), true);
+});

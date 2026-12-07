@@ -58,8 +58,8 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
     catch (e) { return { html: "", problem: e instanceof Error ? e.message : "The payload could not be rendered.", warnings: [] as string[] }; }
   }, [printed, format]);
 
-  // generate-pdf.mjs's fact gate on the exact HTML that prints: a block stops the download.
-  const facts = useMemo(() => (preview?.html && hasMaster ? checkCvFacts(preview.html, workbook, { label: `${app.company} CV` }) : null), [preview, hasMaster, workbook, app.company]);
+  // generate-pdf.mjs's fact gate and voice check on the exact HTML that prints: a block stops the download.
+  const facts = useMemo(() => (preview?.html && hasMaster ? checkCvFacts(preview.html, workbook, { label: `${app.company} CV`, voice: { text: preview.html, mode: "pdf" } }) : null), [preview, hasMaster, workbook, app.company]);
 
   async function build() {
     if (!pipeline.user || !pipeline.uid || !hasMaster) return;
