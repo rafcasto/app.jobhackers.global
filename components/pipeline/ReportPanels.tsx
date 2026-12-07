@@ -6,6 +6,8 @@ import { ignoredByScore, leverCopy, scoreBandSummary, scoringDimensions } from "
 import { companyCardModel, factLine, isConclusion } from "@/lib/pipeline/careerops/web/company-history.mjs";
 import { companyCardPayload } from "@/lib/pipeline/companyHistory";
 import type { Application, Touch } from "@/lib/pipeline/types";
+import { paths, useLiveCollection } from "@/lib/firestore/db";
+import type { DiscoverCandidate } from "@/lib/discover/candidates";
 
 // career-ops' web report view, around the report (components/report-view.tsx): score levers above it, then the prep
 // pack, the company evidence card and the score methodology — upstream's pure modules (lib/pipeline/careerops/web,
@@ -89,8 +91,14 @@ type Verdict = { kind: "finding" | "absence" | "not-checked"; headline: string; 
 const ICON = { finding: CircleCheck, absence: CircleSlash, "not-checked": CircleHelp } as const;
 
 /** web company-evidence.tsx: what you already know about this company, from your own tracker. */
-export function CompanyEvidence({ company, applications, touches, today }: { company: string; applications: Application[]; touches: Touch[]; today: string }) {
-  const model = companyCardModel(companyCardPayload(applications, touches, company, today)) as { available: boolean; company: string | null; responsiveness: Verdict | null; churn: Verdict | null; facts: Record<string, unknown>[]; explanations: string[] };
+export function CompanyEvidence({ uid, company, applications, touches, today }: { uid?: string; company: string; applications: Application[]; touches: Touch[]; today: string }) {
+  // Upstream's scan history: every posting your scans found, and every row's posting URL.
+  const { data: candidates, loading } = useLiveCollection<DiscoverCandidate>(uid, paths.discoverCandidates, "foundAt");
+  const sightings = loading ? [] : [
+    ...candidates.map((c) => ({ url: c.url, company: c.company, title: c.role, date: new Date(c.foundAt).toISOString(), closed: c.status === "closed" })),
+    ...applications.filter((a) => a.url).map((a) => ({ url: a.url!, company: a.company, title: a.role, date: a.discoveredAt, closed: a.discardReason === "posting_closed" })),
+  ];
+  const model = companyCardModel(companyCardPayload(applications, touches, company, today, sightings)) as { available: boolean; company: string | null; responsiveness: Verdict | null; churn: Verdict | null; facts: Record<string, unknown>[]; explanations: string[] };
   if (!model.available) return null;
   const lines = model.facts.slice(0, 5).map((f) => factLine(f) as string | null).filter((l): l is string => typeof l === "string");
   return (
@@ -108,7 +116,6 @@ export function CompanyEvidence({ company, applications, touches, today }: { com
         })}
       </div>
       {lines.length > 0 && <ul className="mt-3 grid gap-1">{lines.map((l, i) => <li key={i} className="text-xs text-jh-mute">{l}</li>)}</ul>}
-      <p className="mt-3 text-xs text-jh-mute-2">Repeat postings are not checked here.</p>
     </section>
   );
 }

@@ -25,12 +25,13 @@ export function groupTabs(items: readonly TabItem[]): { group: string | null; it
   return out;
 }
 
-export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, settingsHref = "/settings", settingsActive = false }: {
-  items: TabItem[]; onSignOut: () => void; signingOut?: boolean; brand: ReactNode; settingsHref?: string; settingsActive?: boolean;
+export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, search, settingsHref = "/settings", settingsActive = false }: {
+  items: TabItem[]; onSignOut: () => void; signingOut?: boolean; brand: ReactNode; search?: ReactNode; settingsHref?: string; settingsActive?: boolean;
 }) {
   return (
     <aside className="fixed inset-y-0 flex flex-col bg-white border-r border-jh-line p-4" style={{ width: DESKTOP_SIDEBAR_WIDTH }} aria-label="Sidebar">
       <div className="mb-8 px-2 pt-1">{brand}</div>
+      {search && <div className="-mt-4 mb-6">{search}</div>}
       {/* Grouped rows: a `.section-label` heading over its rows, 16px between groups, 4px within. */}
       <nav className="flex-1 space-y-4" aria-label="Primary">
         {groupTabs(items).map(({ group, items: list }, gi) => (

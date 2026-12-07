@@ -1,5 +1,6 @@
 "use client";
 
+import { announceEvaluation } from "@/lib/pipeline/firstScore";
 import { useMemo, useState } from "react";
 import { Check, Globe } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
@@ -105,12 +106,14 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
         await patchDoc(paths.application(pipeline.uid, existing.id), data);
         await ensureReportNum(pipeline.uid, existing.id);
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: existing.id, from: existing.state, to: existing.state, at: pipeline.today, source: "mode", note: `Re-evaluated ${summary.score ?? "—"} / 5 · ${summary.final_decision}${summary.legitimacy_tier ? ` · ${summary.legitimacy_tier}` : ""}` });
+        announceEvaluation({ id: existing.id, company: data.company, role: data.role, score: summary.score, legitimacy: summary.legitimacy_tier || null, report });
         onSaved?.(existing.id);
       } else {
         const state = summary.hard_stop ? "skip" : "evaluated";
         const ref = await createDoc(paths.applications(pipeline.uid), { ...data, source: sourceOf(), industry: "", state, stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, discardReason: summary.discard_reasons[0] ?? null, notes: "", updatedAt: Date.now() });
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: ref.id, from: null, to: state, at: pipeline.today, source: "mode", note: `Evaluated ${summary.score ?? "—"} / 5 · ${summary.final_decision}${summary.legitimacy_tier ? ` · ${summary.legitimacy_tier}` : ""}` });
         await ensureReportNum(pipeline.uid, ref.id);
+        announceEvaluation({ id: ref.id, company: data.company, role: data.role, score: summary.score, legitimacy: summary.legitimacy_tier || null, report });
         onSaved?.(ref.id, { autoPdf: autoPipeline && state !== "skip" });
       }
       onClose();

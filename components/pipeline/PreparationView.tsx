@@ -40,7 +40,7 @@ function Row({ n, depth, sel, onSel }: { n: TNode; depth: number; sel: string | 
   const [open, setOpen] = useState(!!sel && sel.startsWith(n.path + "/"));
   const pad = { paddingLeft: 8 + depth * 14 };
   if (n.file) {
-    const Icon = n.file.kind === "md" ? FileText : FileType;
+    const Icon = n.file.kind === "pdf" ? FileType : FileText;
     return (
       <button type="button" onClick={() => onSel(n.path)} style={pad} title={n.path}
         className={`flex w-full items-center gap-1.5 rounded py-1 pr-2 text-left text-sm hover:bg-jh-mist ${sel === n.path ? "bg-jh-mist font-medium text-jh-ink" : "text-jh-body"}`}>
@@ -120,6 +120,7 @@ export default function PreparationView({ company: requested }: { company: strin
     const name = sel.split("/").pop()!;
     let blob: Blob;
     if (file.kind === "md") blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    else if (file.kind === "text") blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     else {
       const payload = app ? printedPayload(app, workbook?.["master-cv"]?.cv ?? "") : null;
       if (!payload || !p.user || !app) return;
@@ -196,6 +197,8 @@ export default function PreparationView({ company: requested }: { company: strin
           <div className="min-h-0 flex-1 overflow-y-auto">
             {!file ? (
               <p className="p-4 text-sm text-jh-mute">{missing ? `No preparation files found for “${missing}”. Generate its CV or interview prep, or pick a file from the list.` : "Open a folder and pick a file."}</p>
+            ) : file.kind === "text" ? (
+              <pre className="whitespace-pre-wrap p-4 font-mono text-xs text-jh-body">{text}</pre>
             ) : file.kind === "pdf" ? (
               cvHtml ? <iframe srcDoc={cvHtml} title={sel ?? "CV"} sandbox="" className="h-full min-h-[24rem] w-full bg-white" /> : <p className="p-4 text-sm text-jh-mute">This CV could not be rendered. Open its Kit › CV PDF to build it again.</p>
             ) : (

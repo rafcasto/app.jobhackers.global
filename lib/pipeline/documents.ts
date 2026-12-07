@@ -50,7 +50,7 @@ export function documentsFrom(apps: Application[], candidate: string): DocumentI
 
 // ---- Preparation -------------------------------------------------------------------------------------------------
 
-export interface PrepFile { path: string; appId: string; kind: "md" | "pdf"; text: string | null; mtime: number }
+export interface PrepFile { path: string; appId: string; kind: "md" | "pdf" | "text"; text: string | null; mtime: number }
 
 /** Each saved draft on a row, as the file career-ops writes for it. */
 const FILES: { field: keyof Application; name: string; read?: (s: string) => string }[] = [
@@ -83,6 +83,7 @@ export function preparationFiles(apps: Application[]): PrepFile[] {
       const v = a[f.field];
       if (typeof v === "string" && v.trim()) out.push({ path: `${folder}/${f.name}`, appId: a.id, kind: "md", text: f.read ? f.read(v) : v, mtime });
     }
+    if (a.cvTex?.trim()) out.push({ path: `${folder}/cv-${companySlug(a.company)}.tex`, appId: a.id, kind: "text", text: a.cvTex, mtime });
     if (a.cvPayload) out.push({ path: `${folder}/cv-${companySlug(a.company)}.pdf`, appId: a.id, kind: "pdf", text: null, mtime });
   }
   return out;

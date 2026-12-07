@@ -1,3 +1,4 @@
+import { announceEvaluation } from "./firstScore";
 import type { PostingFetch } from "@/app/api/posting/route";
 import { createDoc, patchDoc, paths } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
@@ -108,5 +109,6 @@ export async function evaluateRowHeadless(app: Application, ctx: { user: { getId
     state, stateAt: ctx.today, ...(summary.discard_reasons[0] ? { discardReason: summary.discard_reasons[0] } : {}),
   });
   await ensureReportNum(ctx.uid, app.id);
+  announceEvaluation({ id: app.id, company: summary.company || app.company, role: summary.role || app.role, score: summary.score, legitimacy: summary.legitimacy_tier || null, report });
   return { kind: "evaluated", score: summary.score, decision: summary.final_decision };
 }

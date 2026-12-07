@@ -36,6 +36,7 @@ import { CompanyEvidence, PrepPack, ScoreLevers, ScoreMethodology } from "./Repo
 import RoleChangeRadar from "./RoleChangeRadar";
 import { companySlug } from "@/lib/pipeline/documents";
 import { PREPARATION_HREF } from "@/lib/nav";
+import CompanyLogo from "@/components/shell/CompanyLogo";
 
 type Section = "status" | "evaluation" | "kit" | "interview";
 interface Tool { key: DraftKey; slug: string; label: string; body: string }
@@ -137,7 +138,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
             <p className="mt-1.5 text-xs text-jh-mute">{band ? BAND_LABEL[band] : "not scored"}</p>
           </div>
           <div className="min-w-0">
-            <h1 className="text-2xl leading-tight md:text-3xl">{app.company}</h1>
+            <h1 className="flex items-center gap-3 text-2xl leading-tight md:text-3xl"><CompanyLogo name={app.company} size={28} />{app.company}</h1>
             <p className="mt-1 text-base text-jh-body">{app.role}</p>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-jh-mute">
               {typeof app.reportNum === "number" && <Mono title="Report number — career-ops' tracker #">{fmtReportNum(app.reportNum)}</Mono>}
@@ -407,7 +408,7 @@ function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline:
       <ScoreLevers report={app.report} />
       <Report markdown={displayReport(app.report)} />
       <PrepPack report={app.report} company={app.company} />
-      <CompanyEvidence company={app.company} applications={pipeline.applications} touches={pipeline.touches} today={pipeline.today} />
+      <CompanyEvidence uid={pipeline.uid} company={app.company} applications={pipeline.applications} touches={pipeline.touches} today={pipeline.today} />
       <ScoreMethodology />
     </Panel>
   );
@@ -420,6 +421,7 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
     <Panel title={section === "kit" ? "Application kit" : "Interview and offer"} description={section === "kit" ? "Everything here is a draft you copy out. Nothing is submitted or sent from JobHackers." : "Drafts and readings for you. The offer walk-through never says whether to sign — that's yours and your lawyer's."}
       actions={<Mono>{done} of {tools.length} drafted</Mono>}>
       {section === "kit" && <p className="text-sm"><Link href={appHref(app.id, "apply")} className="link">Apply checklist ›</Link> <span className="text-jh-mute">— the posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.</span></p>}
+      {section === "kit" && <p className="text-sm"><Link href={appHref(app.id, "latex")} className="link">LaTeX / Overleaf ›</Link> <span className="text-jh-mute">— your CV as a .tex file, from your CV or your own .tex, to compile on Overleaf.</span></p>}
       {section === "kit" && !app.report && <p className="fact">Evaluate the posting first — every draft reads the evaluation, and a score under {APPLY_MIN.toFixed(1)} is a reason not to draft at all.</p>}
       {section === "interview" && !app.interviewPrep && <p className="text-sm text-jh-mute">Start with the prep; the mock interviewer and the debrief both read it.</p>}
       <ol className="rows">

@@ -12,6 +12,7 @@ import Link from "next/link";
 import { Shield } from "lucide-react";
 import { ADMIN_HREF } from "@/lib/nav";
 import ExtensionCard from "@/components/settings/ExtensionCard";
+import { setLogosOn, useLogosOn } from "@/components/shell/CompanyLogo";
 
 const CADENCE_FIELDS: { key: Exclude<keyof CadenceSettings, "interview_followups" | "enabled">; label: string; help: string }[] = [
   { key: "applied_first", label: "First follow-up", help: "Days after applying before the 1st nudge is due." },
@@ -23,6 +24,7 @@ const CADENCE_FIELDS: { key: Exclude<keyof CadenceSettings, "interview_followups
 ];
 
 export default function SettingsPage() {
+  const logosOn = useLogosOn();
   const { user, isAdmin } = useAuth();
   const uid = user?.uid;
   const { data: profile } = useLiveDoc<Profile>(uid ? paths.profile(uid) : null);
@@ -104,6 +106,16 @@ export default function SettingsPage() {
             </label>
           ))}
           <p className="text-xs text-jh-mute">Applies to scans you run and to <Link href="/scheduled-scans" className="link text-xs">scheduled scans</Link>.</p>
+        </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="s-display">
+        <h2 id="s-display" className="text-lg">Display</h2>
+        <div className="card p-5">
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1" checked={logosOn} onChange={(e) => setLogosOn(e.target.checked)} />
+            <span><span className="font-semibold text-jh-ink">Company logos</span><span className="block text-xs text-jh-mute">Shows each company&rsquo;s favicon beside its name, looked up by company name through this app (your browser never asks Google). Off shows a colored monogram. Saved in this browser. career-ops&rsquo; Config › logos.</span></span>
+          </label>
         </div>
       </section>
 

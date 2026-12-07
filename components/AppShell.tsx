@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,6 +8,8 @@ import { useAuth } from "@/components/AuthProvider";
 import { DesktopSidebar } from "@/components/shell/DesktopChrome";
 import { BottomTabBar, MobileHeader } from "@/components/shell/MobileChrome";
 import { SETTINGS_HREF, sidebarItems, tabItems } from "@/lib/nav";
+import CommandPalette from "@/components/shell/CommandPalette";
+import FirstScoreView from "@/components/shell/FirstScoreView";
 
 // The one shell: 232px sidebar on desktop, header + four tabs on a phone. Navigation is flat; only the
 // content card and the sheet float. No assistant panel — every AI step is a named mode on the page it belongs to.
@@ -16,6 +18,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const { signOut, isAdmin } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const settingsActive = pathname.startsWith(SETTINGS_HREF);
+
+  // The palette's pages: every sidebar destination, then Config.
+  const items = sidebarItems(pathname, isAdmin);
+  const pages = useMemo(() => [...sidebarItems("", isAdmin).map((i) => ({ href: i.href, label: i.label })), { href: SETTINGS_HREF, label: "Config" }], [isAdmin]);
 
   async function onSignOut() { setSigningOut(true); try { await signOut(); } finally { setSigningOut(false); } }
 
@@ -29,7 +35,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-jh-paper">
       <div className="hidden md:block">
-        <DesktopSidebar items={sidebarItems(pathname, isAdmin)} onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} />
+        <DesktopSidebar items={items} search={<CommandPalette pages={pages} />} onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} />
       </div>
       <div className="md:hidden">
         <MobileHeader onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} />
@@ -40,6 +46,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       <div className="md:hidden"><BottomTabBar items={tabItems(pathname)} /></div>
+      <FirstScoreView />
     </div>
   );
 }
