@@ -6,6 +6,7 @@ import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { conversionRates, discardTally, funnelCounts, velocity, type Hop, type Rate } from "@/lib/pipeline/funnel";
 import { FUNNEL_STAGES, STAGE_LABEL } from "@/lib/pipeline/stages";
 import { computeCalibration } from "@/lib/pipeline/calibrate";
+import AnalyticsMore from "./AnalyticsMore";
 import { EmptyState, Mono, SectionHeading, fmtDays, fmtPct } from "./shared";
 
 // career-ops' stats, on a page: the cumulative funnel, the three rates over everything applied, the
@@ -66,6 +67,8 @@ export default function DashboardView() {
             <ol className="rows">{hops.map((h) => <HopRow key={h.key} h={h} />)}</ol>
             <p className="text-xs text-jh-mute">Medians exclude rows still waiting — with ghosting common, a completed-only median would flatter you. The excluded count is printed, never hidden.</p>
           </section>
+
+          <AnalyticsMore applications={p.applications} events={p.events} />
 
           {/* ---- Discard reasons ---- */}
           <section aria-label="Discard reasons" className="space-y-3">
