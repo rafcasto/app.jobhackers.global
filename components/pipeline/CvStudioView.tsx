@@ -120,7 +120,7 @@ export default function CvStudioView({ id }: { id: string }) {
                             <button type="button" className="quiet text-xs" aria-expanded={rewriting === b.id} onClick={() => setRewriting(rewriting === b.id ? null : b.id)}><Sparkles className="inline h-3 w-3" aria-hidden /> Rewrite with AI</button>
                             {s.id !== "summary" && <button type="button" className="quiet text-xs" onClick={() => toggleHidden(b.id)}>{off ? "Show" : "Hide"}</button>}
                           </div>
-                          {rewriting === b.id && <RewritePanel bullet={b} current={shown.text} keywords={keywords} user={p.user ?? null} onUse={(t) => { update((e) => { e.use[b.id] = { kind: "custom", text: t }; return e; }); setRewriting(null); }} />}
+                          {rewriting === b.id && <RewritePanel bullet={b} current={shown.text} keywords={keywords} user={p.user ?? null} workbook={workbook} onUse={(t) => { update((e) => { e.use[b.id] = { kind: "custom", text: t }; return e; }); setRewriting(null); }} />}
                           {b.base !== null && b.change === "edited" && shown.source !== "base" && <details className="mt-1 text-xs text-jh-mute"><summary className="cursor-pointer">Rewritten from</summary><p className="mt-1">{b.base}</p></details>}
                         </li>
                       );

@@ -185,14 +185,3 @@ export function studioCoverage(keywords: string[], payload: CvPayload, doc: Stud
 /** The job keywords a piece of text carries. */
 export const keywordsIn = (keywords: string[], text: string): string[] => keywords.filter((k) => keywordCount(k, text) > 0);
 
-/**
- * The bullet check of career-ops' rewrite gate (unsupportedClaims → bullet.invented): a figure in the rewrite that the
- * original and the current bullet do not carry is a metric moved in from elsewhere, so the rewrite is discarded.
- * (Upstream also runs verify-cv-facts.mjs against cv.md; that check does not run here.)
- */
-export function unsupportedFigures(rewrite: string, source: string): string[] {
-  const norm = (s: string) => s.toLowerCase().replace(/[,\s]/g, "");
-  const have = norm(source);
-  const figures = rewrite.match(/[$€£¥]?\d[\d,.]*\s?(?:%|x|k|m|bn|b|\+)?/gi) ?? [];
-  return [...new Set(figures.map((f) => f.trim()).filter((f) => !have.includes(norm(f).replace(/[.]+$/, ""))))];
-}

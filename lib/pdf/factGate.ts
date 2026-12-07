@@ -1,4 +1,5 @@
-import { assertFacts, factSourceAdvice, scopeClaimAdvice, driftClaimAdvice, withheldClaimAdvice, setFactFiles, stripMarkup, verifyFacts, withheldEntries } from "./careerops/facts/verify-cv-facts.mjs";
+import { unsupportedClaims } from "../pipeline/careerops/cv-rewrite.mjs";
+import { assertFacts, auditClaims, factSourceAdvice, scopeClaimAdvice, driftClaimAdvice, withheldClaimAdvice, setFactFiles, stripMarkup, verifyFacts, withheldEntries } from "./careerops/facts/verify-cv-facts.mjs";
 import { candidateOwnWords, voiceDashWarning, voiceIssues, voiceTellMessage } from "./careerops/facts/cv-voice.mjs";
 import type { Workbook } from "../pipeline/types";
 
@@ -131,3 +132,22 @@ export function exceptions(workbook: Workbook | null | undefined): { kind: "metr
 }
 
 const toFields = (cfg: FactConfig) => Object.fromEntries(FACT_KEYS.map((k) => [k, cfg[k].join("\n")])) as Record<FactKey, string>;
+
+const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * career-ops' CV Studio rewrite check (web cv-studio/server.ts unsupportedRewriteClaims): the rewrite goes through the
+ * PDF gate as the list item it will render as — so a changed verb is caught here, not on save — then auditClaims
+ * against this bullet (a true metric from another role doesn't move in), plus cv-voice's stock phrases, with cv.md as
+ * the wording evidence. Any claim discards the rewrite; a long dash only warns.
+ */
+export function rewriteClaims(text: string, bulletText: string, workbook: Workbook | null | undefined): { claims: string[]; warning: string | null; error?: string } {
+  load(workbook, {});
+  let cv: unknown;
+  try { cv = verifyFacts(`<ul><li>${escapeHtml(text)}</li></ul>`, SOURCES); }
+  catch (e) { return { claims: [], warning: null, error: `Fact rules: ${e instanceof Error ? e.message.replace(/ in \/config\/cv-facts\.json/, "") : String(e)}. Fix it under CV › Fact rules.` }; }
+  const issues = voiceIssues(text, `${workbook?.["master-cv"]?.cv ?? ""}\n${candidateOwnWords("/") as string}`) as { kind: string; value: string }[];
+  const tells = issues.filter((i) => i.kind === "banned-phrase").map((i) => i.value);
+  const claims = [...new Set([...(unsupportedClaims(cv as never, auditClaims(text, bulletText) as never) as string[]), ...tells])];
+  return { claims, warning: voiceDashWarning(issues) as string | null };
+}

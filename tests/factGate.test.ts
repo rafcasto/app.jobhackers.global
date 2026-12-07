@@ -93,3 +93,15 @@ test("ask-first entries (--allow-ask): blocked until approved for this applicati
   assert.equal(stale.verdict, "block");
   assert.equal(stale.configError, undefined);
 });
+
+test("CV Studio rewrite check (unsupportedRewriteClaims): cv.md facts, this bullet's metrics, the verb, stock phrases", async () => {
+  const { rewriteClaims } = await import("../lib/pdf/factGate");
+  const cv = "# Jane\n\n## Experience\n### Acme — Platform Engineer\n- Cut deploy time by 40% across 12 services using Terraform\n- Grew revenue 3x in a year\n";
+  const w: Workbook = { "master-cv": { cv } };
+  const bullet = "Cut deploy time by 40% across 12 services using Terraform";
+  assert.deepEqual(rewriteClaims("Cut deploy time 40% across 12 services with Terraform", bullet, w).claims, []);
+  assert.ok(rewriteClaims("Cut deploy time by 40% across 12 services using Terraform and Kubernetes", bullet, w).claims.includes("kubernetes"), "a tool cv.md lacks");
+  assert.ok(rewriteClaims("Cut deploy time by 40% across 12 services, growing revenue 3x", bullet, w).claims.includes("3x"), "a true metric from another bullet doesn't move in");
+  assert.ok(rewriteClaims("Spearheaded cutting deploy time by 40% across 12 services using Terraform", bullet, w).claims.includes("spearheaded"));
+  assert.match(rewriteClaims("Cut deploy time by 40% across 12 services — using Terraform", bullet, w).warning ?? "", /em dash/);
+});
