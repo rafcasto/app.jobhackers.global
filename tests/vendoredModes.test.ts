@@ -35,7 +35,7 @@ test("the outputs the portal parses keep their contracts", () => {
   assert.match(V.TAILOR_CV_INSTRUCTIONS, /## Tailoring notes/); // app/print strips it from the printed CV
 });
 
-test("the evaluation carries Block G's conditional signals and their jurisdiction tables; 17 stays out", async () => {
+test("the evaluation carries Block G's conditional signals and their jurisdiction tables; 17 is the app's", async () => {
   const { EVALUATE_INSTRUCTIONS } = await import("../lib/modes/evaluatePrompt");
   const { OFERTA_SIGNALS, JURISDICTION_TABLES } = await import("../lib/modes/careerops/modes.generated");
   const nums = Object.keys(OFERTA_SIGNALS).map((f) => Number(f.slice(0, 2)));
@@ -43,7 +43,7 @@ test("the evaluation carries Block G's conditional signals and their jurisdictio
   for (const [f, t] of Object.entries(OFERTA_SIGNALS)) { assert.ok(EVALUATE_INSTRUCTIONS.includes(`modes/oferta-signals/${f}`), f); assert.ok(EVALUATE_INSTRUCTIONS.includes(t), f); }
   for (const [f, t] of Object.entries(JURISDICTION_TABLES)) { assert.ok(EVALUATE_INSTRUCTIONS.includes(`templates/${f}`), f); assert.ok(!/^\s*#/m.test(t), `${f} kept a comment line`); }
   assert.ok(!EVALUATE_INSTRUCTIONS.includes("which are not available: do not attempt them"));
-  assert.match(EVALUATE_INSTRUCTIONS, /Signal 17 needs `salary-gap\.mjs`/);
+  assert.match(EVALUATE_INSTRUCTIONS, /Signal 17 \(relocation purchasing power\): do not evaluate it — the app runs `salary-gap\.mjs --relocation`/);
 });
 
 test("language.output and language.modes_dir: nothing by default; a language rule; markets only where upstream loads _shared.md", async () => {
@@ -78,4 +78,15 @@ test("evaluation options: full or absent → the full evaluation; a focused pick
   const withResearch = focusedEvaluateInstructions(["summary", "research"])!;
   assert.match(withResearch, /## Block G — Posting Legitimacy/);
   assert.match(withResearch, /External research is enabled/);
+});
+
+test("the primary market's evaluation and apply files layer on the English ones (modes/_markets.md)", async () => {
+  const { languageBlock } = await import("../lib/modes/language");
+  const ev = languageBlock({ language: { markets: "de\nfr" } }, { markets: true, modeFile: "evaluation" })!;
+  assert.match(ev, /# career-ops `modes\/de\/angebot\.md` — the primary market's evaluation mode/);
+  assert.match(ev, /The English file wins any conflict/);
+  assert.doesNotMatch(ev, /modes\/fr\/offre\.md/);
+  const ap = languageBlock({ language: { markets: "fr" } }, { markets: true, modeFile: "apply" })!;
+  assert.match(ap, /# career-ops `modes\/fr\/postuler\.md`/);
+  assert.doesNotMatch(languageBlock({ language: { markets: "de" } }, { markets: true })!, /angebot\.md/);
 });

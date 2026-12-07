@@ -92,7 +92,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null) as { mode?: string; messages?: { role: "user" | "assistant"; content: string }[]; context?: Record<string, unknown>; options?: { evaluationSections?: unknown; toolId?: unknown } } | null;
   const modeName = body?.mode && MODES[body.mode] ? body.mode : null;
   const mode = modeName ? MODES[modeName] : null;
-  const langBlock = modeName && modeName !== "classify-reply" ? languageBlock(body?.context, { markets: MARKET_MODES.has(modeName) }) : null;
+  const langBlock = modeName && modeName !== "classify-reply" ? languageBlock(body?.context, { markets: MARKET_MODES.has(modeName), modeFile: modeName === "evaluate" ? "evaluation" : modeName === "answers" ? "apply" : undefined }) : null;
   if (!mode || !modeName) return new Response(`Unknown mode. One of: ${Object.keys(MODES).join(", ")}.`, { status: 400 });
   const messages = (body?.messages ?? []).filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim());
   if (messages.length === 0) return new Response("Nothing to work on.", { status: 400 });

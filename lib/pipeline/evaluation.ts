@@ -2,6 +2,7 @@ import { parse as parseYaml } from "yaml";
 import { isDiscardReason, type DiscardReason } from "./stages";
 import { analyzeCoverage, extractKeywords, formatCoverageMarkdown } from "./keywords";
 import { analyzeRoleClarity, formatRoleClarityMarkdown } from "./roleClarity";
+import { insertRelocation } from "./relocation";
 import type { Application } from "./types";
 
 // The evaluation report's machine side — career-ops' report contract (modes/oferta.md + the Machine Summary schema in
@@ -341,10 +342,17 @@ export function setReportPdfLine(report: string, value: string): string {
   return report;
 }
 
+/** The candidate's home location (profile.yml `location` / `candidate.location`): Location › City, else the contact location. */
+export function homeLocationOf(workbook: Record<string, Record<string, string> | undefined> | null): string | null {
+  return workbook?.location?.city?.trim() || workbook?.contact?.location?.trim() || null;
+}
+
 /** Everything the app adds to the model's report after the stream ends. */
-export function finishReport(report: string, { jd, cv }: { jd: string; cv: string }): string {
+export function finishReport(report: string, { jd, cv, homeLocation = null }: { jd: string; cv: string; homeLocation?: string | null }): string {
   let out = report.trim();
   out = insertRoleClarity(out, jd);
+  const ms = parseMachineSummary(out);
+  if (ms) out = insertRelocation(out, { postingLocation: ms.posting_location, advertisedComp: ms.advertised_comp, homeLocation });
   out = insertKeywordCoverage(out, cv);
   out = archiveJd(out, jd);
   return `${out.trim()}\n`;

@@ -5,7 +5,7 @@ import { Check, Globe } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { createDoc, paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
-import { displayReport, finishReport, hasReport, parseMachineSummary, parseNeedsConfirmation, parseStopNote, priorContactLines, reportDrift, summaryForRow, type MachineSummary, type NeedsConfirmation } from "@/lib/pipeline/evaluation";
+import { displayReport, finishReport, homeLocationOf, hasReport, parseMachineSummary, parseNeedsConfirmation, parseStopNote, priorContactLines, reportDrift, summaryForRow, type MachineSummary, type NeedsConfirmation } from "@/lib/pipeline/evaluation";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { bandForScore, BAND_LABEL, STATE_LABEL } from "@/lib/pipeline/stages";
@@ -84,7 +84,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
         setPhase("done"); return;
       }
       // What career-ops' scripts append after the model: role clarity, keyword coverage against your CV, the archived JD.
-      setReport(finishReport(raw, { jd: jd.trim(), cv: workbook?.["master-cv"]?.cv ?? "" }));
+      setReport(finishReport(raw, { jd: jd.trim(), cv: workbook?.["master-cv"]?.cv ?? "", homeLocation: homeLocationOf(workbook ?? null) }));
       setPhase("done");
     } catch (e) { setError(e instanceof Error ? e.message : "The evaluation didn't complete."); setPhase("input"); }
   }

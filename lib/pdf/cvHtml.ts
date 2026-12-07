@@ -49,6 +49,21 @@ const SPECS: Record<string, { required: string[]; known: string[]; rules?: Recor
   awards: { required: ["title"], known: ["title", "org", "year"] },
   skills: { required: ["items"], known: ["category", "items"], rules: { items: hasRenderableItems } },
 };
+/** The template's language rules key on exact codes (`html[lang="zh-CN"]`, `zh-TW`, `ja`, `ko`, `ar`): other spellings
+ *  of the same language (`zh-Hans`, `zh-cn`, `zh-Hant`, `ja-JP`, `ko-KR`) are brought to those codes so the CJK / RTL
+ *  typography applies. Anything else as given. (An app-side addition: build-cv-html.mjs passes `lang` through.) */
+export function cvLang(lang: string | undefined | null): string {
+  const l = (lang ?? "").trim();
+  if (!l) return "en";
+  const low = l.toLowerCase();
+  if (low === "zh" || low === "zh-cn" || low === "zh-hans" || low === "zh-hans-cn" || low === "zh-sg") return "zh-CN";
+  if (low === "zh-tw" || low === "zh-hant" || low.startsWith("zh-hant-") || low === "zh-hk" || low === "zh-mo") return "zh-TW";
+  if (low === "ja" || low.startsWith("ja-")) return "ja";
+  if (low === "ko" || low.startsWith("ko-")) return "ko";
+  if (low === "ar" || low.startsWith("ar-")) return "ar";
+  return l;
+}
+
 const KNOWN_ROOT_KEYS = ["lang", "page_format", "country", "candidate", "sections", "summary", "competencies", "experience", "projects", "education", "certifications", "awards", "interests", "skills", "consent"];
 
 export function hasText(v: unknown): boolean { return typeof v === "string" && v.trim() !== ""; }
@@ -338,7 +353,7 @@ export function renderCvHtml(payload: CvPayload, opts: { format?: PageFormat } =
   const titles = { ...DEFAULT_SECTION_TITLES, ...(payload.sections ?? {}) };
   const candidate = payload.candidate ?? {};
   const substitutions: Record<string, string> = {
-    LANG: escapeHtml(payload.lang || "en"), PAGE_WIDTH: PAGE_WIDTHS[format], NAME: escapeHtml(candidate.name || ""),
+    LANG: escapeHtml(cvLang(payload.lang)), PAGE_WIDTH: PAGE_WIDTHS[format], NAME: escapeHtml(candidate.name || ""),
     SECTION_SUMMARY: escapeHtml(titles.summary), SUMMARY_TEXT: escapeHtml(payload.summary),
     SECTION_COMPETENCIES: escapeHtml(titles.competencies), COMPETENCIES: buildCompetencies(payload.competencies),
     SECTION_EXPERIENCE: escapeHtml(titles.experience), EXPERIENCE: buildExperience(payload.experience),
