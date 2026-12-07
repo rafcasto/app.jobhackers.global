@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronRight, ExternalLink, FileText, ListChecks, Mic, Package, Sparkles } from "lucide-react";
 import EvaluateSheet from "./EvaluateSheet";
 import TailorSheet from "./TailorSheet";
@@ -20,6 +20,7 @@ import SalaryGapSheet from "./kit/SalaryGapSheet";
 import type { DraftKey } from "./kit/DraftSheet";
 import { ConfirmBand, Sheet, SheetFooter, SheetInline } from "@/components/tracker/Sheet";
 import Segmented from "@/components/shell/Segmented";
+import OutcomePanel from "./OutcomePanel";
 import { createDoc, mergeDoc, patchDoc, paths, removeDoc, useLiveDoc } from "@/lib/firestore/db";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
@@ -83,6 +84,8 @@ function Crumbs({ app }: { app?: Application }) {
 
 function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeline; view: string[] }) {
   const router = useRouter();
+  // ?auto=1: career-ops' auto-pipeline handed over from a just-saved evaluation — the CV PDF tool builds by itself.
+  const autoStart = useSearchParams().get("auto") === "1";
   const uid = pipeline.uid!;
   const [section, sub] = [(["status", "evaluation", "kit", "interview", "edit"].includes(view[0] ?? "") ? view[0] : "status") as Section | "edit", view[1] ?? null];
   const go = (...rest: string[]) => router.push(appHref(app.id, ...rest));
@@ -190,7 +193,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
               : section === "evaluation" ? (sub === "run"
                 ? <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => go("evaluation")} onSaved={() => go("evaluation")} />
                 : <EvaluationPanel app={app} pipeline={pipeline} onRun={() => go("evaluation", "run")} />)
-              : tool ? <ToolSheet tool={tool.key} app={app} pipeline={pipeline} onClose={() => go(section)} />
+              : tool ? <ToolSheet tool={tool.key} app={app} pipeline={pipeline} onClose={() => go(section)} autoStart={autoStart} />
               : <ToolList section={section} app={app} onOpen={(slug) => go(section, slug)} />}
           </SheetInline>
         </div>
@@ -290,6 +293,8 @@ function StatusPanel({ app, pipeline, onEdit }: { app: Application; pipeline: Pi
         <div><label className="label" htmlFor="st-note">Note</label><input id="st-note" className="field h-11 py-0" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Recruiter screen booked for Thursday" /></div>
         <div className="flex justify-end"><button type="submit" disabled={!changed || busy} className="btn-secondary btn-sm">{busy ? "Saving…" : "Save status"}</button></div>
       </form>
+
+      {!["discovered", "evaluated", "speculative", "skip"].includes(app.state) && <OutcomePanel app={app} pipeline={pipeline} />}
 
       <section className="space-y-3" aria-label="Timeline">
         <SectionHeading count={timeline.length}>Timeline</SectionHeading>
@@ -420,11 +425,11 @@ function ToolList({ section, app, onOpen }: { section: "kit" | "interview"; app:
   );
 }
 
-function ToolSheet({ tool, app, pipeline, onClose }: { tool: DraftKey; app: Application; pipeline: Pipeline; onClose: () => void }) {
+function ToolSheet({ tool, app, pipeline, onClose, autoStart = false }: { tool: DraftKey; app: Application; pipeline: Pipeline; onClose: () => void; autoStart?: boolean }) {
   const props = { app, pipeline, onClose };
   switch (tool) {
     case "tailoredCv": return <TailorSheet {...props} />;
-    case "cvPayload": return <PdfSheet {...props} />;
+    case "cvPayload": return <PdfSheet {...props} autoStart={autoStart} />;
     case "coverLetter": return <CoverSheet {...props} />;
     case "answers": return <AnswersSheet {...props} />;
     case "email": return <EmailSheet {...props} />;

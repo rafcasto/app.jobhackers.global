@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Sparkles } from "lucide-react";
+import { Plus, Scale, Sparkles } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
@@ -71,6 +71,7 @@ export default function TrackerView() {
     <div className="space-y-6">
       <PageHeader eyebrow="JobHacking" title="Pipeline" intro={p.loading ? "Your inbox and your tracked applications." : `${inboxCount} in inbox · ${tracked.length} tracked`}
         actions={<>
+          <Link href="/pipeline/compare" className="btn-secondary btn-sm"><Scale className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Compare</Link>
           <button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add application</button>
           <Link href="/pipeline/new" className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</Link>
         </>} />

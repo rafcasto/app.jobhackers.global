@@ -5,8 +5,9 @@ import { useAuth } from "@/components/AuthProvider";
 import { paths, useLiveCollection, useLiveDoc } from "@/lib/firestore/db";
 import type { Application, CadenceSettings, Contact, StatusEvent, Touch } from "./types";
 import { DEFAULT_CADENCE, threadsFor, todayISO } from "./cadence";
+import { followupEntries } from "./followups";
 
-/** Everything the Pipeline pages read, live, from one hook — so Tracker, Messaging, Dashboard and Today agree. */
+/** Everything the Pipeline pages read, live, from one hook — so Pipeline, Follow-ups, Analytics and Today agree. */
 export function usePipeline() {
   const { user } = useAuth();
   const uid = user?.uid;
@@ -18,7 +19,9 @@ export function usePipeline() {
   const cadence = useMemo<CadenceSettings>(() => ({ ...DEFAULT_CADENCE, ...(cadenceDoc.data ?? {}) }), [cadenceDoc.data]);
   const today = todayISO();
   const threads = useMemo(() => threadsFor(contacts.data, touches.data, apps.data, cadence, today), [contacts.data, touches.data, apps.data, cadence, today]);
+  // career-ops' follow-up cadence, one entry per application (followup-cadence.mjs).
+  const followups = useMemo(() => followupEntries(apps.data, touches.data, contacts.data, events.data, cadence, today), [apps.data, touches.data, contacts.data, events.data, cadence, today]);
   const loading = apps.loading || events.loading || contacts.loading || touches.loading;
-  return { uid, user, applications: apps.data, events: events.data, contacts: contacts.data, touches: touches.data, cadence, threads, today, loading };
+  return { uid, user, applications: apps.data, events: events.data, contacts: contacts.data, touches: touches.data, cadence, threads, followups, today, loading };
 }
 export type Pipeline = ReturnType<typeof usePipeline>;

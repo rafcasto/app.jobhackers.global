@@ -5,6 +5,7 @@ import PageHeader from "@/components/shell/PageHeader";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { conversionRates, discardTally, funnelCounts, velocity, type Hop, type Rate } from "@/lib/pipeline/funnel";
 import { FUNNEL_STAGES, STAGE_LABEL } from "@/lib/pipeline/stages";
+import { computeCalibration } from "@/lib/pipeline/calibrate";
 import { EmptyState, Mono, SectionHeading, fmtDays, fmtPct } from "./shared";
 
 // career-ops' stats, on a page: the cumulative funnel, the three rates over everything applied, the
@@ -15,6 +16,7 @@ export default function DashboardView() {
   const rates = useMemo(() => conversionRates(counts), [counts]);
   const hops = useMemo(() => velocity(p.applications, p.events), [p.applications, p.events]);
   const tally = useMemo(() => discardTally(p.applications), [p.applications]);
+  const calibration = useMemo(() => computeCalibration(p.applications, p.events), [p.applications, p.events]);
   const max = Math.max(1, counts.ever.applied);
 
   return (
@@ -87,6 +89,30 @@ export default function DashboardView() {
               </ol>
             )}
             <p className="text-xs text-jh-mute">If one reason keeps winning, that is the targeting to change — not the CV.</p>
+          </section>
+
+          {/* ---- Calibration (career-ops' calibrate: does the scoring predict YOUR outcomes?) ---- */}
+          <section aria-label="Calibration" className="space-y-3">
+            <SectionHeading count={`${calibration.resolved} resolved · ${calibration.inFlight} in flight`}>Calibration — does the scoring predict your outcomes?</SectionHeading>
+            <p className={`text-sm ${calibration.verdict.kind === "inverted" ? "text-jh-red" : calibration.verdict.kind === "separating" ? "text-rb-green-dark" : "text-jh-ink"}`}>{calibration.verdict.text}</p>
+            <ol className="rows">
+              <li className="grid grid-cols-[6rem_3rem_minmax(0,1fr)_minmax(0,1fr)] gap-3 py-2 text-xs text-jh-mute"><span>Score band</span><span className="text-right">n</span><span className="text-right">Interview rate</span><span className="text-right">Offer rate</span></li>
+              {calibration.bands.map((b) => (
+                <li key={b.band} className="grid grid-cols-[6rem_3rem_minmax(0,1fr)_minmax(0,1fr)] gap-3 py-2 text-sm">
+                  <Mono className="text-jh-ink">{b.band}</Mono><Mono className="text-right">{b.n}</Mono>
+                  <Mono className="text-right">{b.interviewRate === null ? (b.n ? `${b.interviews}/${b.n} (n too small)` : "—") : `${b.interviewRate} %`}</Mono>
+                  <Mono className="text-right">{b.offerRate === null ? (b.n ? `${b.offers}/${b.n} (n too small)` : "—") : `${b.offerRate} %`}</Mono>
+                </li>
+              ))}
+            </ol>
+            <p className="text-xs text-jh-mute"><Mono>{calibration.inFlight}</Mono> still in flight (Applied, Responded, Assessment) and <Mono>{calibration.unscored}</Mono> without a score are left out — that is why the totals differ from the tracker. A rate needs 5 resolved outcomes in its band. Record outcomes on each application&rsquo;s Status section. Advisory only: nothing here changes how postings are scored.</p>
+            {calibration.feedback.length > 0 && (
+              <div className="space-y-2">
+                <p className="section-label">Recorded feedback</p>
+                <ul className="space-y-2">{calibration.feedback.map((f, i) => <li key={`${f.id}-${i}`} className="text-sm"><span className="font-semibold text-jh-ink">{f.company}:</span> <span className="text-jh-mute">&ldquo;{f.feedback}&rdquo;</span></li>)}</ul>
+              </div>
+            )}
+            {calibration.verdict.kind === "inverted" && <p className="text-sm text-jh-mute">Read what the high-scored rejections had in common before trusting the next 4.5 — open them from the Pipeline.</p>}
           </section>
         </>
       )}

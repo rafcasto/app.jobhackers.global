@@ -55,6 +55,7 @@ export const PROFILE_KEY_LEGEND = [
   "priority.companies = _brief.md Priority Override List",
   "master-cv.cv = cv.md (Markdown)",
   "story-bank.stories = interview-prep/story-bank.md",
+  "language.output / language.markets = profile.yml language.output / language.modes_dir (one market directory per line, primary first)",
   "linkedin-profile.* = the LinkedIn profile (no career-ops counterpart)",
 ].join("\n");
 

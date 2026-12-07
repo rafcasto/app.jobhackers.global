@@ -1,3 +1,4 @@
+import type { OutcomeEntry } from "./calibrate";
 import type { ApplicationState, ContactType, DiscardReason, ReplyType, TriageVerdict } from "./stages";
 
 // Everything the Pipeline stores, under users/{uid}. Dates are ISO `YYYY-MM-DD` strings
@@ -29,6 +30,10 @@ export interface Application {
   appliedAt?: string | null;
   /** Why it left the funnel — career-ops' discard-reasons vocabulary. */
   discardReason?: DiscardReason | null;
+  /** A pinned next follow-up date (career-ops' "- next #N date (set …)"): wins over the cadence until a later follow-up is logged. */
+  followupPin?: { date: string; setDate: string } | null;
+  /** career-ops' outcome journal (outcome.md): append-only, the last entry is the truth. */
+  outcomes?: OutcomeEntry[];
   notes?: string;
   /** The posting's text as pasted — archived verbatim, as career-ops does. */
   jd?: string;
@@ -128,6 +133,9 @@ export interface Touch {
   replyType?: ReplyType | null;
   /** Once the member accepted the suggested tracker change. */
   accepted?: boolean;
+  /** A follow-up logged by hand (career-ops' data/follow-ups.md row): the channel and who it went to. contactId is "" when the person isn't a saved contact. */
+  channel?: "Email" | "LinkedIn" | "Phone" | "Other";
+  contactName?: string;
   createdAt?: number;
 }
 
@@ -138,6 +146,8 @@ export interface CadenceSettings {
   responded_initial: number;
   responded_subsequent: number;
   interview_thankyou: number;
+  /** career-ops' interview_followups: false leaves Interview rows out of the cadence. Default true. */
+  interview_followups?: boolean;
 }
 
 /** Field values of one profile / CV / story bank section — plain strings, one per field. */

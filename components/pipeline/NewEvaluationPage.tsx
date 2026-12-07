@@ -24,7 +24,7 @@ export default function NewEvaluationPage() {
       </nav>
       <div className="max-w-3xl">
         <SheetInline>
-          <EvaluateSheet pipeline={pipeline} onSaved={(id) => { saved.current = true; router.push(appHref(id, "evaluation")); }} onClose={() => { if (!saved.current) router.push("/pipeline"); }} />
+          <EvaluateSheet pipeline={pipeline} onSaved={(id, next) => { saved.current = true; router.push(next?.autoPdf ? `${appHref(id, "kit", "cv-pdf")}?auto=1` : appHref(id, "evaluation")); }} onClose={() => { if (!saved.current) router.push("/pipeline"); }} />
         </SheetInline>
       </div>
     </div>

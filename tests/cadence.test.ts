@@ -8,7 +8,7 @@ const applied: Application = { id: "a1", company: "Acme", role: "Head of AI", st
 const out = (id: string, at: string, kind: Touch["kind"] = "outreach", createdAt = 1): Touch => ({ id, contactId: "c1", applicationId: "a1", direction: "out", kind, at, createdAt });
 
 test("career-ops' default cadence", () => {
-  assert.deepEqual(DEFAULT_CADENCE, { applied_first: 7, applied_subsequent: 7, applied_max_followups: 2, responded_initial: 1, responded_subsequent: 3, interview_thankyou: 1 });
+  assert.deepEqual(DEFAULT_CADENCE, { applied_first: 7, applied_subsequent: 7, applied_max_followups: 2, responded_initial: 1, responded_subsequent: 3, interview_thankyou: 1, interview_followups: true });
   assert.equal(daysBetween("2026-11-01", "2026-11-08"), 7);
   assert.equal(addDays("2026-11-28", 7), "2026-12-05");
 });

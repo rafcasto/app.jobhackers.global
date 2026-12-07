@@ -13,7 +13,7 @@ import { Shield } from "lucide-react";
 import { ADMIN_HREF } from "@/lib/nav";
 import ExtensionCard from "@/components/settings/ExtensionCard";
 
-const CADENCE_FIELDS: { key: keyof CadenceSettings; label: string; help: string }[] = [
+const CADENCE_FIELDS: { key: Exclude<keyof CadenceSettings, "interview_followups">; label: string; help: string }[] = [
   { key: "applied_first", label: "First follow-up", help: "Days after applying before the 1st nudge is due." },
   { key: "applied_subsequent", label: "Between follow-ups", help: "Days between nudges while Applied." },
   { key: "applied_max_followups", label: "Max follow-ups", help: "After this many with no reply the lead goes cold. Two is the default." },
@@ -78,6 +78,10 @@ export default function SettingsPage() {
               </div>
             ))}
           </div>
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1" checked={cad.interview_followups !== false} onChange={(e) => setCad({ ...cad, interview_followups: e.target.checked })} />
+            <span><span className="font-semibold text-jh-ink">Interview follow-ups</span><span className="block text-xs text-jh-mute">Off leaves Interview rows out of the cadence — for when you manage interview scheduling yourself. career-ops&rsquo; <code>interview_followups</code>.</span></span>
+          </label>
           <div className="flex items-center gap-3">
             <button type="submit" className="btn-secondary">Save cadence</button>
             <button type="button" className="quiet" onClick={() => setCad(DEFAULT_CADENCE)}>Reset to defaults</button>

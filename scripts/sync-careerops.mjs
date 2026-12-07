@@ -267,4 +267,99 @@ for (const rel of vendored) {
 }
 console.log(`wrote ${path.relative(process.cwd(), SCAN_DIR)}/ (${vendored.size} upstream modules, ${PROVIDERS_SKIPPED.size ? `${providerFiles.length} providers` : ""}, job-board catalog, location filter, posting-age filter, onboarding constants, company+role dedup)`);
 if (tmp) rmSync(tmp, { recursive: true, force: true });
+// ---- The other modes: career-ops' mode files, verbatim, minus what only a shell can do. ----
+// Each mode the portal runs (app/api/modes) reads its upstream text from here, behind a preface that says what stands in
+// for a file, a script or a step the portal does itself (lib/modes/vendored.ts). A heading upstream renames stops the sync.
+{
+  const MODES_OUT = path.join(path.dirname(OUT), "modes.generated.ts");
+  const strip = (t) => t.replace(/\n{3,}/g, "\n\n").trim();
+  const drop = (...hs) => (t) => { for (const h of hs) t = dropSection(t, h); return strip(t); };
+  const keepOnly = (...hs) => (t) => strip(hs.map((h) => { const { start, end } = section(t, h); return t.slice(start, end); }).join("\n"));
+  const MODE_FILES = {
+    writing: { rel: "modes/_writing.md", take: drop("Writing Style Calibration"), must: ["## Voice DNA", "## Writing Style", "## Professional Writing & ATS Compatibility"] },
+    recruiterSide: { rel: "modes/heuristics/recruiter-side.md", take: strip, must: ["## Six-Second Clarity Gate", "## Business-Value Bullets"] },
+    cover: { rel: "modes/cover.md", take: drop("Step 9 — Generate PDF", "Step 10 — Post-generation note", "Slug mode specifics"), must: ["## Step 0 — JD Gate (mandatory)", "## Step 6 — Four prompts (mandatory before drafting)", "## Step 8 — Draft the letter in chat (mandatory before PDF)", "## Language rules (enforced in every sentence)"] },
+    email: { rel: "modes/email.md", take: strip, must: ["## Step 2 — Classify Email Type", "## Step 4 — Attachment Checklist", "## Step 5 — Draft Structure", "## Style Rules"] },
+    contacto: { rel: "modes/contacto.md", take: strip, must: ["## LinkedIn power move (default)"] },
+    deep: { rel: "modes/deep.md", take: strip, must: ["## Deep Research: [Company] — [Role]"] },
+    replyWatch: { rel: "modes/reply-watch.md", take: keepOnly("Purpose"), must: ["`Need Action`"] },
+    text: { rel: "modes/text.md", take: drop("Post-generation"), must: ["## Pipeline", "## ATS rules", "## Keyword injection strategy (ethical, truth-based)"] },
+    // apply: the answer-drafting part only — the live Playwright form filler (it can submit) stays out, by design.
+    applyAnswers: { rel: "modes/apply.md", take: keepOnly("Scope", "Step 5b — Pre-scan for knock-out questions", "Step 4b — Resolve the tailored CV (source of truth for experience fields)", "Step 6 — Analyze form questions", "Step 7 — Generate responses"), must: ["## Step 6 — Analyze form questions", "## Step 7 — Generate responses"] },
+    interviewPrep: { rel: "modes/interview-prep.md", take: drop("URL entry — prep for a role that was never evaluated", "Post-Research"), must: ["## Step 2.5 — Audience Map", "## Step 4 — Likely Questions (per audience)", "## Step 5 — Story Bank Mapping", "## Output"] },
+    practice: { rel: "modes/interview/practice.md", take: drop("Write Session Transcript"), must: ["### After Each Answer — Structured Feedback", "## Question Sets by Round Type"] },
+    debrief: { rel: "modes/interview/debrief.md", take: drop("Step 1d — Check for an Earlier Debrief of This Round", "Step 3 — Update Question Bank", "Step 9 — Write Session Transcript", "Step 10 — Record the call on the tracker"), must: ["## Step 2 — Honest Assessment Per Question", "## Step 5 — Extract New Stories", "## Step 8 — Save Debrief"] },
+    redflag: { rel: "modes/interview-redflag.md", take: drop("Dependency", "Step 1 — Discover Sessions"), must: ["## Step 2 — Classify Interviewer Signals Per Session", "## Step 4 — Assign Warning Level", "## Step 5 — Generate Output"] },
+    offerPrep: { rel: "modes/offer-prep.md", take: drop("Invocation", "Step 7 — Tracker"), must: ["## Hard guards (CRITICAL — each one is absolute)", "## Step 2 — Clause walk (describe, don't judge)", "## Step 6 — Fixed closing (HARD RULE)"] },
+    triage: { rel: "modes/triage.md", take: strip, must: ["## Steps", "## Rules"] },
+    ofertas: { rel: "modes/ofertas.md", take: strip, must: ["| North Star alignment | 25% |", "| Cultural signals | 5% |"] },
+    intake: { rel: "modes/intake.md", take: drop("Step 1 — Scan and extract", "Step 5 — Write and record"), must: ["## Step 2 — Read each new source in full, and what moved in each changed one", "## Step 3 — Map to proposals (read-before-write)"] },
+  };
+  const modes = {};
+  for (const [key, { rel, take, must }] of Object.entries(MODE_FILES)) {
+    let text;
+    try { text = take(read(rel)); } catch (e) { console.error(`${rel}: ${e.message}`); process.exit(1); }
+    for (const m of must) check(text.includes(m), `${rel} lost "${m}"`);
+    modes[key] = text;
+  }
+  const files = Object.fromEntries(Object.entries(MODE_FILES).map(([k, v]) => [k, v.rel]));
+
+  // Block G's conditional signals (modes/oferta-signals/*.md) and the jurisdiction tables they read. Signal 16 already
+  // rides in upstream.generated.ts; 17 needs salary-gap.mjs ("run the script, never hand-compute") and so stays out —
+  // its own rule makes a run without the script "not evaluated". Tables keep every row; full-line comments are dropped.
+  const sigDir = path.join(root, "modes", "oferta-signals");
+  const signals = {};
+  for (const f of readdirSync(sigDir).filter((f) => /^\d\d-.+\.md$/.test(f)).sort()) {
+    const n = Number(f.slice(0, 2));
+    if (n === 16 || n === 17) continue;
+    signals[f] = strip(read(`modes/oferta-signals/${f}`));
+  }
+  for (const n of [8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21, 22]) check(Object.keys(signals).some((f) => Number(f.slice(0, 2)) === n), `oferta-signals: signal ${n} missing`);
+  const TABLES = ["agency-licensing.yml", "immigration-status-requirements.yml", "jurisdiction-prohibited-content.yml", "jurisdiction-ai-screening-disclosure.yml", "jurisdiction-vacancy-disclosure.yml", "jurisdiction-unpaid-placement.yml", "jurisdiction-candidate-fees.yml", "jurisdiction-accommodation-notice.yml"];
+  const tables = {};
+  for (const t of TABLES) {
+    const text = read(`templates/${t}`).split("\n").filter((l) => !/^\s*#/.test(l)).join("\n").replace(/\n{2,}/g, "\n").trim();
+    check(/^(jurisdictions|entries):/m.test(text), `templates/${t}: no jurisdictions/entries table`);
+    tables[t] = text;
+  }
+  writeFileSync(MODES_OUT, `// GENERATED by scripts/sync-careerops.mjs — do not edit. career-ops-hq/career-ops @ ${sha} (${date}).
+// career-ops' mode files, verbatim, minus the sections only a shell can do (see the script's MODE_FILES). MIT License,
+// Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main
+
+export const MODES_UPSTREAM = { sha: ${JSON.stringify(sha)}, date: ${JSON.stringify(date)}, files: ${JSON.stringify(files)} } as const;
+
+export const MODE_TEXT = ${JSON.stringify(modes, null, 1)} as const;
+
+/** modes/oferta-signals/{file} — Block G's conditional signals 8–15 and 19–22, verbatim. */
+export const OFERTA_SIGNALS: Record<string, string> = ${JSON.stringify(signals, null, 1)};
+
+/** templates/{file} — the jurisdiction tables the signals read, every row, full-line comments dropped. */
+export const JURISDICTION_TABLES: Record<string, string> = ${JSON.stringify(tables, null, 1)};
+`);
+  console.log(`wrote ${path.relative(process.cwd(), MODES_OUT)}: ${Object.entries(modes).map(([k, v]) => `${k} ${v.length}`).join(", ")}; ${Object.keys(signals).length} signals ${Object.values(signals).join("").length} chars; ${Object.keys(tables).length} tables ${Object.values(tables).join("").length} chars`);
+}
+
+// ---- Market mode sets: each market's _shared.md (language.modes_dir), verbatim — loaded per member, after the mode. ----
+{
+  const MARKETS_OUT = path.join(path.dirname(OUT), "markets.generated.ts");
+  const table = read("modes/_markets.md");
+  const markets = {};
+  for (const m of table.matchAll(/^\| ([^|]+?) \| `modes\/([a-zA-Z-]+)\/` \|/gm)) {
+    const [, label, dir] = m;
+    let shared;
+    try { shared = read(`modes/${dir}/_shared.md`).replace(/\n{3,}/g, "\n\n").trim(); } catch { console.error(`modes/${dir}/_shared.md missing`); process.exit(1); }
+    markets[dir] = { label: label.trim(), shared };
+  }
+  check(Object.keys(markets).length >= 20 && markets.de && markets.es && markets["zh-TW"], `modes/_markets.md: market table changed (${Object.keys(markets).length} read)`);
+  writeFileSync(MARKETS_OUT, `// GENERATED by scripts/sync-careerops.mjs — do not edit. career-ops-hq/career-ops @ ${sha} (${date}).
+// career-ops' market mode sets (modes/_markets.md): each market's _shared.md, verbatim, keyed by its modes/ directory.
+// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main
+
+export const MARKETS: Record<string, { label: string; shared: string }> = ${JSON.stringify(markets, null, 1)};
+`);
+  // The labels alone, for the browser (the profile field's help) — the market texts stay server-side.
+  writeFileSync(path.join(path.dirname(OUT), "market-labels.generated.ts"), `// GENERATED by scripts/sync-careerops.mjs — do not edit. career-ops-hq/career-ops @ ${sha} (${date}), modes/_markets.md.\n\nexport const MARKET_LABELS: Record<string, string> = ${JSON.stringify(Object.fromEntries(Object.entries(markets).map(([k, v]) => [k, v.label])), null, 1)};\n`);
+  console.log(`wrote ${path.relative(process.cwd(), MARKETS_OUT)}: ${Object.keys(markets).length} markets`);
+}
+
 console.log(`wrote ${path.relative(process.cwd(), OUT)} from ${sha.slice(0, 7)} (${date}): ${Object.entries(out).map(([k, v]) => `${k} ${v.length} chars`).join(", ")}`);
