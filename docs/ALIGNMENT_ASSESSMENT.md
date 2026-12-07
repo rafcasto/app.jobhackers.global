@@ -33,7 +33,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 - Explore › AI hunt.
 - ~~Inbox tools~~ — **done 2026-12-07**: facet chips (upstream's seniority scale, 24h / 14d / 30d, company-or-role text), sort preference (Best fit / Newest, remembered), a shortlist you evaluate together ("Evaluate {n}", the only step that spends), Skip with Undo, keyboard j / k / s / x / Shift+X.
 - ~~Pipeline tools~~ — **done 2026-12-07**: search, score floor (≥ 3.5 / 4 / 4.2), saved views (up to 8, per browser), Download CSV (upstream's columns and formula escape), status for selected rows. Not ported: the commute filter (upstream reads a commute time the app does not keep).
-- Application: Role Change Radar, score levers, score methodology, skill gaps, company evidence, prep pack, apply checklist. (**Done 2026-12-07:** evaluation options — upstream's `evaluation-options.mjs` vendored verbatim, Full / Essentials / pick sections, remembered per browser, search only with research, invalid selections rejected before any run; CV Studio at `/pipeline/{id}/cv-studio` — upstream's bullet pairing (Jaccard, greedy, 0.3 floor), same / rewritten / new, tailored / original / own wording, hide / show, add back dropped bullets, one-page preset, conservative tone, live preview; edits bound to the tailored payload and printed by the CV PDF. Not yet: the keyword-coverage meter and the AI bullet rewrite.)
+- Application: Role Change Radar, score levers, score methodology, skill gaps, company evidence, prep pack, apply checklist. (**Done 2026-12-07:** evaluation options — upstream's `evaluation-options.mjs` vendored verbatim, Full / Essentials / pick sections, remembered per browser, search only with research, invalid selections rejected before any run; CV Studio at `/pipeline/{id}/cv-studio` — upstream's bullet pairing (Jaccard, greedy, 0.3 floor), same / rewritten / new, tailored / original / own wording, hide / show, add back dropped bullets, one-page preset, conservative tone, live preview; edits bound to the tailored payload and printed by the CV PDF. **Step 13:** the job-keyword coverage meter — the report's extracted keywords the CV as it will print carries, upstream's 75 / 50 bands (`keyword-coverage.mjs` `coverageBand`, vendored), what your edits removed, what is missing; and Rewrite with AI per bullet — upstream's `buildRewritePrompt` / `parseRewrite` (`cv-studio/rewrite.mjs`, vendored) run through the `tool` mode, its four quick instructions, the keywords a rewrite added, Accept / Reject; a rewrite carrying a figure the bullet doesn't is discarded (upstream's bullet check; its cv.md `verify-cv-facts.mjs` check does not run).)
 - ~~New application workspace~~ — **done 2026-12-07**: `/workspace`, upstream's kit prompt vendored as the `kit` mode (answers, cover letter, tailored CV, 7 outreach messages, fit summary, gaps), edited in place, saved only on **Mark applied now** (new row, or the existing row for that company and role → Applied).
 - Documents page, Preparation page.
 - ~~Analytics~~ — **done 2026-12-07**: upstream web's `analytics-metrics.mjs` and `pipeline-sankey.mjs` (with `status-alias.mjs`, `analytics/view-model.mjs`) vendored verbatim; the pipeline Sankey, role mix with average fit, fit-quality tiers, seniority, work mode, top locations, USD compensation; Insights from `analyze-patterns.mjs`'s pure parts (outcome classes, best / worst archetype family by decided outcomes, the score-cutoff rule, ATS-vendor advance rates with the 8-per-vendor floor). Not ported: the weekly cadence chart and analyze-patterns' report-reading signals (tech stack, blockers, role-family Wilson intervals).
@@ -57,7 +57,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 10. ~~Signal 17: port `salary-gap.mjs --relocation`.~~ **Done 2026-12-07.**
 11. ~~Market evaluation / apply files; `zh-CN` PDF typography.~~ **Done 2026-12-07.**
 12. ~~LinkedIn alert paste; `interview` mode.~~ **Done 2026-12-07.**
-13. CV Studio: keyword-coverage meter, AI bullet rewrite.
+13. ~~CV Studio: keyword-coverage meter, AI bullet rewrite.~~ **Done 2026-12-07.**
 14. Application panels: Role Change Radar, score levers, score methodology, skill gaps, company evidence, prep pack, apply checklist.
 15. Documents page, Preparation page.
 16. CV upload (PDF / TeX → review → cv.md).
@@ -68,4 +68,4 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 
 Not planned: the commute filter (needs a commute time the app does not keep).
 
-Rough estimate: ~100% on wording and flow, ~66% on features (out-of-scope items excluded).
+Rough estimate: ~100% on wording and flow, ~68% on features (out-of-scope items excluded).
