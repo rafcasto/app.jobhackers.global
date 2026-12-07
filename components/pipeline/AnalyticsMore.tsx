@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import type { Application, StatusEvent } from "@/lib/pipeline/types";
 import { MIN_VENDOR_N, bestDecidedSegment, formatMoney, sankey, scoreThreshold, segments, statsMetrics, vendorRates, worstDecidedSegment } from "@/lib/pipeline/analytics";
 import { Mono, SectionHeading } from "./shared";
+import { BLOCKER_LABEL, patternSignals, weeklyActivity } from "@/lib/pipeline/patternSignals";
+import { DISCARD_LABEL } from "@/lib/pipeline/stages";
 
 // career-ops' web Analytics, the parts the app lacked: the pipeline Sankey, role mix, fit quality, seniority, work mode,
 // location, compensation, and Insights (analyze-patterns.mjs). Upstream's modules compute it; this only draws it.
@@ -18,7 +20,7 @@ const SANKEY_LABEL: Record<string, string> = {
 type Node = { id: string; label: string; value: number; x: number; y: number; width: number; height: number; rank: number; tone: string };
 type Link = { source: string; target: string; value: number; d: string };
 
-function Bars({ rows, note }: { rows: { label: string; count: number; pct: number; extra?: string }[]; note?: string }) {
+function Bars({ rows, note, countOnly = false }: { rows: { label: string; count: number; pct: number; extra?: string }[]; note?: string; countOnly?: boolean }) {
   if (rows.length === 0) return <p className="text-sm text-jh-mute">{note ?? "Not enough signal yet."}</p>;
   return (
     <ol className="rows">
@@ -26,7 +28,7 @@ function Bars({ rows, note }: { rows: { label: string; count: number; pct: numbe
         <li key={r.label} className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-4 py-2 sm:grid-cols-[14rem_minmax(0,1fr)_7rem]">
           <span className="min-w-0 truncate text-sm text-jh-ink sm:order-1">{r.label}</span>
           <span className="col-span-2 h-2 w-full overflow-hidden rounded-pill bg-jh-mist sm:order-2 sm:col-span-1" aria-hidden><span className="block h-full rounded-pill bg-jh-ink" style={{ width: `${Math.round(r.pct)}%` }} /></span>
-          <Mono className="text-right sm:order-3">{r.count} · {Math.round(r.pct)} %{r.extra ? ` · ${r.extra}` : ""}</Mono>
+          <Mono className="text-right sm:order-3">{countOnly ? r.count : <>{r.count} · {Math.round(r.pct)} %</>}{r.extra ? ` · ${r.extra}` : ""}</Mono>
         </li>
       ))}
     </ol>
@@ -40,6 +42,9 @@ export default function AnalyticsMore({ applications, events }: { applications: 
   const best = bestDecidedSegment(segs), worst = worstDecidedSegment(segs);
   const threshold = useMemo(() => scoreThreshold(applications), [applications]);
   const vendors = useMemo(() => vendorRates(applications), [applications]);
+  const weeks = useMemo(() => weeklyActivity(applications), [applications]);
+  const maxWeek = Math.max(1, ...weeks.map((w) => w.count));
+  const signals = useMemo(() => patternSignals(applications, events), [applications, events]);
   const decided = segs.reduce((n, s) => n + s.decided, 0);
   const nodes = flow.layout.nodes as Node[], links = flow.layout.links as Link[];
   const ranks = nodes.map((n) => n.rank), firstRank = Math.min(...ranks), lastRank = Math.max(...ranks);
@@ -47,6 +52,15 @@ export default function AnalyticsMore({ applications, events }: { applications: 
 
   return (
     <>
+      {/* ---- Cadence (upstream ProgressPanel: Weekly activity) ---- */}
+      <section aria-label="Weekly activity" className="space-y-3">
+        <SectionHeading>Cadence — weekly activity, the latest eight populated ISO weeks</SectionHeading>
+        {weeks.length === 0 ? <p className="text-sm text-jh-mute">No dated activity yet. Weekly activity will appear once roles have valid dates.</p> : (
+          <Bars rows={weeks.map((w) => ({ label: w.week, count: w.count, pct: (w.count / maxWeek) * 100 }))} countOnly />
+        )}
+        {weeks.length > 0 && <p className="text-xs text-jh-mute">Each role counts in the week it was added. Bars are relative to the busiest week shown.</p>}
+      </section>
+
       {/* ---- Pipeline Sankey ---- */}
       <section aria-label="Pipeline Sankey" className="space-y-3">
         <SectionHeading>Pipeline — where every tracked role went</SectionHeading>
@@ -121,6 +135,56 @@ export default function AnalyticsMore({ applications, events }: { applications: 
             </>
           )}
         </div>
+      </section>
+
+      {/* ---- Report signals (analyze-patterns.mjs: blockers, tech-stack gaps, discard reasons, role-family interview rate) ---- */}
+      <section aria-label="Report signals" className="space-y-4">
+        <SectionHeading>What the reports keep saying — blockers, stacks, role families</SectionHeading>
+        {!signals.ready ? <p className="text-sm text-jh-mute">{signals.message}</p> : (
+          <>
+            <div className="grid gap-10 lg:grid-cols-2">
+              <div className="space-y-2">
+                <p className="section-label">Blockers</p>
+                <Bars rows={signals.blockerAnalysis.map((b) => ({ label: BLOCKER_LABEL[b.blocker] ?? b.blocker, count: b.frequency, pct: b.percentage }))} note="No report names a hard gap yet." />
+                {signals.blockerBase > 0 && <p className="text-xs text-jh-mute">Share of the {signals.blockerBase} reports that carry gaps. Soft and nice-to-have gaps are not counted.</p>}
+              </div>
+              <div className="space-y-2">
+                <p className="section-label">Tech stack in the gaps</p>
+                {signals.techStackGaps.length === 0 ? <p className="text-sm text-jh-mute">No technology named in the gaps of rejected, discarded or skipped roles.</p> : (
+                  <ol className="rows">{signals.techStackGaps.map((t) => <li key={t.skill} className="flex items-center justify-between py-2 text-sm"><span className="text-jh-ink">{t.skill}</span><Mono>{t.frequency} role{t.frequency === 1 ? "" : "s"}</Mono></li>)}</ol>
+                )}
+                <p className="text-xs text-jh-mute">From the gaps of roles that were rejected, discarded or skipped.</p>
+              </div>
+            </div>
+            {signals.discardReasonStats.length > 0 && (
+              <div className="space-y-2">
+                <p className="section-label">Recorded discard reasons</p>
+                <Bars rows={signals.discardReasonStats.map((r) => ({ label: (DISCARD_LABEL as Record<string, string>)[r.reason] ?? r.reason, count: r.frequency, pct: r.percentage }))} />
+                <p className="text-xs text-jh-mute">Share of the {signals.discardReasonBase} rejected, discarded or skipped roles.</p>
+              </div>
+            )}
+            <div className="space-y-2">
+              <p className="section-label">Interview rate by role family</p>
+              {signals.roleFamily.families.length === 0 ? <p className="text-sm text-jh-mute">No applications sent yet.</p> : (
+                <>
+                  <ol className="rows">
+                    <li className="grid grid-cols-[minmax(0,1fr)_4rem_6rem_9rem] gap-3 py-2 text-xs text-jh-mute"><span>Family</span><span className="text-right">Applied</span><span className="text-right">Interview</span><span className="text-right">95 % interval</span></li>
+                    {signals.roleFamily.families.map((f) => (
+                      <li key={f.family} className="grid grid-cols-[minmax(0,1fr)_4rem_6rem_9rem] items-center gap-3 py-2 text-sm">
+                        <span className="min-w-0 truncate text-jh-ink">{f.family}</span>
+                        <Mono className="text-right">{f.applied}</Mono>
+                        <Mono className="text-right">{f.interviews} · {f.ratePct} %</Mono>
+                        <Mono className="text-right">{f.ci95Pct ? `${f.ci95Pct[0]}–${f.ci95Pct[1]} %` : f.verdict}</Mono>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="text-xs text-jh-mute">Overall {signals.roleFamily.overall.interviews}/{signals.roleFamily.overall.applied} reached interview{signals.roleFamily.overall.ratePct !== null ? ` (${signals.roleFamily.overall.ratePct} %)` : ""}, {signals.roleFamily.basis === "ledger" ? "read from each row's history" : "from current statuses"}. An interval appears from {signals.roleFamily.minFamilyN} applications in a family; a suggestion needs {signals.roleFamily.minLiftRatio}× the overall rate. Advisory only.</p>
+                  {signals.roleFamily.suggestions.map((sug) => <p key={sug} className="text-sm text-jh-body">{sug}</p>)}
+                </>
+              )}
+            </div>
+          </>
+        )}
       </section>
     </>
   );
