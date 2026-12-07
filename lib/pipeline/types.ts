@@ -1,3 +1,4 @@
+import type { OutcomeEntry } from "./calibrate";
 import type { ApplicationState, ContactType, DiscardReason, ReplyType, TriageVerdict } from "./stages";
 
 // Everything the Pipeline stores, under users/{uid}. Dates are ISO `YYYY-MM-DD` strings
@@ -31,6 +32,8 @@ export interface Application {
   discardReason?: DiscardReason | null;
   /** A pinned next follow-up date (career-ops' "- next #N date (set …)"): wins over the cadence until a later follow-up is logged. */
   followupPin?: { date: string; setDate: string } | null;
+  /** career-ops' outcome journal (outcome.md): append-only, the last entry is the truth. */
+  outcomes?: OutcomeEntry[];
   notes?: string;
   /** The posting's text as pasted — archived verbatim, as career-ops does. */
   jd?: string;

@@ -10,7 +10,7 @@ import { ENGINE_RULES } from "@/lib/modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS } from "@/lib/modes/evaluatePrompt";
 import { STOP_NOTE_PREFIX } from "@/lib/pipeline/evaluation";
 import { PDF_INSTRUCTIONS, PDF_MAX_TOKENS } from "@/lib/modes/pdfPrompt";
-import { ANSWERS_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, EMAIL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
+import { ANSWERS_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, EMAIL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -73,6 +73,8 @@ Output, in Markdown:
 ### If they push back — one sentence each for: location discount, "that's the top of the band", competing-offer leverage (only if the member said they have one).
 ### Not to say — two things that weaken the position (apologising for the number, naming the current salary first).`,
   },
+  // career-ops' ofertas: the weighted 10-dimension comparison of 2–3 evaluated applications, verbatim behind a preface.
+  compare: { maxTokens: 4000, contextChars: 40_000, effort: "medium", instructions: COMPARE_INSTRUCTIONS },
   // career-ops' text (tailored Markdown CV) plus _writing.md and heuristics/recruiter-side.md, verbatim behind a preface.
   "tailor-cv": { maxTokens: 6000, contextChars: 160_000, effort: "medium", instructions: TAILOR_CV_INSTRUCTIONS },
 };

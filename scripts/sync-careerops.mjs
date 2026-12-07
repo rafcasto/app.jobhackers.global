@@ -292,6 +292,7 @@ if (tmp) rmSync(tmp, { recursive: true, force: true });
     redflag: { rel: "modes/interview-redflag.md", take: drop("Dependency", "Step 1 — Discover Sessions"), must: ["## Step 2 — Classify Interviewer Signals Per Session", "## Step 4 — Assign Warning Level", "## Step 5 — Generate Output"] },
     offerPrep: { rel: "modes/offer-prep.md", take: drop("Invocation", "Step 7 — Tracker"), must: ["## Hard guards (CRITICAL — each one is absolute)", "## Step 2 — Clause walk (describe, don't judge)", "## Step 6 — Fixed closing (HARD RULE)"] },
     triage: { rel: "modes/triage.md", take: strip, must: ["## Steps", "## Rules"] },
+    ofertas: { rel: "modes/ofertas.md", take: strip, must: ["| North Star alignment | 25% |", "| Cultural signals | 5% |"] },
     intake: { rel: "modes/intake.md", take: drop("Step 1 — Scan and extract", "Step 5 — Write and record"), must: ["## Step 2 — Read each new source in full, and what moved in each changed one", "## Step 3 — Map to proposals (read-before-write)"] },
   };
   const modes = {};

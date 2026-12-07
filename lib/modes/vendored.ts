@@ -150,3 +150,10 @@ export const TRIAGE_UPSTREAM_INSTRUCTIONS = vendoredMode({
 - One role per run. No file is written; the portal keeps the line.`,
   output: `Exactly one line, in the mode's TRIAGE format, and nothing else.`,
 });
+
+export const COMPARE_INSTRUCTIONS = vendoredMode({
+  key: "ofertas", mode: "ofertas",
+  map: `- The jobs are already chosen: the message carries two or three applications from the member's tracker, each with its URL, status and evaluation report (the Machine Summary included). Never ask for postings.
+- Score each dimension from what the reports and the profile say; where a report has no evidence for a dimension, score it against the market for the role and say so in that cell. Time-to-offer comes from the report's process signals and the application's status.`,
+  output: `In Markdown: for each job a header block — \`### {Company} — {Role}\`, then \`**URL:** …\` and \`**Legitimacy:** …\` (the report's tier) — then one table \`| Dimension | Weight | {Company A} | {Company B} | … |\` with a 1–5 score per dimension and a final \`**Weighted total**\` row (one decimal). Then \`## Ranking\` (numbered, with the total) and \`## Recommendation\` — which to prioritise and why, with the time-to-offer considerations.`,
+});

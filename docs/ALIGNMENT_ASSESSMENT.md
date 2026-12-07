@@ -21,7 +21,8 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 
 ## 2. Modes missing
 
-- **High:** `ofertas` (compare), `batch`, `auto-pipeline` (one click → evaluation + PDF + row), `discover` (names → boards), `ats` (CV ATS check), `gambit` (Speculative pitch), `outcome` (record + archive), `calibrate`.
+- **Done 2026-12-07:** `ofertas` — Pipeline › Compare (upstream web's side-by-side of up to 3 rows, plus the vendored ofertas ranking as the `compare` mode); `batch` — Inbox › Passed triage › Evaluate {n} (headless, one at a time, up to 10, upstream's unattended gate defaults; runs while the tab is open); `auto-pipeline` — a new evaluation saves, then the CV PDF builds by itself (Step 4's answers are oferta's Block H); `outcome` — Status › Outcome on each applied row (outcome.md's types and mapping, append-only journal, verbatim feedback; nothing to archive — the kit stays on the row); `calibrate` — Analytics › Calibration (`calibrate.mjs` computeCalibration ported, its self-test cases as tests).
+- **High, left:** `discover` (names → boards), `ats` (CV ATS check), `gambit` (Speculative pitch).
 - **Medium:** `titles` (CV-driven), `upskill` / skill gaps, `ideas`, `training`, `project`, `add`, `expand`, `master-profile`, `interview` (onboarding interview), `proposal`, `latex`, `latex-tex`, `eu-swe`, PDF `hm-audit`, LinkedIn alert paste.
 - **Out of scope (hosted):** `agent-inbox`, `retro`, `update`, `_custom.md`, plugins, live form filler (submits — excluded on purpose), local parsers, `search_queries`.
 
@@ -30,7 +31,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 - Scheduled scans (server-side); the app has only the extension's daily alarm.
 - Explore › AI hunt.
 - Inbox: shortlist tray, facet chips (seniority, age, location), keyboard j/k/s/x, skip undo, sort preference.
-- Pipeline: score and commute filters, saved views, CSV download, bulk status, Compare.
+- Pipeline: score and commute filters, saved views, CSV download, bulk status. (Compare: done.)
 - Application: CV studio (per-section tailored CV with diff + preview), Role Change Radar, score levers, score methodology, skill gaps, company evidence, prep pack, apply checklist, evaluation options (focused sections / Essentials).
 - New application workspace (`/workspace`): posting + questions → full kit, "Mark applied now".
 - Documents page, Preparation page.
@@ -42,7 +43,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 
 1. ~~Re-sync; vendor every mode text plus `_writing.md` and `heuristics/recruiter-side.md`.~~ **Done 2026-12-07.**
 2. ~~Block G jurisdiction tables; output language.~~ **Done 2026-12-07** (Signal 17 and market mode files left — see §1).
-3. Compare, batch, auto-pipeline, outcome, calibrate.
+3. ~~Compare, batch, auto-pipeline, outcome, calibrate.~~ **Done 2026-12-07.**
 4. Workspace, CV studio, evaluation options.
 5. Inbox shortlist and facets; pipeline views, CSV, bulk status.
 6. Analytics: Sankey, insights, compensation, location.

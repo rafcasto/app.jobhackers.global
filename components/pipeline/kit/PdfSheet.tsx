@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Download, FileDown } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
@@ -19,7 +19,7 @@ type Phase = "idle" | "building" | "ready" | "rendering";
 // Input Schema) inside a <<cv-json>> envelope; the payload is saved on the row and previewed here through the same
 // template builder the server prints with; Download renders it to a PDF with headless Chromium and hands the file back.
 // Nothing is stored server-side: the payload on the row is what regenerates the PDF.
-export default function PdfSheet({ app, pipeline, onClose }: { app: Application; pipeline: Pipeline; onClose: () => void }) {
+export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: { app: Application; pipeline: Pipeline; onClose: () => void; autoStart?: boolean }) {
   const [payload, setPayload] = useState<CvPayload | null>(() => parseSaved(app.cvPayload));
   const [format, setFormat] = useState<PageFormat>(app.cvPdfFormat ?? "a4");
   const [notes, setNotes] = useState(app.cvPdfNotes ?? "");
@@ -60,6 +60,14 @@ export default function PdfSheet({ app, pipeline, onClose }: { app: Application;
       setPhase("ready");
     } catch (e) { setError(e instanceof Error ? e.message : "The payload didn't come through."); setPhase(payload ? "ready" : "idle"); }
   }
+
+  // career-ops' auto-pipeline, Step 3: opened right after an evaluation was saved, the payload builds by itself, once.
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoRan.current || phase !== "idle" || !hasMaster || !pipeline.user) return;
+    autoRan.current = true;
+    void build();
+  });
 
   async function download() {
     if (!pipeline.user || !pipeline.uid || !payload) return;
