@@ -16,8 +16,8 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 | 4 | Assistant chat — **decided 2026-12-07: no chat.** Upstream web has one; the app keeps every AI step a named mode (GAP_ANALYSIS A1) | — |
 | 5 | ~~Vendored snapshot behind~~ — **re-synced 2026-12-07** to `6dbc19c`; 165 providers (+`instahyre`) | — |
 | 6 | ~~English only~~ — **done 2026-12-07**: Profile › Narrative › Language holds `language.output` (ISO code) and `language.modes_dir` (markets, primary first). Every mode writes human-facing prose in the output language (labels, headings and Machine Summary keys stay English, so parsing holds); each declared market's `_shared.md` (23 vendored) loads in evaluate, cover and form answers — where upstream loads `_shared.md` — as its own cached block. Still out: the market's own evaluation / apply files (`angebot.md`, `bewerben.md`, …) replacing the English ones, and `zh-CN` PDF typography | Vendor market mode files; CJK PDF rules |
-| 7 | Follow-ups: retire directives, `follow_ups.enabled`, duplicate redirects not ported | Small |
-| 8 | No report numbers (#NNN), no tracker PDF / Report columns | Small |
+| 7 | ~~Follow-ups: retire, enabled, redirects~~ — **done 2026-12-07 (step 9)**: retire directive (`isRetired`, the bell-off button on a follow-up row: out of the cadence, outranks a pin, a follow-up logged after it revives it, same-day ties keep it; counted, listed under "n retired" with Bring back); `follow_ups.enabled` (Config › Follow-ups on, stored as `cadence.enabled`). Redirects not needed: a row keeps its id for life, so follow-ups never change owner | — |
+| 8 | ~~No report numbers~~ — **done 2026-12-07 (step 9)**: the first report a row gets hands it the next number (one transaction on `settings/counters`, `reserve-report-num.mjs`'s job); re-evaluation keeps it. Shown as `#NNN` on the row and the application; the tracker CSV's `id` is the number and `report` the upstream filename `{###}-{company-slug}-{date}.md`. Rows evaluated before this get theirs on their next evaluation. PDF column was already there | — |
 
 ## 2. Modes missing
 
@@ -50,4 +50,21 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 7. ~~Remaining modes.~~ **Done 2026-12-07** (latex, interview and LinkedIn paste left — see §2).
 8. ~~Decide: assistant chat, server-side scheduled scans.~~ **Decided and built 2026-12-07:** no chat; triage per member (auto default); scheduled scans opt-in per member.
 
-Rough estimate: ~100% on wording and flow, ~60% on features (out-of-scope items excluded).
+## Order, round 2 (remaining gaps)
+
+9. ~~Follow-up retire / enabled; report numbers.~~ **Done 2026-12-07.**
+10. Signal 17: port `salary-gap.mjs --relocation` server-side.
+11. Market mode files (`angebot.md`, `bewerben.md`, …) replacing the English evaluation / apply; `zh-CN` PDF typography.
+12. LinkedIn alert paste; `interview` onboarding mode.
+13. CV Studio: keyword-coverage meter, AI bullet rewrite.
+14. Application panels: Role Change Radar, score levers, score methodology, skill gaps, company evidence, prep pack, apply checklist.
+15. Documents page, Preparation page.
+16. CV upload (PDF / TeX → review → cv.md).
+17. Explore › AI hunt.
+18. Analytics leftovers: weekly cadence chart, report-reading signals.
+19. Command palette, first-score view, onboarding banner, company logos.
+20. `latex` / `latex-tex` (export `.tex`; no TeX engine on the server).
+
+Not planned: the commute filter (needs a commute time the app does not keep).
+
+Rough estimate: ~100% on wording and flow, ~62% on features (out-of-scope items excluded).

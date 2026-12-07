@@ -8,6 +8,9 @@ import { addDays, daysBetween } from "./cadence";
 //   applications.md row           → the application (state, appliedAt)
 //   data/follow-ups.md row        → an outbound touch with this applicationId (date, channel, contact, notes)
 //   "- next #N date (set …)" pin  → application.followupPin
+//   "- cleared #N date — note"    → application.followupRetired (a retire directive)
+//   follow_ups.enabled            → cadence.enabled (false turns the follow-up features off)
+//   "- redirect #N → #M"          → not needed: a row keeps its id for life, so follow-ups never change owner
 //   contacts in the tracker notes → contacts linked to the application
 // One deliberate difference: upstream measures Responded / Assessment / Interview from the application date,
 // because its tracker keeps no per-state date. The app knows the day the state was reached (stateAt), and the
@@ -18,11 +21,12 @@ export const ACTIONABLE_STATES = ["applied", "responded", "assessment", "intervi
 type Actionable = (typeof ACTIONABLE_STATES)[number];
 const isActionable = (s: ApplicationState): s is Actionable => (ACTIONABLE_STATES as readonly string[]).includes(s);
 
-export type Urgency = "urgent" | "overdue" | "waiting" | "cold";
-export const URGENCY_LABEL: Record<Urgency, string> = { urgent: "URGENT", overdue: "OVERDUE", waiting: "waiting", cold: "COLD" };
-const URGENCY_ORDER: Record<Urgency, number> = { urgent: 0, overdue: 1, waiting: 2, cold: 3 };
+export type Urgency = "urgent" | "overdue" | "waiting" | "cold" | "retired";
+export const URGENCY_LABEL: Record<Urgency, string> = { urgent: "URGENT", overdue: "OVERDUE", waiting: "waiting", cold: "COLD", retired: "retired" };
+const URGENCY_ORDER: Record<Urgency, number> = { urgent: 0, overdue: 1, waiting: 2, cold: 3, retired: 9 };
 
 export interface FollowupPin { date: string; setDate: string }
+export interface FollowupRetired { setDate: string; note?: string }
 export interface LoggedFollowup { id: string; date: string; channel: string; contact: string; notes: string }
 
 export interface FollowupEntry {
@@ -82,6 +86,14 @@ export function computeNextFollowupDate(cadence: CadenceSettings, status: Action
   return addDays(startDate, cadence.interview_thankyou);
 }
 
+/** followup-cadence.mjs isRetired: a retirement holds until a follow-up is logged AFTER the day it was made (same-day ties keep it —
+ *  "log a final follow-up, then retire"). It closes the follow-up loop only, never the application. */
+export function isRetired(retired: FollowupRetired | null | undefined, lastFollowupDate: string | null): boolean {
+  if (!retired) return false;
+  if (lastFollowupDate && lastFollowupDate > retired.setDate) return false;
+  return true;
+}
+
 /** A pin applies until a follow-up is logged AFTER the day it was set; ties favour the pin (resolveNextOverride). */
 export function resolveNextOverride(pin: FollowupPin | null | undefined, lastFollowupDate: string | null): string | null {
   if (!pin) return null;
@@ -98,9 +110,12 @@ export function appliedDateOf(app: Application, events: StatusEvent[]): string {
 
 const repliable = (c: Contact) => (c.email ? !/no-?reply|donotreply/i.test(c.email) : !!c.name?.trim());
 
-/** followup-cadence.mjs analyzeFromContent, over the app's collections: one entry per actionable application, by pressure. */
+/** followup-cadence.mjs analyzeFromContent, over the app's collections: one entry per actionable application, by pressure.
+ *  Retired entries sort last; `splitRetired` separates them (upstream counts them but does not list them).
+ *  `cadence.enabled === false` turns follow-ups off: no entries at all. */
 export function followupEntries(applications: Application[], touches: Touch[], contacts: Contact[], events: StatusEvent[], cadence: CadenceSettings, today: string): FollowupEntry[] {
   const out: FollowupEntry[] = [];
+  if (cadence.enabled === false) return out;
   for (const app of applications) {
     if (!isActionable(app.state)) continue;
     if (app.state === "interview" && cadence.interview_followups === false) continue;
@@ -118,6 +133,8 @@ export function followupEntries(applications: Application[], touches: Touch[], c
     // A pinned next date wins over the computed cadence (it even revives a cold application) until a follow-up logged after it.
     const nextOverride = resolveNextOverride(app.followupPin, lastFollowupDate);
     if (nextOverride) { nextFollowupDate = nextOverride; urgency = daysBetween(nextOverride, today) >= 0 ? "overdue" : "waiting"; }
+    // A retirement outranks a pin: it means "there is no channel here", which no computed or pinned date can make true.
+    if (isRetired(app.followupRetired, lastFollowupDate)) { urgency = "retired"; nextFollowupDate = null; }
     out.push({
       application: app, status: app.state, appliedDate, reachedDate,
       daysSinceApplication: daysBetween(appliedDate, today), daysSinceLastFollowup, followupCount: followups.length, followups, contacts: mine,
@@ -128,6 +145,11 @@ export function followupEntries(applications: Application[], touches: Touch[], c
     || (a.daysUntilNext ?? Infinity) - (b.daysUntilNext ?? Infinity)
     || b.daysSinceApplication - a.daysSinceApplication
     || a.application.company.localeCompare(b.application.company));
+}
+
+/** Active entries (listed) and retired ones (counted, revivable). */
+export function splitRetired(entries: FollowupEntry[]): { active: FollowupEntry[]; retired: FollowupEntry[] } {
+  return { active: entries.filter((e) => e.urgency !== "retired"), retired: entries.filter((e) => e.urgency === "retired") };
 }
 
 /** Due now: urgent or overdue — upstream's "actionable" count. */

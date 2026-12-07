@@ -1,5 +1,6 @@
 import type { Application } from "./types";
 import { STATE_LABEL } from "./stages";
+import { reportStem } from "./reportLabel";
 
 // career-ops' web inbox and Pipeline helpers, ported from web/src/lib: the seniority scale (seniority.mjs), the inbox
 // sort preference (inbox-sort-pref.mjs), saved views (pipeline-views.mjs) and the tracker CSV (tracker-csv.mjs).
@@ -69,7 +70,8 @@ export const removeView = (views: PipelineView[], name: string) => views.filter(
 
 // ---- tracker-csv.mjs: the tracker rows as CSV, upstream's columns, formula-escaped, with a BOM for Excel ----
 const COLUMNS: { name: string; read: (r: Application) => string | number; optional?: boolean }[] = [
-  { name: "id", read: (r) => r.id },
+  // upstream's id is the tracker #: the report number once the row has one, else the row's own id.
+  { name: "id", read: (r) => (typeof r.reportNum === "number" ? r.reportNum : r.id) },
   { name: "date", read: (r) => r.discoveredAt ?? "" },
   { name: "company", read: (r) => r.company },
   { name: "role", read: (r) => r.role },
@@ -78,7 +80,7 @@ const COLUMNS: { name: string; read: (r: Application) => string | number; option
   { name: "via", read: (r) => r.summary?.via ?? "", optional: true },
   { name: "url", read: (r) => r.url ?? "", optional: true },
   { name: "pdf", read: (r) => (r.cvPdfAt ? "yes" : "no") },
-  { name: "report", read: (r) => (r.report ? "on the row" : "") },
+  { name: "report", read: (r) => (r.report ? (typeof r.reportNum === "number" ? reportStem(r.reportNum, r.company, r.discoveredAt ?? "") + ".md" : "on the row") : "") },
   { name: "notes", read: (r) => r.notes ?? "" },
 ];
 /** A leading `'` stops a spreadsheet from running the cell as a formula. */

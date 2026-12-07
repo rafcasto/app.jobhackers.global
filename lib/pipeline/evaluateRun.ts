@@ -3,6 +3,7 @@ import { createDoc, patchDoc, paths } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
 import { finishReport, hasReport, parseMachineSummary, parseNeedsConfirmation, parseStopNote, priorContactLines, summaryForRow } from "./evaluation";
 import { STATE_LABEL } from "./stages";
+import { ensureReportNum } from "./reportNum";
 import type { Application, Workbook } from "./types";
 
 // One evaluation (career-ops' oferta) as plain code, for the Evaluate sheet and for batch (career-ops' batch mode,
@@ -106,5 +107,6 @@ export async function evaluateRowHeadless(app: Application, ctx: { user: { getId
     evaluationScope: focused ? "focused" : "full", evaluationSections: ctx.sections ?? null,
     state, stateAt: ctx.today, ...(summary.discard_reasons[0] ? { discardReason: summary.discard_reasons[0] } : {}),
   });
+  await ensureReportNum(ctx.uid, app.id);
   return { kind: "evaluated", score: summary.score, decision: summary.final_decision };
 }

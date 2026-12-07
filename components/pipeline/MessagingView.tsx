@@ -2,20 +2,20 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, ChevronDown, ChevronRight, Inbox, Plus, X } from "lucide-react";
+import { BellOff, CalendarClock, ChevronDown, ChevronRight, Inbox, Plus, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import { URGENCY_LABEL, isDue, type FollowupEntry } from "@/lib/pipeline/followups";
 import { appHref } from "@/lib/pipeline/routes";
-import { paths, removeDoc } from "@/lib/firestore/db";
+import { patchDoc, paths, removeDoc } from "@/lib/firestore/db";
 import type { Thread } from "@/lib/pipeline/cadence";
 import { CONTACT_TYPE_LABEL, STATE_LABEL } from "@/lib/pipeline/stages";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ContactSheet from "./ContactSheet";
 import ReplySheet from "./ReplySheet";
-import { LogFollowupSheet, PinNextDateSheet } from "./FollowupSheets";
+import { LogFollowupSheet, PinNextDateSheet, RetireFollowupSheet } from "./FollowupSheets";
 
 type Tab = "followups" | "replied" | "contacts";
 type Filter = "all" | "overdue" | "cold";
@@ -34,6 +34,9 @@ export default function MessagingView() {
   const [adding, setAdding] = useState(false);
   const [logging, setLogging] = useState<FollowupEntry | null>(null);
   const [pinning, setPinning] = useState<FollowupEntry | null>(null);
+  const [retiring, setRetiring] = useState<FollowupEntry | null>(null);
+  const [showRetired, setShowRetired] = useState(false);
+  const revive = (e: FollowupEntry) => { if (p.uid) void patchDoc(paths.application(p.uid, e.application.id), { followupRetired: null }); };
 
   const lists = useMemo(() => ({
     replied: p.threads.filter((t) => t.status === "replied"),
@@ -68,17 +71,29 @@ export default function MessagingView() {
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Computing cadence…</p> : (
         <>
-          {tab === "followups" && (p.followups.length === 0 ? (
+          {tab === "followups" && !p.followupsEnabled ? (
+            <div className="card p-5"><EmptyState title="Follow-ups are off" body="You turned follow-ups off in Config (career-ops' follow_ups.enabled). Your logged follow-ups are kept; turn it back on to see due dates again." action={<Link href="/settings" className="btn-secondary btn-sm">Open Config</Link>} /></div>
+          ) : tab === "followups" && (p.followups.length === 0 && p.retiredFollowups.length === 0 ? (
             <div className="card p-5"><EmptyState title="Nothing to chase" body="Follow-ups start once an application is Applied. Mark one applied on the Pipeline and its first follow-up date appears here." action={<Link href="/pipeline?tab=tracked" className="btn-secondary btn-sm">Open pipeline</Link>} /></div>
           ) : (
             <section className="space-y-3" aria-label="Follow-ups">
-              <p className="text-sm text-jh-mute">{due.length ? <span className="text-jh-red">Overdue follow-ups: <Mono>{due.length}</Mono></span> : "Follow-ups done."} · <Mono>{p.followups.length}</Mono> tracked{cold.length ? <> · <Mono>{cold.length}</Mono> cold</> : null}</p>
+              <p className="text-sm text-jh-mute">{due.length ? <span className="text-jh-red">Overdue follow-ups: <Mono>{due.length}</Mono></span> : "Follow-ups done."} · <Mono>{p.followups.length}</Mono> tracked{cold.length ? <> · <Mono>{cold.length}</Mono> cold</> : null}{p.retiredFollowups.length ? <> · <button type="button" className="link text-sm" aria-expanded={showRetired} onClick={() => setShowRetired(!showRetired)}><Mono>{p.retiredFollowups.length}</Mono> retired</button></> : null}</p>
+              {showRetired && p.retiredFollowups.length > 0 && (
+                <ol className="card divide-y divide-jh-line px-4" aria-label="Retired follow-ups">
+                  {p.retiredFollowups.map((e) => (
+                    <li key={e.application.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <span className="min-w-0 truncate"><Link href={appHref(e.application.id)} className="font-semibold text-jh-ink hover:underline">{e.application.company}</Link> <span className="text-jh-mute">— {e.application.role} · retired {fmtDate(e.application.followupRetired?.setDate ?? "")}{e.application.followupRetired?.note ? ` — ${e.application.followupRetired.note}` : ""}</span></span>
+                      <button type="button" className="btn-secondary btn-sm" onClick={() => revive(e)}>Bring back</button>
+                    </li>
+                  ))}
+                </ol>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 {(["all", "overdue", "cold"] as Filter[]).map((k) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={filter === k ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>{k.toUpperCase()}</button>)}
                 <input className="field h-9 max-w-xs flex-1 py-0 text-sm" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search company or role…" aria-label="Search company or role" />
               </div>
               {shown.length === 0 ? <div className="card p-5"><EmptyState title="No matches" body="Nothing matches this filter." /></div> : (
-                <ol className="rows">{shown.map((e) => <FollowupRow key={e.application.id} entry={e} pipeline={p} onLog={() => setLogging(e)} onPin={() => setPinning(e)} onDraft={e.contacts.length ? () => draftTo(e) : undefined} />)}</ol>
+                <ol className="rows">{shown.map((e) => <FollowupRow key={e.application.id} entry={e} pipeline={p} onLog={() => setLogging(e)} onPin={() => setPinning(e)} onRetire={() => setRetiring(e)} onDraft={e.contacts.length ? () => draftTo(e) : undefined} />)}</ol>
               )}
               <p className="text-xs text-jh-mute">career-ops&rsquo; cadence: first follow-up {p.cadence.applied_first} days after applying, then every {p.cadence.applied_subsequent}, cold after {p.cadence.applied_max_followups}; a company response every {p.cadence.responded_subsequent} days; a thank-you {p.cadence.interview_thankyou} day after an interview. <Link href="/settings" className="link text-xs">Change the cadence</Link></p>
             </section>
@@ -100,12 +115,13 @@ export default function MessagingView() {
       {adding && <ContactSheet pipeline={p} onClose={() => setAdding(false)} />}
       {logging && <LogFollowupSheet entry={logging} pipeline={p} onClose={() => setLogging(null)} />}
       {pinning && <PinNextDateSheet entry={pinning} pipeline={p} onClose={() => setPinning(null)} />}
+      {retiring && <RetireFollowupSheet entry={retiring} pipeline={p} onClose={() => setRetiring(null)} />}
     </div>
   );
 }
 
 /** One application's follow-up row — career-ops' followups-view columns as a row: urgency, next date, days since applying and since the last follow-up, the log. */
-function FollowupRow({ entry: e, pipeline, onLog, onPin, onDraft }: { entry: FollowupEntry; pipeline: Pipeline; onLog: () => void; onPin: () => void; onDraft?: () => void }) {
+function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft }: { entry: FollowupEntry; pipeline: Pipeline; onLog: () => void; onPin: () => void; onRetire: () => void; onDraft?: () => void }) {
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const a = e.application;
@@ -135,6 +151,7 @@ function FollowupRow({ entry: e, pipeline, onLog, onPin, onDraft }: { entry: Fol
           {onDraft && <button type="button" onClick={onDraft} className="btn-secondary btn-sm">Draft</button>}
           <button type="button" onClick={onLog} className="btn-secondary btn-sm" aria-label={`Log follow-up for ${a.company}`}>Log</button>
           <button type="button" onClick={onPin} className="icon-btn" aria-label={`Next date for ${a.company}`} title="Pin a custom next follow-up date"><CalendarClock className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
+          <button type="button" onClick={onRetire} className="icon-btn" aria-label={`Stop following up ${a.company}`} title="Stop following up — nobody to chase (keeps the status)"><BellOff className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
           {e.followupCount > 0 && <button type="button" onClick={() => setOpen(!open)} className="icon-btn" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} follow-up history for ${a.company}`}><ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden /></button>}
         </div>
       </div>

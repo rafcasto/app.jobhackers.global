@@ -83,3 +83,26 @@ test("the applied date: appliedAt, else the ledger's first move to Applied, else
   assert.equal(appliedDateOf(app({ appliedAt: null, state: "responded", stateAt: "2026-11-12" }), ev), "2026-11-04");
   assert.equal(appliedDateOf(app({ appliedAt: null, stateAt: "2026-11-06" }), []), "2026-11-06");
 });
+
+test("retire directive: drops the row out of the cadence, outranks a pin, a later follow-up revives it, same day keeps it (isRetired)", async () => {
+  const { isRetired, splitRetired } = await import("../lib/pipeline/followups");
+  assert.equal(isRetired(null, null), false);
+  assert.equal(isRetired({ setDate: "2026-11-20" }, null), true);
+  assert.equal(isRetired({ setDate: "2026-11-20" }, "2026-11-20"), true);
+  assert.equal(isRetired({ setDate: "2026-11-20" }, "2026-11-21"), false);
+  const pinnedAndRetired = app({ followupPin: { date: "2026-11-25", setDate: "2026-11-19" }, followupRetired: { setDate: "2026-11-20", note: "no contact" } });
+  const [e] = followupEntries([pinnedAndRetired], [], [], [], C, "2026-11-30");
+  assert.equal(e.urgency, "retired");
+  assert.equal(e.nextFollowupDate, null);
+  assert.equal(isDue(e), false);
+  const split = splitRetired([e]);
+  assert.equal(split.active.length, 0);
+  assert.equal(split.retired.length, 1);
+  const [revived] = followupEntries([pinnedAndRetired], [fu("t1", "2026-11-22")], [], [], C, "2026-11-30");
+  assert.notEqual(revived.urgency, "retired");
+});
+
+test("follow_ups.enabled false: no entries at all", () => {
+  assert.equal(followupEntries([app()], [], [], [], { ...C, enabled: false }, "2026-11-30").length, 0);
+  assert.equal(followupEntries([app()], [], [], [], { ...C, enabled: true }, "2026-11-30").length, 1);
+});

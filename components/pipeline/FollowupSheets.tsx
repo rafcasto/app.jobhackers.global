@@ -87,3 +87,32 @@ export function PinNextDateSheet({ entry, pipeline, onClose }: { entry: Followup
     </Sheet>
   );
 }
+
+// career-ops' retire directive: "- cleared #N date — note". Takes ONE application out of the cadence — for a cold ATS
+// submission with nobody to chase. The row keeps its status, replies are still caught, and logging a follow-up after
+// today brings it back.
+export function RetireFollowupSheet({ entry, pipeline, onClose }: { entry: FollowupEntry; pipeline: Pipeline; onClose: () => void }) {
+  const app = entry.application;
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pipeline.uid) return;
+    setBusy(true); setError(null);
+    try { await patchDoc(paths.application(pipeline.uid, app.id), { followupRetired: { setDate: pipeline.today, ...(note.trim() ? { note: note.trim() } : {}) } }); onClose(); }
+    catch (err) { setError(err instanceof Error ? err.message : "Could not retire it."); setBusy(false); }
+  }
+
+  return (
+    <Sheet title="Stop following up" eyebrow={`${app.company} — ${app.role}`} onClose={onClose} dirty={!!note}
+      footer={<SheetFooter primary={{ label: "Retire", form: "retire-fu", busy, busyLabel: "Retiring…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
+      <form id="retire-fu" onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-jh-body">Drops this application out of the follow-up cadence. It stays {app.state === "applied" ? "Applied" : "where it is"} on the pipeline and a reply is still caught. Log a follow-up after today and it comes back.</p>
+        <div><label className="label" htmlFor="ret-note">Why <span className="font-normal text-jh-mute">(optional)</span></label><input id="ret-note" className="field h-11 py-0" value={note} onChange={(e) => setNote(e.target.value)} placeholder="no contact on file, no warm path" /></div>
+        {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
+      </form>
+    </Sheet>
+  );
+}
