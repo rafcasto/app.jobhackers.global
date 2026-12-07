@@ -115,3 +115,16 @@ test("the report's **PDF:** line is replaced, or added after the header fields",
   assert.match(setReportPdfLine(without, "x.pdf"), /\*\*Work Auth:\*\* ➖ Not needed\n\*\*PDF:\*\* x\.pdf\n/);
   assert.equal(setReportPdfLine("no header", "x"), "no header");
 });
+
+test("cvLang brings language spellings to the template's CJK / RTL codes", async () => {
+  const { cvLang } = await import("../lib/pdf/cvHtml");
+  assert.equal(cvLang(undefined), "en");
+  assert.equal(cvLang("zh"), "zh-CN");
+  assert.equal(cvLang("zh-Hans"), "zh-CN");
+  assert.equal(cvLang("zh-cn"), "zh-CN");
+  assert.equal(cvLang("zh-Hant"), "zh-TW");
+  assert.equal(cvLang("ja-JP"), "ja");
+  assert.equal(cvLang("ko-KR"), "ko");
+  assert.equal(cvLang("ar-AE"), "ar");
+  assert.equal(cvLang("de"), "de");
+});

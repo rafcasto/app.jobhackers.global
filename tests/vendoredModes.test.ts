@@ -79,3 +79,14 @@ test("evaluation options: full or absent → the full evaluation; a focused pick
   assert.match(withResearch, /## Block G — Posting Legitimacy/);
   assert.match(withResearch, /External research is enabled/);
 });
+
+test("the primary market's evaluation and apply files layer on the English ones (modes/_markets.md)", async () => {
+  const { languageBlock } = await import("../lib/modes/language");
+  const ev = languageBlock({ language: { markets: "de\nfr" } }, { markets: true, modeFile: "evaluation" })!;
+  assert.match(ev, /# career-ops `modes\/de\/angebot\.md` — the primary market's evaluation mode/);
+  assert.match(ev, /The English file wins any conflict/);
+  assert.doesNotMatch(ev, /modes\/fr\/offre\.md/);
+  const ap = languageBlock({ language: { markets: "fr" } }, { markets: true, modeFile: "apply" })!;
+  assert.match(ap, /# career-ops `modes\/fr\/postuler\.md`/);
+  assert.doesNotMatch(languageBlock({ language: { markets: "de" } }, { markets: true })!, /angebot\.md/);
+});
