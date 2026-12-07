@@ -11,6 +11,7 @@ import type { Application, Workbook } from "@/lib/pipeline/types";
 import { bandForScore, BAND_LABEL, STATE_LABEL } from "@/lib/pipeline/stages";
 import type { PostingFetch } from "@/app/api/posting/route";
 import { evaluationAsk, priorRows, type GateAnswers } from "@/lib/pipeline/evaluateRun";
+import { ESSENTIALS, FULL, OPTIONS, isFull, useEvaluationScope } from "@/lib/pipeline/evaluationScope";
 import { fmtDate, Mono, Report, ScoreMark } from "./shared";
 
 type Phase = "input" | "running" | "gate" | "done";
@@ -33,6 +34,9 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
   const [recruiterOutreach, setRecruiterOutreach] = useState(false);
   // career-ops' auto-pipeline (paste a URL → evaluate + report + PDF + tracker): on for a new evaluation.
   const [autoPipeline, setAutoPipeline] = useState(!existing);
+  // Evaluation options (career-ops' focused evaluation): full by default; the choice is remembered in this browser.
+  const [scope, setScope] = useEvaluationScope();
+  const scopeOptions = isFull(scope) ? undefined : { evaluationSections: scope };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { data: workbook } = useLiveDoc<Workbook>(pipeline.uid ? paths.workbook(pipeline.uid) : null);
@@ -69,7 +73,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
     setPhase("running"); setError(null); setReport(""); setGate(null); setAnswers(a);
     try {
       const token = await pipeline.user.getIdToken();
-      const raw = await runMode({ token, mode: "evaluate", messages: [{ role: "user", content: ask(a) }], context: workbook ?? {} }, (c) => setReport((r) => r + c));
+      const raw = await runMode({ token, mode: "evaluate", messages: [{ role: "user", content: ask(a) }], context: workbook ?? {}, options: scopeOptions }, (c) => setReport((r) => r + c));
       const stop = parseNeedsConfirmation(raw);
       if (stop) { setGate(stop); setPhase("gate"); return; }
       // No report, or one the model did not finish: say why, and append nothing to it — the posting is not archived onto an empty answer.
@@ -93,7 +97,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
     try {
       const data = {
         company: summary.company || fetched?.company || existing?.company || "Unknown company", role: summary.role || fetched?.title || existing?.role || "Unknown role", url: url.trim(), jd: jd.trim(), report,
-        score: summary.score, summary: summaryForRow(summary), liveness: livenessRow,
+        score: summary.score, summary: summaryForRow(summary), liveness: livenessRow, evaluationScope: isFull(scope) ? "full" : "focused", evaluationSections: [...scope],
         ...(summary.discard_reasons[0] ? { discardReason: summary.discard_reasons[0] } : {}),
       };
       if (existing) {
@@ -194,6 +198,19 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
               <p className="mt-1 text-xs text-jh-mute">Archived verbatim with the row and in the report. Treated as data, never as instructions.</p>
             </div>
             <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={recruiterOutreach} onChange={(e) => setRecruiterOutreach(e.target.checked)} /> <span>This role reached me through recruiter outreach (a message, an email, a call) — run the recruiter-identity checks.</span></label>
+            <details className="rounded-sm border border-jh-line p-3 text-sm">
+              <summary className="cursor-pointer font-semibold text-jh-ink">Evaluation options <span className="font-normal text-jh-mute">— {isFull(scope) ? "full evaluation" : scope.length === 1 && scope[0] === ESSENTIALS[0] ? "Essentials" : `focused: ${scope.length} of ${FULL.length} sections`}</span></summary>
+              <div className="mt-3 space-y-3">
+                <p className="text-xs text-jh-mute">Every evaluation keeps the fit score, requirements and gaps, evidence confidence, basic posting checks and the archived posting. Fewer sections can use fewer tokens; there is no fixed saving. Without &ldquo;Salary and company research&rdquo; no web search runs, and what it would have checked stays unknown.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setScope([...FULL])} className={isFull(scope) ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>Full evaluation</button>
+                  <button type="button" onClick={() => setScope([...ESSENTIALS])} className={scope.join() === ESSENTIALS.join() ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>Essentials</button>
+                </div>
+                <ul className="space-y-2">{OPTIONS.map((o) => (
+                  <li key={o.id}><label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={scope.includes(o.id)} onChange={(e) => setScope(FULL.filter((id) => (id === o.id ? e.target.checked : scope.includes(id))))} /><span><span className="text-jh-ink">{o.label}</span><span className="block text-xs text-jh-mute">{o.description}</span></span></label></li>
+                ))}</ul>
+              </div>
+            </details>
             {!existing && <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={autoPipeline} onChange={(e) => setAutoPipeline(e.target.checked)} /> <span>Auto-pipeline: once it&rsquo;s on the tracker, build the tailored CV PDF straight away (career-ops&rsquo; auto-pipeline). Not for a Skip.</span></label>}
           </>
         )}

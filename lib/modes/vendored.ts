@@ -157,3 +157,11 @@ export const COMPARE_INSTRUCTIONS = vendoredMode({
 - Score each dimension from what the reports and the profile say; where a report has no evidence for a dimension, score it against the market for the role and say so in that cell. Time-to-offer comes from the report's process signals and the application's status.`,
   output: `In Markdown: for each job a header block — \`### {Company} — {Role}\`, then \`**URL:** …\` and \`**Legitimacy:** …\` (the report's tier) — then one table \`| Dimension | Weight | {Company A} | {Company B} | … |\` with a 1–5 score per dimension and a final \`**Weighted total**\` row (one decimal). Then \`## Ranking\` (numbered, with the total) and \`## Recommendation\` — which to prioritise and why, with the time-to-offer considerations.`,
 });
+
+/** career-ops' web New application (/workspace): one prompt, the whole kit as JSON — upstream's prompt, verbatim. */
+export const KIT_INSTRUCTIONS = vendoredMode({
+  key: "kit", mode: "New application kit",
+  map: `- "The candidate CV and profile below" are the profile JSON (cv.md is \`master-cv.cv\`); the job description and the application form questions are in the member's message.
+- Nothing is submitted or sent; the member edits the drafts and marks the application applied themselves.`,
+  output: `ONLY the JSON object, in the prompt's shape — no prose, no code fence.`,
+});

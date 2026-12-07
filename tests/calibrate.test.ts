@@ -58,3 +58,12 @@ test("compare: ids capped at three; Block A's field rows aligned by label", asyn
   assert.deepEqual(rows.map((r) => r.label), ["Archetype", "Remote", "Comp"]);
   assert.deepEqual(rows[2].values, ["—", "200k"]);
 });
+
+test("kit: upstream's JSON extraction, bounded fields, a missing score stays null", async () => {
+  const { parseKit, answersMarkdown } = await import("../lib/pipeline/kit");
+  const k = parseKit('Here you go:\n```json\n{"company":"Acme","role":"Head of AI","matchScore":7,"gaps":["Go"],"answers":[{"question":"Why us?","answer":"Because.","needsConfirmation":true}],"coverLetter":"Dear","tailoredCvMarkdown":"# CV","outreach":{"linkedinRecruiterNote":"Hi"}}\n```')!;
+  assert.equal(k.company, "Acme"); assert.equal(k.matchScore, 5); assert.equal(k.outreach.linkedinRecruiterNote, "Hi"); assert.equal(k.outreach.postApplicationEmail, "");
+  assert.equal(parseKit('{"company":"B"}')!.matchScore, null);
+  assert.equal(parseKit("no json here"), null);
+  assert.match(answersMarkdown("Acme", "Head of AI", k.answers), /### 1\. Why us\?\n> Because\.\n\n_Needs your confirmation\._/);
+});

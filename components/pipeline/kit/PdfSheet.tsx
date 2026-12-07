@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Download, FileDown } from "lucide-react";
+import Link from "next/link";
+import { Check, Download, FileDown, PenLine } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
 import { parseCvEnvelope } from "@/lib/pdf/envelope";
 import { cvFileStem, experienceOrderProblem, renderCvHtml, type CvPayload, type PageFormat } from "@/lib/pdf/cvHtml";
 import { setReportPdfLine } from "@/lib/pipeline/evaluation";
+import { applyEdits, buildStudioDoc, parseBaseCv, sourceHash } from "@/lib/pipeline/cvStudio";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { postingContext } from "./DraftSheet";
@@ -18,7 +20,7 @@ type Phase = "idle" | "building" | "ready" | "rendering";
 // "CV PDF" — career-ops' pdf mode as a sheet. The model tailors the CV into the render payload (modes/pdf.md's JSON
 // Input Schema) inside a <<cv-json>> envelope; the payload is saved on the row and previewed here through the same
 // template builder the server prints with; Download renders it to a PDF with headless Chromium and hands the file back.
-// Nothing is stored server-side: the payload on the row is what regenerates the PDF.
+// The CV Studio's edits, when they belong to the saved payload, are what prints. Nothing is stored server-side.
 export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: { app: Application; pipeline: Pipeline; onClose: () => void; autoStart?: boolean }) {
   const [payload, setPayload] = useState<CvPayload | null>(() => parseSaved(app.cvPayload));
   const [format, setFormat] = useState<PageFormat>(app.cvPdfFormat ?? "a4");
@@ -31,12 +33,24 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
   const { data: workbook } = useLiveDoc<Workbook>(pipeline.uid ? paths.workbook(pipeline.uid) : null);
   const hasMaster = !!workbook?.["master-cv"]?.cv?.trim();
 
+  // The CV Studio's edits apply only to the payload they were made against (the saved text, by hash).
+  const printed = useMemo<CvPayload | null>(() => {
+    if (!payload) return null;
+    const saved = app.cvPayload ?? "";
+    const edits = app.cvStudioEdits;
+    if (!edits || saved !== JSON.stringify(payload)) return payload;
+    const hash = sourceHash(saved);
+    if (edits.sourceHash !== hash) return payload;
+    try { return applyEdits(payload, buildStudioDoc(payload, parseBaseCv(workbook?.["master-cv"]?.cv ?? ""), hash), edits); } catch { return payload; }
+  }, [payload, app.cvPayload, app.cvStudioEdits, workbook]);
+  const studioApplied = printed !== payload;
+
   // The preview is the exact document the server prints: same builder, same template, same @page rule.
   const preview = useMemo(() => {
-    if (!payload) return null;
-    try { const r = renderCvHtml(payload, { format }); return { html: r.html, problem: experienceOrderProblem(r.html), warnings: r.warnings }; }
+    if (!printed) return null;
+    try { const r = renderCvHtml(printed, { format }); return { html: r.html, problem: experienceOrderProblem(r.html), warnings: r.warnings }; }
     catch (e) { return { html: "", problem: e instanceof Error ? e.message : "The payload could not be rendered.", warnings: [] as string[] }; }
-  }, [payload, format]);
+  }, [printed, format]);
 
   async function build() {
     if (!pipeline.user || !pipeline.uid || !hasMaster) return;
@@ -70,12 +84,12 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
   });
 
   async function download() {
-    if (!pipeline.user || !pipeline.uid || !payload) return;
+    if (!pipeline.user || !pipeline.uid || !printed) return;
     setPhase("rendering"); setError(null);
     try {
       const token = await pipeline.user.getIdToken();
-      const fileName = cvFileStem(payload.candidate?.name ?? workbook?.contact?.name ?? "", app.company, pipeline.today);
-      const res = await fetch("/api/pdf", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ payload, format, fileName }) });
+      const fileName = cvFileStem(printed.candidate?.name ?? workbook?.contact?.name ?? "", app.company, pipeline.today);
+      const res = await fetch("/api/pdf", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ payload: printed, format, fileName }) });
       if (!res.ok) throw new Error((await res.text()) || `The renderer answered ${res.status}.`);
       const blob = await res.blob();
       const a = document.createElement("a");
@@ -91,13 +105,13 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
   }
 
   const busy = phase === "building" || phase === "rendering";
-  const canDownload = !!payload && !!preview && !preview.problem && !busy;
+  const canDownload = !!printed && !!preview && !preview.problem && !busy;
   const footer = payload
     ? <SheetFooter primary={{ label: phase === "rendering" ? "Rendering…" : "Download PDF", onClick: download, disabled: !canDownload, busy: phase === "rendering", busyLabel: "Rendering…" }} secondary={{ label: phase === "building" ? "Tailoring…" : "Build again", onClick: build, disabled: busy || !hasMaster }} />
     : <SheetFooter primary={{ label: phase === "building" ? "Tailoring…" : "Build the PDF", onClick: build, disabled: busy || !hasMaster, busy: phase === "building", busyLabel: "Tailoring…" }} secondary={{ label: "Cancel", onClick: onClose }} />;
 
   return (
-    <Sheet title={`CV PDF — ${app.company}`} eyebrow={`Tracker · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={busy} footer={footer}
+    <Sheet title={`CV PDF — ${app.company}`} eyebrow={`Pipeline · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={busy} footer={footer}
       description="career-ops' pdf mode: your CV tailored to this posting, in the ATS-clean template, rendered to a PDF you download. The tailoring is saved on the row, so the same file downloads again without a new run.">
       <div className="space-y-5">
         {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Profile › CV</span> first — the PDF can only carry what&rsquo;s there.</p>}
@@ -108,9 +122,11 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
             <option value="a4">A4</option>
             <option value="letter">US Letter</option>
           </select>
+          {payload && !busy && <Link href={`/pipeline/${encodeURIComponent(app.id)}/cv-studio`} className="btn-secondary btn-sm"><PenLine className="h-4 w-4" strokeWidth={1.5} aria-hidden /> CV Studio</Link>}
           {app.cvPdfAt && <span className="text-sm text-jh-mute">Last downloaded {fmtDate(app.cvPdfAt)}</span>}
           {downloaded && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Downloaded</p>}
         </div>
+        {studioApplied && <p className="text-sm text-jh-mute">Your CV Studio edits are applied to this PDF.</p>}
         {phase === "building" && <p className="flex items-center gap-2 text-sm text-jh-mute"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Tailoring your CV into the render payload… {streamed > 0 && <span className="font-mono text-xs">{Math.round(streamed / 1000)}k</span>}</p>}
         {preview?.problem && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">Won&rsquo;t render:</span> {preview.problem}</p>}
         {(warnings.length > 0 || (preview?.warnings.length ?? 0) > 0) && <ul className="text-xs text-jh-mute list-disc pl-4">{[...warnings, ...(preview?.warnings ?? [])].map((w, i) => <li key={i}>{w}</li>)}</ul>}
@@ -126,7 +142,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
             <p className="mt-1 text-sm text-jh-mute">The model turns your CV into career-ops&rsquo; render payload; you see the exact page before you download it.</p>
           </div>
         )}
-        {payload && !busy && <p className="text-xs text-jh-mute flex items-center gap-1"><Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Downloads as <span className="font-mono">{cvFileStem(payload.candidate?.name ?? "", app.company, pipeline.today)}.pdf</span>. Nothing is submitted or sent from JobHackers.</p>}
+        {printed && !busy && <p className="text-xs text-jh-mute flex items-center gap-1"><Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Downloads as <span className="font-mono">{cvFileStem(printed.candidate?.name ?? "", app.company, pipeline.today)}.pdf</span>. Nothing is submitted or sent from JobHackers.</p>}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </div>
     </Sheet>

@@ -21,6 +21,7 @@ import type { DraftKey } from "./kit/DraftSheet";
 import { ConfirmBand, Sheet, SheetFooter, SheetInline } from "@/components/tracker/Sheet";
 import Segmented from "@/components/shell/Segmented";
 import OutcomePanel from "./OutcomePanel";
+import { OUTREACH_FIELDS } from "@/lib/pipeline/kit";
 import { createDoc, mergeDoc, patchDoc, paths, removeDoc, useLiveDoc } from "@/lib/firestore/db";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
@@ -421,6 +422,16 @@ function ToolList({ section, app, onOpen }: { section: "kit" | "interview"; app:
           );
         })}
       </ol>
+      {section === "kit" && app.outreach && Object.values(app.outreach).some((v) => v?.trim()) && (
+        <details className="rounded-sm border border-jh-line p-3 text-sm">
+          <summary className="cursor-pointer font-semibold text-jh-ink">Outreach messages <span className="font-normal text-jh-mute">— from the New application kit</span></summary>
+          <dl className="mt-3 space-y-3">
+            {OUTREACH_FIELDS.filter((f) => app.outreach?.[f.key]?.trim()).map((f) => (
+              <div key={f.key}><dt className="section-label">{f.label}</dt><dd className="whitespace-pre-wrap text-jh-body">{app.outreach![f.key]}</dd></div>
+            ))}
+          </dl>
+        </details>
+      )}
     </Panel>
   );
 }

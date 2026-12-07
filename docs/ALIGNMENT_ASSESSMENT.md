@@ -32,8 +32,8 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 - Explore › AI hunt.
 - Inbox: shortlist tray, facet chips (seniority, age, location), keyboard j/k/s/x, skip undo, sort preference.
 - Pipeline: score and commute filters, saved views, CSV download, bulk status. (Compare: done.)
-- Application: CV studio (per-section tailored CV with diff + preview), Role Change Radar, score levers, score methodology, skill gaps, company evidence, prep pack, apply checklist, evaluation options (focused sections / Essentials).
-- New application workspace (`/workspace`): posting + questions → full kit, "Mark applied now".
+- Application: Role Change Radar, score levers, score methodology, skill gaps, company evidence, prep pack, apply checklist. (**Done 2026-12-07:** evaluation options — upstream's `evaluation-options.mjs` vendored verbatim, Full / Essentials / pick sections, remembered per browser, search only with research, invalid selections rejected before any run; CV Studio at `/pipeline/{id}/cv-studio` — upstream's bullet pairing (Jaccard, greedy, 0.3 floor), same / rewritten / new, tailored / original / own wording, hide / show, add back dropped bullets, one-page preset, conservative tone, live preview; edits bound to the tailored payload and printed by the CV PDF. Not yet: the keyword-coverage meter and the AI bullet rewrite.)
+- ~~New application workspace~~ — **done 2026-12-07**: `/workspace`, upstream's kit prompt vendored as the `kit` mode (answers, cover letter, tailored CV, 7 outreach messages, fit summary, gaps), edited in place, saved only on **Mark applied now** (new row, or the existing row for that company and role → Applied).
 - Documents page, Preparation page.
 - Analytics: Sankey, role mix, compensation, location / work mode, fit quality, weekly cadence, Insights (ATS vendor rates, cutoff).
 - CV: upload PDF / TeX → review → update cv.md, live preview.
@@ -44,7 +44,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 1. ~~Re-sync; vendor every mode text plus `_writing.md` and `heuristics/recruiter-side.md`.~~ **Done 2026-12-07.**
 2. ~~Block G jurisdiction tables; output language.~~ **Done 2026-12-07** (Signal 17 and market mode files left — see §1).
 3. ~~Compare, batch, auto-pipeline, outcome, calibrate.~~ **Done 2026-12-07.**
-4. Workspace, CV studio, evaluation options.
+4. ~~Workspace, CV studio, evaluation options.~~ **Done 2026-12-07.**
 5. Inbox shortlist and facets; pipeline views, CSV, bulk status.
 6. Analytics: Sankey, insights, compensation, location.
 7. Remaining modes.
