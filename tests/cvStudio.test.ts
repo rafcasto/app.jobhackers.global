@@ -50,3 +50,27 @@ test("CV studio: edits bound to another payload are dropped", () => {
   assert.deepEqual(S.editsFor({ ...S.emptyEdits("same"), hidden: ["x"] }, "same").hidden, ["x"]);
   assert.notEqual(S.sourceHash('{"a":1}'), S.sourceHash('{"a":2}'));
 });
+
+test("CV Studio coverage: the report's keywords the printed CV carries, and what edits removed (coverage-meter)", async () => {
+  const { buildStudioDoc, emptyEdits, parseBaseCv, sourceHash, studioCoverage, unsupportedFigures } = await import("../lib/pipeline/cvStudio");
+  const payload = { lang: "en", candidate: { name: "A" }, summary: "Platform engineer", experience: [{ company: "Acme", role: "Eng", bullets: ["Built Kubernetes platform", "Ran Python services"] }] } as unknown as Parameters<typeof buildStudioDoc>[0];
+  const text = JSON.stringify(payload);
+  const doc = buildStudioDoc(payload, parseBaseCv(""), sourceHash(text));
+  const edits = emptyEdits(sourceHash(text));
+  const c0 = studioCoverage(["Kubernetes", "Python", "Terraform"], payload, doc, edits);
+  assert.deepEqual(c0.present, ["Kubernetes", "Python"]);
+  assert.deepEqual(c0.missing, ["Terraform"]);
+  assert.equal(c0.pct, 67);
+  const bid = doc.sections.find((s) => s.id === "experience")!.items[0].bullets[0].id;
+  const c1 = studioCoverage(["Kubernetes", "Python", "Terraform"], payload, doc, { ...edits, hidden: [bid] });
+  assert.deepEqual(c1.dropped, ["Kubernetes"]);
+  assert.deepEqual(unsupportedFigures("Cut latency 40% for 3 teams", "Cut latency by 40 % across teams"), ["3"]);
+  assert.deepEqual(unsupportedFigures("Cut costs by $1,200", "saved $1200"), []);
+});
+
+test("CV Studio rewrite: upstream's prompt and parser, vendored verbatim", async () => {
+  const { buildRewritePrompt, parseRewrite } = await import("../lib/pipeline/careerops/cv-rewrite.mjs");
+  const prompt = buildRewritePrompt({ instruction: "Shorter", base: "Led a team", tailored: "Led a team of engineers", keywords: ["Python"] });
+  assert.match(prompt, /^Rewrite one bullet of a CV\. Reply with one JSON object and nothing else\./);
+  assert.equal(parseRewrite('echo {"bullet": "<the rewritten bullet>"} then {"bullet": "Led engineers"}'), "Led engineers");
+});

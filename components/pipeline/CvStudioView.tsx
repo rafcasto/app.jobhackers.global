@@ -2,21 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Eye, EyeOff, Pencil, RotateCcw, Undo2 } from "lucide-react";
+import { Check, Eye, EyeOff, Pencil, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import { paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import type { Workbook } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import { renderCvHtml, type CvPayload } from "@/lib/pdf/cvHtml";
-import { applyEdits, bulletShown, buildStudioDoc, editsFor, hiddenSet, parseBaseCv, sourceHash, type StudioBullet, type StudioDoc, type StudioEdits } from "@/lib/pipeline/cvStudio";
+import { applyEdits, bulletShown, buildStudioDoc, editsFor, hiddenSet, parseBaseCv, sourceHash, studioCoverage, type StudioBullet, type StudioDoc, type StudioEdits } from "@/lib/pipeline/cvStudio";
+import { extractKeywords } from "@/lib/pipeline/keywords";
+import { CoverageMeter, RewritePanel } from "./CvStudioParts";
 import { EmptyState, SectionHeading } from "./shared";
 
 const CHANGE_LABEL = { same: "as in cv.md", edited: "rewritten", new: "no matching bullet in cv.md" } as const;
 
 // career-ops' CV Studio, on the application's tailored CV (the PDF payload): every bullet beside the cv.md bullet it was
 // rewritten from; use the tailored wording, the original or your own; hide it, show it, add back what the tailor dropped;
-// the one-page preset and the conservative tone. The preview is the exact document the PDF prints. Saved on the row and
+// the one-page preset and the conservative tone; the job-keyword coverage meter and an AI rewrite per bullet. The preview is the exact document the PDF prints. Saved on the row and
 // bound to this tailored CV — a regenerated CV starts clean.
 export default function CvStudioView({ id }: { id: string }) {
   const p = usePipeline();
@@ -34,6 +36,9 @@ export default function CvStudioView({ id }: { id: string }) {
   const regenerated = !!saved && saved.sourceHash !== hash;
   const hidden = doc ? hiddenSet(doc, edits) : new Set<string>();
   const preview = payload && doc ? previewHtml(payload, doc, edits, app?.cvPdfFormat ?? "a4") : null;
+  const keywords = extractKeywords(app?.report ?? "");
+  const coverage = payload && doc ? studioCoverage(keywords, payload, doc, edits) : null;
+  const [rewriting, setRewriting] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,6 +86,8 @@ export default function CvStudioView({ id }: { id: string }) {
       </div>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
+      {coverage && <CoverageMeter coverage={coverage} />}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           {doc.sections.map((s) => (
@@ -110,8 +117,10 @@ export default function CvStudioView({ id }: { id: string }) {
                             <span className="flex-1" />
                             {b.base !== null && b.change === "edited" && (shown.source === "base" ? <button type="button" className="quiet text-xs" onClick={() => use(b, "tailored")}>Use tailored</button> : <button type="button" className="quiet text-xs" onClick={() => use(b, "base")}><Undo2 className="inline h-3 w-3" aria-hidden /> Use original</button>)}
                             <button type="button" className="quiet text-xs" onClick={() => { setEditing(b.id); setText(shown.text); }}><Pencil className="inline h-3 w-3" aria-hidden /> Edit</button>
+                            <button type="button" className="quiet text-xs" aria-expanded={rewriting === b.id} onClick={() => setRewriting(rewriting === b.id ? null : b.id)}><Sparkles className="inline h-3 w-3" aria-hidden /> Rewrite with AI</button>
                             {s.id !== "summary" && <button type="button" className="quiet text-xs" onClick={() => toggleHidden(b.id)}>{off ? "Show" : "Hide"}</button>}
                           </div>
+                          {rewriting === b.id && <RewritePanel bullet={b} current={shown.text} keywords={keywords} user={p.user ?? null} onUse={(t) => { update((e) => { e.use[b.id] = { kind: "custom", text: t }; return e; }); setRewriting(null); }} />}
                           {b.base !== null && b.change === "edited" && shown.source !== "base" && <details className="mt-1 text-xs text-jh-mute"><summary className="cursor-pointer">Rewritten from</summary><p className="mt-1">{b.base}</p></details>}
                         </li>
                       );

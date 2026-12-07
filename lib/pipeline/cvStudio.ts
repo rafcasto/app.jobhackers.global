@@ -1,3 +1,4 @@
+import { keywordCount } from "./keywords";
 import type { CvPayload } from "../pdf/cvHtml";
 
 // career-ops' CV Studio (web /pipeline/[n]/cv-studio, web/src/lib/cv-studio/studio.mjs) on the portal's tailored CV:
@@ -148,4 +149,50 @@ export function applyEdits(payload: CvPayload, doc: StudioDoc, edits: StudioEdit
     if (s.id === "projects" && out.projects) out.projects = out.projects.filter((_, k) => !hidden.has(`p${k}`));
   }
   return out;
+}
+
+
+// ---- Keyword coverage (web cv-studio resolveView → coverage, coverage-meter): the report's extracted keywords, which of
+// them the CV as it will print carries (lib/pipeline/keywords.ts keywordCount, career-ops' keyword-match), and which the
+// member's edits removed that the tailored CV covered. ----
+
+/** Every string the CV prints (contact links and codes aside) — what a keyword is looked for in. */
+export function payloadText(payload: CvPayload): string {
+  const skip = new Set(["lang", "page_format", "country", "url", "email", "phone", "linkedin", "github", "portfolio", "photo", "consent"]);
+  const out: string[] = [];
+  const walk = (v: unknown, key = "") => {
+    if (skip.has(key)) return;
+    if (typeof v === "string") out.push(v);
+    else if (Array.isArray(v)) v.forEach((x) => walk(x));
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, k);
+  };
+  walk(payload);
+  return out.join("\n");
+}
+
+export interface StudioCoverage { present: string[]; missing: string[]; pct: number | null; dropped: string[] }
+
+export function studioCoverage(keywords: string[], payload: CvPayload, doc: StudioDoc, edits: StudioEdits): StudioCoverage {
+  const has = (text: string) => (k: string) => keywordCount(k, text) > 0;
+  const now = payloadText(applyEdits(payload, doc, edits));
+  const tailored = payloadText(applyEdits(payload, doc, emptyEdits(edits.sourceHash)));
+  const present = keywords.filter(has(now));
+  const missing = keywords.filter((k) => !present.includes(k));
+  const dropped = keywords.filter(has(tailored)).filter((k) => missing.includes(k));
+  return { present, missing, pct: keywords.length ? Math.round((present.length / keywords.length) * 100) : null, dropped };
+}
+
+/** The job keywords a piece of text carries. */
+export const keywordsIn = (keywords: string[], text: string): string[] => keywords.filter((k) => keywordCount(k, text) > 0);
+
+/**
+ * The bullet check of career-ops' rewrite gate (unsupportedClaims → bullet.invented): a figure in the rewrite that the
+ * original and the current bullet do not carry is a metric moved in from elsewhere, so the rewrite is discarded.
+ * (Upstream also runs verify-cv-facts.mjs against cv.md; that check does not run here.)
+ */
+export function unsupportedFigures(rewrite: string, source: string): string[] {
+  const norm = (s: string) => s.toLowerCase().replace(/[,\s]/g, "");
+  const have = norm(source);
+  const figures = rewrite.match(/[$€£¥]?\d[\d,.]*\s?(?:%|x|k|m|bn|b|\+)?/gi) ?? [];
+  return [...new Set(figures.map((f) => f.trim()).filter((f) => !have.includes(norm(f).replace(/[.]+$/, ""))))];
 }
