@@ -101,6 +101,23 @@ Round 5 complete.
 
 Round 6 complete.
 
+## Order, round 7 (upstream scripts with no app counterpart)
+
+An audit of `modes/_files.md` (every script upstream lists) against the app found these member-facing tools missing.
+
+34. ~~Closing soon (`closing-soon.mjs`).~~ **Done 2026-12-08:** upstream's closing-date reader vendored verbatim (markers "closes", "closing date", "deadline", "apply by"; ISO, "Mon D, YYYY", "Mon D" with the 60-day rollover, unambiguous MM/DD/YYYY; anything else is listed as unreadable, never guessed); its computeClosingSoon walk ported over the rows — notes first, the saved posting only when the notes carry no marker, the earliest date per row, overdue apart. Today shows Closing soon for evaluated roles (upstream's default status) within 7 days. Not here: `--clashes` (interview days with closings piling up).
+35. Re-evaluation candidates (`reeval-candidates.mjs`): evaluated roles whose report predates the last change to the CV or profile.
+36. Coverage check (`coverage-check.mjs`): why the scan missed a posting you found by hand, and the one Portals change that would have caught it.
+37. Title filter audit (`filter-audit.mjs`): which positive keywords never match, which are redundant, which are noisy.
+38. Warm intros (`linkedin-join.mjs`): a LinkedIn Connections.csv joined against your tracker and Portals companies.
+39. Interview plan to calendar (`plan-ics.mjs`): the interview plan's time blocks as one `.ics`.
+40. Assessments and take-homes (`assessment-log.mjs`): log a skills assessment or a take-home with its deadline; open ones by deadline.
+41. Invisible characters (`clean-markers.mjs`): audit and strip zero-width / bidi / tag characters from generated text before it is sent.
+42. Confirm at the employer (`confirm-at-employer.mjs`): find an aggregator listing on the employer's own ATS board.
+43. UK sponsor check (`sponsor-check.mjs`): does this employer hold a Skilled Worker sponsor licence.
+
+Not planned from that audit (file plumbing or upstream's own project): `attach-pdf`, `capture-jd`'s file naming, `check-table-freshness` (maintainer tooling), `fix-report-links`, `hired-share` and `_community-asks.md` (GitHub asks), `paste-reply` (the app has its own reply paste), `tracker-sync-check`, `_onboarding.md` and `_files.md` (agent setup and reference).
+
 Still out by nature: the commute filter (no commute time is kept) and a TeX engine (no binary on the server). The other regional mode sets: upstream ships one (`modes/regional/eu-swe.md`), already a Career tool.
 
 Not planned: the commute filter (needs a commute time the app does not keep).
