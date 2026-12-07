@@ -1,23 +1,28 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Inbox, Layers, RotateCw, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
-import { createDoc, mergeDoc, paths, useLiveCollection, useLiveDoc } from "@/lib/firestore/db";
+import { createDoc, mergeDoc, patchDoc, paths, useLiveCollection, useLiveDoc } from "@/lib/firestore/db";
 import { evaluateRowHeadless, type BatchResult } from "@/lib/pipeline/evaluateRun";
 import { loadScope } from "@/lib/pipeline/evaluationScope";
-import type { Workbook } from "@/lib/pipeline/types";
+import { daysBetween, todayISO } from "@/lib/pipeline/cadence";
+import type { Application, Workbook } from "@/lib/pipeline/types";
 import type { usePipeline } from "@/lib/pipeline/usePipeline";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
+import { AGE_WINDOWS, INBOX_SORT_STORAGE_KEY, SENIORITY_LABEL, SENIORITY_ORDER, parseInboxSort, titleSeniority, type AgeWindow, type InboxSort, type Seniority } from "@/lib/pipeline/pipelineTools";
+import { useLocalPref } from "@/lib/pipeline/localPref";
 import type { DiscoverCandidate } from "@/lib/discover/candidates";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import PipelineRow from "./PipelineRow";
 
 // The Pipeline's inbox — career-ops' data/pipeline.md. Explore's scan feeds it; career-ops' pipeline mode runs
-// liveness → triage on every new role. Those at or above the triage gate (3.5, or a priority company) are already
-// here as rows; the rest wait under "Needs review" for you to keep or skip (lib/discover/candidates.ts). Nothing is
-// evaluated, applied to or discarded on your behalf.
+// liveness → triage on every new role. Those at or above the triage gate (3.5, or a priority company) are rows here;
+// the rest wait under "Needs review" for you to keep or skip. Upstream's inbox tools: facet chips (seniority, age, text —
+// filtering is free), the sort preference, a shortlist you evaluate together, keyboard (j / k move, s saves, x skips,
+// Shift+X skips the checked rows) and an undo for every skip. Nothing is evaluated or discarded on your behalf.
+
 /** At most this many evaluations per batch run — each one is a full A–H evaluation on the standard model. */
 const BATCH_MAX = 10;
 
@@ -28,17 +33,74 @@ export function useInboxCandidates(uid: string | undefined) {
   return { candidates, review };
 }
 
+type Skipped = { kind: "row"; app: Application } | { kind: "candidate"; c: DiscoverCandidate };
+
 export default function InboxView({ p, review }: { p: ReturnType<typeof usePipeline>; review: DiscoverCandidate[] }) {
   const { user } = useAuth();
   const uid = user?.uid;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { data: workbook } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
-  // career-ops' batch: evaluate the passed rows one after another, headless, with the unattended gate defaults.
+  // career-ops' batch: evaluate rows one after another, headless, with the unattended gate defaults.
   const [batch, setBatch] = useState<{ done: number; total: number; current: string; results: { company: string; result: BatchResult }[] } | null>(null);
   const stopRef = useRef(false);
-  const passed = useMemo(() => p.applications.filter((a) => a.state === "discovered")
-    .sort((a, b) => (b.triage?.score ?? -1) - (a.triage?.score ?? -1) || b.stateAt.localeCompare(a.stateAt)), [p.applications]);
+
+  // Facets (facet-chips.tsx) and the sort preference (inbox-sort-pref.mjs).
+  const [levels, setLevels] = useState<Set<Seniority>>(new Set());
+  const [age, setAge] = useState<AgeWindow | null>(null);
+  const [text, setText] = useState("");
+  const [sort, setSort] = useLocalPref<InboxSort>(INBOX_SORT_STORAGE_KEY, parseInboxSort, (v) => v);
+  const facetOn = levels.size > 0 || !!age || !!text.trim();
+  const ageDays = age ? AGE_WINDOWS.find((w) => w.key === age)!.days : null;
+  const needle = text.trim().toLowerCase();
+  const keepRole = (title: string, company: string, extra: string, daysOld: number | null) =>
+    (levels.size === 0 || levels.has(titleSeniority(title))) && (ageDays === null || (daysOld !== null && daysOld <= ageDays)) && (!needle || `${company} ${title} ${extra}`.toLowerCase().includes(needle));
+
+  const passedAll = useMemo(() => p.applications.filter((a) => a.state === "discovered"), [p.applications]);
+  const passed = useMemo(() => passedAll
+    .filter((a) => keepRole(a.role, a.company, a.notes ?? "", daysBetween(a.discoveredAt || a.stateAt, p.today)))
+    .sort((a, b) => sort === "newest" ? (b.discoveredAt || b.stateAt).localeCompare(a.discoveredAt || a.stateAt) : (b.triage?.score ?? -1) - (a.triage?.score ?? -1) || b.stateAt.localeCompare(a.stateAt)),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [passedAll, levels, age, needle, sort, p.today]);
+  const reviewShown = useMemo(() => review
+    .filter((c) => keepRole(c.role, c.company, c.location ?? "", daysBetween(c.postedAt ?? todayISO(new Date(c.foundAt)), p.today)))
+    .sort((a, b) => sort === "newest" ? b.foundAt - a.foundAt : 0),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [review, levels, age, needle, sort, p.today]);
+  const hiddenCount = passedAll.length + review.length - passed.length - reviewShown.length;
+
+  // The shortlist (shortlist-tray.tsx): rows saved together, evaluated together.
+  const [shortlist, setShortlist] = useState<Set<string>>(new Set());
+  const toggleShort = (id: string) => setShortlist((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const shortRows = passed.filter((a) => shortlist.has(a.id));
+
+  // Skip with undo (inbox-skip): a passed row becomes SKIP; a needs-review role is hidden. Every skip can be undone.
+  const [skipped, setSkipped] = useState<Skipped[]>([]);
+  async function skipRow(a: Application) {
+    if (!uid) return;
+    await createDoc(paths.statusEvents(uid), { applicationId: a.id, from: a.state, to: "skip", at: p.today, source: "web", note: "Skipped from the inbox" });
+    await patchDoc(paths.application(uid, a.id), { state: "skip", stateAt: p.today });
+    setShortlist((s) => { const n = new Set(s); n.delete(a.id); return n; });
+    setSkipped((s) => [...s, { kind: "row", app: a }]);
+  }
+  async function skip(c: DiscoverCandidate) {
+    if (!uid) return;
+    await mergeDoc(paths.discoverCandidate(uid, c.id), { status: "dismissed", updatedAt: Date.now() });
+    setSkipped((s) => [...s, { kind: "candidate", c }]);
+  }
+  async function undoSkips() {
+    if (!uid) return;
+    setError(null);
+    try {
+      for (const s of skipped) {
+        if (s.kind === "row") {
+          await createDoc(paths.statusEvents(uid), { applicationId: s.app.id, from: "skip", to: "discovered", at: p.today, source: "correction", note: "Skip undone" });
+          await patchDoc(paths.application(uid, s.app.id), { state: "discovered", stateAt: s.app.stateAt });
+        } else await mergeDoc(paths.discoverCandidate(uid, s.c.id), { status: s.c.status, updatedAt: Date.now() });
+      }
+      setSkipped([]);
+    } catch { setError("Could not undo this skip. Please try again."); }
+  }
 
   /** A "needs review" role into the inbox, carrying its triage — no second fetch, no second model call. */
   async function keep(c: DiscoverCandidate) {
@@ -52,10 +114,6 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
       if (!c.triage && user) void user.getIdToken().then((token) => fetch("/api/triage", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ ids: [ref.id] }) })).catch(() => { /* shown as pending on the row */ });
     } finally { setBusy(null); }
   }
-  async function skip(c: DiscoverCandidate) {
-    if (!uid) return;
-    await mergeDoc(paths.discoverCandidate(uid, c.id), { status: "dismissed", updatedAt: Date.now() });
-  }
   async function retry(c: DiscoverCandidate) {
     if (!user) return;
     setBusy(c.id); setError(null);
@@ -67,8 +125,8 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
     finally { setBusy(null); }
   }
 
-  async function runBatch(rows: typeof passed) {
-    if (!user || !uid) return;
+  async function runBatch(rows: Application[]) {
+    if (!user || !uid || rows.length === 0) return;
     stopRef.current = false;
     const results: { company: string; result: BatchResult }[] = [];
     setBatch({ done: 0, total: rows.length, current: rows[0]?.company ?? "", results });
@@ -80,35 +138,96 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
       results.push({ company: `${rows[i].company} — ${rows[i].role}`, result });
     }
     setBatch({ done: results.length, total: rows.length, current: "", results: [...results] });
+    setShortlist(new Set());
   }
-  const batchRows = passed.slice(0, BATCH_MAX);
   const running = !!batch && !!batch.current;
 
+  // Keyboard: j / k move, s saves to the shortlist (or keeps a needs-review role), x skips, Shift+X skips the checked rows.
+  const [focus, setFocus] = useState(0);
+  const flat: ({ kind: "row"; app: Application } | { kind: "candidate"; c: DiscoverCandidate })[] = [...passed.map((app) => ({ kind: "row" as const, app })), ...reviewShown.map((c) => ({ kind: "candidate" as const, c }))];
+  // Re-registered on every render so the handler always sees the current rows and focus.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null;
+    if (!t || t.closest("input, textarea, select, [contenteditable=true], [role=dialog]") || e.metaKey || e.ctrlKey || e.altKey || flat.length === 0) return;
+    const cur = flat[Math.min(focus, flat.length - 1)];
+    if (e.key === "j") { setFocus((f) => Math.min(f + 1, flat.length - 1)); e.preventDefault(); }
+    else if (e.key === "k") { setFocus((f) => Math.max(f - 1, 0)); e.preventDefault(); }
+    else if (e.key === "s" && cur) { if (cur.kind === "row") toggleShort(cur.app.id); else void keep(cur.c); e.preventDefault(); }
+    else if (e.key === "x" && cur) { if (cur.kind === "row") void skipRow(cur.app); else void skip(cur.c); e.preventDefault(); }
+    else if (e.key === "X") { shortRows.forEach((a) => void skipRow(a)); e.preventDefault(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  const focusedId = flat[Math.min(focus, flat.length - 1)];
+
   if (p.loading) return <p className="text-jh-mute animate-pulse">Loading inbox…</p>;
-  if (passed.length === 0 && review.length === 0) {
+  if (passedAll.length === 0 && review.length === 0) {
     return <div className="card p-5"><EmptyState title="Your inbox is empty." body="Find roles that match your profile — free, no tokens spent. Every new role gets career-ops' triage; those that pass land here." action={<Link href="/explore" className="btn-secondary btn-sm">Find roles</Link>} /></div>;
   }
+  const chip = (on: boolean) => `rounded-pill px-3 py-1 text-sm transition-colors ${on ? "bg-jh-ink text-white" : "bg-jh-mist text-jh-ink hover:bg-jh-line"}`;
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      {/* Facets and sort */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter the inbox">
+          {SENIORITY_ORDER.map((l) => <button key={l} type="button" aria-pressed={levels.has(l)} onClick={() => setLevels((s) => { const n = new Set(s); if (n.has(l)) n.delete(l); else n.add(l); return n; })} className={chip(levels.has(l))}>{SENIORITY_LABEL[l]}</button>)}
+          <span className="text-jh-mute-2">·</span>
+          {AGE_WINDOWS.map((w) => <button key={w.key} type="button" aria-pressed={age === w.key} onClick={() => setAge(age === w.key ? null : w.key)} className={chip(age === w.key)}>{w.label}</button>)}
+          <input type="search" className="field h-8 w-48 py-0 text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by company or role…" aria-label="Filter by company or role" />
+          {facetOn && <button type="button" className="quiet text-sm" onClick={() => { setLevels(new Set()); setAge(null); setText(""); }}>Clear</button>}
+          <span className="flex-1" />
+          <label className="text-sm text-jh-mute" htmlFor="inbox-sort">Sort inbox</label>
+          <select id="inbox-sort" className="field h-8 w-auto py-0 text-sm" value={sort} onChange={(e) => setSort(parseInboxSort(e.target.value))}>
+            <option value="fit">Best fit</option>
+            <option value="newest">Newest</option>
+          </select>
+        </div>
+        <p className="text-xs text-jh-mute">Filtering is free — only scoring uses tokens. {hiddenCount > 0 && <>{hiddenCount} hidden by the filters. </>}<span className="hidden sm:inline">j and k move. s saves. x skips. Shift+X skips the checked rows.</span></p>
+      </div>
+
+      {skipped.length > 0 && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-jh-mute" role="status">
+          {skipped.length === 1 ? `Skipped ${skipped[0].kind === "row" ? skipped[0].app.company : skipped[0].c.company}` : `Skipped ${skipped.length}`}
+          <button type="button" onClick={undoSkips} className="link text-sm">Undo</button>
+          <button type="button" onClick={() => setSkipped([])} className="quiet text-sm">Dismiss</button>
+        </p>
+      )}
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
-      {passed.length > 0 && (
+
+      {shortRows.length > 0 && (
+        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-sm" role="region" aria-label="Shortlist">
+          <span className="text-jh-ink">Shortlist · <Mono>{shortRows.length}</Mono></span>
+          <button type="button" onClick={() => runBatch(shortRows.slice(0, BATCH_MAX))} disabled={running} className="btn-primary btn-sm"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(shortRows.length, BATCH_MAX)}</button>
+          <button type="button" onClick={() => shortRows.forEach((a) => void skipRow(a))} className="btn-secondary btn-sm">Skip selected</button>
+          <button type="button" onClick={() => setShortlist(new Set())} className="quiet text-sm">Clear</button>
+          <span className="text-xs text-jh-mute">Each is one full evaluation — the only step that spends.</span>
+        </div>
+      )}
+
+      {passedAll.length > 0 && (
         <section className="space-y-3" aria-label="Passed triage">
-          <SectionHeading count={passed.length} right={running ? <button type="button" onClick={() => { stopRef.current = true; }} className="btn-secondary btn-sm">Stop after this one</button> : <button type="button" onClick={() => runBatch(batchRows)} className="btn-secondary btn-sm" title="career-ops' batch: one full A–H evaluation per row, one after another"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {batchRows.length}</button>}>Passed triage — {TRIAGE_PASS_MIN} or more</SectionHeading>
+          <SectionHeading count={passed.length} right={running ? <button type="button" onClick={() => { stopRef.current = true; }} className="btn-secondary btn-sm">Stop after this one</button> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="btn-secondary btn-sm" title="career-ops' batch: one full A–H evaluation per row, one after another"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>Passed triage — {TRIAGE_PASS_MIN} or more</SectionHeading>
           {batch && (
             <div className="space-y-1 text-sm" role="status">
               {running ? <p className="text-jh-mute">Evaluating <Mono className="text-jh-ink">{batch.done + 1}</Mono> of <Mono>{batch.total}</Mono> — {batch.current}. Each is a full evaluation; it takes a minute or two.</p> : <p className="text-jh-mute">Batch done: <Mono className="text-jh-ink">{batch.results.filter((r) => r.result.kind === "evaluated").length}</Mono> evaluated of <Mono>{batch.total}</Mono>. Evaluated rows moved to Tracked applications.</p>}
               {batch.results.length > 0 && <ul className="space-y-0.5">{batch.results.map((r, i) => <li key={i} className={r.result.kind === "error" ? "text-jh-red" : "text-jh-mute"}>{r.company}: {r.result.kind === "evaluated" ? `${r.result.score ?? "—"} / 5 · ${r.result.decision}` : r.result.kind === "skip" ? `Skip — ${r.result.note}` : r.result.kind === "closed" ? `posting closed — ${r.result.evidence}` : r.result.kind === "needs-answer" ? r.result.note : r.result.message}</li>)}</ul>}
             </div>
           )}
-          <ol className="rows">{passed.map((a) => <PipelineRow key={a.id} app={a} today={p.today} />)}</ol>
+          {passed.length === 0 ? <p className="text-sm text-jh-mute">No matches. Loosen the filters to see more of your inbox.</p> : (
+            <ol className="rows">{passed.map((a) => (
+              <PipelineRow key={a.id} app={a} today={p.today} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id} />
+            ))}</ol>
+          )}
         </section>
       )}
       {review.length > 0 && (
         <section className="space-y-3" aria-label="Needs review">
-          <SectionHeading count={review.length}>Needs review — under {TRIAGE_PASS_MIN}</SectionHeading>
+          <SectionHeading count={reviewShown.length}>Needs review — under {TRIAGE_PASS_MIN}</SectionHeading>
           <ol className="rows">
-            {review.map((c) => (
-              <li key={c.id} className="row grid-cols-[minmax(0,1fr)_auto]">
+            {reviewShown.map((c) => (
+              <li key={c.id} className={`row grid-cols-[minmax(0,1fr)_auto] ${focusedId?.kind === "candidate" && focusedId.c.id === c.id ? "bg-jh-mist" : ""}`}>
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
                   <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{c.role}</span>
                   <span className="block truncate text-sm text-jh-mute">{[c.company, c.location, c.postedAt ? `posted ${fmtDate(c.postedAt)}` : ""].filter(Boolean).join(" · ")}</span>
