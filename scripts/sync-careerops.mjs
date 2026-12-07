@@ -496,7 +496,15 @@ export const MARKETS: Record<string, MarketSet> = ${JSON.stringify(markets, null
   const a = js.indexOf("const STOP_WORDS"), b = js.indexOf("const LEVELS"), c = js.indexOf("/** Tokenize JD/CV text"), d = js.indexOf("\n}\n", js.indexOf("export function jaccardSimilarity("));
   check(a !== -1 && b > a && c > b && d > c, "jd-similarity.mjs: markers moved");
   put("jd-similarity.mjs", "jd-similarity.mjs (tokenize, jaccardSimilarity)", js.slice(a, b) + js.slice(c, d + 3));
-  console.log("wrote lib/pipeline/careerops/web/ (application panels, apply checklist, Role Change Radar compare)");
+  // Step 15: the Preparation page's checklist helpers (pure, browser-safe) and the Documents page's card title.
+  const pr = read("web/src/lib/prep.mjs");
+  check(!/^import /m.test(pr) && ["export function parseTaskItems(", "export function tickKey(", "export function countDone(", "export function normalizeProgress(", "export function hasOversizedTask(", "export function pickForCompany(", "export function matchesCompany(", "export const MAX_TASK_TEXT"].every((f) => pr.includes(f)), "web prep.mjs changed shape");
+  put("prep.mjs", "web/src/lib/prep.mjs", pr);
+  const dt = read("web/src/lib/document-title.mjs");
+  const d0 = dt.indexOf("function clean("), d1 = dt.indexOf("function sameNumber("), d2 = dt.indexOf("function kindLabel("), d3 = dt.indexOf("function reportFileNumber(");
+  check(d0 !== -1 && d1 > d0 && d2 > d1 && d3 > d2 && dt.slice(d2, d3).includes("export function documentDisplayTitle("), "document-title.mjs: markers moved");
+  put("document-title.mjs", "web/src/lib/document-title.mjs (clean, kindLabel, documentDisplayTitle)", dt.slice(d0, d1) + dt.slice(d2, d3));
+  console.log("wrote lib/pipeline/careerops/web/ (application panels, apply checklist, Role Change Radar compare, prep, document title)");
 }
 
 // ---- Analytics: upstream web's metrics and Sankey (web/src/lib), verbatim — pure modules, relative imports kept. ----

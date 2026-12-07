@@ -34,6 +34,8 @@ import { EmptyState, fmtDate, Mono, Report, SectionHeading, StatePill } from "./
 import { fmtReportNum } from "@/lib/pipeline/reportLabel";
 import { CompanyEvidence, PrepPack, ScoreLevers, ScoreMethodology } from "./ReportPanels";
 import RoleChangeRadar from "./RoleChangeRadar";
+import { companySlug } from "@/lib/pipeline/documents";
+import { PREPARATION_HREF } from "@/lib/nav";
 
 type Section = "status" | "evaluation" | "kit" | "interview";
 interface Tool { key: DraftKey; slug: string; label: string; body: string }
@@ -143,6 +145,8 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
               <span>discovered {fmtDate(app.discoveredAt)}</span>
               {app.appliedAt && <span>applied {fmtDate(app.appliedAt)}</span>}
               {app.url && <a href={app.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1">posting <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>}
+              {/* upstream: shown with or without a report — preparation files can exist for either. */}
+              <Link href={`${PREPARATION_HREF}?company=${encodeURIComponent(companySlug(app.company))}`} className="quiet">Preparation files</Link>
             </p>
           </div>
         </div>
