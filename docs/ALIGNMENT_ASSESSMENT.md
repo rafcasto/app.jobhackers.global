@@ -23,7 +23,8 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 
 - **Done 2026-12-07:** `ofertas` — Pipeline › Compare (upstream web's side-by-side of up to 3 rows, plus the vendored ofertas ranking as the `compare` mode); `batch` — Inbox › Passed triage › Evaluate {n} (headless, one at a time, up to 10, upstream's unattended gate defaults; runs while the tab is open); `auto-pipeline` — a new evaluation saves, then the CV PDF builds by itself (Step 4's answers are oferta's Block H); `outcome` — Status › Outcome on each applied row (outcome.md's types and mapping, append-only journal, verbatim feedback; nothing to archive — the kit stays on the row); `calibrate` — Analytics › Calibration (`calibrate.mjs` computeCalibration ported, its self-test cases as tests).
 - **Done 2026-12-07 (step 7):** `discover` — Portals › Find boards by company name (`/api/discover/names`: Greenhouse, Ashby, Lever, Workable, SmartRecruiters probed by name, tick to track); Career tools (`/tools`, one `tool` mode, each running career-ops' own file behind a preface): `titles`, `upskill`, `training`, `project`, `add`, `expand`, `master-profile`, `proposal`, `gambit` (pitch → Track as Speculative), `eu-swe`; on each application's Kit: `ideas`, PDF `hm-audit`, `ats` (judged from the text — upstream's deterministic checks don't run).
-- **Left:** `latex` / `latex-tex` (need a TeX engine), `interview` (onboarding questions — Intake covers it), LinkedIn alert paste, the other regional mode sets.
+- **Done 2026-12-07 (step 12):** LinkedIn alert paste — Pipeline › Inbox › LinkedIn job alerts (paste the email, a saved `.eml`, or links): upstream's `lib/linkedin-import.mjs` and `lib/linkedin-url.mjs` vendored verbatim find each posting, drop tracked ones and read title / company / location; each new job takes the pipeline step (liveness, triage) — the scan's title filters skipped, you picked them — so 3.5+ lands in the inbox and the rest under Needs review (upstream adds them to `pipeline.md` untriaged). `interview` — Career tools › Interview me for my CV: the mode's own text as a conversation, one question per turn, ending at Step 5's preview for the member to apply.
+- **Left:** `latex` / `latex-tex` (need a TeX engine), the other regional mode sets.
 - **Out of scope (hosted):** `agent-inbox`, `retro`, `update`, `_custom.md`, plugins, live form filler (submits — excluded on purpose), local parsers, `search_queries`.
 
 ## 3. Upstream web features missing
@@ -55,7 +56,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 9. ~~Follow-up retire / enabled; report numbers.~~ **Done 2026-12-07.**
 10. ~~Signal 17: port `salary-gap.mjs --relocation`.~~ **Done 2026-12-07.**
 11. ~~Market evaluation / apply files; `zh-CN` PDF typography.~~ **Done 2026-12-07.**
-12. LinkedIn alert paste; `interview` onboarding mode.
+12. ~~LinkedIn alert paste; `interview` mode.~~ **Done 2026-12-07.**
 13. CV Studio: keyword-coverage meter, AI bullet rewrite.
 14. Application panels: Role Change Radar, score levers, score methodology, skill gaps, company evidence, prep pack, apply checklist.
 15. Documents page, Preparation page.
@@ -67,4 +68,4 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 
 Not planned: the commute filter (needs a commute time the app does not keep).
 
-Rough estimate: ~100% on wording and flow, ~64% on features (out-of-scope items excluded).
+Rough estimate: ~100% on wording and flow, ~66% on features (out-of-scope items excluded).
