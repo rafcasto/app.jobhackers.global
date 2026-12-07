@@ -636,22 +636,38 @@ export function huntTail({ memory = "", lines = [], query }) {
   const report = cut("const REPORT_URL_RE", "// --- Classify remote policy");
   const readLine = "  const raw = readTextIfExists(reportPath);\n";
   check(report.includes("function parseReport(reportPath) {\n" + readLine), "analyze-patterns.mjs: parseReport no longer starts with its file read");
+  const vocab = cut("/**\n * Canonical discard-reason ids", "// Spelling only: case, surrounding whitespace");
+  check(vocab.includes("loadYaml(readFileSync(file, 'utf8'))") && vocab.includes("file = DISCARD_REASONS_FILE"), "analyze-patterns.mjs: loadDiscardReasonVocabulary changed its read");
+  check(/^let MIN_VENDOR_N = 8;$/m.test(ap), "analyze-patterns.mjs: MIN_VENDOR_N default moved");
+  const tp = read("tracker-parse.mjs");
+  const viaFn = "export function normalizeVia(name) {\n  return normalizeTextKey(name);\n}\n";
+  check(tp.includes(viaFn), "tracker-parse.mjs: normalizeVia changed");
+  const yml = read("templates/discard-reasons.yml");
+  check(/^reasons:$/m.test(yml), "templates/discard-reasons.yml changed shape");
   const parts = [
+    `// templates/discard-reasons.yml, verbatim.\nconst DISCARD_REASONS_YML = ${JSON.stringify(yml)};\n// tracker-parse.mjs normalizeVia, verbatim; analyze-patterns' --min-vendor-n default.\n${viaFn.replace("export ", "")}const MIN_VENDOR_N = 8;\n`,
     fields,
     cut("function discardableBase(", "// Sample floors"),
+    cut("const SUBMITTED_STATUSES = new Set(", "// Print order for the CONVERSION FUNNEL"),
     cut("function normalizeList(", "// --- Via channel analysis"),
+    // Step 23: the Via channel analysis (agency vs direct advance rates), fed by the row's Machine Summary `via`.
+    cut("// --- Via channel analysis", "// --- Tech-stack-gap extraction"),
     cut("// --- Tech-stack-gap extraction", "/**\n * Run the in-process self-test"),
     // The one change: parseReport takes the report's text, not a path to read.
     report.replace(readLine, "  const raw = typeof reportPath === 'string' ? reportPath : null; // the app passes the report's text\n"),
     cut("export function extractBlockerType(", "// The vocabulary ships with the code"),
+    // Step 23: predicted discard reasons (#2785). The vocabulary is templates/discard-reasons.yml, embedded below
+    // instead of read from disk; loadDiscardReasonVocabulary parses that text with upstream's own body.
+    vocab.replace("loadYaml(readFileSync(file, 'utf8'))", "loadYaml(file)").replace("file = DISCARD_REASONS_FILE", "file = DISCARD_REASONS_YML"),
+    cut("// Spelling only: case, surrounding whitespace", "/**\n * Build the blocker, discard-reason, and technology signals"),
     cut("/**\n * Build the blocker, discard-reason, and technology signals", "// --- Main analysis ---"),
     cut("// --- Interview rate by role family", "export function analyze("),
   ];
   const body = parts.join("\n");
   check(!/\b(readFileSync|existsSync|readTextIfExists\(|process\.|CAREER_OPS)/.test(body), "analyze-patterns.mjs: a slice now reads files");
-  for (const fn of ["function buildPatternSignals(", "export function buildRoleFamilyInterviewRate(", "export function extractTechMentions(", "export function extractBlockerType(", "function parseReport(", "export function roleFamilyOf("]) check(body.includes(fn), `analyze-patterns.mjs lost ${fn}`);
-  const imports = 'import { parse as parseYaml } from "yaml";\nimport { machineSummarySection } from "../../pipeline/careerops/web/machine-summary-section.mjs";\nimport { parseStatusLogStages, recoverFunnelStages } from "./funnel-stages.mjs";\n// lib/yaml-document.mjs loadYaml: empty or comment-only text is an empty document (null); malformed YAML throws.\nconst loadYaml = (text) => (String(text ?? "").split("\\n").some((l) => l.trim() !== "" && !l.trim().startsWith("#")) ? parseYaml(String(text)) : null);\n';
-  writeFileSync(path.join(PA_DIR, "patterns-report.mjs"), head("analyze-patterns.mjs (MACHINE_SUMMARY_FIELDS, parseReport, tech / blocker / discard signals, role-family interview rate)") + imports + body + "\nexport { parseReport, buildPatternSignals };\n");
+  for (const fn of ["function buildPatternSignals(", "export function buildRoleFamilyInterviewRate(", "export function extractTechMentions(", "export function extractBlockerType(", "function parseReport(", "export function roleFamilyOf(", "export function buildPredictedDiscardReasonSignals(", "function buildViaChannelAnalysis(", "export function loadDiscardReasonVocabulary("]) check(body.includes(fn), `analyze-patterns.mjs lost ${fn}`);
+  const imports = 'import { parse as parseYaml } from "yaml";\nimport { machineSummarySection } from "../../pipeline/careerops/web/machine-summary-section.mjs";\nimport { parseStatusLogStages, recoverFunnelStages } from "./funnel-stages.mjs";\nimport { normalizeTextKey } from "../../discover/careerops/dedup.mjs";\n// lib/yaml-document.mjs loadYaml: empty or comment-only text is an empty document (null); malformed YAML throws.\nconst loadYaml = (text) => (String(text ?? "").split("\\n").some((l) => l.trim() !== "" && !l.trim().startsWith("#")) ? parseYaml(String(text)) : null);\n';
+  writeFileSync(path.join(PA_DIR, "patterns-report.mjs"), head("analyze-patterns.mjs (MACHINE_SUMMARY_FIELDS, parseReport, tech / blocker / discard signals, role-family interview rate)") + imports + body + "\nexport { parseReport, buildPatternSignals, buildViaChannelAnalysis, SUBMITTED_STATUSES, ADVANCED_STATUSES };\n");
   console.log("wrote lib/analytics/careerops/ (analyze-patterns report signals, funnel stages)");
 }
 

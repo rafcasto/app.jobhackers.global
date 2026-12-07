@@ -135,6 +135,22 @@ export default function AnalyticsMore({ applications, events }: { applications: 
             </>
           )}
         </div>
+        {/* analyze-patterns' Via channel analysis (#1596): which recruiter relationships convert. */}
+        {signals.ready && (signals.via.breakdown.length > 0 || signals.via.directSubmitted > 0) && (
+          <div className="space-y-2">
+            <p className="section-label">Through an agency or direct</p>
+            <ol className="rows">
+              {([["Direct", signals.via.directSubmitted, signals.via.directAdvanceRate], ["Through an agency", signals.via.agencySubmitted, signals.via.agencyAdvanceRate]] as const).map(([label, n, rate]) => (
+                <li key={label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 py-2 text-sm"><span className="text-jh-ink">{label}</span><Mono>{n} application{n === 1 ? "" : "s"}{rate === null ? "" : ` · ${rate} % advanced`}</Mono></li>
+              ))}
+              {signals.via.breakdown.map((a) => (
+                <li key={a.agency} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 py-2 pl-4 text-sm"><span className="min-w-0 truncate text-jh-body">{a.agency}</span><Mono>{a.total} · {a.advanceRate} % advanced{a.sufficientSample ? "" : " · too few to claim"}</Mono></li>
+              ))}
+            </ol>
+            {signals.via.topAgency && <p className="text-sm text-jh-body">Prioritize roles through <span className="font-semibold text-jh-ink">{signals.via.topAgency.agency}</span>: {signals.via.topAgency.advanced}/{signals.via.topAgency.total} advanced past screening ({signals.via.topAgency.advanceRate} %, against {signals.via.overallAdvanceRate} % overall). Channel yield, not a causal claim.</p>}
+            <p className="text-xs text-jh-mute">From the agency each report recorded (the Evaluate sheet asks). {signals.via.unknownVia > 0 ? `${signals.via.unknownVia} submitted without a report are in neither channel. ` : ""}A rate counts from {signals.via.minSampleForClaim} applications through one agency; advanced means a reply, assessment, interview or offer.</p>
+          </div>
+        )}
       </section>
 
       {/* ---- Report signals (analyze-patterns.mjs: blockers, tech-stack gaps, discard reasons, role-family interview rate) ---- */}
@@ -163,6 +179,15 @@ export default function AnalyticsMore({ applications, events }: { applications: 
                 <p className="text-xs text-jh-mute">Share of the {signals.discardReasonBase} rejected, discarded or skipped roles.</p>
               </div>
             )}
+            {/* analyze-patterns' predicted discard reasons (#2785): what the reports forecast, kept apart from what happened. */}
+            <div className="space-y-2">
+              <p className="section-label">Predicted discard reasons</p>
+              {signals.predicted.base === 0 ? <p className="text-sm text-jh-mute">No report records predicted reasons yet.</p>
+                : signals.predicted.stats.length === 0 && signals.predicted.other.reasons.length === 0 ? <p className="text-sm text-jh-mute">No reasons predicted in the recorded reports.</p>
+                : <Bars rows={signals.predicted.stats.map((r) => ({ label: (DISCARD_LABEL as Record<string, string>)[r.reason] ?? r.reason, count: r.frequency, pct: r.percentage }))} note="Only reasons outside the list were predicted." />}
+              {signals.predicted.other.entries > 0 && <p className="text-sm text-jh-body">Outside the list, not counted above: {signals.predicted.other.reasons.slice(0, 10).map((r) => `${r.reason} (${r.frequency})`).join(", ")} — {signals.predicted.other.entries} report{signals.predicted.other.entries === 1 ? "" : "s"}, {signals.predicted.other.percentage} %.</p>}
+              <p className="text-xs text-jh-mute">{signals.predicted.coverage.entriesWithPredictionData} of {signals.predicted.coverage.entriesWithReports} reports record a forecast, {signals.predicted.coverage.entriesWithPredictions} with reasons; {signals.predicted.coverage.entriesWithBothSources} also have a recorded reason. Forecasts cover every status. Predictions are not outcomes; reasons are matched by spelling, not meaning.</p>
+            </div>
             <div className="space-y-2">
               <p className="section-label">Interview rate by role family</p>
               {signals.roleFamily.families.length === 0 ? <p className="text-sm text-jh-mute">No applications sent yet.</p> : (
