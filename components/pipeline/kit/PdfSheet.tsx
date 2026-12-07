@@ -14,6 +14,8 @@ import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { postingContext } from "./DraftSheet";
 import { skillGapCheck, skillGapSummary } from "@/lib/pipeline/jdSkillGap";
+import { checkCvFacts } from "@/lib/pdf/factGate";
+import FactGate from "./FactGate";
 import { fmtDate } from "../shared";
 
 type Phase = "idle" | "building" | "ready" | "rendering";
@@ -55,6 +57,9 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
     try { const r = renderCvHtml(printed, { format }); return { html: r.html, problem: experienceOrderProblem(r.html), warnings: r.warnings }; }
     catch (e) { return { html: "", problem: e instanceof Error ? e.message : "The payload could not be rendered.", warnings: [] as string[] }; }
   }, [printed, format]);
+
+  // generate-pdf.mjs's fact gate on the exact HTML that prints: a block stops the download.
+  const facts = useMemo(() => (preview?.html && hasMaster ? checkCvFacts(preview.html, workbook, { label: `${app.company} CV` }) : null), [preview, hasMaster, workbook, app.company]);
 
   async function build() {
     if (!pipeline.user || !pipeline.uid || !hasMaster) return;
@@ -110,7 +115,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
   }
 
   const busy = phase === "building" || phase === "rendering";
-  const canDownload = !!printed && !!preview && !preview.problem && !busy;
+  const canDownload = !!printed && !!preview && !preview.problem && !busy && facts?.verdict !== "block";
   const footer = payload
     ? <SheetFooter primary={{ label: phase === "rendering" ? "Rendering…" : "Download PDF", onClick: download, disabled: !canDownload, busy: phase === "rendering", busyLabel: "Rendering…" }} secondary={{ label: phase === "building" ? "Tailoring…" : "Build again", onClick: build, disabled: busy || !hasMaster }} />
     : <SheetFooter primary={{ label: phase === "building" ? "Tailoring…" : "Build the PDF", onClick: build, disabled: busy || !hasMaster, busy: phase === "building", busyLabel: "Tailoring…" }} secondary={{ label: "Cancel", onClick: onClose }} />;
@@ -137,6 +142,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
         {preview?.problem && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">Won&rsquo;t render:</span> {preview.problem}</p>}
         {(warnings.length > 0 || (preview?.warnings.length ?? 0) > 0) && <ul className="text-xs text-jh-mute list-disc pl-4">{[...warnings, ...(preview?.warnings ?? [])].map((w, i) => <li key={i}>{w}</li>)}</ul>}
         {notes && <section className="space-y-1"><p className="label">Notes from the tailoring</p><p className="fact whitespace-pre-wrap text-sm">{notes}</p></section>}
+        {facts && phase !== "building" && <FactGate result={facts} workbook={workbook} uid={pipeline.uid} />}
         {preview?.html ? (
           <div className="rounded-sm border border-jh-line bg-jh-mist/40 p-2">
             <iframe title="CV preview" srcDoc={preview.html} sandbox="" className="h-[70vh] w-full rounded-sm bg-white" />

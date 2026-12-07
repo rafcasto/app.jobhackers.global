@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Download, ExternalLink, FileCode, Upload } from "lucide-react";
 import { paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
@@ -11,6 +11,8 @@ import { runMode } from "@/lib/modes/client";
 import { extractJson } from "@/lib/pipeline/kit";
 import { cvFileStem } from "@/lib/pdf/cvHtml";
 import { hasCjk, patchTex, renderLatexCv, texManifest, type LatexBuild, type TexManifest } from "@/lib/pdf/latex";
+import { checkCvFacts, type FactResult } from "@/lib/pdf/factGate";
+import FactGate from "./kit/FactGate";
 import Segmented from "@/components/shell/Segmented";
 import { postingContext } from "./kit/DraftSheet";
 import { EmptyState } from "./shared";
@@ -51,7 +53,9 @@ export default function LatexView({ id }: { id: string }) {
   );
 }
 
-function Output({ tex, stem, cjk, warnings }: { tex: string; stem: string; cjk: boolean; warnings: string[] }) {
+function Output({ tex, stem, cjk, warnings, facts, workbook, uid }: { tex: string; stem: string; cjk: boolean; warnings: string[]; facts: FactResult | null; workbook: Workbook | null; uid?: string }) {
+  // build-cv-latex.mjs / generate-latex.mjs: a blocked document is not written.
+  const blocked = facts?.verdict === "block";
   function download() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([tex], { type: "application/x-tex;charset=utf-8" }));
@@ -61,7 +65,8 @@ function Output({ tex, stem, cjk, warnings }: { tex: string; stem: string; cjk: 
   return (
     <div className="space-y-3">
       {warnings.length > 0 && <ul className="space-y-1 text-xs text-jh-mute">{warnings.map((w) => <li key={w}>Warning: {w}</li>)}</ul>}
-      <div className="flex flex-wrap items-center gap-3">
+      {facts && <FactGate result={facts} workbook={workbook} uid={uid} />}
+      {!blocked && <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={download} className="btn-primary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download .tex</button>
         {/* Overleaf's documented /docs endpoint: the file opens as a new project in your Overleaf account. */}
         <form action="https://www.overleaf.com/docs" method="post" target="_blank">
@@ -71,7 +76,7 @@ function Output({ tex, stem, cjk, warnings }: { tex: string; stem: string; cjk: 
           <button type="submit" className="btn-secondary btn-sm"><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Open in Overleaf</button>
         </form>
         <span className="text-xs text-jh-mute">Open in Overleaf sends this .tex to overleaf.com{cjk ? " and sets the XeLaTeX compiler (the CJK template needs it)" : ""}.</span>
-      </div>
+      </div>}
       <pre className="max-h-96 overflow-auto rounded-sm border border-jh-line bg-jh-mist p-3 font-mono text-[11px] leading-relaxed text-jh-body">{tex}</pre>
     </div>
   );
@@ -95,10 +100,13 @@ function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook
       // upstream: CJK content needs the CJK template (XeTeX); the base pdfLaTeX template can't set it.
       const out = renderLatexCv(payload as Record<string, unknown>, { template: cjk ? "cjk" : "base", format: app.cvPdfFormat ?? "a4" });
       setBuilt({ ...out, cjk });
-      await patchDoc(paths.application(uid, app.id), { cvTex: out.tex });
     } catch (e) { setError(e instanceof Error ? e.message : "The .tex didn't build."); }
     finally { setBusy(false); }
   }
+
+  // build-cv-latex.mjs's structured gate on the payload's records; the .tex is kept on the row once it isn't blocked.
+  const facts = useMemo(() => (built && hasCv ? checkCvFacts(built.factSurface, workbook, { label: `${stem}.tex` }) : null), [built, hasCv, workbook, stem]);
+  useKeepTex(uid, app, built?.tex ?? null, facts);
 
   return (
     <section className="space-y-4">
@@ -109,7 +117,7 @@ function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook
       {built && (
         <>
           <p className="text-xs text-jh-mute">{built.counts.experience} roles · {built.counts.bullets} bullets · {built.counts.projects} projects · {built.counts.education} education · {built.counts.skills} skill lines{built.cjk ? " · CJK template (XeLaTeX)" : ""}</p>
-          <Output tex={built.tex} stem={stem} cjk={built.cjk} warnings={built.warnings} />
+          <Output tex={built.tex} stem={stem} cjk={built.cjk} warnings={built.warnings} facts={facts} workbook={workbook} uid={uid} />
         </>
       )}
     </section>
@@ -142,10 +150,14 @@ function OwnTex({ app, workbook, user, uid, stem }: { app: Application; workbook
       if (patches.length === 0) throw new Error("The model proposed no changes. Tailor again.");
       const tex = patchTex(source.name, source.tex, source.manifest.slots, patches);
       setOut({ tex, patched: patches.length });
-      await patchDoc(paths.application(uid, app.id), { cvTex: tex });
     } catch (e) { setError(e instanceof Error ? e.message : "The .tex didn't patch."); }
     finally { setBusy(false); }
   }
+
+  // generate-latex.mjs's gate on the patched .tex, with your own .tex counted as a source (latex-tex's --source).
+  const hasCv = !!workbook?.["master-cv"]?.cv?.trim();
+  const facts = useMemo(() => (out && source && hasCv ? checkCvFacts(out.tex, workbook, { label: `${stem}.tex`, extraSources: { "source.tex": source.tex } }) : null), [out, source, hasCv, workbook, stem]);
+  useKeepTex(uid, app, out?.tex ?? null, facts);
 
   return (
     <section className="space-y-4">
@@ -164,9 +176,18 @@ function OwnTex({ app, workbook, user, uid, stem }: { app: Application; workbook
       {out && (
         <>
           <p className="text-xs text-jh-mute">{out.patched} slot{out.patched === 1 ? "" : "s"} changed.</p>
-          <Output tex={out.tex} stem={stem} cjk={hasCjk(out.tex)} warnings={[]} />
+          <Output tex={out.tex} stem={stem} cjk={hasCjk(out.tex)} warnings={[]} facts={facts} workbook={workbook} uid={uid} />
         </>
       )}
     </section>
   );
+}
+
+/** Keep the last .tex on the row (Preparation lists it) — only once the fact gate doesn't block it. */
+function useKeepTex(uid: string | undefined, app: Application, tex: string | null, facts: FactResult | null) {
+  const verdict = facts?.verdict ?? null;
+  useEffect(() => {
+    if (!uid || !tex || verdict === "block" || app.cvTex === tex) return; // no cv.md: upstream skips the gate and writes
+    void patchDoc(paths.application(uid, app.id), { cvTex: tex });
+  }, [uid, app.id, app.cvTex, tex, verdict]);
 }

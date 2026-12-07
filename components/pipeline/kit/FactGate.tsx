@@ -1,0 +1,85 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Check, ShieldAlert, X } from "lucide-react";
+import { mergeDoc, paths } from "@/lib/firestore/db";
+import { FACTS_SECTION, allowException, claimAdvice, exceptions, factConfigText, removeException, type FactResult } from "@/lib/pdf/factGate";
+import type { Workbook } from "@/lib/pipeline/types";
+
+const KIND: Record<string, string> = {
+  tool: "tool", title: "title", employer: "employer", company: "employer", scope: "scope", drift: "wording", association: "pairing",
+  hidden: "hidden entry", "ask-first": "ask-first entry", authorship: "authorship", adoption: "adoption",
+};
+
+// The CV fact gate's verdict (verify-cv-facts.mjs), as generate-pdf.mjs prints it: block stops the document, warn lets
+// it through with the reasons, pass says so. A claim that is true but missing from the sources can be allowed here —
+// upstream's config/cv-facts.json allow lists — or, better, added to Profile › CV.
+export default function FactGate({ result, workbook, uid }: { result: FactResult; workbook: Workbook | null | undefined; uid?: string }) {
+  const [busy, setBusy] = useState(false);
+  const config = factConfigText(workbook);
+  const allowed = exceptions(config);
+
+  async function save(next: string) {
+    if (!uid) return;
+    setBusy(true);
+    try { await mergeDoc(paths.workbook(uid), { [FACTS_SECTION]: { config: next } }); } finally { setBusy(false); }
+  }
+  const allow = (kind: "metric" | "fact", value: string) => void save(allowException(config, kind, value));
+  const AllowBtn = ({ kind, value }: { kind: "metric" | "fact"; value: string }) => uid ? <button type="button" disabled={busy} onClick={() => allow(kind, value)} className="quiet shrink-0 text-xs">It&rsquo;s true — allow</button> : null;
+
+  return (
+    <section className="space-y-2 rounded-sm border border-jh-line p-3" aria-label="CV fact check">
+      {result.verdict === "pass" && <p className="flex items-center gap-1.5 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Fact check passed — every number, employer, title and tool is in your CV or proof points.</p>}
+      {result.verdict === "block" && (
+        <>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-jh-red"><ShieldAlert className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Fact check failed — this CV says things your CV and proof points don&rsquo;t back, so it can&rsquo;t be downloaded.</p>
+          <ul className="space-y-1.5 text-sm">
+            {result.invented.map((m) => (
+              <li key={`m:${m}`} className="flex items-start justify-between gap-3"><span><span className="font-mono text-xs text-jh-mute">number</span> <span className="text-jh-ink">{m}</span></span><AllowBtn kind="metric" value={m} /></li>
+            ))}
+            {result.unsupportedFacts.map((c) => {
+              const advice = claimAdvice(c);
+              const withheld = c.kind === "hidden" || c.kind === "ask-first";
+              return (
+                <li key={`f:${c.kind}:${c.value}`} className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="font-mono text-xs text-jh-mute">{KIND[c.kind] ?? c.kind}</span> <span className="text-jh-ink">{c.value}</span>
+                    {c.sourceLine && <span className="block text-xs text-jh-mute">Your CV says: {c.sourceLine}</span>}
+                    {advice && <span className="block text-xs text-jh-mute">{advice[0].toUpperCase()}{advice.slice(1)}</span>}
+                  </span>
+                  {!withheld && <AllowBtn kind="fact" value={c.value} />}
+                </li>
+              );
+            })}
+            {result.forbidden.map((f) => <li key={`x:${f}`}><span className="font-mono text-xs text-jh-mute">forbidden phrase</span> <span className="text-jh-ink">{f}</span></li>)}
+          </ul>
+          <p className="text-xs text-jh-mute">Build again so the tailoring drops them, or add the evidence to <Link href="/cv" className="link text-xs">your CV</Link> or proof points. Allow one only when it&rsquo;s true and you can back it up.</p>
+        </>
+      )}
+      {result.verdict === "warn" && <p className="text-sm font-semibold text-jh-ink">Fact check passed with warnings — read these before you send it.</p>}
+      {result.verdict !== "pass" && (result.warnings.length > 0 || result.advisoryFacts.length > 0 || result.coverage) && (
+        <ul className="space-y-1 text-xs text-jh-body">
+          {result.warnings.map((w) => <li key={`w:${w}`}>Advisory phrase: {w}</li>)}
+          {result.advisoryFacts.map((c) => (
+            <li key={`a:${c.kind}:${c.value}`}>
+              {c.kind === "drift" ? `Possible change of meaning: ${c.value}` : `Unsourced ${KIND[c.kind] ?? c.kind}: ${c.value}`}
+              {c.sourceLine && <span className="block text-jh-mute">Your CV says: {c.sourceLine}</span>}
+            </li>
+          ))}
+          {result.coverage && <li>Not checked: {result.coverage.message}</li>}
+        </ul>
+      )}
+      {allowed.length > 0 && (
+        <details className="text-xs text-jh-mute">
+          <summary className="cursor-pointer">{allowed.length} allowed exception{allowed.length === 1 ? "" : "s"}</summary>
+          <ul className="mt-1 space-y-1">
+            {allowed.map((a) => (
+              <li key={`${a.kind}:${a.value}`} className="flex items-center gap-2"><span className="text-jh-body">{a.value}</span>{uid && <button type="button" disabled={busy} onClick={() => void save(removeException(config, a.kind, a.value))} aria-label={`Remove ${a.value}`} className="quiet"><X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></button>}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
