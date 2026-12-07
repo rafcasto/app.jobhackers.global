@@ -31,6 +31,7 @@ import { APPLY_MIN, BAND_LABEL, DISCARD_REASONS, STATE_DESCRIPTION, STATE_GROUPS
 import { appHref } from "@/lib/pipeline/routes";
 import { appendStories, displayReport, storiesFromReport } from "@/lib/pipeline/evaluation";
 import { EmptyState, fmtDate, Mono, Report, SectionHeading, StatePill } from "./shared";
+import { fmtReportNum } from "@/lib/pipeline/reportLabel";
 
 type Section = "status" | "evaluation" | "kit" | "interview";
 interface Tool { key: DraftKey; slug: string; label: string; body: string }
@@ -135,6 +136,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
             <h1 className="text-2xl leading-tight md:text-3xl">{app.company}</h1>
             <p className="mt-1 text-base text-jh-body">{app.role}</p>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-jh-mute">
+              {typeof app.reportNum === "number" && <Mono title="Report number — career-ops' tracker #">{fmtReportNum(app.reportNum)}</Mono>}
               <StatePill state={app.state} />
               <span>discovered {fmtDate(app.discoveredAt)}</span>
               {app.appliedAt && <span>applied {fmtDate(app.appliedAt)}</span>}

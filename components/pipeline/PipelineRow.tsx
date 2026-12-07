@@ -4,6 +4,7 @@ import { daysBetween } from "@/lib/pipeline/cadence";
 import type { Application } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import { Mono, ScoreMark, StatePill, TriageMark } from "./shared";
+import { fmtReportNum } from "@/lib/pipeline/reportLabel";
 
 /** One application on the Pipeline — in the inbox (with its triage line) or tracked. Selectable when `onToggle` is given. */
 export default function PipelineRow({ app, today, selected, onToggle, focused }: { app: Application; today: string; selected?: boolean; onToggle?: () => void; focused?: boolean }) {
@@ -21,6 +22,7 @@ export default function PipelineRow({ app, today, selected, onToggle, focused }:
         <span className="block truncate text-sm text-jh-mute">{sub}</span>
       </span>
       <span className="flex items-center gap-3">
+        {typeof app.reportNum === "number" && <Mono className="hidden text-jh-mute-2 md:inline" title="Report number">{fmtReportNum(app.reportNum)}</Mono>}
         <span className="hidden sm:inline"><StatePill state={app.state} /></span>
         <Mono className="whitespace-nowrap">{inStage} d</Mono>
         <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden />

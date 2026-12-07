@@ -34,8 +34,8 @@ export function StatePill({ state }: { state: ApplicationState }) {
   return <span className="pill-neutral whitespace-nowrap">{STATE_LABEL[state]}</span>;
 }
 
-export function Mono({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <span className={`font-mono text-xs tabular-nums text-jh-mute ${className}`}>{children}</span>;
+export function Mono({ children, className = "", title }: { children: ReactNode; className?: string; title?: string }) {
+  return <span title={title} className={`font-mono text-xs tabular-nums text-jh-mute ${className}`}>{children}</span>;
 }
 
 export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {

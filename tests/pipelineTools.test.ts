@@ -32,3 +32,15 @@ test("views: normalized, replaced by name, capped at eight; sort preference defa
   assert.equal(parseInboxSort("newest"), "newest");
   assert.equal(parseInboxSort("weird"), "fit");
 });
+
+test("report number: #NNN label, upstream filename stem, tracker CSV id is the number once assigned", async () => {
+  const { fmtReportNum, reportStem } = await import("../lib/pipeline/reportLabel");
+  assert.equal(fmtReportNum(7), "#007");
+  assert.equal(fmtReportNum(1234), "#1234");
+  assert.equal(fmtReportNum(null), "");
+  assert.equal(reportStem(42, "Café Ñandú, Inc.", "2026-12-07"), "042-cafe-nandu-inc-2026-12-07");
+  const csv = trackerCsv([{ id: "doc1", reportNum: 3, company: "Acme", role: "PM", state: "evaluated", stateAt: "2026-12-01", discoveredAt: "2026-12-01", report: "# r" }, { id: "doc2", company: "Beta", role: "PM", state: "discovered", stateAt: "2026-12-01", discoveredAt: "2026-12-01" }]);
+  const lines = csv.trim().split("\n");
+  assert.ok(lines[1].startsWith("3,") && lines[1].includes("003-acme-2026-12-01.md"));
+  assert.ok(lines[2].startsWith("doc2,"));
+});

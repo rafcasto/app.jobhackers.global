@@ -39,6 +39,8 @@ export interface Application {
   /** Where it came from — a board, a referral, a scan. */
   source?: string;
   industry?: string;
+  /** career-ops' report number (the tracker `#`), handed out the first time the row gets a report (lib/pipeline/reportNum.ts). */
+  reportNum?: number | null;
   /** career-ops global score, 1–5 with one decimal. Absent until evaluated. */
   score?: number | null;
   state: ApplicationState;
@@ -50,6 +52,8 @@ export interface Application {
   discardReason?: DiscardReason | null;
   /** A pinned next follow-up date (career-ops' "- next #N date (set …)"): wins over the cadence until a later follow-up is logged. */
   followupPin?: { date: string; setDate: string } | null;
+  /** A retire directive (career-ops' "- cleared #N date — note"): out of the cadence until a later follow-up is logged. Not a status change. */
+  followupRetired?: { setDate: string; note?: string } | null;
   /** The New application kit's outreach drafts (career-ops' web kit: recruiter note, hiring-manager message, referral, emails). */
   outreach?: Record<string, string> | null;
   /** The CV Studio's edits on the tailored CV (lib/pipeline/cvStudio.ts), bound to the cvPayload they were made against. */
@@ -167,6 +171,8 @@ export interface Touch {
 }
 
 export interface CadenceSettings {
+  /** career-ops' follow_ups.enabled: false turns the follow-up features off. Default true. */
+  enabled?: boolean;
   applied_first: number;
   applied_subsequent: number;
   applied_max_followups: number;
