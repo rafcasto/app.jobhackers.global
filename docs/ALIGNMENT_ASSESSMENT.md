@@ -11,11 +11,11 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 | # | Gap | To align |
 |---|---|---|
 | 1 | ~~Mode instructions paraphrased~~ — **done 2026-12-07**: `cover`, `email`, `contacto`, `deep`, `reply-watch`, `text`, `apply` (answer steps 4b/5b/6/7 only), `interview-prep`, `interview/practice`, `interview/debrief`, `interview-redflag`, `offer-prep`, `triage`, `intake` now run career-ops' own file, synced verbatim (`scripts/sync-careerops.mjs` → `lib/modes/careerops/modes.generated.ts`), behind a preface that maps files and fixes the output the portal reads (`lib/modes/vendored.ts`); `_writing.md` and `heuristics/recruiter-side.md` load where upstream loads them. Left app-written: negotiation (upstream is a script, `negotiation-roi.mjs`). Prompts are now 0.6k–10.7k tokens, in the cached half | — |
-| 2 | Block G signals 8–15, 17, 19–22 render "not evaluated" (jurisdiction YAML tables) | Vendor the `templates/jurisdiction-*.yml` and `modes/oferta-signals/*` and evaluate them |
+| 2 | ~~Block G signals not evaluated~~ — **done 2026-12-07**: signals 8–15 and 19–22 (`modes/oferta-signals/*.md`) and the 8 tables they read (`templates/agency-licensing.yml`, `immigration-status-requirements.yml`, `jurisdiction-*.yml`, full-line comments dropped) ride in the evaluation; the model derives the candidate's jurisdiction key from the profile location. Still out: **Signal 17** (needs `salary-gap.mjs`; its own rule makes a scriptless run "not evaluated" — porting the script would close it) and Signal 15's `invite-match.mjs` cross-check. The evaluation prompt is now ~60k tokens, one prefix shared by every member | Port `salary-gap.mjs --relocation` server-side for 17 |
 | 3 | Inbox: triage runs automatically after a scan; upstream web has you shortlist and press "Score {n}" | Product decision |
 | 4 | Upstream web has an assistant chat; the app removed chat on purpose (GAP_ANALYSIS A1) | Product decision |
 | 5 | ~~Vendored snapshot behind~~ — **re-synced 2026-12-07** to `6dbc19c`; 165 providers (+`instahyre`) | — |
-| 6 | English only; upstream has `language.output` and 23 language / market mode sets | Output-language setting + vendored market modes |
+| 6 | ~~English only~~ — **done 2026-12-07**: Profile › Narrative › Language holds `language.output` (ISO code) and `language.modes_dir` (markets, primary first). Every mode writes human-facing prose in the output language (labels, headings and Machine Summary keys stay English, so parsing holds); each declared market's `_shared.md` (23 vendored) loads in evaluate, cover and form answers — where upstream loads `_shared.md` — as its own cached block. Still out: the market's own evaluation / apply files (`angebot.md`, `bewerben.md`, …) replacing the English ones, and `zh-CN` PDF typography | Vendor market mode files; CJK PDF rules |
 | 7 | Follow-ups: retire directives, `follow_ups.enabled`, duplicate redirects not ported | Small |
 | 8 | No report numbers (#NNN), no tracker PDF / Report columns | Small |
 
@@ -41,7 +41,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 ## Order
 
 1. ~~Re-sync; vendor every mode text plus `_writing.md` and `heuristics/recruiter-side.md`.~~ **Done 2026-12-07.**
-2. Block G jurisdiction tables; output language.
+2. ~~Block G jurisdiction tables; output language.~~ **Done 2026-12-07** (Signal 17 and market mode files left — see §1).
 3. Compare, batch, auto-pipeline, outcome, calibrate.
 4. Workspace, CV studio, evaluation options.
 5. Inbox shortlist and facets; pipeline views, CSV, bulk status.

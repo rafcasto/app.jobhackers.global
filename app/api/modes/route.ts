@@ -5,6 +5,7 @@ import { requireUser, isResponse } from "@/lib/server/auth";
 import { modelFor } from "@/lib/server/modelConfig";
 import { recordUsage } from "@/lib/server/usage";
 import { contextText } from "@/lib/modes/context";
+import { languageBlock } from "@/lib/modes/language";
 import { ENGINE_RULES } from "@/lib/modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS } from "@/lib/modes/evaluatePrompt";
 import { STOP_NOTE_PREFIX } from "@/lib/pipeline/evaluation";
@@ -30,6 +31,8 @@ const WEB_SEARCH_ON = (process.env.RESEARCH_WEB_SEARCH ?? "on").toLowerCase() !=
 const WEB_SEARCH_MAX_USES = 5;
 
 const RULES = ENGINE_RULES;
+/** The modes that load `_shared.md` upstream, and so every declared market's `_shared.md` too (modes/_markets.md). */
+const MARKET_MODES = new Set(["evaluate", "cover", "answers"]);
 
 const MODES: Record<string, { instructions: string; maxTokens: number; contextChars: number; effort: Effort; webSearch?: boolean }> = {
   // career-ops' contacto, verbatim behind a preface (lib/modes/vendored.ts).
@@ -83,6 +86,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null) as { mode?: string; messages?: { role: "user" | "assistant"; content: string }[]; context?: Record<string, unknown> } | null;
   const modeName = body?.mode && MODES[body.mode] ? body.mode : null;
   const mode = modeName ? MODES[modeName] : null;
+  const langBlock = modeName && modeName !== "classify-reply" ? languageBlock(body?.context, { markets: MARKET_MODES.has(modeName) }) : null;
   if (!mode || !modeName) return new Response(`Unknown mode. One of: ${Object.keys(MODES).join(", ")}.`, { status: 400 });
   const messages = (body?.messages ?? []).filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim());
   if (messages.length === 0) return new Response("Nothing to work on.", { status: 400 });
@@ -97,6 +101,9 @@ export async function POST(req: Request) {
     output_config: { effort: effortFor(model, mode.effort) },
     system: [
       { type: "text", text: `${RULES}\n\nTask: ${mode.instructions}`, cache_control: { type: "ephemeral" } },
+      // The member's output language and declared markets (profile › Narrative › Language): its own cached block, shared by
+      // every member with the same settings. Markets load only where career-ops loads _shared.md (oferta, cover, apply).
+      ...(langBlock ? [{ type: "text" as const, text: langBlock, cache_control: { type: "ephemeral" as const } }] : []),
       { type: "text", text: contextText(body?.context ?? {}, mode.contextChars) },
     ],
     messages: messages.map((m) => ({ role: m.role, content: m.content })),

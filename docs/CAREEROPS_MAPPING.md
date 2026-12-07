@@ -22,6 +22,7 @@ Labels as the portal shows them (career-ops' names); the stored key in brackets 
 | Narrative › Exit narrative [`story`] | `narrative.exit_story`, `_profile.md` Your Exit Narrative | "This frames everything": the tailored CV summary, interview answers, the first draft of any outreach |
 | Narrative › Superpowers [`competencies`] | `narrative.superpowers` | Block B match; level strategy |
 | Narrative › Proof points | `narrative.proof_points`, `article-digest.md` | Block B evidence ("exact metrics in matching"); the allowlist a tailored CV may claim from, with cv.md |
+| Narrative › Language (output language, markets) [`language`] | `language.output`, `language.modes_dir` | Output language: the prose language of every mode's answer (structure stays English). Markets: each one's `modes/{dir}/_shared.md` loads in the evaluation, cover letter and form answers |
 | Profile › Targets › Target roles › Primary role | `target_roles.primary` | Archetype classification; the target statement |
 | Targets › Target roles › Archetypes | `target_roles.archetypes` | **Block A archetype classification and the North Star dimension** — direct hit 4–5, adjacent 3, mismatch 1–2 |
 | Targets › Target roles › Adaptive framing | `_profile.md` Your Adaptive Framing | Tailoring: what to emphasise per archetype and which CV line proves it |

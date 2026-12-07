@@ -34,3 +34,32 @@ test("the outputs the portal parses keep their contracts", () => {
   assert.match(MODE_TEXT.triage, /TRIAGE: \{PASS\|MARGINAL\|FAIL\|SKIP\} \| \{Company\} \| \{Role\} \| \{Score\}\/5/);
   assert.match(V.TAILOR_CV_INSTRUCTIONS, /## Tailoring notes/); // app/print strips it from the printed CV
 });
+
+test("the evaluation carries Block G's conditional signals and their jurisdiction tables; 17 stays out", async () => {
+  const { EVALUATE_INSTRUCTIONS } = await import("../lib/modes/evaluatePrompt");
+  const { OFERTA_SIGNALS, JURISDICTION_TABLES } = await import("../lib/modes/careerops/modes.generated");
+  const nums = Object.keys(OFERTA_SIGNALS).map((f) => Number(f.slice(0, 2)));
+  assert.deepEqual(nums, [8, 9, 10, 11, 12, 13, 14, 15, 19, 20, 21, 22]);
+  for (const [f, t] of Object.entries(OFERTA_SIGNALS)) { assert.ok(EVALUATE_INSTRUCTIONS.includes(`modes/oferta-signals/${f}`), f); assert.ok(EVALUATE_INSTRUCTIONS.includes(t), f); }
+  for (const [f, t] of Object.entries(JURISDICTION_TABLES)) { assert.ok(EVALUATE_INSTRUCTIONS.includes(`templates/${f}`), f); assert.ok(!/^\s*#/m.test(t), `${f} kept a comment line`); }
+  assert.ok(!EVALUATE_INSTRUCTIONS.includes("which are not available: do not attempt them"));
+  assert.match(EVALUATE_INSTRUCTIONS, /Signal 17 needs `salary-gap\.mjs`/);
+});
+
+test("language.output and language.modes_dir: nothing by default; a language rule; markets only where upstream loads _shared.md", async () => {
+  const { languageBlock, languageSettings } = await import("../lib/modes/language");
+  const { MARKETS } = await import("../lib/modes/careerops/markets.generated");
+  assert.equal(languageBlock({}, { markets: true }), null);
+  assert.equal(languageBlock({ language: { output: "en", markets: "" } }, { markets: true }), null);
+  assert.equal(languageBlock({ language: { output: "Spanish please" } }, { markets: true }), null); // not an ISO code → English
+  const es = languageBlock({ language: { output: "es" } }, { markets: true })!;
+  assert.match(es, /`language\.output` is `es`/);
+  assert.match(es, /Machine Summary key and value/);
+  const s = languageSettings({ language: { markets: "modes/de\nZH\nmars\nde" } });
+  assert.deepEqual(s.markets, ["de", "zh"]);
+  assert.deepEqual(s.unknownMarkets, ["mars"]);
+  const de = languageBlock({ language: { markets: "de\nzh" } }, { markets: true })!;
+  assert.ok(de.includes(MARKETS.de.shared) && de.includes(MARKETS.zh.shared));
+  assert.match(de, /The first, `modes\/de`, is primary/);
+  assert.equal(languageBlock({ language: { markets: "de" } }, { markets: false }), null);
+});
