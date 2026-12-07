@@ -22,8 +22,8 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 ## 2. Modes missing
 
 - **Done 2026-12-07:** `ofertas` — Pipeline › Compare (upstream web's side-by-side of up to 3 rows, plus the vendored ofertas ranking as the `compare` mode); `batch` — Inbox › Passed triage › Evaluate {n} (headless, one at a time, up to 10, upstream's unattended gate defaults; runs while the tab is open); `auto-pipeline` — a new evaluation saves, then the CV PDF builds by itself (Step 4's answers are oferta's Block H); `outcome` — Status › Outcome on each applied row (outcome.md's types and mapping, append-only journal, verbatim feedback; nothing to archive — the kit stays on the row); `calibrate` — Analytics › Calibration (`calibrate.mjs` computeCalibration ported, its self-test cases as tests).
-- **High, left:** `discover` (names → boards), `ats` (CV ATS check), `gambit` (Speculative pitch).
-- **Medium:** `titles` (CV-driven), `upskill` / skill gaps, `ideas`, `training`, `project`, `add`, `expand`, `master-profile`, `interview` (onboarding interview), `proposal`, `latex`, `latex-tex`, `eu-swe`, PDF `hm-audit`, LinkedIn alert paste.
+- **Done 2026-12-07 (step 7):** `discover` — Portals › Find boards by company name (`/api/discover/names`: Greenhouse, Ashby, Lever, Workable, SmartRecruiters probed by name, tick to track); Career tools (`/tools`, one `tool` mode, each running career-ops' own file behind a preface): `titles`, `upskill`, `training`, `project`, `add`, `expand`, `master-profile`, `proposal`, `gambit` (pitch → Track as Speculative), `eu-swe`; on each application's Kit: `ideas`, PDF `hm-audit`, `ats` (judged from the text — upstream's deterministic checks don't run).
+- **Left:** `latex` / `latex-tex` (need a TeX engine), `interview` (onboarding questions — Intake covers it), LinkedIn alert paste, the other regional mode sets.
 - **Out of scope (hosted):** `agent-inbox`, `retro`, `update`, `_custom.md`, plugins, live form filler (submits — excluded on purpose), local parsers, `search_queries`.
 
 ## 3. Upstream web features missing
@@ -47,7 +47,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 4. ~~Workspace, CV studio, evaluation options.~~ **Done 2026-12-07.**
 5. ~~Inbox shortlist and facets; pipeline views, CSV, bulk status.~~ **Done 2026-12-07.**
 6. ~~Analytics: Sankey, insights, compensation, location.~~ **Done 2026-12-07.**
-7. Remaining modes.
+7. ~~Remaining modes.~~ **Done 2026-12-07** (latex, interview and LinkedIn paste left — see §2).
 8. Decide: assistant chat, server-side scheduled scans.
 
 Rough estimate: ~100% on wording and flow, ~60% on features (out-of-scope items excluded).

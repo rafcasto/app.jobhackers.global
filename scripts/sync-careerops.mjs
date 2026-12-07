@@ -293,6 +293,20 @@ if (tmp) rmSync(tmp, { recursive: true, force: true });
     offerPrep: { rel: "modes/offer-prep.md", take: drop("Invocation", "Step 7 — Tracker"), must: ["## Hard guards (CRITICAL — each one is absolute)", "## Step 2 — Clause walk (describe, don't judge)", "## Step 6 — Fixed closing (HARD RULE)"] },
     triage: { rel: "modes/triage.md", take: strip, must: ["## Steps", "## Rules"] },
     ofertas: { rel: "modes/ofertas.md", take: strip, must: ["| North Star alignment | 25% |", "| Cultural signals | 5% |"] },
+    // Career tools (lib/modes/tools.ts): prompt-driven modes; the scripts they name do not run, the preface says so.
+    titles: { rel: "modes/titles.md", take: strip, must: ["# Mode: titles"] },
+    upskill: { rel: "modes/upskill.md", take: strip, must: ["# Mode: upskill"] },
+    ideas: { rel: "modes/ideas.md", take: strip, must: ["# Mode: ideas"] },
+    training: { rel: "modes/training.md", take: strip, must: ["# Mode: training"] },
+    project: { rel: "modes/project.md", take: strip, must: ["# Mode: project"] },
+    add: { rel: "modes/add.md", take: strip, must: ["# Mode: add"] },
+    expand: { rel: "modes/expand.md", take: strip, must: ["# Mode: expand"] },
+    masterProfile: { rel: "modes/master-profile.md", take: strip, must: ["# Mode: master-profile"] },
+    proposal: { rel: "modes/proposal.md", take: strip, must: ["# Mode: proposal"] },
+    gambit: { rel: "modes/gambit.md", take: strip, must: ["# Mode: gambit"] },
+    ats: { rel: "modes/ats.md", take: strip, must: ["# Mode: ats"] },
+    euSwe: { rel: "modes/regional/eu-swe.md", take: strip, must: ["eu-swe"] },
+    hmAudit: { rel: "modes/pdf/hm-audit.md", take: strip, must: ["hiring"] },
     intake: { rel: "modes/intake.md", take: drop("Step 1 — Scan and extract", "Step 5 — Write and record"), must: ["## Step 2 — Read each new source in full, and what moved in each changed one", "## Step 3 — Map to proposals (read-before-write)"] },
   };
   const modes = {};

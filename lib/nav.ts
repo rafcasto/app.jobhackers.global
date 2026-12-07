@@ -1,4 +1,4 @@
-import { BarChart3, Compass, FilePlus, Inbox, LayoutDashboard, ListChecks, Send, Shield, UserRound } from "lucide-react";
+import { BarChart3, Compass, FilePlus, Inbox, LayoutDashboard, ListChecks, Send, Shield, UserRound, Wrench } from "lucide-react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { PAGES } from "@/lib/compass/sections";
 
@@ -34,13 +34,14 @@ export function sidebarItems(pathname: string, isAdmin = false): TabItem[] {
     ...SEARCH.map((p) => ({ key: p.key, label: p.label, href: p.href, icon: p.icon, group: "Search", active: active(p.href, pathname) })),
     ...you.map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "Profile", active: active(p.href, pathname) })),
     { key: "intake", label: "Intake", href: INTAKE_HREF, icon: Inbox, group: "Profile", active: active(INTAKE_HREF, pathname) },
+    { key: "tools", label: "Career tools", href: "/tools", icon: Wrench, group: "Profile", active: active("/tools", pathname) },
     ...(isAdmin ? [{ key: "admin", label: "Admin", href: ADMIN_HREF, icon: Shield, group: "Admin", active: active(ADMIN_HREF, pathname) }] : []),
   ];
 }
 
 /** Four tabs on a phone — Today · Explore · Pipeline · Profile. */
 export function tabItems(pathname: string): TabItem[] {
-  const inProfile = ["/profile", "/cv", "/story-bank", "/linkedin", INTAKE_HREF].some((h) => active(h, pathname));
+  const inProfile = ["/profile", "/cv", "/story-bank", "/linkedin", INTAKE_HREF, "/tools"].some((h) => active(h, pathname));
   const inPipeline = [PIPELINE_HREF, FOLLOWUPS_HREF, ANALYTICS_HREF, "/portals"].some((h) => active(h, pathname));
   return [
     { key: "today", label: "Today", href: TODAY_HREF, icon: LayoutDashboard, active: active(TODAY_HREF, pathname) },

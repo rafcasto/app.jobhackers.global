@@ -16,6 +16,7 @@ import { companyFromHost } from "@/lib/extension/inbox";
 import { SCAN_FILTERS_SECTION, scanFilterValues } from "@/lib/discover/scanFilters";
 import { JOB_BOARDS_SECTION, jobBoardNames } from "@/lib/discover/jobBoards";
 import TrueNorthStatement from "./TrueNorthStatement";
+import DiscoverByName from "./DiscoverByName";
 import ArchetypePreview from "./ArchetypePreview";
 
 /** Saving any of these changes what the AI reads the archetypes with (lib/server/searchProfile.ts) — so the cache is refreshed after. */
@@ -114,7 +115,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
       title={def.title}
       intro={def.intro}
       identity={!isMaterial ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
-      lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : undefined}
+      lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : page === "companies" ? <DiscoverByName workbook={workbook ?? null} /> : undefined}
       items={items}
       rows={rows}
       active={active && sections.some((s) => s.key === active) ? active : null}
