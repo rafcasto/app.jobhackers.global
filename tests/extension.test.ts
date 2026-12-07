@@ -73,7 +73,7 @@ test("an inbox item becomes the row Discover would write — discovered, today, 
   assert.equal(ev.to, "discovered"); assert.equal(ev.source, "extension"); assert.equal(ev.note, "Captured by the extension on acme.com");
 });
 
-test("tracked companies: parse the Compass lines, append one per host, never twice", () => {
+test("tracked companies: parse the Portals lines, append one per host, never twice", () => {
   const text = "Acme — https://careers.acme.com\nXero - xero.com/careers\nNo URL Co";
   assert.deepEqual(parseTracked(text), [{ name: "Acme", url: "https://careers.acme.com" }, { name: "Xero", url: "xero.com/careers" }, { name: "No URL Co", url: "" }]);
   const a = appendTracked(text, "Trade Me", "https://www.trademe.co.nz/careers/");

@@ -41,7 +41,7 @@ export function applicationFromItem(item: InboxItem, today: string, now = Date.n
     company, role: item.title.trim(), url: item.url, source: via === "share" ? "share sheet" : "extension", industry: "", score: null,
     state: "discovered", stateAt: today, discoveredAt: item.postedAt ?? today, appliedAt: null, discardReason: null,
     notes: location ? `Location: ${location}` : "",
-    // career-ops' first pass runs on every inbox row once it is written (lib/server/triage.ts); the row says so until then.
+    // career-ops' triage runs on every inbox row once it is written (lib/server/triage.ts); the row says so until then.
     triageStatus: "pending",
     createdAt: now, updatedAt: now,
   };
@@ -56,7 +56,7 @@ export function eventForCapture(applicationId: string, url: string, today: strin
   return { applicationId, from: null, to: "discovered", at: today, source: "extension", note: host ? `Captured ${by} on ${host}` : `Captured ${by}`, createdAt: now };
 }
 
-// ---- Tracked companies: the Compass list, one line per company, "Name — careers URL" ----
+// ---- Tracked companies: the profile list, one line per company, "Name — careers URL" ----
 const SEP = /\s+[—–|]\s+|\s+-\s+/;
 const URL_RE = /^(https?:\/\/\S+|[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?)$/i;
 

@@ -4,7 +4,7 @@ import { AuthProvider } from "@/components/AuthProvider";
 
 export const metadata: Metadata = {
   title: "JobHackers",
-  description: "Apply better to fewer. The JobHackers portal: Compass, Artefacts, Messaging, Tracker, Dashboard.",
+  description: "Apply better to fewer. The JobHackers portal: career-ops on the web: Explore, Pipeline, Follow-ups, Analytics.",
   icons: { icon: "/logo-hand.png", apple: "/logo-hand.png" },
   manifest: "/manifest.webmanifest",
 };

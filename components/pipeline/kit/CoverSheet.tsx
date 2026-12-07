@@ -14,7 +14,7 @@ const TONES = [
 
 // career-ops' cover mode: the four questions it asks before it writes a word (why this role · what problem ·
 // your opening move · tone), the gap decisions, then the letter. The member's answers are the only text the
-// letter may use that isn't in the Master CV.
+// letter may use that isn't in your CV.
 export default function CoverSheet({ app, pipeline, onClose }: { app: Application; pipeline: Pipeline; onClose: () => void }) {
   const [angle, setAngle] = useState("");
   const [problem, setProblem] = useState("");
@@ -40,7 +40,7 @@ export default function CoverSheet({ app, pipeline, onClose }: { app: Applicatio
   return (
     <DraftSheet app={app} pipeline={pipeline} onClose={onClose} mode="cover" saveKey="coverLetter" fileStem="cover"
       title={`Cover letter — ${app.company}`} eyebrow={`Tracker · ${app.role}`} runLabel="Write the letter"
-      description="Four answers first — the letter is built from them and your Master CV, nothing else. 350–420 words, achievements with their figures, no filler."
+      description="Four answers first — the letter is built from them and your CV, nothing else. 350–420 words, achievements with their figures, no filler."
       ready={ready} notReady="Answer A, B and C before drafting — the letter has nothing to say without them."
       inputs={<>
         <div><label className="label" htmlFor="cv-a">A. Why this role, this company?</label><textarea id="cv-a" className={field} rows={2} value={angle} onChange={(e) => setAngle(e.target.value)} placeholder="The scale, the tech ambition, the mission, the stage, the specific thing this role teaches you…" /></div>

@@ -40,7 +40,7 @@ export default function ExtensionCard() {
   return (
     <section className="space-y-3" aria-labelledby="s-ext">
       <h2 id="s-ext" className="text-lg">Browser extension</h2>
-      <p className="max-w-prose text-sm text-jh-mute">On any careers page or posting, one click reads what&rsquo;s there — even the pages Discover can&rsquo;t — and puts the roles you choose in your inbox.</p>
+      <p className="max-w-prose text-sm text-jh-mute">On any careers page or posting, one click reads what&rsquo;s there — even the pages Explore can&rsquo;t — and puts the roles you choose in your inbox.</p>
       <div className="card space-y-4 p-5">
         {connected ? (
           <>

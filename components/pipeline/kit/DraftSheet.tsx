@@ -31,7 +31,7 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
   /** False while a required input is missing; `notReady` says which. */
   ready?: boolean;
   notReady?: string;
-  /** Most drafts are built from the Master CV; a few (the offer walk-through) are not. */
+  /** Most drafts are built from your CV; a few (the offer walk-through) are not. */
   needsMaster?: boolean;
   /** Rendered above the inputs — a warning, a computed table. */
   prelude?: ReactNode;
@@ -80,7 +80,7 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
       footer={<SheetFooter primary={{ label: running ? "Drafting…" : text ? "Draft again" : runLabel, onClick: run, disabled: running || !ready || !hasMaster, busy: running }} secondary={{ label: saved ? "Saved" : "Save to this row", onClick: save, disabled: !text.trim() || running || !dirty }} />}>
       <div className="space-y-5">
         {prelude}
-        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › Master CV</span> first — every draft can only use what&rsquo;s there.</p>}
+        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Profile › CV</span> first — every draft can only use what&rsquo;s there.</p>}
         {inputs && <section className="space-y-4" aria-label="Your inputs">{inputs}</section>}
         {!ready && notReady && <p className="text-sm text-jh-mute">{notReady}</p>}
         {text && !running && (

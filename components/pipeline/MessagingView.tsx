@@ -32,7 +32,7 @@ export default function MessagingView() {
   const never = p.threads.filter((t) => t.status === "none");
 
   const tabs = [
-    { key: "due" as Tab, label: "Due", badge: lists.due.length ? { n: lists.due.length, tone: "alert" as const } : undefined },
+    { key: "due" as Tab, label: "Overdue", badge: lists.due.length ? { n: lists.due.length, tone: "alert" as const } : undefined },
     { key: "waiting" as Tab, label: "Waiting", badge: lists.waiting.length ? { n: lists.waiting.length } : undefined },
     { key: "replied" as Tab, label: "Replied", badge: lists.replied.length ? { n: lists.replied.length } : undefined },
     { key: "contacts" as Tab, label: "Contacts", badge: p.contacts.length ? { n: p.contacts.length } : undefined },
@@ -40,24 +40,24 @@ export default function MessagingView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="JobHacking" title="Messaging" intro="Find the person who matters, say one true thing, follow up when they go quiet. Drafts only — you press send."
+      <PageHeader eyebrow="JobHacking" title="Follow-ups" intro="Keep your applications alive — a nudge beats silence. Contacts, outreach drafts and the follow-up cadence. Drafts only — you press send."
         actions={<>
           <button type="button" onClick={() => setReply(lists.replied[0] ?? p.threads[0] ?? null)} disabled={p.threads.length === 0} className="btn-secondary btn-sm"><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Paste a reply</button>
           <button type="button" onClick={() => setAdding(true)} className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add contact</button>
         </>} />
 
-      <Segmented items={tabs} value={tab} onChange={setTab} fill label="Messaging lists" />
+      <Segmented items={tabs} value={tab} onChange={setTab} fill label="Follow-up lists" />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.contacts.length === 0 ? (
-        <div className="card p-5"><EmptyState title="No one in the phonebook yet" body="Add the hiring manager, recruiter or peer behind an application. The cadence does the rest." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
+        <div className="card p-5"><EmptyState title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). The follow-up cadence does the rest." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
       ) : (
         <>
-          {tab === "due" && <ThreadList threads={lists.due} empty={{ title: "Nothing due", body: "Every follow-up is either sent or not yet owed. Go live your life." }} line={(t) => <>silent <Mono className="text-jh-ink">{t.silentDays} d</Mono> · {t.position}</>} action="Draft" onAct={setCompose} onOpen={setCompose} />}
-          {tab === "waiting" && <ThreadList threads={lists.waiting} empty={{ title: "Nothing in flight", body: "Write to someone from the Contacts tab and it lands here." }} line={(t) => <>sent {fmtDate(t.lastOut!.at)} · due <Mono className="text-jh-ink">{fmtDate(t.dueOn!)}</Mono> · {t.position}</>} onOpen={setCompose} />}
-          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: "When someone writes back, paste it here and it gets classified." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.replyType && <> · <span className="pill-neutral">{t.lastIn.replyType}</span></>}</>} action="Answer" onAct={setCompose} onOpen={setReply} />}
+          {tab === "due" && <ThreadList threads={lists.due} empty={{ title: "Nothing to chase", body: "Follow-ups done — every one is sent or not due yet." }} line={(t) => <>silent <Mono className="text-jh-ink">{t.silentDays} d</Mono> · {t.position}</>} action="Draft" onAct={setCompose} onOpen={setCompose} />}
+          {tab === "waiting" && <ThreadList threads={lists.waiting} empty={{ title: "Not due yet", body: "Write to someone from the Contacts tab and their next follow-up date shows here." }} line={(t) => <>sent {fmtDate(t.lastOut!.at)} · due <Mono className="text-jh-ink">{fmtDate(t.dueOn!)}</Mono> · {t.position}</>} onOpen={setCompose} />}
+          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.replyType && <> · <span className="pill-neutral">{t.lastIn.replyType}</span></>}</>} action="Answer" onAct={setCompose} onOpen={setReply} />}
           {tab === "contacts" && (
             <div className="space-y-8">
-              <ThreadList threads={lists.contacts} empty={{ title: "No contacts", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={setCompose} onOpen={setCompose} />
+              <ThreadList threads={lists.contacts} empty={{ title: "No contacts yet", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={setCompose} onOpen={setCompose} />
               {never.length > 0 && tab === "contacts" && <p className="text-xs text-jh-mute">{never.length} contact{never.length === 1 ? "" : "s"} you haven&rsquo;t written to yet.</p>}
             </div>
           )}

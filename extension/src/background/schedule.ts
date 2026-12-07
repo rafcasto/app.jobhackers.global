@@ -31,7 +31,7 @@ export function shouldCatchUp(lastFinishedAt: string | null | undefined, enabled
 
 export const badgeText = (n: number): string => (n <= 0 ? "" : n > 99 ? "99+" : String(n));
 
-/** The boards a scan reads: Target companies with a URL, then the Watchlist — deduped, named. The same list Discover and the popup use. */
+/** The boards a scan reads: Portals › Tracked companies with a URL, then any unfolded Watchlist URL — deduped, named. The same list Explore and the popup use. */
 export function boardsFromMe(me: Pick<MeResponse, "trackedCompanies" | "watchlist">): ScanBoard[] {
   const out: ScanBoard[] = me.trackedCompanies.map((c) => ({ name: c.name || companyFromHost(c.url), url: c.url }));
   for (const u of me.watchlist) out.push({ name: companyFromHost(u), url: u });

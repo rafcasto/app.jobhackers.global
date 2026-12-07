@@ -50,7 +50,7 @@ export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, se
       {/* Account group — separated from the product nav by a hairline + 16px. Settings is navigation (hover → ink); Sign out is the exit (hover → red). */}
       <div className="mt-auto pt-4 border-t border-jh-line space-y-1" aria-label="Account">
         <Link href={settingsHref} className={rowCls(settingsActive)} aria-current={settingsActive ? "page" : undefined}>
-          <Settings className="h-5 w-5" strokeWidth={1.5} aria-hidden /> Settings
+          <Settings className="h-5 w-5" strokeWidth={1.5} aria-hidden /> Config
         </Link>
         <button type="button" onClick={onSignOut} disabled={signingOut}
           className="flex items-center gap-3 rounded-sm px-3 min-h-[44px] font-display font-semibold text-sm text-jh-mute hover:text-jh-red transition-colors duration-200 ease-out disabled:opacity-50 w-full text-left">

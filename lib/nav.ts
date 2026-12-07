@@ -1,41 +1,50 @@
-import { Archive, BarChart3, Compass, Inbox, Kanban, MessageSquare, Radar, Shield, Sun } from "lucide-react";
+import { BarChart3, Compass, Inbox, LayoutDashboard, ListChecks, Send, Shield, UserRound } from "lucide-react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { PAGES } from "@/lib/compass/sections";
 
-// The shell's one menu: Today, then three groups.
+// The shell's one menu, named as career-ops' web UI (web/src/lib/nav-items.ts): Today, then the search
+// (Explore · Pipeline · Follow-ups · Portals · Analytics), then your profile and materials.
 export const SETTINGS_HREF = "/settings";
+export const TODAY_HREF = "/today";
+export const EXPLORE_HREF = "/explore";
+export const PIPELINE_HREF = "/pipeline";
+export const FOLLOWUPS_HREF = "/followups";
+export const ANALYTICS_HREF = "/analytics";
+export const ADMIN_HREF = "/admin";
+/** Intake: your documents become proposals for the Profile, CV and Story bank (career-ops' intake mode). */
+export const INTAKE_HREF = "/intake";
 
-export const PIPELINE = [
-  { key: "discover", label: "Discover", href: "/pipeline/discover", icon: Radar },
-  { key: "messaging", label: "Messaging", href: "/pipeline/messaging", icon: MessageSquare },
-  { key: "tracker", label: "Tracker", href: "/pipeline/tracker", icon: Kanban },
-  { key: "dashboard", label: "Dashboard", href: "/pipeline/dashboard", icon: BarChart3 },
+const page = (key: string) => PAGES.find((p) => p.key === key)!;
+
+export const SEARCH = [
+  { key: "explore", label: "Explore", href: EXPLORE_HREF, icon: Compass },
+  { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks },
+  { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send },
+  { key: "portals", label: page("companies").label, href: page("companies").href, icon: page("companies").icon },
+  { key: "analytics", label: "Analytics", href: ANALYTICS_HREF, icon: BarChart3 },
 ] as const;
 
 const active = (href: string, pathname: string) => pathname === href || pathname.startsWith(`${href}/`);
 
-export const ADMIN_HREF = "/admin";
-/** Intake: the member's documents become proposals for the Compass and Artefacts (career-ops' intake mode). */
-export const INTAKE_HREF = "/intake";
-
 export function sidebarItems(pathname: string, isAdmin = false): TabItem[] {
+  const you = PAGES.filter((p) => p.group === "profile" || p.group === "materials");
   return [
-    { key: "today", label: "Today", href: "/today", icon: Sun, active: active("/today", pathname) },
-    { key: "intake", label: "Intake", href: INTAKE_HREF, icon: Inbox, group: "JobHacker Compass", active: active(INTAKE_HREF, pathname) },
-    ...PAGES.filter((p) => p.group === "compass").map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "JobHacker Compass", active: active(p.href, pathname) })),
-    ...PAGES.filter((p) => p.group === "artefacts").map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "Artefacts", active: active(p.href, pathname) })),
-    ...PIPELINE.map((p) => ({ key: p.key, label: p.label, href: p.href, icon: p.icon, group: "Pipeline", active: active(p.href, pathname) })),
+    { key: "today", label: "Today", href: TODAY_HREF, icon: LayoutDashboard, active: active(TODAY_HREF, pathname) },
+    ...SEARCH.map((p) => ({ key: p.key, label: p.label, href: p.href, icon: p.icon, group: "Search", active: active(p.href, pathname) })),
+    ...you.map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "Profile", active: active(p.href, pathname) })),
+    { key: "intake", label: "Intake", href: INTAKE_HREF, icon: Inbox, group: "Profile", active: active(INTAKE_HREF, pathname) },
     ...(isAdmin ? [{ key: "admin", label: "Admin", href: ADMIN_HREF, icon: Shield, group: "Admin", active: active(ADMIN_HREF, pathname) }] : []),
   ];
 }
 
-/** Four tabs on a phone — Today · Compass · Pipeline · Artefacts. */
+/** Four tabs on a phone — Today · Explore · Pipeline · Profile. */
 export function tabItems(pathname: string): TabItem[] {
+  const inProfile = ["/profile", "/cv", "/story-bank", "/linkedin", INTAKE_HREF].some((h) => active(h, pathname));
+  const inPipeline = [PIPELINE_HREF, FOLLOWUPS_HREF, ANALYTICS_HREF, "/portals"].some((h) => active(h, pathname));
   return [
-    { key: "today", label: "Today", href: "/today", icon: Sun, active: active("/today", pathname) },
-    { key: "compass", label: "Compass", href: "/compass/narrative", icon: Compass, active: active("/compass", pathname) },
-    { key: "pipeline", label: "Pipeline", href: "/pipeline/tracker", icon: Kanban, active: active("/pipeline", pathname) },
-    { key: "artefacts", label: "Artefacts", href: "/artefacts/story-bank", icon: Archive, active: active("/artefacts", pathname) },
+    { key: "today", label: "Today", href: TODAY_HREF, icon: LayoutDashboard, active: active(TODAY_HREF, pathname) },
+    { key: "explore", label: "Explore", href: EXPLORE_HREF, icon: Compass, active: active(EXPLORE_HREF, pathname) },
+    { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, active: inPipeline },
+    { key: "profile", label: "Profile", href: "/profile/narrative", icon: UserRound, active: inProfile },
   ];
 }
-

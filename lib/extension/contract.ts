@@ -89,12 +89,12 @@ export interface MeResponse {
   v: typeof CONTRACT_VERSION;
   email: string | null;
   keywords: { include: string[]; exclude: string[] };
-  /** True North › Target roles › Role archetypes, as the AI read them — what listing titles are matched against, with the keywords on top. */
+  /** Targets › Target roles › Role archetypes, as the AI read them — what listing titles are matched against, with the keywords on top. */
   archetypes?: SearchArchetype[];
   /** Normalised URL keys (see `urlKey`) of every tracker row that has a URL, with the row's id — so the popup can say "on your tracker" and open it. */
   tracker: { key: string; id: string }[];
   trackedCompanies: { name: string; url: string }[];
-  /** Compass › Target companies › Watchlist: careers pages and boards without a company line. */
+  /** The pre-Portals Watchlist, until the Portals page folds it into Tracked companies — careers pages without a company line. */
   watchlist: string[];
 }
 

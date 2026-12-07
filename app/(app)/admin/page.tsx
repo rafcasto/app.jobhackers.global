@@ -70,7 +70,7 @@ function MembersTab({ call, selfUid }: { call: Call; selfUid?: string }) {
   }
   async function remove(m: MemberRow) {
     setBusy(m.uid); setError(null);
-    try { await call("/api/admin/members", { method: "DELETE", body: JSON.stringify({ uid: m.uid }) }); setRemoving(null); setNotice(`${m.email || m.uid} removed — account, Compass, tracker, contacts and messages.`); await load(); }
+    try { await call("/api/admin/members", { method: "DELETE", body: JSON.stringify({ uid: m.uid }) }); setRemoving(null); setNotice(`${m.email || m.uid} removed — account, profile, pipeline, contacts and messages.`); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't remove the member."); }
     finally { setBusy(null); }
   }
@@ -148,7 +148,7 @@ function UsageTab({ call }: { call: Call }) {
       {!report && !error ? <p className="text-jh-mute animate-pulse">Summing the ledger…</p> : report && (
         <>
           <Tiles items={[["Cost", usd(report.total.costUsd)], ["Calls", report.total.calls], ["Input tokens", tokens(report.total.inputTokens)], ["Output tokens", tokens(report.total.outputTokens)], ["Cache reads", tokens(report.total.cacheReadTokens)], ["Web searches", report.total.webSearches]]} cols={6} />
-          {report.total.calls === 0 ? <div className="card p-5"><EmptyState title="No usage in this period" body="Every model call lands here as it happens — an evaluation, a first pass, a draft, an intake." /></div> : (
+          {report.total.calls === 0 ? <div className="card p-5"><EmptyState title="No usage in this period" body="Every model call lands here as it happens — an evaluation, a triage, a draft, an intake." /></div> : (
             <>
               <UsageTable title="Per member" rows={report.byUser} keyLabel="Member" extra={(b) => {
                 const u = b as UsageReport["byUser"][number];

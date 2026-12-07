@@ -1,4 +1,4 @@
-// The member's Compass and Artefacts, as the modes receive them: JSON with every key in a stable order
+// The member's profile, CV and story bank, as the modes receive them: JSON with every key in a stable order
 // (so the cached half of the prompt stays byte-identical across calls) and a size cap that trims the
 // longest fields first instead of cutting the JSON off mid-way.
 
@@ -37,7 +37,28 @@ export function fitContext(context: Record<string, unknown>, maxChars: number): 
   return { json, trimmed };
 }
 
+/** The stored section keys, named as career-ops' files name them — so every mode reads the JSON in career-ops' terms. */
+export const PROFILE_KEY_LEGEND = [
+  "contact.* = profile.yml candidate (name, email, phone, linkedin, github, portfolio, location)",
+  "headline.headline = narrative.headline",
+  "story.story = narrative.exit_story (_profile.md: Your Exit Narrative)",
+  "competencies.competencies = narrative.superpowers",
+  "proof.proof = narrative.proof_points (one per line: Name — hero metric — URL)",
+  "roles.role / roles.archetypes / roles.framing = target_roles.primary / target_roles.archetypes / _profile.md Your Adaptive Framing",
+  "roles.keywords / roles.exclude = portals.yml title_filter.positive / negative",
+  "seniority.seniority / seniority.calibration = _profile.md Your Natural Level & Company-Stage Calibration",
+  "salary.range / salary.currency / salary.floor / salary.script = compensation.target_range / currency / minimum / _profile.md Your Negotiation Scripts",
+  "location.city / location.timezone / location.policy = location.city / location.timezone / _profile.md Your Location Policy",
+  "work-rights.authorizedIn / needsSponsorship / rights = location.authorized_in / needs_sponsorship / visa_status",
+  "company-type.companyType / company-type.culture = target company stage / culture_screen.require",
+  "boundaries.never / boundaries.redFlags / boundaries.blacklist = dealbreakers / red flags / data/blacklist.md",
+  "priority.companies = _brief.md Priority Override List",
+  "master-cv.cv = cv.md (Markdown)",
+  "story-bank.stories = interview-prep/story-bank.md",
+  "linkedin-profile.* = the LinkedIn profile (no career-ops counterpart)",
+].join("\n");
+
 export function contextText(context: Record<string, unknown>, maxChars: number): string {
   const { json, trimmed } = fitContext(context, maxChars);
-  return `The member's Compass and Artefacts, as JSON (every section is an object of field → text; empty strings are blanks; "master-cv.cv" is the Master CV in Markdown):\n${json}${trimmed.length ? `\n\n(Fields shortened to fit: ${trimmed.join(", ")}.)` : ""}`;
+  return `The member's profile, cv.md and story bank, as JSON (every section is an object of field → text; empty strings are blanks). Key legend — stored key = career-ops name:\n${PROFILE_KEY_LEGEND}\n\n${json}${trimmed.length ? `\n\n(Fields shortened to fit: ${trimmed.join(", ")}.)` : ""}`;
 }

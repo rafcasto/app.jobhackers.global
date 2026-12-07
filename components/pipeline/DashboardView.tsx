@@ -19,15 +19,15 @@ export default function DashboardView() {
 
   return (
     <div className="space-y-10">
-      <PageHeader eyebrow="JobHacking" title="Dashboard" intro="The funnel from the first application to the offer, how often each hop happens, how long it takes, and why the ones that left did." />
+      <PageHeader eyebrow="JobHacking" title="Analytics" intro="A read on the roles you are pursuing, the funnel they move through, and the patterns worth acting on." />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
-        <div className="card p-5"><EmptyState title="Nothing to measure yet" body="The dashboard reads the Tracker. It fills in as applications move." /></div>
+        <div className="card p-5"><EmptyState title="Nothing to measure yet" body="Analytics reads your tracker. It fills in as applications move." /></div>
       ) : (
         <>
           {/* ---- The funnel ---- */}
           <section aria-label="The funnel" className="space-y-3">
-            <SectionHeading>The funnel</SectionHeading>
+            <SectionHeading>Funnel — cumulative: reaching a stage counts every stage before it</SectionHeading>
             <p className="text-sm text-jh-mute">Before it: <Mono className="text-jh-ink">{counts.inbox}</Mono> in the inbox · <Mono className="text-jh-ink">{counts.evaluated}</Mono> evaluated, not yet applied · <Mono className="text-jh-ink">{counts.bestFit}</Mono> best-fit (score ≥ 4.0) in total.</p>
             <ol className="rows">
               {FUNNEL_STAGES.map((s, i) => {
@@ -53,9 +53,9 @@ export default function DashboardView() {
 
           {/* ---- Rates ---- */}
           <section aria-label="Rates" className="space-y-3">
-            <SectionHeading count={counts.smallSample ? "small sample" : undefined}>Rates — over everything you applied to</SectionHeading>
+            <SectionHeading count={counts.smallSample ? "small sample" : undefined}>Rates that matter — response, interview and offer use Applied as the denominator</SectionHeading>
             <ol className="rows">{rates.map((r) => <RateRow key={r.key} r={r} />)}</ol>
-            <p className="text-xs text-jh-mute">{counts.smallSample ? "Fewer than ten applications: the rates move a lot with each one. " : ""}Benchmarks are candidate-side, mostly US, from mass-application platforms — hand-targeted applications should beat them.</p>
+            <p className="text-xs text-jh-mute">{counts.smallSample ? "Small sample so far — these rates will move a lot with each new outcome. " : ""}Benchmarks are candidate-side, mostly US, from mass-application platforms — hand-targeted applications should beat them.</p>
           </section>
 
           {/* ---- Velocity ---- */}

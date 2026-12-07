@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-// The one page header for the Compass tabs (Compass · Performance · Progress):
+// The one page header for every page:
 // muted eyebrow → h1 (global 30/36px) → optional intro, with the page's actions
 // right-aligned. Keeps the three tabs on the same hierarchy instead of each
 // hand-rolling its own sizes.

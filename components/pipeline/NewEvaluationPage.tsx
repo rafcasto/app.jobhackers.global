@@ -18,13 +18,13 @@ export default function NewEvaluationPage() {
   return (
     <div className="space-y-6">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-jh-mute">
-        <Link href="/pipeline/tracker" className="quiet">Tracker</Link>
+        <Link href="/pipeline" className="quiet">Pipeline</Link>
         <ChevronRight className="h-3.5 w-3.5 text-jh-mute-2" aria-hidden />
         <span>Evaluate a posting</span>
       </nav>
       <div className="max-w-3xl">
         <SheetInline>
-          <EvaluateSheet pipeline={pipeline} onSaved={(id) => { saved.current = true; router.push(appHref(id, "evaluation")); }} onClose={() => { if (!saved.current) router.push("/pipeline/tracker"); }} />
+          <EvaluateSheet pipeline={pipeline} onSaved={(id) => { saved.current = true; router.push(appHref(id, "evaluation")); }} onClose={() => { if (!saved.current) router.push("/pipeline"); }} />
         </SheetInline>
       </div>
     </div>

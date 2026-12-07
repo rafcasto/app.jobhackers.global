@@ -4,7 +4,7 @@ import { triageMany, triageRow } from "@/lib/server/triage";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-// The first pass, on demand: Discover's Inbox button calls it with the row it just wrote; a row's sheet calls it to
+// The triage, on demand: Discover's Inbox button calls it with the row it just wrote; a row's sheet calls it to
 // run the pass again. The extension's and the share sheet's inbox adds run it from /api/extension/inbox instead.
 // Body: { ids: string[], force?: boolean }. Answers once every row has its line (or its error).
 

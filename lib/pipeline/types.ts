@@ -39,7 +39,7 @@ export interface Application {
     archetype: string; seniority: string; remote: string; risk_level: string; final_decision: string; hard_stop: boolean;
     legitimacy_tier?: string; work_auth?: string; confidence?: string; positioning_band?: string; via?: string | null; advertised_comp?: string | null; next_action?: string;
   } | null;
-  /** career-ops' first pass (triage): the one TRIAGE line, read. Written by the server when the row enters the inbox. */
+  /** career-ops' triage (triage): the one TRIAGE line, read. Written by the server when the row enters the inbox. */
   triage?: Triage | null;
   triageStatus?: "pending" | "done" | "error" | null;
   triageError?: string | null;
@@ -140,7 +140,7 @@ export interface CadenceSettings {
   interview_thankyou: number;
 }
 
-/** Field values of one Compass / Artefacts section — plain strings, one per field. */
+/** Field values of one profile / CV / story bank section — plain strings, one per field. */
 export type SectionValues = Record<string, string>;
 export type Workbook = Record<string, SectionValues>;
 

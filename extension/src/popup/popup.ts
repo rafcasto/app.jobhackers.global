@@ -1,4 +1,4 @@
-// The popup: who you are, what this page is, what to do with it — and, under "My boards", the in-browser scan.
+// The popup: who you are, what this page is, what to do with it — and, under "My portals", the in-browser scan.
 // It renders what the background says and nothing else.
 
 import { ext } from "../shared/browser";
@@ -78,7 +78,7 @@ function renderPosting(r: CapturePosting) {
   const have = onTracker(p.finalUrl || r.url);
   const actions = have
     ? `<p class="muted small">Already on your tracker.</p><div class="actions"><a class="btn primary" href="${esc(rowHref(have))}" target="_blank" rel="noopener">Open the row</a></div>`
-    : `<div class="actions"><button id="inbox" class="primary">Inbox</button><button id="evaluate">Evaluate</button></div><p id="status" class="muted small"></p>`;
+    : `<div class="actions"><button id="inbox" class="primary">Add to inbox</button><button id="evaluate">Evaluate</button></div><p id="status" class="muted small"></p>`;
   render(`<div class="card">
     <h1>${esc(p.title || "Untitled posting")}</h1>
     ${facts ? `<p class="muted">${esc(facts)}</p>` : ""}
@@ -93,7 +93,7 @@ function renderPosting(r: CapturePosting) {
     busy(true); $("status").textContent = "Adding…";
     const ids = await toInbox([item]);
     if (typeof ids === "string") { busy(false); $("status").innerHTML = `<span class="error">${esc(ids)}</span>`; return; }
-    $("status").innerHTML = `In your inbox as <em>Discovered</em>. <a href="${esc(rowHref(ids.get(item.url)!))}" target="_blank" rel="noopener">Open the row</a>`;
+    $("status").innerHTML = `In your Pipeline inbox. <a href="${esc(rowHref(ids.get(item.url)!))}" target="_blank" rel="noopener">Open the row</a>`;
   });
   $("evaluate").addEventListener("click", async () => {
     busy(true); $("status").textContent = "Adding, then opening JobHackers…";
@@ -110,22 +110,22 @@ function renderListing(r: CaptureListing) {
   const row = (j: CaptureJob, i: number) => {
     const have = onTracker(j.url);
     const meta = [j.location, j.postedAt ? `posted ${fmtDate(j.postedAt)}` : ""].filter(Boolean).join(" · ");
-    const action = have ? `<a href="${esc(rowHref(have))}" target="_blank" rel="noopener" class="muted small">On tracker</a>` : `<button class="sm" data-i="${i}">Inbox</button>`;
+    const action = have ? `<a href="${esc(rowHref(have))}" target="_blank" rel="noopener" class="muted small">On tracker</a>` : `<button class="sm" data-i="${i}">Add to inbox</button>`;
     return `<div class="row${j.matches ? "" : " dim"}" data-row="${i}"><a href="${esc(j.url)}" target="_blank" rel="noopener"><span class="t">${esc(j.title)}</span>${archetypeTag(j)}${meta ? `<br><span class="m">${esc(meta)}</span>` : ""}</a>${action}</div>`;
   };
   const fresh = shown.filter((j) => j.matches && !onTracker(j.url));
   const here = companyKey(r.url);
   const tracked = !!here && !!me?.trackedCompanies.some((c) => companyKey(c.url) === here);
-  const board = r.board ? `<p class="muted small">A ${esc(r.board.label)} board${tracked ? " — already under your Target companies." : `. <button id="track" class="sm">Track this company</button> <span id="track-status"></span>`}</p>` : `<p class="muted small">${tracked ? "Already under your Target companies." : `<button id="track" class="sm">Track this careers page</button> <span id="track-status"></span>`}</p>`;
+  const board = r.board ? `<p class="muted small">A ${esc(r.board.label)} board${tracked ? " — already in your Portals." : `. <button id="track" class="sm">Track this company</button> <span id="track-status"></span>`}</p>` : `<p class="muted small">${tracked ? "Already in your Portals." : `<button id="track" class="sm">Track this careers page</button> <span id="track-status"></span>`}</p>`;
   const archetypes = me?.archetypes ?? [];
   const kw = archetypes.length ? `<p class="muted small">${r.matched} match your archetypes (${esc(archetypes.map((a) => a.name).join(" · "))}).</p>`
     : me && (me.keywords.include.length || me.keywords.exclude.length) ? `<p class="muted small">${r.matched} match your titles${me.keywords.include.length ? ` (${esc(me.keywords.include.join(" · "))})` : ""}.</p>`
-    : `<p class="muted small">No archetypes or title keywords yet — every role shows as a match. Describe your roles under True North › Target roles.</p>`;
+    : `<p class="muted small">No archetypes or title filter yet — every role shows as a match. Describe your roles under Targets › Target roles, or set Portals › Title filter.</p>`;
   render(`<div class="card">
     <h1>${esc(r.title || "Open roles")}</h1>
     <p class="muted">${r.total} role${r.total === 1 ? "" : "s"} on this page${r.next ? " · there's a next page" : ""}</p>
     ${kw}${board}
-    ${fresh.length > 1 ? `<div class="actions"><button id="inbox-all" class="primary sm">Inbox all ${fresh.length} matching</button> <span id="all-status" class="muted small"></span></div>` : ""}
+    ${fresh.length > 1 ? `<div class="actions"><button id="inbox-all" class="primary sm">Add all ${fresh.length} matching to inbox</button> <span id="all-status" class="muted small"></span></div>` : ""}
     ${shown.map(row).join("") || `<p class="muted small">No posting links read on this page yet.</p>`}
     ${r.jobs.length > shown.length ? `<p class="muted small">…and ${r.jobs.length - shown.length} more.</p>` : ""}
   </div>`);
@@ -134,7 +134,7 @@ function renderListing(r: CaptureListing) {
   main.querySelectorAll<HTMLButtonElement>("button[data-i]").forEach((b) => b.addEventListener("click", async () => {
     const i = Number(b.dataset.i); const j = shown[i]; b.disabled = true; b.textContent = "Adding…";
     const ids = await toInbox([itemFromJob(r, j)]);
-    if (typeof ids === "string") { b.disabled = false; b.textContent = "Inbox"; b.title = ids; return; }
+    if (typeof ids === "string") { b.disabled = false; b.textContent = "Add to inbox"; b.title = ids; return; }
     markDone(i, ids.get(j.url)!);
   }));
   document.getElementById("inbox-all")?.addEventListener("click", async (e) => {
@@ -148,7 +148,7 @@ function renderListing(r: CaptureListing) {
     const b = e.currentTarget as HTMLButtonElement; b.disabled = true;
     const name = r.board?.slug && !/\//.test(r.board.slug) ? r.board.slug : companyFromHost(r.url);
     const t = await send({ type: "track", name, url: r.url });
-    $("track-status").innerHTML = !t.ok ? `<span class="error">${esc(t.error)}</span>` : t.value.added ? `Tracked as <em>${esc(t.value.line)}</em> — Discover will scan it.` : "Already under your Target companies.";
+    $("track-status").innerHTML = !t.ok ? `<span class="error">${esc(t.error)}</span>` : t.value.added ? `Tracked as <em>${esc(t.value.line)}</em> — Explore will scan it.` : "Already in your Portals.";
     if (!t.ok) b.disabled = false; else b.remove();
   });
 }

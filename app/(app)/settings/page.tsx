@@ -14,12 +14,12 @@ import { ADMIN_HREF } from "@/lib/nav";
 import ExtensionCard from "@/components/settings/ExtensionCard";
 
 const CADENCE_FIELDS: { key: keyof CadenceSettings; label: string; help: string }[] = [
-  { key: "applied_first", label: "After applying — first follow-up", help: "Days of silence before the first nudge." },
-  { key: "applied_subsequent", label: "After applying — next follow-ups", help: "Days between later nudges." },
-  { key: "applied_max_followups", label: "After applying — how many at most", help: "Then the thread goes quiet. Two is the default." },
-  { key: "responded_initial", label: "After a reply — answer within", help: "Days." },
-  { key: "responded_subsequent", label: "After a reply — then every", help: "Days, while they're engaged." },
-  { key: "interview_thankyou", label: "After an interview — thank-you within", help: "Days. One." },
+  { key: "applied_first", label: "First follow-up", help: "Days after applying before the 1st nudge is due." },
+  { key: "applied_subsequent", label: "Between follow-ups", help: "Days between nudges while Applied." },
+  { key: "applied_max_followups", label: "Max follow-ups", help: "After this many with no reply the lead goes cold. Two is the default." },
+  { key: "responded_initial", label: "Reply window", help: "Answer a company response within this many days." },
+  { key: "responded_subsequent", label: "Responded / assessment cadence", help: "Days between touches while in Responded or Assessment." },
+  { key: "interview_thankyou", label: "Thank-you note", help: "Due within this many days of reaching Interview." },
 ];
 
 export default function SettingsPage() {
@@ -42,7 +42,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="JobHacking" title="Settings" intro="Who you are, and how the follow-up alarms are timed." />
+      <PageHeader eyebrow="JobHacking" title="Config" intro="Who you are, and your follow-up cadence." />
 
       {isAdmin && (
         <Link href={ADMIN_HREF} className="card flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors duration-200 ease-out hover:bg-jh-mist md:hidden">
@@ -67,7 +67,7 @@ export default function SettingsPage() {
 
       <section className="space-y-3" aria-labelledby="s-cad">
         <h2 id="s-cad" className="text-lg">Follow-up cadence</h2>
-        <p className="max-w-prose text-sm text-jh-mute">Every alarm on Messaging and Today is derived from these. Change a number and every due date recomputes.</p>
+        <p className="max-w-prose text-sm text-jh-mute">Every date on Follow-ups and Today is derived from these. Change a number and every due date recomputes.</p>
         <form onSubmit={saveCadence} className="card space-y-4 p-5">
           <div className="grid gap-4 sm:grid-cols-2">
             {CADENCE_FIELDS.map((f) => (

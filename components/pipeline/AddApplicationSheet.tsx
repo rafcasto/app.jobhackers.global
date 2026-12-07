@@ -28,7 +28,7 @@ export default function AddApplicationSheet({ uid, today, onClose }: { uid: stri
   }
 
   return (
-    <Sheet title="Add application" eyebrow="Tracker" onClose={onClose} dirty={dirty} footer={<SheetFooter primary={{ label: "Add", form: "add-app", busy, busyLabel: "Adding…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
+    <Sheet title="Add application" eyebrow="Pipeline" onClose={onClose} dirty={dirty} footer={<SheetFooter primary={{ label: "Add", form: "add-app", busy, busyLabel: "Adding…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
       <form id="add-app" onSubmit={submit} className="space-y-4">
         <div><label className="label" htmlFor="a-company">Company</label><input id="a-company" className="field h-11 py-0" value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} required autoFocus /></div>
         <div><label className="label" htmlFor="a-role">Role</label><input id="a-role" className="field h-11 py-0" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} required /></div>

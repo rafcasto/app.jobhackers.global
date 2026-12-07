@@ -10,7 +10,7 @@ import { db } from "@/lib/firebase/client";
 // Every path the portal reads or writes, in one place. All of it lives under the member.
 export const paths = {
   profile: (uid: string) => doc(db, "users", uid),
-  /** Compass + Artefacts sections: { [sectionKey]: { [field]: string } } */
+  /** profile + CV + story bank sections: { [sectionKey]: { [field]: string } } */
   workbook: (uid: string) => doc(db, "users", uid, "workbook", "sections"),
   cadence: (uid: string) => doc(db, "users", uid, "settings", "cadence"),
   applications: (uid: string) => collection(db, "users", uid, "applications"),
@@ -24,14 +24,14 @@ export const paths = {
   discoverSeen: (uid: string) => doc(db, "users", uid, "discover", "seen"),
   /** Discover: the latest scan's result, whichever engine read the boards — so the page reopens on it (lib/extension/discoverMap.ts → StoredScan). */
   discoverLast: (uid: string) => doc(db, "users", uid, "discover", "lastScan"),
-  /** Discover: each new role a scan found, its first pass and where it went — inbox (≥ 3.5), to decide, dismissed (lib/discover/candidates.ts). Also the scan history. */
+  /** Discover: each new role a scan found, its triage and where it went — inbox (≥ 3.5), to decide, dismissed (lib/discover/candidates.ts). Also the scan history. */
   discoverCandidates: (uid: string) => collection(db, "users", uid, "discoverCandidates"),
   discoverCandidate: (uid: string, id: string) => doc(db, "users", uid, "discoverCandidates", id),
   /** Intake ledger: which documents were brought in, by hash, so a re-run proposes only new material. */
   intake: (uid: string) => doc(db, "users", uid, "intake", "state"),
   /** The browser extension's connection: when, which browser — written by /api/extension/token. */
   extensionConnection: (uid: string) => doc(db, "users", uid, "extension", "connection"),
-  /** The member's archetypes as the AI read them (lib/search/expand.ts) — written by the server, shown under the Compass box and used by every scan. */
+  /** The member's archetypes as the AI read them (lib/search/expand.ts) — written by the server, shown under the profile box and used by every scan. */
   searchProfile: (uid: string) => doc(db, "users", uid, "extension", "searchProfile"),
 };
 

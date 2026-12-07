@@ -120,7 +120,7 @@ async function setBadge(n: number) {
   await ext.action.setBadgeBackgroundColor({ color: "#e12120" });
   await ext.action.setBadgeText({ text: badgeText(n) });
 }
-/** The scheduled scan: signed in, nothing running, boards from the member's Compass — no permission prompts (no gesture). */
+/** The scheduled scan: signed in, nothing running, boards from the member's profile — no permission prompts (no gesture). */
 async function scheduledScan(): Promise<void> {
   if (scanning || !(await currentUser())) return;
   const who = await me().catch(() => null);

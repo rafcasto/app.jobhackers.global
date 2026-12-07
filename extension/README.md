@@ -1,13 +1,13 @@
 # JobHackers browser extension
 
-Capture the careers page you're on — one posting or a whole list — into your JobHackers tracker. Manifest V3; one
+Capture the careers page you're on — one posting or a whole list — into your JobHackers Pipeline inbox. Manifest V3; one
 source tree builds for Chrome (and Edge, Brave, Arc, Opera) and Firefox.
 
 ## How it works
 
 - **No parsing in the extension.** The popup asks the background to snapshot the page you're on (`activeTab` — only
   when you click), and the background sends `{ url, html, title }` to `POST /api/capture`. The app classifies it with
-  the same code Discover and *Evaluate a posting* use. Parser fixes ship with the app; the extension never needs a
+  the same code Explore and *Evaluate a posting* use. Parser fixes ship with the app; the extension never needs a
   store re-review for them.
 - **One contract.** Everything the extension sends or receives is typed in [`lib/extension/contract.ts`](../lib/extension/contract.ts);
   that is the only app file it imports. An outdated build gets `426` and tells you to update.
@@ -17,17 +17,17 @@ source tree builds for Chrome (and Edge, Brave, Arc, Opera) and Firefox.
   (its `web-extension` build) holds and refreshes the session in the extension's own storage. Tokens never travel in URLs.
 - **Reads and writes.** `GET /api/extension/me` (keywords, tracker URLs, tracked companies) once per popup open;
   `POST /api/extension/inbox` (idempotent on the normalised URL — a double-click never makes two rows) and
-  `POST /api/extension/track-company` (one line per host in Compass › Tracked companies). *Evaluate* puts the
-  posting in the inbox with its text and verdict, then opens the row at `/pipeline/tracker?open=<id>`.
-- **My boards — the scan in your browser.** The popup's second view reads every tracked careers page (Target
-  companies + Watchlist) the way a person would: a hidden tab per board, wait until the list stops changing
+  `POST /api/extension/track-company` (one line per host in Portals › Tracked companies). *Evaluate* puts the
+  posting in the inbox with its text and verdict, then opens the row at `/pipeline/<id>`.
+- **My portals — the scan in your browser.** The popup's second view reads every tracked careers page (Tracked
+  companies, plus any Watchlist URL not yet folded into them) the way a person would: a hidden tab per board, wait until the list stops changing
   (`src/content/settle.ts`), snapshot, `/api/capture`, follow "next" up to five pages, close. This is career-ops'
   Playwright read without Playwright: the member's own session renders the page, so script-drawn lists and signed-in
   sites read like any other. The orchestrator (`src/background/scan.ts`) is a state machine over a driver interface
   and is unit-tested in node; `scanDriver.ts` is the browser. Sites are read only after the member allows them — one
   prompt listing every host, asked from the popup click — via `optional_host_permissions`; nothing is granted at
   install. Results stay in the popup until the member puts roles in the inbox.
-- **Every day, if they want.** *My boards* has a switch: scan daily at an hour of their choosing while the browser is open
+- **Every day, if they want.** *My portals* has a switch: scan daily at an hour of their choosing while the browser is open
   (`alarms`; a stale last scan also runs on browser start). The icon shows a count of what's new — matched roles not on
   the tracker — and clears when they look. Off by default; no permission prompts from a scheduled run (there's no click).
 - **Permissions:** `activeTab`, `scripting`, `storage`, `alarms`, host access to the app origin; optional host access per careers site, granted by the member when they first scan it.
@@ -57,7 +57,7 @@ extension/
   manifest.base.json     shared manifest; build.mjs adds the per-browser background block
   build.mjs              esbuild: background (ESM), app.js + popup.js (IIFE), statics, two manifests
   src/background/        auth.ts (session) · api.ts (the API) · scan.ts (orchestrator) · scanDriver.ts (tabs) · schedule.ts (daily) · index.ts (messages)
-  src/content/           app.ts (on the app's pages: connect relay + Discover bridge) · settle.ts (injected: snapshot once the DOM is quiet)
+  src/content/           app.ts (on the app's pages: connect relay + Explore bridge) · settle.ts (injected: snapshot once the DOM is quiet)
   src/content/connect.ts relays the connect page's message to the background
   src/popup/             popup.html · popup.css · popup.ts (this page) · scanView.ts (my boards) · shared.ts
   src/shared/            browser.ts (chrome/browser shim, baked constants) · messages.ts (typed runtime messages)

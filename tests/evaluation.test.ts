@@ -157,7 +157,7 @@ test("insertions are idempotent and a missing archive section is created before 
   assert.match(noArchive, /Posted: not visible in source\n\nThe posting\./);
 });
 
-test("Block F's table becomes Story Bank blocks; titles already in the bank are skipped", () => {
+test("Block F's table becomes story bank blocks; titles already in the bank are skipped", () => {
   const r = `## F) Interview Plan\n| # | JD Requirement | STAR+R Story | S | T | A | R | Reflection |\n|---|---|---|---|---|---|---|---|\n| 1 | Ship ML to prod | Eval harness | Regressions weekly | Own the gate | Built the harness | 40% fewer | Gate before model |\n| 2 | Lead a team | — | — | — | — | — | — |\n\n## G) Posting Legitimacy\n`;
   const stories = storiesFromReport(r);
   assert.equal(stories.length, 1);

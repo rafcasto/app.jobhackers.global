@@ -57,7 +57,7 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
   }
 
   return (
-    <Sheet title="A reply came in" eyebrow="Messaging · Reply" size="lg" onClose={onClose} dirty={text.trim().length > 0}
+    <Sheet title="A reply came in" eyebrow="Follow-ups · Reply" size="lg" onClose={onClose} dirty={text.trim().length > 0}
       footer={<SheetFooter primary={{ label: accept && suggested && application ? `Save and move to ${STATE_LABEL[suggested]}` : "Save reply", onClick: save, disabled: !type || busy, busy, busyLabel: "Saving…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
       <div className="space-y-4">
         <div>

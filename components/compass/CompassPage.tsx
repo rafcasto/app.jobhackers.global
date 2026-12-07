@@ -12,6 +12,7 @@ import { ARTEFACTS_ICON, PAGES, findPage, listCount, sectionHref, sectionState, 
 import type { Profile, SectionValues, Workbook } from "@/lib/pipeline/types";
 import SectionPanel from "./SectionPanel";
 import { trackedCompaniesText } from "@/lib/discover/starter";
+import { companyFromHost } from "@/lib/extension/inbox";
 import { SCAN_FILTERS_SECTION, scanFilterValues } from "@/lib/discover/scanFilters";
 import { JOB_BOARDS_SECTION, jobBoardNames } from "@/lib/discover/jobBoards";
 import TrueNorthStatement from "./TrueNorthStatement";
@@ -20,7 +21,7 @@ import ArchetypePreview from "./ArchetypePreview";
 /** Saving any of these changes what the AI reads the archetypes with (lib/server/searchProfile.ts) — so the cache is refreshed after. */
 const PROFILE_SECTIONS = new Set(["roles", "seniority", "industry"]);
 
-// Every Compass and Artefacts page is this component with a different key: the registry gives it
+// Every Profile, Portals, CV and Story bank page is this component with a different key: the registry gives it
 // the sections, the workbook gives it the values, SectionsPage gives it the layout.
 export default function CompassPage({ page }: { page: PageKey }) {
   const def = findPage(page)!;
@@ -44,6 +45,17 @@ export default function CompassPage({ page }: { page: PageKey }) {
     void mergeDoc(paths.workbook(uid), { tracked: { companies: merged.join("\n") }, ...Object.fromEntries(tiers.map((k) => [k, deleteField()])) });
   }, [uid, workbook, page]);
 
+  // career-ops has no Watchlist: its URLs fold into Tracked companies once (a bare URL is a valid tracked line,
+  // named from its host), after the starter list the member was scanning if they never saved their own.
+  useEffect(() => {
+    if (!uid || !workbook || page !== "companies") return;
+    const urls = (workbook.watchlist?.urls ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+    if (urls.length === 0 && !workbook.watchlist) return;
+    const current = trackedCompaniesText(workbook.tracked?.companies, { reserve: urls.length }).text.split("\n").map((l) => l.trim()).filter(Boolean);
+    const added = urls.filter((u) => !current.some((l) => l.toLowerCase().includes(u.toLowerCase()))).map((u) => `${companyFromHost(u)} — ${u}`);
+    void mergeDoc(paths.workbook(uid), { ...(urls.length ? { tracked: { companies: [...current, ...added].join("\n") } } : {}), watchlist: deleteField() });
+  }, [uid, workbook, page]);
+
   // Tracked companies reads as career-ops' starter list until the member saves it (lib/discover/starter.ts): the
   // list Discover scans is the list shown here, and the first save makes it theirs.
   // Memoised: SectionPanel resets its draft whenever `values` changes identity.
@@ -52,7 +64,14 @@ export default function CompassPage({ page }: { page: PageKey }) {
   const scanFilterVals = useMemo(() => loading ? workbook?.[SCAN_FILTERS_SECTION] : scanFilterValues(workbook).values, [workbook, loading]);
   // Job boards read as career-ops' default (the template's enabled job_boards) until saved.
   const jobBoardVals = useMemo(() => loading ? workbook?.[JOB_BOARDS_SECTION] : { ...workbook?.[JOB_BOARDS_SECTION], boards: jobBoardNames(workbook).names.join("\n") }, [workbook, loading]);
-  const valuesFor = (key: string) => key === "tracked" ? trackedValues : key === SCAN_FILTERS_SECTION ? scanFilterVals : key === JOB_BOARDS_SECTION ? jobBoardVals : workbook?.[key];
+  // A section stored in another section's fields (Portals › Title filter lives in roles.keywords / roles.exclude).
+  const storedValues = (key: string): SectionValues | undefined => {
+    const st = sections.find((x) => x.key === key)?.storedIn;
+    if (!st) return undefined;
+    const src = workbook?.[st.section];
+    return Object.fromEntries(Object.entries(st.fields).map(([f, from]) => [f, src?.[from] ?? ""]));
+  };
+  const valuesFor = (key: string) => sections.find((x) => x.key === key)?.storedIn ? storedValues(key) : key === "tracked" ? trackedValues : key === SCAN_FILTERS_SECTION ? scanFilterVals : key === JOB_BOARDS_SECTION ? jobBoardVals : workbook?.[key];
 
   const items: SectionItem[] = sections.map((s) => ({ key: s.key, label: s.label, title: s.title, ask: s.ask, href: sectionHref(def, s.key), icon: s.icon }));
   const rows: SectionRow[] = sections.map((s) => {
@@ -62,7 +81,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
     return { key: s.key, state: sectionState(s, v), summary: sectionSummary(s, v), count: n ? String(n) : undefined };
   });
 
-  // After True North › Target roles (or its context) is saved, the server reads the archetypes text again and the
+  // After Targets › Target roles (or its context) is saved, the server reads the archetypes text again and the
   // preview under the box follows the cached profile. A failure here is a note, not a failed save.
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
@@ -79,25 +98,28 @@ export default function CompassPage({ page }: { page: PageKey }) {
 
   async function save(section: string, values: SectionValues) {
     if (!uid) return;
+    const st = sections.find((x) => x.key === section)?.storedIn;
+    if (st) { await mergeDoc(paths.workbook(uid), { [st.section]: Object.fromEntries(Object.entries(st.fields).map(([f, to]) => [to, values[f] ?? ""])) }); return; }
     await mergeDoc(paths.workbook(uid), { [section]: values });
     if (PROFILE_SECTIONS.has(section)) void refreshProfile();
   }
 
-  const isArtefact = def.group === "artefacts";
+  const isMaterial = def.group === "materials";
+  const GROUP_EYEBROW = { profile: "Profile", search: "Search", materials: "Profile" } as const;
   return (
     <SectionsPage
       id={page}
       backHref={def.href}
-      eyebrow={isArtefact ? "Artefacts" : "JobHacker Compass"}
+      eyebrow={GROUP_EYEBROW[def.group]}
       title={def.title}
       intro={def.intro}
-      identity={!isArtefact ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
+      identity={!isMaterial ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
       lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : undefined}
       items={items}
       rows={rows}
       active={active && sections.some((s) => s.key === active) ? active : null}
       loading={loading}
-      parent={isArtefact ? { label: "Artefacts", href: PAGES.find((p) => p.group === "artefacts")!.href, mobileOnly: true } : undefined}
+      parent={isMaterial ? { label: "Profile", href: PAGES.find((p) => p.group === "profile")!.href, mobileOnly: true } : undefined}
       panel={(key) => {
         const s = sections.find((x) => x.key === key)!;
         const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null) : undefined;

@@ -24,7 +24,7 @@ export default function ContactSheet({ pipeline, onClose }: { pipeline: Pipeline
   }
 
   return (
-    <Sheet title="Add contact" eyebrow="Messaging" onClose={onClose} dirty={!!f.name} footer={<SheetFooter primary={{ label: "Add", form: "add-contact", busy, busyLabel: "Adding…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
+    <Sheet title="Add contact" eyebrow="Follow-ups" onClose={onClose} dirty={!!f.name} footer={<SheetFooter primary={{ label: "Add", form: "add-contact", busy, busyLabel: "Adding…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
       <form id="add-contact" onSubmit={submit} className="space-y-4">
         <div><label className="label" htmlFor="c-name">Name</label><input id="c-name" className="field h-11 py-0" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required autoFocus /></div>
         <div>

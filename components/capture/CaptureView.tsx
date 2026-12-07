@@ -69,7 +69,7 @@ export default function CaptureView() {
     try {
       const name = r.board?.slug && !/\//.test(r.board.slug) ? r.board.slug : companyFromHost(r.url);
       const t = await api<TrackCompanyResponse>("/api/extension/track-company", { name, url: r.url });
-      setNotes((n) => ({ ...n, track: t.added ? `Tracked as “${t.line}” — Discover will scan it.` : "Already under your Target companies." }));
+      setNotes((n) => ({ ...n, track: t.added ? `Tracked as “${t.line}” — Explore will scan it.` : "Already in your Portals." }));
     } catch (e) { setNotes((n) => ({ ...n, track: `✕ ${e instanceof Error ? e.message : "Couldn't track it."}` })); }
     finally { setBusy(null); }
   }
@@ -102,7 +102,7 @@ export default function CaptureView() {
             {r.confidence !== "high" && <p className="text-xs text-jh-mute">{r.confidence === "medium" ? "Looks like a posting from its address; check the title before you keep it." : "This may not be a job posting — keep it only if it is."}</p>}
             <div className="flex flex-wrap items-center gap-3">
               {have ? <Link href={appHref(have)} className="btn-primary btn-sm">Already on your tracker — open the row</Link> : <>
-                <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromPosting(r)], "posting")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "posting" ? "Adding…" : "Inbox"}</button>
+                <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromPosting(r)], "posting")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "posting" ? "Adding…" : "Add to inbox"}</button>
                 <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromPosting(r)], "posting", true)}>Evaluate</button>
               </>}
               <a href={po.finalUrl || r.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-sm">Open the page <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>
@@ -121,7 +121,7 @@ export default function CaptureView() {
               <h2 className="font-display text-lg font-semibold text-jh-ink">{r.title || "Open roles"}</h2>
               <p className="text-sm text-jh-mute">{r.total} role{r.total === 1 ? "" : "s"} on this page{r.next ? " · there's a next page" : ""}{include.length || exclude.length ? ` · ${r.matched} match your titles` : ""}.</p>
               <div className="flex flex-wrap items-center gap-3">
-                {fresh.length > 1 && <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox(fresh.map((j) => itemFromJob(r, j)), "all")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "all" ? "Adding…" : `Inbox all ${fresh.length} matching`}</button>}
+                {fresh.length > 1 && <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox(fresh.map((j) => itemFromJob(r, j)), "all")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "all" ? "Adding…" : `Add all ${fresh.length} matching to inbox`}</button>}
                 <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => track(r)}>{r.board ? `Track this company (${r.board.label})` : "Track this careers page"}</button>
               </div>
               {(notes.all || notes.track) && <p role="status" className="text-sm text-jh-mute">{[notes.all, notes.track].filter(Boolean).join(" ")}</p>}
@@ -133,8 +133,8 @@ export default function CaptureView() {
                     <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{j.title}</span>
                     <span className="block truncate text-sm text-jh-mute">{[j.location, j.postedAt ? `posted ${fmtDate(j.postedAt)}` : "", notes[key]].filter(Boolean).join(" · ")}</span>
                   </a>
-                  {have || notes[key]?.startsWith("1 ") ? <Link href={have ? appHref(have) : "/pipeline/tracker"} className="quiet text-sm">On tracker</Link>
-                    : <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromJob(r, j)], key)}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === key ? "Adding…" : "Inbox"}</button>}
+                  {have || notes[key]?.startsWith("1 ") ? <Link href={have ? appHref(have) : "/pipeline"} className="quiet text-sm">On tracker</Link>
+                    : <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromJob(r, j)], key)}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === key ? "Adding…" : "Add to inbox"}</button>}
                 </li>
               ); })}
             </ol>

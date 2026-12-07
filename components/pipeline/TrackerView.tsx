@@ -3,66 +3,84 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, Plus, Sparkles } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { funnelCounts } from "@/lib/pipeline/funnel";
-import { daysBetween } from "@/lib/pipeline/cadence";
 import { STAGES, STAGE_LABEL, isExit, stageOf, type Stage } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
-import { EmptyState, Mono, ScoreMark, StatePill, SectionHeading, TriageMark } from "./shared";
+import { EmptyState, Mono, SectionHeading } from "./shared";
+import PipelineRow from "./PipelineRow";
+import InboxView, { useInboxCandidates } from "./InboxView";
+import { useAuth } from "@/components/AuthProvider";
 import AddApplicationSheet from "./AddApplicationSheet";
 import { appHref } from "@/lib/pipeline/routes";
 
+type View = "inbox" | "tracked";
+/** The tracked stages: everything but the inbox, which has its own tab. */
+const TRACKED_STAGES = STAGES.filter((s) => s !== "discovered");
 type Filter = "all" | "active" | "them" | "me" | "left";
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" }, { key: "active", label: "Active" }, { key: "them", label: "Waiting on them" }, { key: "me", label: "Waiting on me" }, { key: "left", label: "Left the funnel" },
 ];
 
-// Not a kanban: a stage strip for the counts (inbox and evaluated before the funnel, then career-ops'
-// six funnel stages), a Segmented for the filter, and the one list grouped by stage.
+// career-ops' Pipeline (web /pipeline): the inbox (data/pipeline.md — what the scan found and triage passed or left
+// for review) and the tracked applications (data/applications.md). Tracked is not a kanban: a stage strip for the
+// counts (evaluated, then career-ops' six funnel stages), a Segmented for the filter, one list grouped by stage.
 export default function TrackerView() {
   const p = usePipeline();
   const [filter, setFilter] = useState<Filter>("all");
   const [stage, setStage] = useState<Stage | null>(null);
   const router = useRouter();
   // ?open=<id> — the old link straight to one row (the extension and Capture still send it): now the row's own page.
-  const open = useSearchParams().get("open");
+  const params = useSearchParams();
+  const open = params.get("open");
+  const { user } = useAuth();
+  const { review } = useInboxCandidates(user?.uid);
+  const inboxCount = useMemo(() => p.applications.filter((a) => a.state === "discovered").length + review.length, [p.applications, review]);
+  const tabParam = params.get("tab");
+  const [view, setView] = useState<View | null>(tabParam === "tracked" || tabParam === "inbox" ? tabParam : null);
+  // Default: the inbox when something waits there, else the tracked applications.
+  const shown: View = view ?? (inboxCount > 0 ? "inbox" : "tracked");
   useEffect(() => { if (open) router.replace(appHref(open)); }, [open, router]);
   const [adding, setAdding] = useState(false);
 
   const counts = useMemo(() => funnelCounts(p.applications, p.events), [p.applications, p.events]);
   // The strip counts rows by where they are now, not cumulatively — that is the Dashboard's job.
   const byStage = useMemo(() => { const m = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>; for (const a of p.applications) { const s = stageOf(a.state); if (s) m[s] += 1; } return m; }, [p.applications]);
+  const tracked = useMemo(() => p.applications.filter((a) => a.state !== "discovered"), [p.applications]);
   const rows = useMemo(() => {
-    let list = p.applications;
+    let list = tracked;
     if (filter === "active") list = list.filter((a) => !isExit(a.state) && a.state !== "hired");
     if (filter === "them") list = list.filter((a) => a.state === "applied" || a.state === "assessment" || a.state === "interview");
-    if (filter === "me") list = list.filter((a) => a.state === "evaluated" || a.state === "speculative" || a.state === "responded" || a.state === "offer" || a.state === "discovered");
+    if (filter === "me") list = list.filter((a) => a.state === "evaluated" || a.state === "speculative" || a.state === "responded" || a.state === "offer");
     if (filter === "left") list = list.filter((a) => isExit(a.state));
     if (stage) list = list.filter((a) => stageOf(a.state) === stage);
     return [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt));
-  }, [p.applications, filter, stage]);
+  }, [tracked, filter, stage]);
 
   const grouped = useMemo(() => {
     const g = new Map<string, Application[]>();
-    for (const a of rows) { const k = isExit(a.state) ? "left" : (stageOf(a.state) ?? "discovered"); (g.get(k) ?? g.set(k, []).get(k)!).push(a); }
-    const order = [...STAGES.slice().reverse(), "left"];
+    for (const a of rows) { const k = isExit(a.state) ? "left" : (stageOf(a.state) ?? "evaluated"); (g.get(k) ?? g.set(k, []).get(k)!).push(a); }
+    const order = [...TRACKED_STAGES.slice().reverse(), "left"];
     return order.filter((k) => g.has(k)).map((k) => ({ key: k, label: k === "left" ? "Left the funnel" : STAGE_LABEL[k as Stage], items: g.get(k)! }));
   }, [rows]);
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="JobHacking" title="Tracker" intro="From the inbox to the offer. Rows, not cards — a stage is a heading, a side exit is a footnote."
+      <PageHeader eyebrow="JobHacking" title="Pipeline" intro={p.loading ? "Your inbox and your tracked applications." : `${inboxCount} in inbox · ${tracked.length} tracked`}
         actions={<>
           <button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add application</button>
-          <Link href="/pipeline/tracker/new" className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</Link>
+          <Link href="/pipeline/new" className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</Link>
         </>} />
 
+      <Segmented items={[{ key: "inbox" as View, label: "Inbox", badge: inboxCount ? { n: inboxCount } : undefined }, { key: "tracked" as View, label: "Tracked applications", badge: tracked.length ? { n: tracked.length } : undefined }]} value={shown} onChange={setView} fill label="Pipeline views" />
+
+      {shown === "inbox" ? <InboxView p={p} review={review} /> : <>
       {/* Stage strip */}
-      <ol className="grid grid-cols-4 gap-2 sm:grid-cols-8" aria-label="Applications by stage">
-        {STAGES.map((s) => {
+      <ol className="grid grid-cols-4 gap-2 sm:grid-cols-7" aria-label="Applications by stage">
+        {TRACKED_STAGES.map((s) => {
           const active = stage === s;
           return (
             <li key={s}>
@@ -79,9 +97,9 @@ export default function TrackerView() {
 
       <Segmented items={FILTERS} value={filter} onChange={setFilter} fill label="Filter applications" />
 
-      {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
+      {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : tracked.length === 0 ? (
         <div className="card p-5">
-          <EmptyState title="No applications yet" body="Paste the posting you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<Link href="/pipeline/tracker/new" className="btn-secondary btn-sm">Evaluate a posting</Link>} />
+          <EmptyState title="No tracked applications yet" body="Evaluate a posting from your inbox, or paste the one you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<Link href="/pipeline/new" className="btn-secondary btn-sm">Evaluate a posting</Link>} />
         </div>
       ) : rows.length === 0 ? (
         <div className="card p-5"><EmptyState title="Nothing here" body="No application matches this filter." /></div>
@@ -91,34 +109,15 @@ export default function TrackerView() {
             <section key={g.key} className="space-y-3" aria-label={g.label}>
               <SectionHeading count={g.items.length}>{g.label}</SectionHeading>
               <ol className="rows">
-                {g.items.map((a) => <Row key={a.id} app={a} today={p.today} />)}
+                {g.items.map((a) => <PipelineRow key={a.id} app={a} today={p.today} />)}
               </ol>
             </section>
           ))}
         </div>
       )}
+      </>}
 
       {adding && <AddApplicationSheet uid={p.uid!} today={p.today} onClose={() => setAdding(false)} />}
     </div>
-  );
-}
-
-function Row({ app, today }: { app: Application; today: string }) {
-  const inStage = daysBetween(app.stateAt, today);
-  return (
-    <li>
-      <Link href={appHref(app.id)} className="row w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] text-left transition-colors duration-200 ease-out hover:bg-jh-mist/60 focus-visible:bg-jh-mist/60 -mx-2 px-2 rounded-sm">
-        <span className="pt-0.5 text-right">{typeof app.score === "number" ? <ScoreMark score={app.score} /> : <TriageMark app={app} />}</span>
-        <span className="min-w-0">
-          <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{app.company} <span className="font-body text-sm font-normal text-jh-mute">— {app.role}</span></span>
-          <span className="block truncate text-sm text-jh-mute">{app.state === "discovered" && app.triage ? `first pass: ${app.triage.reason}` : app.state === "discovered" && app.triageStatus === "pending" ? "first pass running…" : app.state === "discovered" && app.triageStatus === "error" ? `first pass didn't run — ${app.triageError ?? "open the row"}` : [app.industry, app.source].filter(Boolean).join(" · ")}</span>
-        </span>
-        <span className="flex items-center gap-3">
-          <span className="hidden sm:inline"><StatePill state={app.state} /></span>
-          <Mono className="whitespace-nowrap">{inStage} d</Mono>
-          <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden />
-        </span>
-      </Link>
-    </li>
   );
 }

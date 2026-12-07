@@ -272,11 +272,11 @@ function dropSection(report: string, title: string): string {
   return `${report.slice(0, m.index).replace(/\s+$/, "")}\n\n${report.slice(end).replace(/^\n+/, "")}`;
 }
 
-/** career-ops step 1b: the Keyword Coverage block, computed against the Master CV and placed after `## Keywords extracted`. */
+/** career-ops step 1b: the Keyword Coverage block, computed against cv.md and placed after `## Keywords extracted`. */
 export function insertKeywordCoverage(report: string, cv: string): string {
   const keywords = extractKeywords(report);
   if (keywords.length === 0) return report;
-  const body = formatCoverageMarkdown(analyzeCoverage(keywords, cv), "Master CV");
+  const body = formatCoverageMarkdown(analyzeCoverage(keywords, cv), "cv.md");
   const clean = dropSection(report, "Keyword Coverage");
   const kw = clean.match(H2("Keywords extracted"));
   if (kw && kw.index !== undefined) {
@@ -350,7 +350,7 @@ export function finishReport(report: string, { jd, cv }: { jd: string; cv: strin
   return `${out.trim()}\n`;
 }
 
-// ---- Block F → the Story Bank (career-ops appends the stories to interview-prep/story-bank.md; here the member clicks) ----
+// ---- Block F → the story bank (career-ops appends the stories to interview-prep/story-bank.md; here the member clicks) ----
 
 export interface StarStory { theme: string; title: string; s: string; t: string; a: string; r: string; reflection: string; bestFor: string }
 
@@ -380,7 +380,7 @@ export function storiesFromReport(report: string): StarStory[] {
   return out;
 }
 
-/** One story in the Story Bank's block format (lib/compass/sections.ts → story-bank). */
+/** One story in the story bank's block format (lib/compass/sections.ts → story-bank). */
 export function storyBlock(s: StarStory): string {
   return [`[${s.theme || "Story"}] ${s.title}`, `S: ${s.s}`, `T: ${s.t}`, `A: ${s.a}`, `R: ${s.r}`, `Reflection: ${s.reflection}`, `Best for: ${s.bestFor}`].join("\n");
 }

@@ -1,5 +1,5 @@
 // career-ops' `job_boards` (portals.yml): multi-employer boards read by the same provider layer as the tracked
-// companies (lib/discover/careerops/upstream/providers, vendored), each posting carrying its own employer. Compass ›
+// companies (lib/discover/careerops/upstream/providers, vendored), each posting carrying its own employer. profile ›
 // Target companies › Job boards lists them by name, one per line; Discover reads the ones listed.
 //
 // The catalog is the template's own job_boards entries (templates/portals.example.yml, as written: provider, URL,
