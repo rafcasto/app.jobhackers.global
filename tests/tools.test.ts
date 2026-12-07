@@ -21,3 +21,12 @@ test("discover: the careers URLs it writes are boards the scan reads", () => {
     assert.equal(detectBoard(url)?.ats, ats, url);
   }
 });
+
+test("interview: career-ops' own mode text, run as a conversation", async () => {
+  const { TOOLS } = await import("../lib/modes/tools");
+  const { TOOL_INSTRUCTIONS } = await import("../lib/modes/vendored");
+  const t = TOOLS.find((x) => x.id === "interview");
+  assert.ok(t?.conversation);
+  assert.match(TOOL_INSTRUCTIONS.interview, /# Mode: interview — Interactive Profile & CV Onboarding/);
+  assert.match(TOOL_INSTRUCTIONS.interview, /Ask exactly ONE question per turn/);
+});

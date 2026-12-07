@@ -16,6 +16,7 @@ import { useLocalPref } from "@/lib/pipeline/localPref";
 import type { DiscoverCandidate } from "@/lib/discover/candidates";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import PipelineRow from "./PipelineRow";
+import LinkedInPaste from "./LinkedInPaste";
 
 // The Pipeline's inbox — career-ops' data/pipeline.md. Explore's scan feeds it; career-ops' pipeline mode runs
 // liveness → triage on every new role. Those at or above the triage gate (3.5, or a priority company) are rows here;
@@ -169,6 +170,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
   const chip = (on: boolean) => `rounded-pill px-3 py-1 text-sm transition-colors ${on ? "bg-jh-ink text-white" : "bg-jh-mist text-jh-ink hover:bg-jh-line"}`;
   return (
     <div className="space-y-6">
+      <LinkedInPaste user={user ?? null} today={p.today} seenUrls={[...p.applications.map((a) => a.url ?? ""), ...review.map((c) => c.url)].filter(Boolean)} />
       {/* Facets and sort */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter the inbox">

@@ -12,7 +12,9 @@ const PARALLEL = 3;
 
 export interface ScoreResult { url: string; id: string; status: CandidateStatus | "duplicate" | "filtered"; score?: number | null; error?: string }
 
-export async function scoreRoles(uid: string, email: string | null, roles: ScanRole[], today: string): Promise<ScoreResult[]> {
+/** `explicit`: roles the member picked one by one (a pasted LinkedIn alert) — dedup still applies, the scan's title and
+ *  location filters do not (career-ops' linkedin-import.mjs adds every new posting in the paste). */
+export async function scoreRoles(uid: string, email: string | null, roles: ScanRole[], today: string, opts: { explicit?: boolean } = {}): Promise<ScoreResult[]> {
   const db = adminDb();
   const base = `users/${uid}`;
   const [member, apps, existing] = await Promise.all([
@@ -33,7 +35,7 @@ export async function scoreRoles(uid: string, email: string | null, roles: ScanR
   const verdict = makeScanFilter(scanFilterConfig(member.workbook));
 
   const results: ScoreResult[] = roles.map((r) => ({ url: r.url, id: candidateId(r.url), status: freshUrls.has(urlKey(r.url)) ? "decide" : "duplicate" }));
-  const queue = fresh.filter((r) => verdict({ title: r.role, url: r.url, location: r.location, postedAt: r.postedAt }) === "pass");
+  const queue = opts.explicit ? fresh : fresh.filter((r) => verdict({ title: r.role, url: r.url, location: r.location, postedAt: r.postedAt }) === "pass");
   for (const r of fresh) if (!queue.includes(r)) results.find((x) => x.url === r.url)!.status = "filtered";
 
   let next = 0;

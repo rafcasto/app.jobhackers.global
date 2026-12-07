@@ -9,6 +9,7 @@ import { TOOLS } from "@/lib/modes/tools";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import ToolRunner from "./ToolRunner";
+import ConversationRunner from "./ConversationRunner";
 
 /** The gap and requirement sections of a report, for upskill's read across the pipeline. */
 function gapsOf(report: string): string {
@@ -16,7 +17,7 @@ function gapsOf(report: string): string {
   return (m ? m[1] : "").trim().slice(0, 1800);
 }
 
-// career-ops' remaining modes, one page: adjacent titles, skill gaps across the pipeline, course and project
+// career-ops' remaining modes, one page: the CV interview (one question at a time), adjacent titles, skill gaps across the pipeline, course and project
 // evaluation, CV additions, missing competencies, a profile review, freelance proposals, the create-a-role pitch and
 // the EU software-engineering calibration. Each runs career-ops' own mode text; nothing is written for you.
 export default function ToolsView() {
@@ -53,14 +54,14 @@ export default function ToolsView() {
             {open === t.id && (
               <div className="mt-4">
                 {t.id === "upskill" && <p className="mb-3 text-sm text-jh-mute">Reads {evaluated.length} evaluated application{evaluated.length === 1 ? "" : "s"}{evaluated.length === 0 ? " — evaluate a few first" : ""}.</p>}
-                <ToolRunner tool={t} user={p.user ?? null} workbook={workbook ?? null} buildAsk={askFor(t.id)}
+                {t.conversation ? <ConversationRunner tool={t} user={p.user ?? null} workbook={workbook ?? null} /> : <ToolRunner tool={t} user={p.user ?? null} workbook={workbook ?? null} buildAsk={askFor(t.id)}
                   after={t.id === "gambit" ? (text) => (
                     <div className="flex flex-wrap items-end gap-2">
                       <div><label className="label" htmlFor="g-co">Company</label><input id="g-co" className="field h-9 py-0" value={pitch.company} onChange={(e) => setPitch({ ...pitch, company: e.target.value })} /></div>
                       <div><label className="label" htmlFor="g-ro">Role you pitched</label><input id="g-ro" className="field h-9 py-0" value={pitch.role} onChange={(e) => setPitch({ ...pitch, role: e.target.value })} /></div>
                       <button type="button" onClick={() => trackSpeculative(text)} disabled={!pitch.company.trim()} className="btn-primary btn-sm">Track as Speculative</button>
                     </div>
-                  ) : undefined} />
+                  ) : undefined} />}
               </div>
             )}
           </li>

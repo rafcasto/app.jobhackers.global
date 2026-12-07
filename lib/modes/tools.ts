@@ -10,6 +10,8 @@ export interface ToolDef {
   description: string;
   scope: "general" | "application";
   input?: { label: string; placeholder: string; required?: boolean };
+  /** A conversation (career-ops' interview): the mode asks one question at a time and the member answers. */
+  conversation?: boolean;
 }
 
 export const TOOLS: readonly ToolDef[] = [
@@ -30,6 +32,7 @@ export const TOOLS: readonly ToolDef[] = [
     input: { label: "The job post", placeholder: "Paste the gig post.", required: true } },
   { id: "gambit", mode: "gambit", label: "Create-a-role pitch", scope: "general", description: "Pitch a role a company hasn't posted. Track it as Speculative once you send it.",
     input: { label: "Company and idea", placeholder: "Company, what you'd do for them, who you'd write to, and why now.", required: true } },
+  { id: "interview", mode: "interview", label: "Interview me for my CV", scope: "general", conversation: true, description: "One question at a time about your targets, achievements and metrics — then the exact changes to your CV and profile, for you to approve and paste in." },
   { id: "eu-swe", mode: "eu-swe", label: "EU software-engineering calibration", scope: "general", description: "Advisory calibration for a European software-engineering application.",
     input: { label: "The posting", placeholder: "Paste the posting.", required: true } },
   { id: "ideas", mode: "ideas", label: "Ideas to close this posting's gaps", scope: "application", description: "Projects and certifications aimed at the gaps the evaluation found." },
