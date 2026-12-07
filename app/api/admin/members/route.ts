@@ -105,7 +105,7 @@ export async function POST(req: Request) {
   return Response.json({ ok: true });
 }
 
-// Remove a member: every document under users/{uid} (the Compass, the tracker, contacts, messages,
+// Remove a member: every document under users/{uid} (the profile, the tracker, contacts, messages,
 // settings, intake records), the profile document, then the Auth account. The
 // member is signed out everywhere because their account no longer exists. There is no undo.
 export async function DELETE(req: Request) {

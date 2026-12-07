@@ -8,7 +8,7 @@ export interface ModeRequest {
   token: string;
   mode: Mode;
   messages: ModeMessage[];
-  /** The member's own data the mode works from — Compass and Artefacts sections, as stored. */
+  /** The member's own data the mode works from — profile, CV and story bank sections, as stored. */
   context: Record<string, unknown>;
 }
 

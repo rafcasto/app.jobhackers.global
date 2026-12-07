@@ -6,7 +6,7 @@ code: the stores read the manifest and check the claims.
 ## Identity
 
 - **Name:** JobHackers
-- **Short description (≤132 chars):** Capture the careers page you're on — one posting or a whole list — into your JobHackers tracker.
+- **Short description (≤132 chars):** Capture the careers page you're on — one posting or a whole list — into your JobHackers Pipeline inbox.
 - **Category:** Productivity (Chrome) · Other / Productivity (Firefox)
 - **Language:** English
 - **Homepage:** https://app.jobhackers.global
@@ -19,8 +19,8 @@ For JobHackers members. Apply better to fewer.
 
 You're on a careers page, or looking at a posting. Click the JobHackers icon:
 
-- **One posting** → its title, company, location, dates and whether it's still open. *Inbox* puts it on your tracker as Discovered; *Evaluate* does that and opens the row so you can score it against your Compass.
-- **A list of roles** → every posting on the page, the ones matching your title keywords highlighted, the ones already on your tracker marked. Add one, or all the matches, in one click. *Track this company* adds the careers page to your Target companies so Discover scans it for you from then on.
+- **One posting** → its title, company, location, dates and whether it's still open. *Add to inbox* puts it in your Pipeline inbox; *Evaluate* does that and opens the row so you can score it against your Compass.
+- **A list of roles** → every posting on the page, the ones matching your archetypes or title filter highlighted, the ones already on your tracker marked. Add one, or all the matches, in one click. *Track this company* adds the careers page to your Portals so Explore scans it for you from then on.
 
 It reads the page as your browser shows it — so it works on the pages a server can't read: careers lists drawn by script, sites behind verification walls, LinkedIn. It reads a page only when you click, sends it only to your JobHackers account, and keeps nothing itself.
 
@@ -34,10 +34,10 @@ Requires a JobHackers account.
 | `scripting` | To run the one-shot snapshot (`document.documentElement.outerHTML`) in that tab under `activeTab`. No persistent content scripts on third-party sites. |
 | `storage` | To hold the member's session, the last scan's results, the schedule, and, for ten minutes while connecting, a one-time code. |
 | `alarms` | The optional daily scan of the member's own tracked careers pages while the browser is open, at an hour they choose; off by default. |
-| Optional host permissions `https://*/*` | *My boards* reads the member's own tracked careers pages in hidden tabs. Nothing is granted at install; the member allows each site in a prompt listing every host, from a click in the popup, and can revoke in the browser's extension settings. |
-| Host permission `https://app.jobhackers.global/*` | To call the member's own account (the API), relay the sign-in message on the connect page, and let the app's Discover page start a scan through the extension. The only host the extension talks to. |
+| Optional host permissions `https://*/*` | *My portals* reads the member's own tracked careers pages in hidden tabs. Nothing is granted at install; the member allows each site in a prompt listing every host, from a click in the popup, and can revoke in the browser's extension settings. |
+| Host permission `https://app.jobhackers.global/*` | To call the member's own account (the API), relay the sign-in message on the connect page, and let the app's Explore page start a scan through the extension. The only host the extension talks to. |
 
-- **Single purpose:** capture job postings and careers pages into the member's JobHackers tracker.
+- **Single purpose:** capture job postings and careers pages into the member's JobHackers Pipeline inbox.
 - **Remote code:** none. All code ships in the package; the API returns data (JSON), never code.
 - **Data use:** website content (the captured page) and authentication information (the member's session) are sent to the developer's own service to provide the feature. Not sold, not used for anything else, not shared with third parties. Certified under the Developer Program Policies.
 

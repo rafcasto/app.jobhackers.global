@@ -33,7 +33,7 @@ export default function DebriefSheet({ app, pipeline, onClose }: { app: Applicat
   return (
     <DraftSheet app={app} pipeline={pipeline} onClose={onClose} mode="debrief" saveKey="debrief" fileStem="debrief"
       title={`Debrief — ${app.company}`} eyebrow={`Tracker · ${app.role}`} runLabel="Debrief the round"
-      description="While it's fresh: every question with what landed and what was missing, the gaps to close before the next round, the stories you told that aren't in your Story Bank yet."
+      description="While it's fresh: every question with what landed and what was missing, the gaps to close before the next round, the stories you told that aren't in your Story bank yet."
       ready={ready} notReady="Paste the transcript, or write down every question you remember, in order."
       inputs={<>
         <div className="grid gap-4 sm:grid-cols-3">

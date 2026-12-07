@@ -1,4 +1,4 @@
-// "My boards": the member's tracked careers pages, read in hidden tabs by the background — career-ops' scan, in the
+// "My portals": the member's tracked careers pages, read in hidden tabs by the background — career-ops' scan, in the
 // browser. Permissions are asked here, in the click, one prompt for every site; the scan itself runs in the
 // background and this view polls its progress, then lists what's new with Inbox buttons.
 
@@ -23,7 +23,7 @@ async function missingOrigins(boards: ScanBoard[]): Promise<string[]> {
 
 export async function renderScanView(main: HTMLElement) {
   leaveScanView();
-  main.innerHTML = `<p class="pulse">Loading your boards…</p>`;
+  main.innerHTML = `<p class="pulse">Loading your portals…</p>`;
   const me = await loadMe();
   if (typeof me === "string") { main.innerHTML = `<div class="card"><p class="error">${esc(me)}</p></div>`; return; }
   const boards = boardsOf();
@@ -36,14 +36,14 @@ export async function renderScanView(main: HTMLElement) {
 async function renderStart(main: HTMLElement, boards: ScanBoard[], last: ScanProgress | null) {
   const appOrigin = state.session?.appOrigin ?? "";
   if (boards.length === 0) {
-    main.innerHTML = `<div class="card"><h1>No boards yet</h1><p class="muted">Add companies with their careers URLs under <a href="${appOrigin}/compass/companies?section=tracked" target="_blank" rel="noopener">Target companies</a>, or careers pages under the Watchlist. Then scan them from here.</p></div>`;
+    main.innerHTML = `<div class="card"><h1>No portals yet</h1><p class="muted">Add companies with their careers URLs under <a href="${appOrigin}/portals?section=tracked" target="_blank" rel="noopener">Portals › Tracked companies</a>. Then scan them from here.</p></div>`;
     return;
   }
   const missing = await missingOrigins(boards);
   const kw = state.me!.keywords, archetypes = state.me!.archetypes ?? [];
   const against = archetypes.length
     ? `Matched against your archetypes: ${esc(archetypes.map((a) => a.name).join(" · "))}${kw.include.length ? ` — plus the keywords ${esc(kw.include.join(" · "))}` : ""}.`
-    : kw.include.length ? `Titles must carry: ${esc(kw.include.join(" · "))}.` : `No archetypes or title keywords set — every role counts as a match.`;
+    : kw.include.length ? `Titles must carry: ${esc(kw.include.join(" · "))}.` : `No archetypes or title filter set — every role counts as a match.`;
   main.innerHTML = `<div class="card">
     <h1>Scan ${boards.length} board${boards.length === 1 ? "" : "s"} in this browser</h1>
     <p class="muted">Each careers page opens in a hidden tab, as you'd see it — script-drawn lists and signed-in sites included — then closes.</p>
@@ -109,15 +109,15 @@ function renderProgress(main: HTMLElement, p: ScanProgress) {
 function renderLast(p: ScanProgress): string {
   const fresh = freshJobs(p, new Set(state.me!.tracker.map((t) => t.key)));
   const problems = p.boards.filter((b) => b.status !== "ok");
-  const rows = fresh.slice(0, 80).map(({ board, job }, i) => `<div class="row" data-row="${i}"><a href="${esc(job.url)}" target="_blank" rel="noopener"><span class="t">${esc(job.title)}</span>${archetypeTag(job)}<br><span class="m">${esc([board.name || hostOf(board.url), job.location, job.postedAt ? `posted ${fmtDate(job.postedAt)}` : ""].filter(Boolean).join(" · "))}</span></a><button class="sm" data-i="${i}">Inbox</button></div>`).join("");
+  const rows = fresh.slice(0, 80).map(({ board, job }, i) => `<div class="row" data-row="${i}"><a href="${esc(job.url)}" target="_blank" rel="noopener"><span class="t">${esc(job.title)}</span>${archetypeTag(job)}<br><span class="m">${esc([board.name || hostOf(board.url), job.location, job.postedAt ? `posted ${fmtDate(job.postedAt)}` : ""].filter(Boolean).join(" · "))}</span></a><button class="sm" data-i="${i}">Add to inbox</button></div>`).join("");
   return `<div class="card">
     <h1>${fresh.length ? `${fresh.length} new role${fresh.length === 1 ? "" : "s"}` : "Nothing new"}</h1>
     <p class="muted small">Scanned ${esc(fmtTime(p.finishedAt!))} · ${p.boards.filter((b) => b.status === "ok").length} of ${p.boards.length} boards read · ${p.boards.reduce((n, b) => n + b.total, 0)} roles seen, ${p.boards.reduce((n, b) => n + b.matched, 0)} match your titles.</p>
-    ${fresh.length > 1 ? `<div class="actions"><button id="inbox-all" class="primary sm">Inbox all ${fresh.length}</button> <span id="all-status" class="muted small"></span></div>` : ""}
+    ${fresh.length > 1 ? `<div class="actions"><button id="inbox-all" class="primary sm">Add all ${fresh.length} to inbox</button> <span id="all-status" class="muted small"></span></div>` : ""}
     ${rows}
     ${fresh.length > 80 ? `<p class="muted small">…and ${fresh.length - 80} more.</p>` : ""}
   </div>
-  ${problems.length ? `<div class="card"><h1>Boards</h1>${p.boards.map((b) => `<div class="row"><span><span class="t">${esc(b.name || hostOf(b.url))}</span><br><span class="m ${b.status}">${STATUS_LABEL[b.status]}${b.note ? ` · ${esc(b.note)}` : ""}${b.error ? ` · ${esc(b.error)}` : ""}</span></span></div>`).join("")}</div>` : ""}`;
+  ${problems.length ? `<div class="card"><h1>Portals</h1>${p.boards.map((b) => `<div class="row"><span><span class="t">${esc(b.name || hostOf(b.url))}</span><br><span class="m ${b.status}">${STATUS_LABEL[b.status]}${b.note ? ` · ${esc(b.note)}` : ""}${b.error ? ` · ${esc(b.error)}` : ""}</span></span></div>`).join("")}</div>` : ""}`;
 }
 
 function wireFresh(main: HTMLElement, p: ScanProgress | null) {
@@ -128,7 +128,7 @@ function wireFresh(main: HTMLElement, p: ScanProgress | null) {
   main.querySelectorAll<HTMLButtonElement>("button[data-i]").forEach((b) => b.addEventListener("click", async () => {
     const i = Number(b.dataset.i); b.disabled = true; b.textContent = "Adding…";
     const ids = await toInbox([item(fresh[i])]);
-    if (typeof ids === "string") { b.disabled = false; b.textContent = "Inbox"; b.title = ids; return; }
+    if (typeof ids === "string") { b.disabled = false; b.textContent = "Add to inbox"; b.title = ids; return; }
     markDone(i, ids.get(fresh[i].job.url) ?? onTracker(fresh[i].job.url) ?? "");
   }));
   $("inbox-all")?.addEventListener("click", async (e) => {

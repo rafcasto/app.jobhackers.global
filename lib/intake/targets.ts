@@ -1,18 +1,18 @@
 import { PAGES, SECTIONS, findPage, findSection, sectionHref, type FieldKind } from "@/lib/compass/sections";
 import type { Workbook } from "@/lib/pipeline/types";
 
-// Intake, the career-ops way (modes/intake.md + modes/_onboarding.md), laid over the Compass and the
-// Artefacts: the member's documents become proposals for the registry's fields, one per field, and
+// Intake, the career-ops way (modes/intake.md + modes/_onboarding.md), laid over the profile and the
+// materials: the member's documents become proposals for the registry's fields, one per field, and
 // nothing is written without their confirmation. This file is the two tables that drive it —
 // what intake may fill (every field of every section) and what career-ops' onboarding asks that a
 // document can't answer (the questions, each pointing at the section that holds the answer).
 
 export type SourceKind = "cv" | "linkedin" | "diploma" | "reference" | "ai-export" | "other";
 export const SOURCE_KINDS: { key: SourceKind; label: string; help: string; feeds: string }[] = [
-  { key: "cv", label: "CV / résumé", help: ".pdf, .docx, .md or .txt", feeds: "Master CV, contact details, headline, competencies, proof points, seniority" },
+  { key: "cv", label: "CV / résumé", help: ".pdf, .docx, .md or .txt", feeds: "cv.md, candidate, headline, superpowers, proof points, natural level" },
   { key: "linkedin", label: "LinkedIn export", help: "Profile → More → Save to PDF", feeds: "LinkedIn headline and About, skills, certifications, location, the LinkedIn URL" },
-  { key: "diploma", label: "Diploma or transcript", help: "Verified degree names and dates", feeds: "Master CV › Education" },
-  { key: "reference", label: "Reference letter", help: "Referee quotes, competency language", feeds: "Competencies, Story Bank leads" },
+  { key: "diploma", label: "Diploma or transcript", help: "Verified degree names and dates", feeds: "cv.md › Education" },
+  { key: "reference", label: "Reference letter", help: "Referee quotes, competency language", feeds: "Superpowers, Story bank leads" },
   { key: "ai-export", label: "AI assistant export", help: "Paste the prompt below into ChatGPT, Gemini or Claude; save its answer here", feeds: "Projects and proof points, skills, constraints, goals — every line a lead to confirm" },
   { key: "other", label: "Something else", help: "A bio, a portfolio page, old cover letters", feeds: "Wherever it has evidence" },
 ];
@@ -20,7 +20,7 @@ export const SOURCE_KINDS: { key: SourceKind; label: string; help: string; feeds
 export interface IntakeTarget { section: string; field: string; page: string; pageLabel: string; sectionLabel: string; label: string; kind: FieldKind; help?: string; href: string }
 
 /** Every field intake may propose for — the registry, flattened, with the page it lives on. */
-export const INTAKE_TARGETS: IntakeTarget[] = SECTIONS.flatMap((s) => {
+export const INTAKE_TARGETS: IntakeTarget[] = SECTIONS.filter((s) => !s.storedIn).flatMap((s) => {
   const page = findPage(s.page)!;
   return s.fields.map((f) => ({ section: s.key, field: f.key, page: s.page, pageLabel: page.label, sectionLabel: s.label, label: f.label, kind: f.kind, help: f.help, href: sectionHref(page, s.key) }));
 });
@@ -28,10 +28,10 @@ export const findTarget = (section: string, field: string) => INTAKE_TARGETS.fin
 
 /** The target list as the model sees it: one line per field, with the shape a value must take. */
 export function targetsForPrompt(): string {
-  return SECTIONS.map((s) => {
+  return SECTIONS.filter((s) => !s.storedIn).map((s) => {
     const page = findPage(s.page)!;
     const fields = s.fields.map((f) => `  - ${s.key}.${f.key} — ${f.label} (${f.kind === "list" ? "list: one item per line" : f.kind === "textarea" ? "multi-line text" : "one line"})${f.help ? ` — ${f.help}` : ""}${f.limit ? ` — at most ${f.limit} characters` : ""}`).join("\n");
-    return `${page.group === "compass" ? "Compass" : "Artefacts"} › ${page.label} › ${s.label}: ${s.ask}\n${fields}`;
+    return `${page.group === "search" ? "Search" : "Profile"} › ${page.label} › ${s.label}: ${s.ask}\n${fields}`;
   }).join("\n\n");
 }
 

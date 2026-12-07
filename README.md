@@ -6,21 +6,26 @@ The JobHackers portal: [career-ops](https://github.com/career-ops-hq/career-ops)
 
 ## What a member does here
 
+Pages and their names follow career-ops' own web UI (`web/src/lib/nav-items.ts`); the profile fields follow `config/profile.yml` and `modes/_profile.md`. The renames and why: [docs/TERMINOLOGY_REALIGNMENT.md](docs/TERMINOLOGY_REALIGNMENT.md).
+
 | Page | What it is | career-ops counterpart |
 |---|---|---|
-| **Today** | Follow-ups due, replies to answer, best-fit roles not yet applied to | `followup`, `reply-watch` |
-| **Intake** | Documents in (CV, LinkedIn export, diplomas, references, an AI assistant's export) → proposals for every Compass field, confirmed one by one | `intake`, onboarding |
-| **JobHacker Compass** — Narrative · True North · Target companies | Who you are, what you're aiming at, the companies you track | `config/profile.yml`, `modes/_profile.md`, `portals.yml` |
-| **Artefacts** — Story Bank · Master CV · LinkedIn | The STAR+R stories, the one CV every tailored CV starts from | `story-bank.md`, `cv.md` |
-| **Discover** | The tracked companies' careers feeds (Greenhouse, Ashby, Lever, Workable, SmartRecruiters, Workday), filtered by your archetypes and title keywords; the latest scan is kept so the page reopens on it; one click to the inbox — and the **first pass** runs on the row | `scan.mjs` + `providers/`, `triage` |
-| **Tracker** | Paste a URL or a posting → liveness → the gates (do-not-apply, dealbreakers, agency — a hit stops and asks) → career-ops' A–H evaluation (role summary, requirements vs CV, level, comp, customisation, interview plan, legitimacy, verdict, risk summary, score evidence, one score, the full Machine Summary) → a row. The row holds the **Kit** (research, tailored CV, cover letter, form answers, email) and the **Interview** stage (prep, practice, debrief, red flags, offer walk-through, salary gap) | `oferta`, `deep`, `cover`, `apply`, `email`, the interview suite, `offer-prep`, `salary-gap` |
-| **Messaging** | Contacts, outreach drafts ≤300 characters, follow-up cadence, reply classification | `contacto`, `followup-cadence`, `reply-watch` |
-| **Dashboard** | The cumulative funnel, response / interview / offer rates with benchmarks, lead times, discard reasons | `stats.mjs`, `funnel-velocity.mjs`, `analyze-patterns.mjs` |
+| **Today** | Your action queue: follow-ups due, replies to answer, fresh matches this week, evaluated roles awaiting your decision | web `/`, `followup`, `reply-watch` |
+| **Explore** | The scan of your portals' careers feeds and job boards (career-ops' providers, vendored), filtered by your archetypes, title filter, location filter and posting age; the latest scan is kept so the page reopens on it. New roles go through triage and land in the Pipeline inbox | web `/explore`, `scan.mjs` + `providers/` |
+| **Pipeline** | **Inbox** — roles that passed triage (≥ 3.5 or a priority company) and those that need review, with Keep / Skip. **Tracked applications** — paste a URL or a posting → liveness → the gates (blacklist, dealbreakers, agency — a hit stops and asks) → career-ops' A–H evaluation → a row. The row holds the application kit (research, tailored CV, cover letter, form answers, email) and the interview stage (prep, practice, debrief, red flags, offer walk-through, salary gap) | web `/pipeline`, `data/pipeline.md`, `data/applications.md`, `triage`, `oferta`, `deep`, `cover`, `apply`, `email`, the interview suite, `offer-prep`, `salary-gap` |
+| **Follow-ups** | Contacts, outreach drafts ≤300 characters, the follow-up cadence, reply classification | web `/followups`, `contacto`, `followup-cadence`, `reply-watch` |
+| **Portals** | Tracked companies, job boards, title filter, location filter & posting age, priority companies | web `/portals`, `portals.yml`, `_brief.md` priority list |
+| **Analytics** | The cumulative funnel, response / interview / offer rates over Applied, lead times, discard reasons | web `/analytics`, `stats.mjs`, `funnel-velocity.mjs`, `analyze-patterns.mjs` |
+| **Profile** — Narrative · Targets | Who you are (candidate, headline, exit narrative, superpowers, proof points) and what you aim at (target roles and archetypes, natural level, compensation, location, visa status, dealbreakers, blacklist) | `config/profile.yml`, `modes/_profile.md` |
+| **CV** · **Story bank** | The one CV every tailored CV starts from; the STAR+R stories | `cv.md`, `interview-prep/story-bank.md` |
+| **LinkedIn** | The LinkedIn profile (a JobHackers extra) | — |
+| **Intake** | Documents in (CV, LinkedIn export, diplomas, references, an AI assistant's export) → proposals for every profile, CV and story bank field, confirmed one by one | `intake` |
+| **Config** | You, the follow-up cadence, the extension | web `/config`, `follow_ups` |
 | **Admin** (admins) | Members; the engine's usage and cost per member, mode, model and day; which model runs which mode | `spend_tier` |
 
-Every AI step is a named **mode** run against the member's own documents (`app/api/modes/route.ts`; the first pass in `lib/server/triage.ts`). There is no chat assistant. No mode sends a message, submits an application or changes a status — the member does. Every model call lands in the usage ledger (`usage` collection) with its cost; the admin picks the model per mode (`config/models`) — by default career-ops' tiers: the evaluation on Sonnet, everything else on Haiku.
+Every AI step is a named **mode** run against the member's own documents (`app/api/modes/route.ts`; triage in `lib/server/triage.ts`). There is no chat assistant. No mode sends a message, submits an application or changes a status — the member does. Every model call lands in the usage ledger (`usage` collection) with its cost; the admin picks the model per mode (`config/models`) — by default career-ops' tiers: the evaluation on Sonnet, everything else on Haiku.
 
-Which Compass field feeds which part of the evaluation: [docs/CAREEROPS_MAPPING.md](docs/CAREEROPS_MAPPING.md). What is and isn't career-ops in here: [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md).
+Which profile field feeds which part of the evaluation: [docs/CAREEROPS_MAPPING.md](docs/CAREEROPS_MAPPING.md). What is and isn't career-ops in here: [docs/GAP_ANALYSIS.md](docs/GAP_ANALYSIS.md).
 
 ## Stack
 
@@ -77,15 +82,15 @@ Where things are:
 
 | | |
 |---|---|
-| `app/(app)/…` | The pages behind the sign-in gate: today, intake, compass, artefacts, pipeline (discover · tracker · messaging · dashboard), settings, admin |
+| `app/(app)/…` | The pages behind the sign-in gate: today, explore, pipeline (inbox · tracked · `[id]` · new), followups, portals, analytics, profile (narrative · targets), cv, story-bank, linkedin, intake, settings (Config), admin. Old `/pipeline/tracker`, `/compass/*`, `/artefacts/*` URLs redirect (`next.config.ts`) |
 | `app/api/modes` | The modes — one route, one `mode` name per task, streaming; the evaluation's instructions in `lib/modes/evaluatePrompt.ts` |
-| `app/api/triage` | The first pass on inbox rows (`lib/server/triage.ts`); `/api/extension/inbox` runs it after every add |
+| `app/api/triage` | Triage on inbox rows (`lib/server/triage.ts`); `/api/extension/inbox` runs it after every add |
 | `app/api/admin/*` | Members · usage ledger sums · model per mode |
 | `app/api/posting` | Fetch a posting URL: ATS API → JSON-LD → page text, with the liveness verdict |
-| `app/api/discover` | Scan the tracked companies' public ATS feeds |
-| `app/api/intake/*` | Document text extraction; proposals for the Compass |
+| `app/api/discover` | Explore's scan: the portals' public ATS feeds and job boards; `/score` runs triage on the new roles |
+| `app/api/intake/*` | Document text extraction; proposals for the profile, CV and story bank |
 | `app/print/[id]` | The tailored CV or cover letter as one clean page — Print → PDF |
-| `lib/compass/sections.ts` | The Compass and Artefacts registry: pages → sections → fields |
+| `lib/compass/sections.ts` | The Profile, Portals, CV and Story bank registry: pages → sections → fields. Stored keys never change; labels follow career-ops |
 | `lib/pipeline/*` | States, funnel ranks, rates, cadence, the Machine Summary parser and report post-processing (`evaluation.ts`), the triage brief and line (`triage.ts`), `keyword-match.mjs` and `role-clarity.mjs` ported (`keywords.ts`, `roleClarity.ts`) |
 | `lib/anthropic/models.ts` | The models, their prices, the cost of a call, the default model per mode |
 | `lib/posting/*` | ATS detection and parsing, HTML → text, liveness classification |
@@ -99,4 +104,4 @@ Vercel, Node 24 (`engines` in `package.json`). Set the environment variables abo
 
 ## Credit
 
-The evaluation order, score bands, cadence defaults, state vocabulary, discard reasons, liveness rules and mode designs are career-ops' (MIT, © Santiago Fernández de Valderrama and contributors). This app re-implements them for a hosted, multi-member product; it shares no code with the CLI.
+The evaluation order, score bands, cadence defaults, state vocabulary, discard reasons, liveness rules and mode designs are career-ops' (MIT, © Santiago Fernández de Valderrama and contributors). This app re-implements them for a hosted, multi-member product. It vendors career-ops' scan providers, location and posting-age filters and dedup verbatim at a pinned commit (`npm run sync:careerops` → `lib/discover/careerops/`), and quotes `modes/oferta.md`, `_shared.md` and the Machine Summary schema in the evaluation prompt.

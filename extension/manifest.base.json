@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "JobHackers",
   "version": "0.1.2",
-  "description": "Capture the careers page you're on \u2014 one posting or a whole list \u2014 into your JobHackers tracker.",
+  "description": "Capture the careers page you're on \u2014 one posting or a whole list \u2014 into your JobHackers Pipeline inbox.",
   "action": {
     "default_popup": "popup.html",
     "default_title": "JobHackers",

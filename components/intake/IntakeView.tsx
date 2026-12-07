@@ -12,7 +12,7 @@ import { INTAKE_TARGETS, SOURCE_KINDS, findTarget, openQuestions, type Proposal,
 import { PAGES, findPage, findSection } from "@/lib/compass/sections";
 import type { Workbook } from "@/lib/pipeline/types";
 
-// Intake (career-ops' intake mode, on the web): documents in → proposals per Compass / Artefacts field →
+// Intake (career-ops' intake mode, on the web): documents in → proposals per profile / CV / story bank field →
 // the member ticks → the workbook is written. Three sections on one page, in the order they happen.
 // The one red on this page is whichever step is next: Propose while there are no proposals, Apply once there are.
 
@@ -106,7 +106,7 @@ export default function IntakeView() {
       setApplied({ fields: chosen.length, sections: [...new Set(chosen.map((d) => d.section))] });
       setDrafts((ds) => ds ? ds.filter((d) => !d.on || !d.value.trim()) : ds);
       setSources((s) => s.map((x) => ({ ...x, seenAt: at })));
-    } catch (e) { setError(e instanceof Error ? e.message : "Couldn't write to your Compass."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Couldn't write to your profile."); }
     finally { setPhase("idle"); }
   }
 
@@ -130,7 +130,7 @@ export default function IntakeView() {
 
   return (
     <div className="space-y-10">
-      <PageHeader eyebrow="JobHacker Compass" title="Intake" intro="Bring in what you already have — your CV, your LinkedIn export, a diploma, a reference letter, what an AI assistant remembers about you. Each becomes proposals for the Compass and the Artefacts. Nothing is written until you tick it." />
+      <PageHeader eyebrow="Profile" title="Intake" intro="Bring in what you already have — your CV, your LinkedIn export, a diploma, a reference letter, what an AI assistant remembers about you. Each becomes proposals for your Profile, CV and Story bank. Nothing is written until you tick it." />
 
       {/* ---- 1 · Documents ---- */}
       <section className="space-y-3" aria-labelledby="in-docs">
@@ -215,7 +215,7 @@ export default function IntakeView() {
               </div>
               {grouped.map((g) => (
                 <div key={g.page} className="space-y-3">
-                  <h3 className="text-lg">{PAGES.find((p) => p.key === g.page)?.group === "artefacts" ? "Artefacts" : "Compass"} › {g.pageLabel}</h3>
+                  <h3 className="text-lg">{PAGES.find((p) => p.key === g.page)?.group === "search" ? "Search" : "Profile"} › {g.pageLabel}</h3>
                   {g.sections.map((s) => (
                     <div key={s.key} className="card p-5">
                       <div className="flex items-baseline justify-between gap-3">
@@ -251,7 +251,7 @@ export default function IntakeView() {
                 </div>
               ))}
               <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={apply} disabled={chosen === 0 || phase !== "idle"} className="btn-primary">{phase === "applying" ? "Writing…" : `Apply ${chosen} to my Compass`}</button>
+                <button type="button" onClick={apply} disabled={chosen === 0 || phase !== "idle"} className="btn-primary">{phase === "applying" ? "Writing…" : `Apply ${chosen} to my profile`}</button>
                 <p className="text-sm text-jh-mute">Written field by field; everything you didn&rsquo;t tick stays as it is.</p>
               </div>
             </>

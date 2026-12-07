@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "JobHackers",
     short_name: "JobHackers",
-    description: "Apply better to fewer. Compass, Artefacts, Messaging, Tracker, Dashboard.",
+    description: "Apply better to fewer. career-ops on the web: Explore, Pipeline, Follow-ups, Analytics.",
     start_url: "/today",
     scope: "/",
     display: "standalone",

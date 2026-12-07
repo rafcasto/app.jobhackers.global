@@ -36,14 +36,14 @@ function PrintDoc() {
       <div className="min-h-screen bg-jh-paper p-6">
         <p className="font-display font-semibold text-jh-ink">Nothing to print</p>
         <p className="mt-1 text-sm text-jh-mute">{!app ? "That application isn't on your tracker." : `No ${label.toLowerCase()} is saved on this row yet — draft it from the Kit and save it to the row.`}</p>
-        <Link href="/pipeline/tracker" className="link mt-4 inline-block text-sm">Back to the tracker</Link>
+        <Link href="/pipeline" className="link mt-4 inline-block text-sm">Back to the tracker</Link>
       </div>
     );
   }
   return (
     <div className="min-h-screen bg-white">
       <div className="print-chrome sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-jh-line bg-jh-paper px-5 py-3">
-        <Link href="/pipeline/tracker" className="quiet inline-flex items-center gap-1"><ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Tracker</Link>
+        <Link href="/pipeline" className="quiet inline-flex items-center gap-1"><ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Tracker</Link>
         <p className="min-w-0 truncate text-sm text-jh-mute">{label} · {app.company} — {app.role}</p>
         <button type="button" onClick={() => window.print()} className="btn-primary btn-sm"><Printer className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Print / Save as PDF</button>
       </div>

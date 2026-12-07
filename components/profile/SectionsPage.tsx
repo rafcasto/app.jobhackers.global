@@ -12,10 +12,10 @@ import SectionList, { type SectionItem, type SectionRow } from "./SectionList";
 // section lives in ?section= and the first section opens when it is absent.
 // Mobile: the overview IS the page (identity, lead, actions, progress, rows); a
 // section drills in with a `‹ Page` back row and prev / next at the bottom.
-// A page under a hub (Settings → True North) names its `parent`: a `‹ Settings`
+// A page under a hub (Profile → Targets) names its `parent`: a `‹ Settings`
 // row leads the desktop rail and the mobile overview.
-// A page under a hub the shell's sidebar already shows (JobHacking → Artefacts →
-// Story Bank) marks its parent `mobileOnly`: the row leads the mobile overview
+// A page under a hub the shell's sidebar already shows (Profile →
+// Story bank) marks its parent `mobileOnly`: the row leads the mobile overview
 // and stays out of the desktop rail.
 // Every page passes its items, the rows that summarise them, and a panel
 // renderer; everything else here is the same on purpose.
@@ -42,7 +42,7 @@ export default function SectionsPage<K extends string>({
   actions?: ReactNode;
   /** Who this is — rail top on desktop, a card on the mobile overview. */
   identity?: ReactNode;
-  /** A full-width block under the header (the True North statement). Hidden on mobile while a section is open. */
+  /** A full-width block under the header (the target statement). Hidden on mobile while a section is open. */
   lead?: ReactNode;
   items: readonly SectionItem<K>[];
   rows: readonly SectionRow<K>[];

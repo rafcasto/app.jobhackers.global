@@ -34,7 +34,7 @@ interface Tool { key: DraftKey; slug: string; label: string; body: string }
 // The application kit: what career-ops drafts for one posting once it scores — in the order you need them.
 const KIT: Tool[] = [
   { key: "research", slug: "research", label: "Company research", body: "What they build, what moved lately, how engineering works, who they're up against — and your angle." },
-  { key: "tailoredCv", slug: "tailored-cv", label: "Tailored CV", body: "Your Master CV reordered for this posting — nothing added." },
+  { key: "tailoredCv", slug: "tailored-cv", label: "Tailored CV", body: "Your CV reordered for this posting — nothing added." },
   { key: "cvPayload", slug: "cv-pdf", label: "CV PDF", body: "career-ops' PDF: the tailored CV in the ATS-clean template, rendered and downloaded." },
   { key: "coverLetter", slug: "cover-letter", label: "Cover letter", body: "Four answers from you, then 350–420 words from your CV." },
   { key: "answers", slug: "answers", label: "Form answers", body: "Paste the form's questions; get one answer each, ready to paste." },
@@ -64,7 +64,7 @@ export default function ApplicationPage({ id, view }: { id: string; view: string
       <div className="space-y-6">
         <Crumbs />
         {pipeline.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : (
-          <div className="card p-5"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline/tracker" className="btn-secondary btn-sm">Back to the tracker</Link>} /></div>
+          <div className="card p-5"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>
         )}
       </div>
     );
@@ -75,7 +75,7 @@ export default function ApplicationPage({ id, view }: { id: string; view: string
 function Crumbs({ app }: { app?: Application }) {
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm text-jh-mute">
-      <Link href="/pipeline/tracker" className="quiet">Tracker</Link>
+      <Link href="/pipeline" className="quiet">Pipeline</Link>
       {app && <><ChevronRight className="h-3.5 w-3.5 shrink-0 text-jh-mute-2" aria-hidden /><span className="truncate">{app.company}</span></>}
     </nav>
   );
@@ -185,7 +185,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
 
         <div className="min-w-0">
           <SheetInline>
-            {section === "edit" ? <EditPanel app={app} pipeline={pipeline} onDone={() => go()} onDeleted={() => router.push("/pipeline/tracker")} />
+            {section === "edit" ? <EditPanel app={app} pipeline={pipeline} onDone={() => go()} onDeleted={() => router.push("/pipeline")} />
               : section === "status" ? <StatusPanel app={app} pipeline={pipeline} onEdit={() => go("edit")} />
               : section === "evaluation" ? (sub === "run"
                 ? <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => go("evaluation")} onSaved={() => go("evaluation")} />
@@ -218,21 +218,21 @@ function Panel({ title, description, actions, children }: { title: string; descr
 function FirstPass({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
   const [triaging, setTriaging] = useState(false);
   if (!app.triage && !app.triageStatus) return null;
-  /** career-ops' first pass, again — after the posting text changed, or because it never ran. */
+  /** career-ops' triage, again — after the posting text changed, or because it never ran. */
   async function rerunTriage() {
     if (!pipeline.user || !pipeline.uid) return;
     setTriaging(true);
     try {
       const token = await pipeline.user.getIdToken();
       const res = await fetch("/api/triage", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ ids: [app.id], force: true }) });
-      if (!res.ok) throw new Error((await res.text()) || `The first pass answered ${res.status}.`);
+      if (!res.ok) throw new Error((await res.text()) || `Triage answered ${res.status}.`);
     } catch (e) { await patchDoc(paths.application(pipeline.uid, app.id), { triageStatus: "error", triageError: e instanceof Error ? e.message : "didn't run" }); }
     finally { setTriaging(false); }
   }
   return (
     <p className="fact flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="font-semibold text-jh-ink">First pass{app.triage ? `: ${TRIAGE_LABEL[app.triage.verdict]}${app.triage.score !== null ? ` · ${app.triage.score.toFixed(1)} / 5` : ""}` : ""}</span>
-      {app.triage ? <span>{app.triage.reason}{app.triage.override === "priority" ? " (priority company — surfaced regardless of score)" : ""}</span> : app.triageStatus === "pending" || triaging ? <span className="text-jh-mute">running against your Compass…</span> : <span className="text-jh-red">{app.triageError ?? "didn't run"}</span>}
+      <span className="font-semibold text-jh-ink">Triage{app.triage ? `: ${TRIAGE_LABEL[app.triage.verdict]}${app.triage.score !== null ? ` · ${app.triage.score.toFixed(1)} / 5` : ""}` : ""}</span>
+      {app.triage ? <span>{app.triage.reason}{app.triage.override === "priority" ? " (priority company — surfaced regardless of score)" : ""}</span> : app.triageStatus === "pending" || triaging ? <span className="text-jh-mute">running against your profile…</span> : <span className="text-jh-red">{app.triageError ?? "didn't run"}</span>}
       {app.triage && <Mono>{new Date(app.triage.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</Mono>}
       {app.state === "discovered" && app.triageStatus !== "pending" && <button type="button" onClick={rerunTriage} disabled={triaging} className="quiet">{triaging ? "Running…" : "Run again"}</button>}
     </p>
@@ -363,17 +363,17 @@ function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline:
   const { data: workbook } = useLiveDoc<Workbook>(pipeline.uid ? paths.workbook(pipeline.uid) : null);
   const stories = useMemo(() => (app.report ? storiesFromReport(app.report) : []), [app.report]);
   const [storiesNote, setStoriesNote] = useState<string | null>(null);
-  /** Block F's stories into the Story Bank — what career-ops appends to story-bank.md; here, on the member's click, titles already there skipped. */
+  /** Block F's stories into the Story bank — what career-ops appends to story-bank.md; here, on the member's click, titles already there skipped. */
   async function addStories() {
     if (!pipeline.uid) return;
     const r = appendStories(workbook?.["story-bank"]?.stories ?? "", stories);
     await mergeDoc(paths.workbook(pipeline.uid), { "story-bank": { stories: r.text } });
-    setStoriesNote(r.added ? `${r.added} stor${r.added === 1 ? "y" : "ies"} added to your Story Bank.` : "Every story is already in your Story Bank.");
+    setStoriesNote(r.added ? `${r.added} stor${r.added === 1 ? "y" : "ies"} added to your Story bank.` : "Every story is already in your Story bank.");
   }
   if (!app.report) {
     return (
       <Panel title="Evaluate">
-        <EmptyState title="Not evaluated yet" body="The posting is scored against your Compass and Master CV — gates, archetype, evidence, five dimensions, one number." action={<button type="button" onClick={onRun} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate this posting</button>} />
+        <EmptyState title="Not evaluated yet" body="The posting is scored against your profile and CV — gates, archetype, evidence, five dimensions, one number." action={<button type="button" onClick={onRun} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate this posting</button>} />
       </Panel>
     );
   }
@@ -384,7 +384,7 @@ function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline:
       {(s?.next_action || stories.length > 0) && (
         <div className="space-y-3">
           {s?.next_action && <p className="fact"><span className="font-semibold text-jh-ink">Next action:</span> {s.next_action}</p>}
-          {stories.length > 0 && <p className="flex flex-wrap items-center gap-2 text-sm text-jh-mute">Block F drafted <Mono className="text-jh-ink">{stories.length}</Mono> STAR+R stor{stories.length === 1 ? "y" : "ies"}. <button type="button" onClick={addStories} className="link text-sm">Add them to your Story Bank ›</button>{storiesNote && <span className="text-rb-green-dark">{storiesNote}</span>}</p>}
+          {stories.length > 0 && <p className="flex flex-wrap items-center gap-2 text-sm text-jh-mute">Block F drafted <Mono className="text-jh-ink">{stories.length}</Mono> STAR+R stor{stories.length === 1 ? "y" : "ies"}. <button type="button" onClick={addStories} className="link text-sm">Add them to your Story bank ›</button>{storiesNote && <span className="text-rb-green-dark">{storiesNote}</span>}</p>}
         </div>
       )}
       <Report markdown={displayReport(app.report)} />

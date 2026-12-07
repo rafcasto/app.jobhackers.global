@@ -56,6 +56,6 @@ test("the instructions are the preface, then the five upstream texts, the sample
   assert.ok(!EVALUATE_PREFACE.includes("here write it inside the report"), "the cover letter draft is no longer asked for inline");
   // What the app does after the model, the preface says once, so the model leaves those parts out.
   for (const s of ["do not write it", "`**PDF:** not generated`", "Archived on this row — the posting as pasted.", "`seniority: \"{Block A's seniority}\"`", "needs_confirmation: posting_closed {url} - share a live posting to evaluate"]) at(s);
-  // Every Compass section the mode's files map onto is named.
+  // Every profile section the mode's files map onto is named.
   for (const s of ["`master-cv.cv`", "`proof.proof`", "`salary.floor`", "`work-rights.authorizedIn`", "`company-type.culture`", "`boundaries.never`", "`boundaries.blacklist`", "`boundaries.redFlags`", "`roles.archetypes`", "`seniority.calibration`", "`story-bank.stories`", "`linkedin-profile.*`"]) at(s);
 });

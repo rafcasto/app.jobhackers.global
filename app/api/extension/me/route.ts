@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 // The archetypes come from a cache; when the member's text changed since, this read re-reads it (one Haiku call).
 export const maxDuration = 30;
 
-// What the popup needs about the member, in one read: title keywords and archetypes (True North › Target roles), what is
+// What the popup needs about the member, in one read: title keywords and archetypes (Targets › Target roles), what is
 // already on the tracker (so a page's roles can say so), and the tracked companies. Also marks the extension as seen.
 
 const lines = (v: unknown) => (typeof v === "string" ? v.split("\n").map((l) => l.trim()).filter(Boolean) : []);

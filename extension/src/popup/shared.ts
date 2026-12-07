@@ -18,7 +18,7 @@ export const archetypeTag = (j: Pick<CaptureJob, "archetype" | "fit">) => (j.arc
 
 export const state: { session: SessionState | null; me: MeResponse | null } = { session: null, me: null };
 export const onTracker = (url: string) => state.me?.tracker.find((t) => t.key === urlKey(url))?.id ?? null;
-export const rowPath = (id: string) => `/pipeline/tracker?open=${encodeURIComponent(id)}`;
+export const rowPath = (id: string) => `/pipeline/${encodeURIComponent(id)}`;
 export const rowHref = (id: string) => `${state.session?.appOrigin ?? ""}${rowPath(id)}`;
 
 /** Puts items in the inbox; returns the ids by URL (added or already there), or an error message. */

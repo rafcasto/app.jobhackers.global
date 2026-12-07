@@ -1,26 +1,26 @@
 import { MAYBE_MIN, TRIAGE_PASS_MIN, triageVerdict, type TriageVerdict } from "./stages";
 import type { Workbook } from "./types";
 
-// career-ops' first pass — modes/triage.md over modes/_brief.md — as the app runs it on every inbox row: the brief is
-// built from the Compass (no file to fill in), the model returns one TRIAGE line, this file reads it. Pure: no I/O.
+// career-ops' triage — modes/triage.md over modes/_brief.md — as the app runs it on every inbox row: the brief is
+// built from the profile (no file to fill in), the model returns one TRIAGE line, this file reads it. Pure: no I/O.
 
 export interface TriageArchetype { name: string; fit: "primary" | "secondary" | "adjacent"; level?: string; buying?: string; titles: string[] }
 
 const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 const first = (v: string | undefined) => (v ?? "").trim();
-/** The company half of a "Company — reason" line (the Compass's list shape). */
+/** The company half of a "Company — reason" line (the profile's list shape). */
 export const companyOfLine = (l: string) => l.split(/\s+[—–|]\s+|\s+-\s+/)[0].trim();
 export const normCompany = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /** What a triage cannot run without: the roles the member targets. Everything else degrades to "unknown" the brief names. */
 export function briefMissing(wb: Workbook | null | undefined): string[] {
   const out: string[] = [];
-  if (!first(wb?.roles?.role) && !first(wb?.roles?.archetypes)) out.push("True North › Target roles");
+  if (!first(wb?.roles?.role) && !first(wb?.roles?.archetypes)) out.push("Targets › Target roles");
   return out;
 }
 
 /**
- * The member's `_brief.md`, from the Compass — the compact context triage reads instead of the full stack. Only what
+ * The member's `_brief.md`, from the profile — the compact context triage reads instead of the full stack. Only what
  * changes a go/no-go: identity, archetypes, proof points, comp, location policy, hard DQs, soft red flags, the
  * priority override list. Deep narrative, scripts and stories stay out, as the template says.
  */
@@ -46,18 +46,18 @@ export function triageBrief(wb: Workbook | null | undefined, archetypes: TriageA
 
   return [
     `# ${name} — Triage Brief`, "",
-    "## Identity", `${identity}. ${where ? `Based in ${where}. ` : ""}${rights ? `Work rights: ${rights}.` : "Work rights: not stated."}${first(w.industry?.industry) ? ` Target industry: ${first(w.industry?.industry)}.` : ""}`, "",
+    "## Identity", `${identity}. ${where ? `Based in ${where}. ` : ""}${rights ? `Work authorization: ${rights}.` : "Work authorization: not stated."}${first(w.industry?.industry) ? ` Target industry: ${first(w.industry?.industry)}.` : ""}`, "",
     "## Target Archetypes", "A direct hit scores 4–5; an adjacent title 3; a mismatch 1–2. An analog archetype is a valid target, not a miss.", "",
     "| # | Archetype | What they buy (the member's proof) | Titles it covers |", "|---|---|---|---|", ...archetypeRows, "",
     first(w.roles?.archetypes) ? `In the member's own words:\n${first(w.roles?.archetypes)}` : "", lines(w.roles?.exclude).length ? `Titles that are never a target: ${lines(w.roles?.exclude).join(", ")}` : "", "",
-    "## Proof Points (use exact metrics in matching)", ...(proof.length ? proof.map((p) => `- ${p}`) : ["- (none recorded — score CV match from the competencies below, conservatively)"]), ...(comps.length ? ["", `Core competencies: ${comps.join("; ")}`] : []), "",
+    "## Proof Points (use exact metrics in matching)", ...(proof.length ? proof.map((p) => `- ${p}`) : ["- (none recorded — score CV match from the superpowers below, conservatively)"]), ...(comps.length ? ["", `Superpowers: ${comps.join("; ")}`] : []), "",
     "## Comp Strategy", range ? `| Target | Requirement |\n|---|---|\n| ${range}${currency ? ` ${currency}` : ""} | the member's target range |` : "Target range: not set.",
     floor ? `\n**Hard floor: ${floor}${currency ? ` ${currency}` : ""}. A stated range whose top is below it is a Hard DQ. A posting that states no salary leaves comp unknown — it does not move the score.**` : "\nNo floor set: comp is scored only when the posting states a figure, and never as a stand-in 3.", "",
     "## Location Scoring", policy ? policy : ["- Fully remote / async-first → 5.0", "- Light hybrid (flexible, few days a month) → 4.0–5.0", "- Regular hybrid or on-site, local (no move) → 3.0", "- On-site requiring relocation → 1.0–2.0", "- High travel (>25%) → deduct 0.5–1.0"].join("\n"),
     where ? `The member is based in ${where}; a local on-site role is one there.` : "", "",
     "## Hard DQ Criteria — instant FAIL (≤ 2.5)", "Score ≤ 2.5 immediately and skip detailed analysis if ANY apply — a hit needs a JD sentence that states the fact; an inferred fact is not a hit.",
     ...(dq.length ? dq.map((d) => `- ${d}`) : ["- (no dealbreakers recorded)"]),
-    ...(blacklist.length ? blacklist.map((b) => `- Do-not-apply company: ${b}`) : []),
+    ...(blacklist.length ? blacklist.map((b) => `- Blacklisted company: ${b}`) : []),
     "- Explicit “no visa sponsorship” / “must already hold work authorisation” for a role outside the countries the member is authorised in", "",
     "## Quick Scoring Guide", `| Score | Verdict |\n|---|---|\n| ≥ ${passMin.toFixed(1)} | **PASS** — clears the bar, gaps bridgeable |\n| ${MAYBE_MIN.toFixed(1)} – ${(passMin - 0.1).toFixed(1)} | **MARGINAL** — borderline, shown as one line |\n| < ${MAYBE_MIN.toFixed(1)} | **FAIL** — does not clear the bar |`, "",
     "## Soft Red Flags (−0.5 each, additive)", ...(soft.length ? soft.map((s) => `- ${s}`) : ["- (none recorded)"]), ...(culture.length ? [`- A posting that contradicts a required culture signal: ${culture.join("; ")}`] : []), "",

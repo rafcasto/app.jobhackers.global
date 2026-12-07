@@ -46,7 +46,7 @@ export default function PdfSheet({ app, pipeline, onClose }: { app: Application;
       const ask = [
         `Build the render payload for my CV PDF for this posting.`,
         postingContext(app),
-        app.tailoredCv ? `\nThe tailored CV saved on this row — the source of the tailoring, convert it faithfully:\n\n${app.tailoredCv}` : "\nNo tailored CV is saved on this row — tailor from the Master CV.",
+        app.tailoredCv ? `\nThe tailored CV saved on this row — the source of the tailoring, convert it faithfully:\n\n${app.tailoredCv}` : "\nNo tailored CV is saved on this row — tailor from your CV.",
       ].join("\n");
       const raw = await runMode({ token, mode: "pdf", messages: [{ role: "user", content: ask }], context: workbook ?? {} }, (c) => setStreamed((n) => n + c.length));
       const env = parseCvEnvelope(raw);
@@ -92,8 +92,8 @@ export default function PdfSheet({ app, pipeline, onClose }: { app: Application;
     <Sheet title={`CV PDF — ${app.company}`} eyebrow={`Tracker · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={busy} footer={footer}
       description="career-ops' pdf mode: your CV tailored to this posting, in the ATS-clean template, rendered to a PDF you download. The tailoring is saved on the row, so the same file downloads again without a new run.">
       <div className="space-y-5">
-        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › Master CV</span> first — the PDF can only carry what&rsquo;s there.</p>}
-        {!app.tailoredCv && hasMaster && <p className="text-sm text-jh-mute">No tailored CV on this row yet: the payload is tailored straight from your Master CV. Draft the <span className="font-semibold text-jh-ink">Tailored CV</span> first if you want to review the wording before it becomes a PDF.</p>}
+        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Profile › CV</span> first — the PDF can only carry what&rsquo;s there.</p>}
+        {!app.tailoredCv && hasMaster && <p className="text-sm text-jh-mute">No tailored CV on this row yet: the payload is tailored straight from your CV. Draft the <span className="font-semibold text-jh-ink">Tailored CV</span> first if you want to review the wording before it becomes a PDF.</p>}
         <div className="flex flex-wrap items-center gap-3">
           <label className="label mb-0" htmlFor="pdf-format">Paper</label>
           <select id="pdf-format" className="field h-9 w-auto py-0" value={format} onChange={(e) => setFormat(e.target.value as PageFormat)} disabled={busy}>

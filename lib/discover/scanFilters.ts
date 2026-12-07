@@ -4,7 +4,7 @@
 // under `allow` only, and a work arrangement ("Remote", "Hybrid") is not a place, so it never goes in. `block` is the
 // portals.yml tier onboarding leaves for the member to add.
 //
-// Compass › Target companies › Scan filters holds the answers. Until the member saves that section, the countries
+// Portals › Scan filters holds the answers. Until the member saves that section, the countries
 // are their Work rights › Authorised to work in, and the age limit is onboarding's default of 45 days.
 
 import { buildLocationFilter, buildPostingAgeFilter } from "./careerops/location-filter.mjs";

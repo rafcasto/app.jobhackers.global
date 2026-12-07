@@ -1,5 +1,5 @@
 // Discover's queue: each new role a scan finds becomes a candidate (users/{uid}/discoverCandidates/{key}), gets
-// career-ops' first pass (lib/server/triage.ts → triagePosting: fetched, liveness-checked, scored against the brief),
+// career-ops' triage (lib/server/triage.ts → triagePosting: fetched, liveness-checked, scored against the brief),
 // and is routed by its score. At or above TRIAGE_PASS_MIN (3.5) it goes straight to the inbox, already scored; below,
 // it stays on Discover for the member to send to the inbox or dismiss.
 //
@@ -28,7 +28,7 @@ export interface DiscoverCandidate {
   status: CandidateStatus;
   triage: Triage | null;
   error?: string | null;
-  /** The posting text read for the first pass, kept so "Inbox" later needs no second fetch. */
+  /** The posting text read for the triage, kept so "Inbox" later needs no second fetch. */
   jd?: string | null;
   liveness?: Application["liveness"];
   /** Set once it is on the tracker — automatically (score ≥ 3.5) or by the member. */

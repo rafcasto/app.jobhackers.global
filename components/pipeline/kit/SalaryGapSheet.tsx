@@ -8,7 +8,7 @@ import { Mono } from "../shared";
 import DraftSheet, { postingContext } from "./DraftSheet";
 
 // career-ops' salary-gap (desired · advertised · actual, with the floor as the walk-away line) computed here,
-// then negotiation-roi: talking points anchored only in figures the Master CV carries.
+// then negotiation-roi: talking points anchored only in figures your CV carries.
 const num = (s: string): number | null => { const m = s.replace(/[,\s]/g, "").match(/(\d+(?:\.\d+)?)\s*([kK])?/); if (!m) return null; const n = Number(m[1]) * (m[2] ? 1000 : 1); return Number.isFinite(n) ? n : null; };
 const range = (s: string): [number, number] | null => { const ps = s.split(/\s*(?:–|-|to)\s*/).map(num).filter((n): n is number => n !== null); return ps.length >= 2 ? [Math.min(ps[0], ps[1]), Math.max(ps[0], ps[1])] : ps.length === 1 ? [ps[0], ps[0]] : null; };
 const fmt = (n: number, cur: string) => `${cur ? `${cur} ` : ""}${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
@@ -36,7 +36,7 @@ export default function SalaryGapSheet({ app, pipeline, onClose }: { app: Applic
 
   const buildAsk = () => [
     `Negotiation talking points for the offer from ${app.company} for ${app.role}.`,
-    `Currency: ${cur || "as in my Compass"}. My desired range: ${desired || "not set"}. My floor: ${floor || "not set"}. Advertised: ${advertised || "not stated"}. Offered: ${actual || "not yet"}.`,
+    `Currency: ${cur || "as in my profile"}. My desired range: ${desired || "not set"}. My floor: ${floor || "not set"}. Advertised: ${advertised || "not stated"}. Offered: ${actual || "not yet"}.`,
     competing.trim() ? `Competing offer: ${competing.trim()}.` : "No competing offer.",
     `Computed gaps: ${g.rows.map((r) => `${r.label}: ${r.value} (${r.note})`).join("; ") || "none yet"}.`,
     s.script ? `\nMy negotiation script (my words): ${s.script}` : "",
@@ -46,12 +46,12 @@ export default function SalaryGapSheet({ app, pipeline, onClose }: { app: Applic
   return (
     <DraftSheet app={app} pipeline={pipeline} onClose={onClose} mode="negotiation" saveKey="salaryGap" fileStem="negotiation"
       title={`Salary gap — ${app.company}`} eyebrow={`Tracker · ${app.role}`} runLabel="Draft the talking points"
-      description="Where the offer sits against your range, your floor and the posted band — then three things to say, each anchored in a figure your Master CV actually carries."
+      description="Where the offer sits against your range, your floor and the posted band — then three things to say, each anchored in a figure your CV actually carries."
       ready={!!actual.trim() || !!advertised.trim()} notReady="Enter the offer, or at least the advertised figure."
       prelude={g.rows.length > 0 ? (
         <section className="space-y-2" aria-label="Gaps">
           <ol className="rows">{g.rows.map((r) => <li key={r.label} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="min-w-0"><span className="block font-display text-[15px] font-semibold text-jh-ink">{r.label}</span><span className={`block text-sm ${r.note.startsWith("UNDER") ? "text-jh-red font-semibold" : "text-jh-mute"}`}>{r.note}</span></span><Mono className="text-jh-ink">{r.value}</Mono></li>)}</ol>
-          {g.underFloor && <p role="alert" className="text-sm text-jh-red">Under your floor. Your Compass calls that a walk-away; the talking points will say so and use your script.</p>}
+          {g.underFloor && <p role="alert" className="text-sm text-jh-red">Under your floor. Your profile calls that a walk-away; the talking points will say so and use your script.</p>}
         </section>
       ) : undefined}
       inputs={<>

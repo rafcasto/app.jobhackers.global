@@ -2,7 +2,7 @@
 // modes/_shared.md, the Machine Summary schema of batch/batch-prompt.md — the way career-ops' hosted app runs it ("read
 // modes/oferta.md and follow it EXACTLY"). The text is vendored at a pinned commit by scripts/sync-careerops.mjs into
 // lib/modes/careerops/upstream.generated.ts; what only a shell could do is cut there. This file adds the preface that
-// maps career-ops' files onto the member's Compass JSON and says what the app does after the model (the role-clarity
+// maps career-ops' files onto the member's profile JSON and says what the app does after the model (the role-clarity
 // sub-section, keyword coverage and the JD archive — lib/pipeline/evaluation.ts → finishReport).
 
 import { MACHINE_SUMMARY_MD, OFERTA_MD, SAMPLE_REPORT_MD, SHARED_SCORING_MD, SIGNAL_16_MD, UPSTREAM } from "./careerops/upstream.generated";
@@ -12,14 +12,14 @@ import { MACHINE_SUMMARY_MD, OFERTA_MD, SAMPLE_REPORT_MD, SHARED_SCORING_MD, SIG
 export const EVALUATE_MAX_TOKENS = 24_000;
 
 /** The preface: how this run differs from a career-ops checkout, and nothing about how to evaluate — that is upstream's text. */
-export const EVALUATE_PREFACE = `You are running career-ops' \`oferta\` mode — the full A–H evaluation of ONE job posting — inside the JobHackers portal, for the member whose Compass and Artefacts follow this prompt. The mode file, the Scoring System and the Machine Summary schema below are career-ops' own text, verbatim (career-ops-hq/career-ops @ ${UPSTREAM.sha.slice(0, 7)}, ${UPSTREAM.date}). Follow them EXACTLY: every section the **Report format** specifies, in its order, the same tables, labels and markers, the same Machine Summary. Do not improvise another scoring system or report layout. Where the text names a file, a script, a shell command or a tool you do not have, this preface says what stands in for it; everything else applies as written.
+export const EVALUATE_PREFACE = `You are running career-ops' \`oferta\` mode — the full A–H evaluation of ONE job posting — inside the JobHackers portal, for the member whose profile, CV and story bank follow this prompt. The mode file, the Scoring System and the Machine Summary schema below are career-ops' own text, verbatim (career-ops-hq/career-ops @ ${UPSTREAM.sha.slice(0, 7)}, ${UPSTREAM.date}). Follow them EXACTLY: every section the **Report format** specifies, in its order, the same tables, labels and markers, the same Machine Summary. Do not improvise another scoring system or report layout. Where the text names a file, a script, a shell command or a tool you do not have, this preface says what stands in for it; everything else applies as written.
 
 # What you were given instead of career-ops' files
-The JSON after this prompt is the member's Compass and Artefacts (section → field → text). The member's message carries the posting and the run's facts.
+The JSON after this prompt is the member's profile, CV and story bank (section → field → text). The member's message carries the posting and the run's facts.
 
 | career-ops | here |
 |---|---|
-| \`cv.md\` | \`master-cv.cv\` — the Master CV, Markdown |
+| \`cv.md\` | \`master-cv.cv\` — cv.md, Markdown |
 | \`article-digest.md\` (proof points, detailed metrics) | \`proof.proof\` (one per line: Name — hero metric — URL) and \`competencies.competencies\` |
 | \`config/profile.yml\` → candidate identity | \`contact.*\`, \`headline.headline\` |
 | \`config/profile.yml\` → \`compensation.target_range\` / \`compensation.minimum\` | \`salary.range\` with \`salary.currency\` / \`salary.floor\` (the walk-away number); \`salary.script\` is their negotiation script |
@@ -30,7 +30,7 @@ The JSON after this prompt is the member's Compass and Artefacts (section → fi
 | \`data/blacklist.md\` | \`boundaries.blacklist\` — one company per line as \`Company — reason\`; Scope is company unless a line says \`Scope: domain\`; empty = no gate |
 | \`modes/_profile.md\` → Your Target Roles, archetypes, adaptive framing | \`roles.role\`, \`roles.archetypes\` (name — level — fit — what they buy), \`roles.framing\`; \`industry.*\`. Empty archetypes → classify against the default table and treat a match there as a target |
 | \`modes/_profile.md\` → seniority and natural level by stage | \`seniority.seniority\`, \`seniority.calibration\` |
-| \`modes/_profile.md\` → narrative | \`story.story\` (the bridge story), \`headline.headline\` |
+| \`modes/_profile.md\` → narrative | \`story.story\` (the exit narrative), \`headline.headline\` |
 | \`modes/_profile.md\` → red flags | \`boundaries.redFlags\` — the Red flags dimension; soft, never a gate |
 | \`interview-prep/story-bank.md\` | \`story-bank.stories\` — the same block shape; a figure that lives only there is \`derived-unverified\` |
 | the LinkedIn profile (no career-ops counterpart) | \`linkedin-profile.*\` — the "Current status" column of Block E's LinkedIn changes reads from it |
@@ -49,13 +49,13 @@ Nobody answers mid-run: apply the mode's **Unattended runs** defaults. Liveness 
 
 # Writing the report
 One piece, in Markdown, in English, exactly as **Report format** specifies: the header, the lede, \`---\`, \`## A) Role Summary\` … \`## Machine Summary\` last. Nothing before the \`# Evaluation:\` title, nothing after the YAML fence. No envelope, no \`VERDICT:\` line, no commentary.
-- Shape and register: the sample report below (career-ops' \`examples/sample-report.md\`) is one finished report. Match it — the same header fields, the same table headers (Block A is \`| Field | Value |\`), the same block shapes, the same density, the same third-person voice ("the candidate", "the CV", "the Compass"; never "you" or "your"). Take nothing from its content: its candidate, company, figures and stories are not this member's.
+- Shape and register: the sample report below (career-ops' \`examples/sample-report.md\`) is one finished report. Match it — the same header fields, the same table headers (Block A is \`| Field | Value |\`), the same block shapes, the same density, the same third-person voice ("the candidate", "the CV", "the profile"; never "you" or "your"). Take nothing from its content: its candidate, company, figures and stories are not this member's.
 - Say a thing once. A phrase the sample uses once ("in their own words", "the candidate confirms", "not a hard blocker") is not a refrain: no formula twice in one block, no sentence restating what a table row already shows.
 - No commentary about this run. Never write a sentence whose subject is the evaluation itself — what you were not given, what you could not do, why a cell is blank, what a column means, what a section would hold with more data. A missing input gets the marker the mode's own format gives it (\`—\`, \`not stated\`, \`— not evaluated\`, \`no public signal (no search run)\`) and nothing more.
 - Web search: when the tool is offered, Block D (demand trend, company type evidence) and Block G (company hiring signals, the employer's careers page) use it, within the Bounded Research Budget. \`no public signal (no search run)\` is only for a run with no tool.
 - Header: write \`**PDF:** not generated\` (the portal renders no PDF). Omit \`**Official employer posting:**\` and \`**GitHub evidence:**\` (not evaluated here). \`**Via:**\` is \`—\` for a direct application.
 - Block G: the Role-clarity check is appended by the app at the end of Block G after you finish — do not write it. Signals 8–15, 17 and 19–22 need \`modes/oferta-signals/*.md\` and the \`templates/*.yml\` jurisdiction tables, which are not available: do not attempt them; they get no row in the signals table and no sentence anywhere — their place is the Risk Summary's \`— not evaluated\` and the Machine Summary's \`not_evaluated\`. Signal 16 (fixed-term contract) runs from the JD text — its full rule is included below. Signal 18 runs only when the message says the role reached the member through recruiter outreach; otherwise it too gets no row and no sentence. The signals table is the sample's \`| Signal | Finding | Weight |\` — no numbering column, one row per signal that ran. \`posting-guard.mjs\` did not run: write no **Integrity:** line.
-- Block F: write the table, the case study and the red-flag questions; do not write the Story Bank file (the app offers the member to add the stories). Every Reflection cell is filled: draft wording for the candidate to confirm, drawn from that story's own S/T/A/R, as the sample does — never blank, never \`to add\`, never a note that the Story Bank holds none. The one line after the table says the column is draft wording to confirm.
+- Block F: write the table, the case study and the red-flag questions; do not write the story bank file (the app offers the member to add the stories). Every Reflection cell is filled: draft wording for the candidate to confirm, drawn from that story's own S/T/A/R, as the sample does — never blank, never \`to add\`, never a note that the story bank holds none. The one line after the table says the column is draft wording to confirm.
 - Block E: when \`linkedin-profile.*\` is blank, the LinkedIn table's Current status cells read \`Not reviewed\` and the one line above the table says the profile was not supplied — as the sample does, and nothing more.
 - \`## Cover Letter Draft\`: do not write it. The mode appends that draft to the saved file after the evaluation, and the sample report carries none; here the cover letter is its own step (Kit › Cover letter), written from the member's answers. The report ends its body at \`## Score Evidence\` (\`## H)\` when the score reaches it), then \`---\` and \`## Keywords extracted\`.
 - \`## Keyword Coverage\`: appended by the app — do not write it.

@@ -17,8 +17,8 @@ type Phase = "input" | "running" | "gate" | "done";
 interface GateAnswers { evaluateAnyway: boolean; via: string | null; direct: boolean }
 
 // "Evaluate a posting" — career-ops' oferta, as a sheet: a URL is fetched and checked for liveness (fetch-jd +
-// check-liveness), or the posting is pasted; the evaluate mode runs the gates, then A–H against THIS member's Compass,
-// Master CV and Story Bank; the app appends what upstream's scripts append (role clarity, keyword coverage, the
+// check-liveness), or the posting is pasted; the evaluate mode runs the gates, then A–H against THIS member's profile,
+// CV and Story bank; the app appends what upstream's scripts append (role clarity, keyword coverage, the
 // archived JD); the Machine Summary becomes the tracker row. A gate that stops the run asks the member, as upstream's
 // interactive session does. The member reads the verdict; the member decides. A re-evaluation updates the same row.
 export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: { pipeline: Pipeline; existing?: Application | null; onClose: () => void; onSaved?: (id: string) => void }) {
@@ -38,7 +38,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
   const summary: MachineSummary | null = phase === "done" ? parseMachineSummary(report) : null;
   // Where the report departs from career-ops' Report format (a heading missing or out of order) — shown, never silently saved.
   const drift = useMemo(() => (phase === "done" ? reportDrift(report) : []), [phase, report]);
-  const readiness = [["Master CV", !!workbook?.["master-cv"]?.cv?.trim()], ["Target roles", !!workbook?.roles?.role?.trim() || !!workbook?.roles?.archetypes?.trim()], ["Salary floor", !!workbook?.salary?.floor?.trim()], ["Work rights", !!workbook?.["work-rights"]?.authorizedIn?.trim()]] as const;
+  const readiness = [["CV", !!workbook?.["master-cv"]?.cv?.trim()], ["Target roles", !!workbook?.roles?.role?.trim() || !!workbook?.roles?.archetypes?.trim()], ["Minimum comp", !!workbook?.salary?.floor?.trim()], ["Visa status", !!workbook?.["work-rights"]?.authorizedIn?.trim()]] as const;
   const missing = readiness.filter(([, ok]) => !ok).map(([l]) => l);
 
   // Repost check (career-ops' detect-reposts, Block G signal 4): the same URL, or the same company and role, already on the tracker.
@@ -94,7 +94,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
         setError(`${halted ? `The model stopped before finishing: ${halted}.` : "The model returned no report."} Evaluate again. If it repeats, the model is the cause: the evaluation runs on the standard tier (Admin › Models) — career-ops puts it there for a reason.`);
         setPhase("done"); return;
       }
-      // What career-ops' scripts append after the model: role clarity, keyword coverage against the Master CV, the archived JD.
+      // What career-ops' scripts append after the model: role clarity, keyword coverage against your CV, the archived JD.
       setReport(finishReport(raw, { jd: jd.trim(), cv: workbook?.["master-cv"]?.cv ?? "" }));
       setPhase("done");
     } catch (e) { setError(e instanceof Error ? e.message : "The evaluation didn't complete."); setPhase("input"); }
@@ -150,7 +150,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
     if (!pipeline.uid || !gate) return;
     setBusy(true); setError(null);
     try {
-      const note = `${gate.gate === "blacklist" ? "Do-not-apply" : "Dealbreaker"}: ${gate.detail}`;
+      const note = `${gate.gate === "blacklist" ? "Blacklist" : "Dealbreaker"}: ${gate.detail}`;
       const base = { url: url.trim(), jd: jd.trim(), liveness: livenessRow, report, notes: note };
       if (existing) {
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: existing.id, from: existing.state, to: "skip", at: pipeline.today, source: "mode", note });
@@ -182,12 +182,12 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
     : <SheetFooter primary={{ label: phase === "running" ? "Evaluating…" : "Evaluate", onClick: () => run(), disabled: phase === "running" || !jd.trim(), busy: phase === "running" }} secondary={{ label: "Cancel", onClick: onClose }} />;
 
   return (
-    <Sheet title={existing ? `Re-evaluate ${existing.company}` : "Evaluate a posting"} eyebrow="Tracker · Evaluation" size="xl" onClose={onClose} dirty={jd.trim().length > 0}
+    <Sheet title={existing ? `Re-evaluate ${existing.company}` : "Evaluate a posting"} eyebrow="Pipeline · Evaluation" size="xl" onClose={onClose} dirty={jd.trim().length > 0}
       description="Paste the URL and fetch it, or paste the posting. Liveness, then the gates (do-not-apply, dealbreakers, agency), then career-ops' A–H: role summary, requirements against your CV, level, comp, customisation, interview plan, legitimacy, one score." footer={footer}>
       <div className="space-y-5">
         {phase === "input" && (
           <>
-            {missing.length > 0 && <p className="fact">Your Compass is missing <span className="font-semibold text-jh-ink">{missing.join(", ")}</span>. The evaluation still runs, but those dimensions will say so instead of scoring.</p>}
+            {missing.length > 0 && <p className="fact">Your profile is missing <span className="font-semibold text-jh-ink">{missing.join(", ")}</span>. The evaluation still runs, but those dimensions will say so instead of scoring.</p>}
             <div>
               <label className="label" htmlFor="ev-url">Posting URL</label>
               <div className="flex gap-2">

@@ -108,7 +108,7 @@ input[type="date"].field::-webkit-calendar-picker-indicator { margin-left: auto;
 /* Focus ring is global and never removed: 2px red at 40%, 2px offset. */
 :focus-visible { outline: 2px solid rgba(225, 33, 32, 0.4); outline-offset: 2px; }
 
-/* Goal / True North statement — Poppins 600, 19px mobile / 23px desktop, 1.5 line-height */
+/* Goal / target statement — Poppins 600, 19px mobile / 23px desktop, 1.5 line-height */
 .goal-statement {
   font-family: Poppins, "Helvetica Neue", Arial, sans-serif;
   font-weight: 600; font-size: 19px; line-height: 1.5;

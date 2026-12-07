@@ -6,7 +6,7 @@ import type { Application } from "@/lib/pipeline/types";
 import DraftSheet, { postingContext } from "./DraftSheet";
 
 // career-ops' interview-prep: process overview, audience map, likely questions per audience with result-first
-// answers, Story Bank mapping, the technical checklist, company signals. No web here — the process facts are
+// answers, Story bank mapping, the technical checklist, company signals. No web here — the process facts are
 // what the member knows; derived questions are tagged [inferred from JD].
 export default function InterviewPrepSheet({ app, pipeline, onClose }: { app: Application; pipeline: Pipeline; onClose: () => void }) {
   const [process, setProcess] = useState("");

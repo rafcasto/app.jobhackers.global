@@ -57,7 +57,7 @@ export const STARTER_COMPANIES: readonly StarterCompany[] = [
   { name: "Freshworks", url: "https://careers.smartrecruiters.com/freshworks", ats: "smartrecruiters" },
 ];
 
-/** The starter list as Compass › Tracked companies stores it: one "Name — URL" line per company. */
+/** The starter list as profile › Tracked companies stores it: one "Name — URL" line per company. */
 export const STARTER_TRACKED_TEXT = STARTER_COMPANIES.map((c) => `${c.name} — ${c.url}`).join("\n");
 
 /**

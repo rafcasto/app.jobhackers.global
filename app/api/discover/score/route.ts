@@ -7,7 +7,7 @@ import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-// career-ops' pipeline step on what a Discover scan found: each new role gets the first pass (fetched, liveness-checked,
+// career-ops' pipeline step on what a Discover scan found: each new role gets the triage (fetched, liveness-checked,
 // scored against the brief — lib/server/triage.ts) and is routed by its score. 3.5 or more → the inbox, already scored
 // (career-ops' TRIAGE_PASS_MIN); below → a candidate the member decides on in Discover. The browser sends what the scan
 // returned, a few roles per request; dedup and the scan filters are checked again here, against what is stored.
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
         {
           // Straight to the inbox: the row carries the pass it was routed by, so the inbox shows the score at once.
           tx.set(app, { company: r.company, role: r.role, url: r.url, source: r.source || "scan", industry: "", score: null, state: "discovered", stateAt: today, discoveredAt: r.postedAt ?? today, appliedAt: null, discardReason: null, notes: note, triage: t.triage, triageStatus: "done", triageError: null, ...(t.jd ? { jd: t.jd } : {}), ...(t.liveness ? { liveness: t.liveness } : {}), createdAt: now, updatedAt: now });
-          tx.set(db.collection(`${base}/statusEvents`).doc(), { applicationId: app.id, from: null, to: "discovered", at: today, source: "mode", note: `Found by Discover on ${r.source || "a careers page"} — first pass ${t.triage!.score ?? "?"}/5, sent to the inbox`, createdAt: now });
+          tx.set(db.collection(`${base}/statusEvents`).doc(), { applicationId: app.id, from: null, to: "discovered", at: today, source: "mode", note: `Found by Discover on ${r.source || "a careers page"} — triage ${t.triage!.score ?? "?"}/5, sent to the inbox`, createdAt: now });
           tx.set(ref, { ...candidate, applicationId: app.id });
           return true;
         }

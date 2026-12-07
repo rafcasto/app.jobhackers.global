@@ -29,7 +29,7 @@ test("the TRIAGE line is read from the last line that carries it; the verdict is
   assert.equal(parseTriageLine("- TRIAGE: MARGINAL | Acme | PM | 3.2 / 5 | comp unknown")?.reason, "comp unknown");
 });
 
-test("the Priority Override List forces PASS, matching on the company half of a Compass line", () => {
+test("the Priority Override List forces PASS, matching on the company half of a Portals line", () => {
   const r = parseTriageLine("TRIAGE: FAIL | Globex | Staff Engineer | 2.0/5 | Hard DQ: hands-on coding")!;
   const o = applyPriorityOverride(r, "Globex Corporation", ["Globex — warm intro from Sam", "Initech"]);
   assert.equal(o.verdict, "PASS");
@@ -45,8 +45,8 @@ test("an inaccessible posting is SKIP 0/5 without a model call", () => {
   assert.match(r.line, /^TRIAGE: SKIP \| Acme \| Unknown \| 0\/5 \| Posting inaccessible or expired — the site put up a bot wall$/);
 });
 
-test("the brief is built from the Compass in _brief.md's shape; target roles are the one thing it can't run without", () => {
-  assert.deepEqual(briefMissing({}), ["True North › Target roles"]);
+test("the brief is built from the profile in _brief.md's shape; target roles are the one thing it can't run without", () => {
+  assert.deepEqual(briefMissing({}), ["Targets › Target roles"]);
   assert.deepEqual(briefMissing({ roles: { role: "Head of AI" } }), []);
   const brief = triageBrief({
     contact: { name: "Rafael" }, seniority: { seniority: "Head of" }, roles: { role: "Applied AI", archetypes: "Platform leads", exclude: "Sales" },
@@ -59,7 +59,7 @@ test("the brief is built from the Compass in _brief.md's shape; target roles are
   assert.match(brief, /\*\*AI Platform Lead\*\* \(Head\) — main target \| someone who runs AI in production \| Head of ML Platform, AI Infrastructure Lead/);
   assert.match(brief, /Hard floor: 160,000 NZD/);
   assert.match(brief, /- 5 days on site/);
-  assert.match(brief, /Do-not-apply company: Umbrella — ethics/);
+  assert.match(brief, /Blacklisted company: Umbrella — ethics/);
   assert.match(brief, /## Priority Override List[^\n]*\n- Globex — warm intro/);
   assert.match(brief, /\| ≥ 3\.5 \| \*\*PASS\*\*/);
   assert.match(brief, /\| 3\.0 – 3\.4 \| \*\*MARGINAL\*\*/);

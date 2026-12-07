@@ -77,9 +77,9 @@ Two families, loaded locally from `public/fonts` (`@font-face` in `globals.css`)
 | `.eyebrow` | Poppins 600 13px, uppercase, tracking 0.08em, mute |
 | `.section-label` | Poppins 600 12px, uppercase, tracking 0.08em, mute — group headings, list headings (with a mono count), sheet eyebrows |
 | `.label` | Roboto 500 13px mute, `mb-1.5` |
-| `.stat-value` | Poppins 600 30px ink — the Dashboard's rates and lead times |
+| `.stat-value` | Poppins 600 30px ink — Analytics' rates and lead times |
 | `.funnel-count` | Poppins 600 36px ink — the funnel; with its 12px label, one of the two large-type moments |
-| `.goal-statement` | Poppins 600 19 → 23px, white on ink — the True North sentence, the other one |
+| `.goal-statement` | Poppins 600 19 → 23px, white on ink — the target statement on Profile › Targets |
 
 Measure: prose at `max-w-prose`; a page intro and a sheet description are `text-sm text-jh-mute`.
 
@@ -136,7 +136,7 @@ Lucide, 1.5 stroke, 20px in chrome and 16px in rows, `aria-hidden` beside text. 
 | Sidebar | 232px fixed, white, `border-r`, `p-4`; brand at top, grouped rows, Settings · Sign out at the bottom under a hairline |
 | Content column | `max-w-[1200px]`, `px-5 py-6` → `md:px-12 md:py-11`; `pb-28` on a phone for the tab bar |
 | Mobile header | 56px sticky, brand left, icon-only Settings and Sign out right |
-| Bottom tab bar | 58px + safe area, four tabs: Today · Compass · Pipeline · Artefacts; active tab red |
+| Bottom tab bar | 58px + safe area, four tabs: Today · Explore · Pipeline · Profile; active tab red |
 | Sectioned page rail | 232px sticky beside the content on `md+`; on a phone the overview is the page and a section drills in |
 | Docked sheet | 440px right lane on `sm+`, full height, `border-l`, no scrim, the page beside it stays live |
 
@@ -152,7 +152,7 @@ Breakpoints as Tailwind: `sm` 640 · `md` 768 · `lg` 1024. The rail / drill-in 
 
 ## 8. Row grammar — the portal's one list
 
-Every list — tracker rows, contacts, Discover results, the Kit, the Dashboard's rates — reads as **rows under a hairline** (`ol.rows > li.row`), never a table, never cards for one list and rows for another.
+Every list — tracker rows, contacts, Explore results, the application kit, Analytics' rates — reads as **rows under a hairline** (`ol.rows > li.row`), never a table, never cards for one list and rows for another.
 
 ```
 grid-cols-[minmax(0,1fr)_auto]         name (15/600 ink) + line (14 mute)  ·  action / chevron
@@ -163,11 +163,11 @@ grid-cols-[5.5rem_minmax(0,1fr)]       date (mono) · what happened             
 - The whole row is the target (`button` or `Link` with `-mx-2 px-2 rounded-sm hover:bg-jh-mist/60`); a secondary action sits right as `btn-secondary btn-sm`, an icon action as `.icon-btn`.
 - Lists group under `SectionHeading` (`h3.section-label` + a mono count), `space-y-8` between groups.
 - **Empty state** (`EmptyState`): centred, `max-w-md py-6`; a title (15/600 ink), one sentence (14 mute), at most two actions — `btn-secondary btn-sm`, never primary. Empty is a good state and reads like one ("Nothing due. Go live your life.").
-- A **stage strip** (Tracker) and a **funnel** (Dashboard) are the two places a count is large: the strip's cells are `text-2xl` over a `.section-label`; the funnel's rows are `.funnel-count` beside an ink bar on a mist track.
+- A **stage strip** (Pipeline › Tracked applications) and a **funnel** (Analytics) are the two places a count is large: the strip's cells are `text-2xl` over a `.section-label`; the funnel's rows are `.funnel-count` beside an ink bar on a mist track.
 
 ---
 
-## 9. The statement card (True North)
+## 9. The statement card (target statement)
 
 `TrueNorthStatement`: `rounded-xl bg-jh-ink px-6 py-6 md:px-8 md:py-7 text-white`, a 240px `Navigation` glyph at `white/5` bleeding off the corner, `eyebrow text-jh-mute-2`, then one sentence in `.goal-statement` whose blanks are links (italic, `text-white` filled / `text-white/55` placeholder, underline on hover) to the section that fills them. One sentence, one template; the only element that uses all three levers (dark, large, bold).
 
@@ -183,11 +183,11 @@ White active pill on a mist track, `rounded-sm p-1` outside, `rounded-xs` inside
 
 ## 12. The draft sheet (`components/pipeline/kit/DraftSheet.tsx`)
 
-Every mode that produces a document uses one shape, docked right, `size="lg"`: a `.fact` warning when the Master CV is missing → the member's inputs (`.label` + `.field`) → the output as `prose prose-sm` (a blockquote is a ready-to-paste answer) → Copy · Download .md · Print / PDF (when saved) as `btn-secondary btn-sm`. Footer: **Run / Draft again** primary, *Save to this row* secondary. A streaming draft shows the pulsing dot and one line of what it is reading. The practice sheet is the exception: a transcript (the member's turns in `rounded-md bg-jh-mist px-4 py-3` with a "You" label, the interviewer's as prose) and a composer whose Send is the one red.
+Every mode that produces a document uses one shape, docked right, `size="lg"`: a `.fact` warning when cv.md is missing → the member's inputs (`.label` + `.field`) → the output as `prose prose-sm` (a blockquote is a ready-to-paste answer) → Copy · Download .md · Print / PDF (when saved) as `btn-secondary btn-sm`. Footer: **Run / Draft again** primary, *Save to this row* secondary. A streaming draft shows the pulsing dot and one line of what it is reading. The practice sheet is the exception: a transcript (the member's turns in `rounded-md bg-jh-mist px-4 py-3` with a "You" label, the interviewer's as prose) and a composer whose Send is the one red.
 
 ### The print view (`app/print/[id]`)
 
-`.print-doc`: 190mm column, Roboto 10.5pt / Poppins headings, `h2` uppercase with a 1px ink rule, A4 with 16/18mm margins; `.print-chrome` (Tracker ‹ · title · **Print / Save as PDF**) hides on paper. Nothing else on the page.
+`.print-doc`: 190mm column, Roboto 10.5pt / Poppins headings, `h2` uppercase with a 1px ink rule, A4 with 16/18mm margins; `.print-chrome` (Pipeline ‹ · title · **Print / Save as PDF**) hides on paper. Nothing else on the page.
 
 ---
 
@@ -221,7 +221,7 @@ Every mode that produces a document uses one shape, docked right, `size="lg"`: a
 | `app/globals.css` | `@font-face`, `:root` tokens, element defaults, the classes in §5, the focus ring, `.goal-statement`, the select chevron, `.jh-settle`, the print view |
 | `components/shell/` | `PageHeader` · `Segmented` · `DesktopChrome` · `MobileChrome` |
 | `components/profile/` | `SectionsPage` · `SectionList` · `Identity` |
-| `components/compass/` | `CompassPage` · `SectionPanel` · `TrueNorthStatement` |
+| `components/compass/` | `CompassPage` (every Profile, Portals, CV and Story bank page) · `SectionPanel` · `TrueNorthStatement` (the target statement) |
 | `components/tracker/Sheet.tsx` | `Sheet` · `SheetFooter` · `ConfirmBand` |
 | `components/pipeline/shared.tsx` | `ScoreMark` · `StatePill` · `Mono` · `EmptyState` · `SectionHeading` |
 | `components/pipeline/kit/` | `DraftSheet` and every draft on it; `PracticeSheet` |

@@ -1,4 +1,4 @@
-// Reading the member's archetypes — written in their own words under True North › Target roles — into the structured
+// Reading the member's archetypes — written in their own words under Targets › Target roles — into the structured
 // list the scan matches titles against. One model call per change of the text (or of the title, seniority and industry
 // that give it context), cached by a hash of those inputs; the extension's /me and /api/search/profile both come through
 // `refreshSearchProfile`. Server only: it calls Claude. The Firestore store is handed in (lib/server/searchProfile.ts),

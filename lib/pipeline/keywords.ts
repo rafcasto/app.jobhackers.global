@@ -1,5 +1,5 @@
 // ATS keyword coverage — career-ops' keyword-match.mjs and the skill vocabulary of skill-extract.mjs, in TypeScript,
-// run on the finished report against the Master CV (step 1b of the evaluation). Diagnostic only: it never edits the
+// run on the finished report against cv.md (step 1b of the evaluation). Diagnostic only: it never edits the
 // CV and never injects a keyword — "keywords get reformulated, never fabricated". Pure, no I/O.
 
 /** Interchangeable ATS surface forms; each inner array is one equivalence group, matching bidirectional. */

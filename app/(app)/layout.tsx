@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import AppShell from "@/components/AppShell";
 
-// Signed in → the shell. Not → /login. One gate, no paywall, no onboarding wizard: the Compass is the first run.
+// Signed in → the shell. Not → /login. One gate, no paywall, no onboarding wizard: the profile is the first run.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
