@@ -32,6 +32,10 @@ import { appHref } from "@/lib/pipeline/routes";
 import { appendStories, displayReport, storiesFromReport } from "@/lib/pipeline/evaluation";
 import { EmptyState, fmtDate, Mono, Report, SectionHeading, StatePill } from "./shared";
 import { fmtReportNum } from "@/lib/pipeline/reportLabel";
+import { CompanyEvidence, PrepPack, ScoreLevers, ScoreMethodology } from "./ReportPanels";
+import RoleChangeRadar from "./RoleChangeRadar";
+import { companySlug } from "@/lib/pipeline/documents";
+import { PREPARATION_HREF } from "@/lib/nav";
 
 type Section = "status" | "evaluation" | "kit" | "interview";
 interface Tool { key: DraftKey; slug: string; label: string; body: string }
@@ -141,6 +145,8 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
               <span>discovered {fmtDate(app.discoveredAt)}</span>
               {app.appliedAt && <span>applied {fmtDate(app.appliedAt)}</span>}
               {app.url && <a href={app.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1">posting <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>}
+              {/* upstream: shown with or without a report — preparation files can exist for either. */}
+              <Link href={`${PREPARATION_HREF}?company=${encodeURIComponent(companySlug(app.company))}`} className="quiet">Preparation files</Link>
             </p>
           </div>
         </div>
@@ -397,7 +403,12 @@ function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline:
           {stories.length > 0 && <p className="flex flex-wrap items-center gap-2 text-sm text-jh-mute">Block F drafted <Mono className="text-jh-ink">{stories.length}</Mono> STAR+R stor{stories.length === 1 ? "y" : "ies"}. <button type="button" onClick={addStories} className="link text-sm">Add them to your Story bank ›</button>{storiesNote && <span className="text-rb-green-dark">{storiesNote}</span>}</p>}
         </div>
       )}
+      <RoleChangeRadar id={app.id} company={app.company} role={app.role} user={pipeline.user ?? null} />
+      <ScoreLevers report={app.report} />
       <Report markdown={displayReport(app.report)} />
+      <PrepPack report={app.report} company={app.company} />
+      <CompanyEvidence company={app.company} applications={pipeline.applications} touches={pipeline.touches} today={pipeline.today} />
+      <ScoreMethodology />
     </Panel>
   );
 }
@@ -408,6 +419,7 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
   return (
     <Panel title={section === "kit" ? "Application kit" : "Interview and offer"} description={section === "kit" ? "Everything here is a draft you copy out. Nothing is submitted or sent from JobHackers." : "Drafts and readings for you. The offer walk-through never says whether to sign — that's yours and your lawyer's."}
       actions={<Mono>{done} of {tools.length} drafted</Mono>}>
+      {section === "kit" && <p className="text-sm"><Link href={appHref(app.id, "apply")} className="link">Apply checklist ›</Link> <span className="text-jh-mute">— the posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.</span></p>}
       {section === "kit" && !app.report && <p className="fact">Evaluate the posting first — every draft reads the evaluation, and a score under {APPLY_MIN.toFixed(1)} is a reason not to draft at all.</p>}
       {section === "interview" && !app.interviewPrep && <p className="text-sm text-jh-mute">Start with the prep; the mock interviewer and the debrief both read it.</p>}
       <ol className="rows">

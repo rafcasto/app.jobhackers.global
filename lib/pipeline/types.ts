@@ -101,6 +101,8 @@ export interface Application {
   redFlags?: string;
   offerPrep?: string;
   salaryGap?: string;
+  /** career-ops' Role Change Radar: the baseline description, later captures and their comparisons (lib/server/roleRadar.ts). Written by the server. */
+  roleRadar?: import("./roleRadarTypes").RadarState | null;
   /** What the posting page said when it was fetched: still open, closed, or unreadable. */
   liveness?: { result: "active" | "closed" | "uncertain"; code: string; evidence: string; checkedAt: string } | null;
   createdAt?: number;

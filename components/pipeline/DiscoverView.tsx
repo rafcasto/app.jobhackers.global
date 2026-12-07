@@ -18,6 +18,7 @@ import { hostOf, scanInputFor, seenKey } from "@/lib/discover/scanInput";
 import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
 import { SCORE_BATCH, SCORE_PER_SCAN, companyRoleKey, newRoles, type DiscoverCandidate, type ScanRole } from "@/lib/discover/candidates";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
+import AiHunt from "./AiHunt";
 
 type Tab = "unscored" | "boards";
 interface Seen { dismissed?: Record<string, string> }
@@ -71,6 +72,8 @@ export default function DiscoverView() {
   const exclude = useMemo(() => input?.exclude ?? [], [input]);
 
   const { data: candidates } = useLiveCollection<DiscoverCandidate>(uid, paths.discoverCandidates, "foundAt");
+  // AI hunt's dedup (upstream assembleDedupContext): the pipeline's postings, companies and roles, and the scan's candidates.
+  const huntKnown = useMemo(() => ({ urls: [...p.applications.map((a) => a.url ?? ""), ...candidates.map((c) => c.url)].filter(Boolean), companies: [...p.applications.map((a) => a.company), ...candidates.map((c) => c.company)], roles: p.applications.map((a) => a.role) }), [p.applications, candidates]);
   const dismissed = useMemo(() => seen?.dismissed ?? {}, [seen]);
   // career-ops' location filter and posting-age limit (Portals › Location filter), on whichever engine's result: what
   // fails them is counted, not shown — as scan.mjs counts its filtered_location / filtered_age rows. Then dedup as
@@ -197,6 +200,8 @@ export default function DiscoverView() {
         actions={
           <button type="button" onClick={scan} disabled={inProgress || (boards.length === 0 && jobBoards.length === 0)} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
         } />
+
+      <AiHunt user={user ?? null} workbook={workbook ?? null} today={p.today} known={huntKnown} />
 
       {tracked.starter && (
         <p className="text-sm text-jh-mute" role="note">Scanning the <span className="text-jh-ink">starter list</span>: {lines(tracked.text).length} companies from career-ops&rsquo; defaults, mostly AI and tech. Make it yours under <Link href="/portals?section=tracked" className="link text-sm">Tracked companies</Link>: keep what fits, delete the rest, add your own.</p>

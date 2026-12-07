@@ -18,6 +18,7 @@ import { JOB_BOARDS_SECTION, jobBoardNames } from "@/lib/discover/jobBoards";
 import TrueNorthStatement from "./TrueNorthStatement";
 import DiscoverByName from "./DiscoverByName";
 import ArchetypePreview from "./ArchetypePreview";
+import CvLead from "./CvLead";
 
 /** Saving any of these changes what the AI reads the archetypes with (lib/server/searchProfile.ts) — so the cache is refreshed after. */
 const PROFILE_SECTIONS = new Set(["roles", "seniority", "industry"]);
@@ -115,7 +116,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
       title={def.title}
       intro={def.intro}
       identity={!isMaterial ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
-      lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : page === "companies" ? <DiscoverByName workbook={workbook ?? null} /> : undefined}
+      lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : page === "companies" ? <DiscoverByName workbook={workbook ?? null} /> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
       items={items}
       rows={rows}
       active={active && sections.some((s) => s.key === active) ? active : null}

@@ -13,6 +13,10 @@ export const paths = {
   /** profile + CV + story bank sections: { [sectionKey]: { [field]: string } } */
   workbook: (uid: string) => doc(db, "users", uid, "workbook", "sections"),
   cadence: (uid: string) => doc(db, "users", uid, "settings", "cadence"),
+  /** The Preparation page's ticks and "My prep tasks" (career-ops' data/prep-progress.json) — never written into the drafts themselves. */
+  /** The CV as it was before the last upload replaced it (career-ops: "Save updates cv.md and backs up the previous version"). */
+  cvBackup: (uid: string) => doc(db, "users", uid, "settings", "cvBackup"),
+  prepProgress: (uid: string) => doc(db, "users", uid, "settings", "prepProgress"),
   applications: (uid: string) => collection(db, "users", uid, "applications"),
   application: (uid: string, id: string) => doc(db, "users", uid, "applications", id),
   statusEvents: (uid: string) => collection(db, "users", uid, "statusEvents"),
@@ -64,6 +68,8 @@ export function useLiveDoc<T>(ref: DocumentReference | null) {
 }
 
 export const createDoc = (col: CollectionReference, data: Record<string, unknown>) => addDoc(col, { ...data, createdAt: Date.now() });
+/** The whole document, replaced — for state written as one object (removed keys must go). */
+export const replaceDoc = (ref: DocumentReference, data: Record<string, unknown>) => setDoc(ref, data);
 export const mergeDoc = (ref: DocumentReference, data: Record<string, unknown>) => setDoc(ref, data, { merge: true });
 export const patchDoc = (ref: DocumentReference, data: Record<string, unknown>) => updateDoc(ref, { ...data, updatedAt: Date.now() });
 export const removeDoc = (ref: DocumentReference) => deleteDoc(ref);

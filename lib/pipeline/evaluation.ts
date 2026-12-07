@@ -403,7 +403,7 @@ export function appendStories(bank: string, stories: StarStory[]): { text: strin
 
 // ---- Prior-contact FYI (career-ops' company-history: your own history with this employer, never a legitimacy signal) ----
 
-const normCompany = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const normCompany = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Lines for the evaluation's Block G prior-contact note, from the member's own tracker. */
 export function priorContactLines(apps: Pick<Application, "id" | "company" | "state" | "appliedAt" | "stateAt">[], company: string, today: string, exceptId?: string): string[] {
   const key = normCompany(company);

@@ -51,18 +51,18 @@ export function costUsd(model: string, u: UsageCounts): number {
 }
 
 // ---- Which model runs which mode, by default (career-ops' tiers: evaluation on standard, everything else on economy) ----
-export const MODE_NAMES = ["evaluate", "triage", "tailor-cv", "pdf", "cover", "answers", "email", "research", "interview-prep", "practice", "debrief", "redflags", "offer-prep", "negotiation", "outreach", "classify-reply", "search-profile", "intake", "compare", "kit", "tool"] as const;
+export const MODE_NAMES = ["evaluate", "triage", "tailor-cv", "pdf", "cover", "answers", "email", "research", "interview-prep", "practice", "debrief", "redflags", "offer-prep", "negotiation", "outreach", "classify-reply", "search-profile", "intake", "compare", "kit", "tool", "hunt"] as const;
 export type ModeName = (typeof MODE_NAMES)[number];
 export const isModeName = (v: unknown): v is ModeName => typeof v === "string" && (MODE_NAMES as readonly string[]).includes(v);
 
 export const MODE_LABEL: Record<ModeName, string> = {
   evaluate: "Evaluate a posting (oferta)", triage: "First-pass triage", "tailor-cv": "Tailor my CV", pdf: "CV PDF payload (pdf)", cover: "Cover letter", answers: "Form answers", email: "Email",
   research: "Company research (deep)", "interview-prep": "Interview prep", practice: "Practice a round", debrief: "Debrief a round", redflags: "Interview red flags",
-  "offer-prep": "Offer walk-through", negotiation: "Negotiation", outreach: "Outreach message", "classify-reply": "Classify a reply", "search-profile": "Read archetypes (search profile)", intake: "Intake proposals", compare: "Compare offers (ofertas)", kit: "New application kit", tool: "Career tools (titles, upskill, ats…)",
+  "offer-prep": "Offer walk-through", negotiation: "Negotiation", outreach: "Outreach message", "classify-reply": "Classify a reply", "search-profile": "Read archetypes (search profile)", intake: "Intake proposals", compare: "Compare offers (ofertas)", kit: "New application kit", tool: "Career tools (titles, upskill, ats…)", hunt: "Explore › AI hunt (discover)",
 };
 
 const STANDARD = "claude-sonnet-5-5", ECONOMY = "claude-haiku-5-5";
 export const DEFAULT_MODELS: Record<ModeName, string> = {
   evaluate: STANDARD, triage: ECONOMY, "tailor-cv": ECONOMY, pdf: ECONOMY, cover: ECONOMY, answers: ECONOMY, email: ECONOMY, research: ECONOMY, "interview-prep": ECONOMY,
-  practice: ECONOMY, debrief: ECONOMY, redflags: ECONOMY, "offer-prep": ECONOMY, negotiation: ECONOMY, outreach: ECONOMY, "classify-reply": ECONOMY, "search-profile": ECONOMY, intake: ECONOMY, compare: ECONOMY, kit: ECONOMY, tool: ECONOMY,
+  practice: ECONOMY, debrief: ECONOMY, redflags: ECONOMY, "offer-prep": ECONOMY, negotiation: ECONOMY, outreach: ECONOMY, "classify-reply": ECONOMY, "search-profile": ECONOMY, intake: ECONOMY, compare: ECONOMY, kit: ECONOMY, tool: ECONOMY, hunt: ECONOMY,
 };
