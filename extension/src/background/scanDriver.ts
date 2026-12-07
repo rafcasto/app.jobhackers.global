@@ -4,7 +4,7 @@
 import { ext } from "../shared/browser";
 import { settleAndSnapshot } from "../content/settle";
 import { SCAN_DEFAULTS } from "../../../lib/extension/contract";
-import { capture } from "./api";
+import { capture, readBoards } from "./api";
 import type { PageSnapshot, ScanDriver } from "./scan";
 
 const pattern = (origin: string) => `${origin}/*`;
@@ -43,6 +43,7 @@ export function browserDriver({ gesture = false }: { gesture?: boolean } = {}): 
       return page;
     },
     capture,
+    readApi: readBoards,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   };
 }

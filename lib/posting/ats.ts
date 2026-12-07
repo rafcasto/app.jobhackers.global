@@ -65,6 +65,24 @@ export function detectBoard(careersUrl: string): Board | null {
   return null;
 }
 
+/**
+ * A board from its API address — the `listUrl` detectBoard produced, as it comes back from the browser (a capture's
+ * `board`). Rebuilt from the vendor's own API host and the slug alone, so a caller can only ever name a board, never
+ * an arbitrary address to fetch.
+ */
+export function boardFromListUrl(listUrl: string): Board | null {
+  const u = parse(listUrl); if (!u || u.protocol !== "https:") return null;
+  const h = u.hostname.toLowerCase(), p = segs(u);
+  const ok = (s: string | undefined): s is string => !!s && SLUG.test(s);
+  if (h === "boards-api.greenhouse.io" || WORKDAY_HOST.test(h)) return detectBoard(u.href);
+  if (h === "api.ashbyhq.com" && p[0] === "posting-api" && p[1] === "job-board" && ok(p[2])) return detectBoard(`https://jobs.ashbyhq.com/${p[2]}`);
+  const lever = h.match(/^api\.((?:eu\.)?lever\.co)$/);
+  if (lever && p[0] === "v0" && p[1] === "postings" && ok(p[2])) return detectBoard(`https://jobs.${lever[1]}/${p[2]}`);
+  if (h === "apply.workable.com" && p[0] === "api" && p[1] === "v1" && p[2] === "widget" && p[3] === "accounts" && ok(p[4])) return detectBoard(`https://apply.workable.com/${p[4]}`);
+  if (h === "api.smartrecruiters.com" && p[0] === "v1" && p[1] === "companies" && ok(p[2])) return detectBoard(`https://careers.smartrecruiters.com/${p[2]}`);
+  return null;
+}
+
 export function detectPosting(postingUrl: string): PostingRef | null {
   const u = parse(postingUrl); if (!u) return null;
   const h = u.hostname.toLowerCase(), p = segs(u);

@@ -132,3 +132,16 @@ test("a <meta refresh> splash page gives up its real address — same host only"
   assert.equal(metaRefreshTarget(`<meta http-equiv="refresh" content="0; url=/home">`, "https://careers.acme.com/home"), null); // itself
   assert.equal(metaRefreshTarget(`<meta name="viewport" content="width=device-width">`, "https://careers.acme.com/"), null);
 });
+
+import { boardFromListUrl } from "../lib/posting/ats";
+test("boardFromListUrl rebuilds a board from its API address — and nothing else", () => {
+  for (const careers of ["https://boards.greenhouse.io/anthropic", "jobs.ashbyhq.com/openai", "https://jobs.lever.co/netflix", "https://jobs.eu.lever.co/acme", "https://apply.workable.com/acme", "https://careers.smartrecruiters.com/Acme", "https://acme.wd5.myworkdayjobs.com/en-US/External"]) {
+    const b = detectBoard(careers)!;
+    const back = boardFromListUrl(b.listUrl);
+    assert.equal(back?.ats, b.ats, careers); assert.equal(back?.listUrl, b.listUrl, careers);
+  }
+  assert.equal(boardFromListUrl("https://evil.example/v1/boards/x/jobs"), null);
+  assert.equal(boardFromListUrl("http://boards-api.greenhouse.io/v1/boards/x/jobs"), null);
+  assert.equal(boardFromListUrl("https://api.ashbyhq.com/other/thing"), null);
+  assert.equal(boardFromListUrl("https://169.254.169.254/latest/meta-data"), null);
+});
