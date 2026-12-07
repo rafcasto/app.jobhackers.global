@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as V from "../lib/modes/vendored";
+import { MODE_TEXT, MODES_UPSTREAM } from "../lib/modes/careerops/modes.generated";
+
+const all: Record<string, string> = {
+  cover: V.COVER_INSTRUCTIONS, email: V.EMAIL_INSTRUCTIONS, outreach: V.OUTREACH_INSTRUCTIONS, research: V.researchRunInstructions(5),
+  researchPrompt: V.RESEARCH_PROMPT_INSTRUCTIONS, classify: V.CLASSIFY_REPLY_INSTRUCTIONS, tailor: V.TAILOR_CV_INSTRUCTIONS, answers: V.ANSWERS_INSTRUCTIONS,
+  prep: V.INTERVIEW_PREP_INSTRUCTIONS, practice: V.PRACTICE_INSTRUCTIONS, debrief: V.DEBRIEF_INSTRUCTIONS, redflag: V.REDFLAG_INSTRUCTIONS,
+  offer: V.OFFER_PREP_INSTRUCTIONS, intake: V.INTAKE_INSTRUCTIONS, triage: V.TRIAGE_UPSTREAM_INSTRUCTIONS,
+};
+
+test("every vendored mode carries career-ops' own file, verbatim, under its pinned commit", () => {
+  for (const [name, text] of Object.entries(all)) {
+    assert.match(text, new RegExp(`@ ${MODES_UPSTREAM.sha.slice(0, 7)}`), name);
+    assert.ok(text.includes("# Output — exactly this"), `${name}: no output contract`);
+  }
+  assert.ok(V.COVER_INSTRUCTIONS.includes(MODE_TEXT.cover) && V.COVER_INSTRUCTIONS.includes(MODE_TEXT.writing));
+  assert.ok(V.TAILOR_CV_INSTRUCTIONS.includes(MODE_TEXT.text) && V.TAILOR_CV_INSTRUCTIONS.includes(MODE_TEXT.recruiterSide));
+  assert.ok(V.OFFER_PREP_INSTRUCTIONS.includes(MODE_TEXT.offerPrep));
+});
+
+test("what only a shell can do stays out; the live form filler is never vendored", () => {
+  assert.ok(!MODE_TEXT.cover.includes("## Step 9 — Generate PDF"));
+  assert.ok(!MODE_TEXT.applyAnswers.includes("## Step 8 — Persist application snapshot"));
+  assert.ok(!MODE_TEXT.applyAnswers.includes("## Known ATS Quirks"));
+  assert.ok(!MODE_TEXT.debrief.includes("## Step 10 — Record the call on the tracker"));
+  assert.ok(!MODE_TEXT.offerPrep.includes("## Step 7 — Tracker"));
+});
+
+test("the outputs the portal parses keep their contracts", () => {
+  for (const label of ["Interview", "Responded", "Need Action", "Rejected", "Offer", "Auto-confirmation", "Noise", "Unknown"]) assert.ok(V.CLASSIFY_REPLY_INSTRUCTIONS.includes(label), label);
+  assert.match(V.CLASSIFY_REPLY_INSTRUCTIONS, /label alone on the first line/);
+  assert.match(MODE_TEXT.triage, /TRIAGE: \{PASS\|MARGINAL\|FAIL\|SKIP\} \| \{Company\} \| \{Role\} \| \{Score\}\/5/);
+  assert.match(V.TAILOR_CV_INSTRUCTIONS, /## Tailoring notes/); // app/print strips it from the printed CV
+});
