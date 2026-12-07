@@ -16,17 +16,37 @@ export interface FactResult {
   message: string | null;
   /** cv-voice.mjs: banned stock phrases block (`tell`), long dashes warn (`dash`); null when it didn't run. */
   voice: { issues: { kind: "banned-phrase" | "em-dash" | "invented-number"; value: string }[]; tell: string | null; dash: string | null } | null;
+  /** A rule under CV › Fact rules the gate refused, so nothing was checked. */
+  configError?: string;
 }
 export interface FactConfig { allow_metrics: string[]; allow_facts: string[]; allow_swaps: string[]; forbidden_phrases: string[]; warn_phrases: string[] }
 
 const SOURCES = { sourcePaths: ["cv.md", "article-digest.md"], configPath: "config/cv-facts.json", cwd: "/" };
 
-/** The workbook section that holds config/cv-facts.json, as JSON text. */
+/** The workbook section that holds config/cv-facts.json: one list field per key (Profile › CV › Fact rules). */
 export const FACTS_SECTION = "cv-facts";
+export const FACT_KEYS = ["allow_metrics", "allow_facts", "allow_swaps", "forbidden_phrases", "warn_phrases"] as const;
+export type FactKey = (typeof FACT_KEYS)[number];
 
+const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+
+/** The member's rules, per key. A `config` JSON field (how step 25 first stored them) is folded in. */
+export function factConfig(workbook: Workbook | null | undefined): FactConfig {
+  const sec = workbook?.[FACTS_SECTION] ?? {};
+  let legacy: Partial<Record<FactKey, unknown>> = {};
+  try { legacy = sec.config?.trim() ? (JSON.parse(sec.config) as typeof legacy) : {}; } catch { legacy = {}; }
+  const out = {} as FactConfig;
+  for (const k of FACT_KEYS) {
+    const old = Array.isArray(legacy[k]) ? (legacy[k] as unknown[]).filter((x): x is string => typeof x === "string") : [];
+    out[k] = [...new Set([...lines(sec[k]), ...old])];
+  }
+  return out;
+}
+
+/** config/cv-facts.json as the gate reads it, or null when the member has no rules (upstream: the file is missing). */
 export function factConfigText(workbook: Workbook | null | undefined): string | null {
-  const t = workbook?.[FACTS_SECTION]?.config?.trim();
-  return t ? t : null;
+  const cfg = factConfig(workbook);
+  return FACT_KEYS.some((k) => cfg[k].length) ? JSON.stringify(cfg, null, 2) : null;
 }
 
 function load(workbook: Workbook | null | undefined, extra: Record<string, string>) {
@@ -42,7 +62,13 @@ function load(workbook: Workbook | null | undefined, extra: Record<string, strin
 export function checkCvFacts(doc: string, workbook: Workbook | null | undefined, { label = "CV", extraSources = {}, voice }: { label?: string; extraSources?: Record<string, string>; voice?: { text: string; mode: "pdf" | "latex" } } = {}): FactResult {
   load(workbook, extraSources);
   const opts = { ...SOURCES, sourcePaths: [...SOURCES.sourcePaths, ...Object.keys(extraSources)] };
-  const r = verifyFacts(doc, opts) as Omit<FactResult, "message" | "voice">;
+  let r: Omit<FactResult, "message" | "voice">;
+  try { r = verifyFacts(doc, opts) as typeof r; }
+  catch (e) {
+    // loadFactConfig refuses a malformed rule (an allow_swaps line that isn't "source word -> CV word"): nothing is checked.
+    const msg = e instanceof Error ? e.message.replace(/ in \/config\/cv-facts\.json/, "") : String(e);
+    return { verdict: "block", invented: [], unsupportedFacts: [], advisoryFacts: [], forbidden: [], warnings: [], coverage: null, configMissing: false, message: `Fact rules: ${msg}. Fix it under CV › Fact rules.`, voice: null, configError: msg };
+  }
   let message: string | null = null;
   if (r.verdict === "block") {
     try { assertFacts(doc, { ...opts, label }); } catch (e) { message = e instanceof Error ? e.message : String(e); }
@@ -74,27 +100,23 @@ export function claimAdvice(c: FactClaim): string | null {
 }
 export const sourceAdvice = () => factSourceAdvice() as string;
 
-/** config/cv-facts.json with one more verified exception: a metric goes to allow_metrics, anything else to allow_facts. */
-export function allowException(configText: string | null, kind: "metric" | "fact", value: string): string {
-  let cfg: Partial<FactConfig> = {};
-  try { cfg = configText ? (JSON.parse(configText) as Partial<FactConfig>) : {}; } catch { cfg = {}; }
-  const key = kind === "metric" ? "allow_metrics" : "allow_facts";
-  const list = Array.isArray(cfg[key]) ? cfg[key]! : [];
-  if (!list.includes(value)) list.push(value);
-  return JSON.stringify({ allow_metrics: [], allow_facts: [], allow_swaps: [], forbidden_phrases: [], warn_phrases: [], ...cfg, [key]: list }, null, 2);
+/** The section patch that adds one verified exception: a metric to allow_metrics, anything else to allow_facts. */
+export function allowPatch(workbook: Workbook | null | undefined, kind: "metric" | "fact", value: string): Record<string, string> {
+  const cfg = factConfig(workbook);
+  const key: FactKey = kind === "metric" ? "allow_metrics" : "allow_facts";
+  return { ...toFields(cfg), [key]: [...new Set([...cfg[key], value])].join("\n"), config: "" };
+}
+
+export function removePatch(workbook: Workbook | null | undefined, kind: "metric" | "fact", value: string): Record<string, string> {
+  const cfg = factConfig(workbook);
+  const key: FactKey = kind === "metric" ? "allow_metrics" : "allow_facts";
+  return { ...toFields(cfg), [key]: cfg[key].filter((v) => v !== value).join("\n"), config: "" };
 }
 
 /** The exceptions currently allowed, for listing and removal. */
-export function exceptions(configText: string | null): { kind: "metric" | "fact"; value: string }[] {
-  try {
-    const cfg = configText ? (JSON.parse(configText) as Partial<FactConfig>) : {};
-    return [...(cfg.allow_metrics ?? []).map((value) => ({ kind: "metric" as const, value })), ...(cfg.allow_facts ?? []).map((value) => ({ kind: "fact" as const, value }))];
-  } catch { return []; }
+export function exceptions(workbook: Workbook | null | undefined): { kind: "metric" | "fact"; value: string }[] {
+  const cfg = factConfig(workbook);
+  return [...cfg.allow_metrics.map((value) => ({ kind: "metric" as const, value })), ...cfg.allow_facts.map((value) => ({ kind: "fact" as const, value }))];
 }
 
-export function removeException(configText: string | null, kind: "metric" | "fact", value: string): string {
-  let cfg: Partial<FactConfig> = {};
-  try { cfg = configText ? (JSON.parse(configText) as Partial<FactConfig>) : {}; } catch { cfg = {}; }
-  const key = kind === "metric" ? "allow_metrics" : "allow_facts";
-  return JSON.stringify({ ...cfg, [key]: (cfg[key] ?? []).filter((v) => v !== value) }, null, 2);
-}
+const toFields = (cfg: FactConfig) => Object.fromEntries(FACT_KEYS.map((k) => [k, cfg[k].join("\n")])) as Record<FactKey, string>;

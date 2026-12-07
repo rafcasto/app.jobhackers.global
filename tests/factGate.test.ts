@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowException, checkCvFacts, exceptions, removeException } from "../lib/pdf/factGate";
+import { allowPatch, checkCvFacts, exceptions, factConfigText, removePatch } from "../lib/pdf/factGate";
 import { renderLatexCv } from "../lib/pdf/latex";
 import { visibilityId } from "../lib/pdf/careerops/facts/verify-cv-facts.mjs";
 import type { Workbook } from "../lib/pipeline/types";
@@ -21,13 +21,13 @@ test("fact gate: sourced claims pass (cv.md and the proof points); invented metr
 test("fact gate: a hidden cv.md entry is no evidence; an allowed exception (config/cv-facts.json) clears a block", () => {
   const hidden = checkCvFacts(job("Built a 99.99% uptime pager", "Secret Labs"), wb());
   assert.equal(hidden.verdict, "block");
-  let cfg = allowException(null, "metric", "75%");
-  cfg = allowException(cfg, "fact", "kubernetes");
-  assert.deepEqual(exceptions(cfg), [{ kind: "metric", value: "75%" }, { kind: "fact", value: "kubernetes" }]);
-  const ok = checkCvFacts(job("Cut deploy time by 75% across 12 services using Terraform and Kubernetes"), wb({ "cv-facts": { config: cfg } }));
+  let rules: Workbook = wb({ "cv-facts": allowPatch(wb(), "metric", "75%") });
+  rules = wb({ "cv-facts": allowPatch(rules, "fact", "kubernetes") });
+  assert.deepEqual(exceptions(rules), [{ kind: "metric", value: "75%" }, { kind: "fact", value: "kubernetes" }]);
+  const ok = checkCvFacts(job("Cut deploy time by 75% across 12 services using Terraform and Kubernetes"), rules);
   assert.equal(ok.verdict, "pass");
   assert.equal(ok.configMissing, false);
-  assert.deepEqual(exceptions(removeException(cfg, "metric", "75%")), [{ kind: "fact", value: "kubernetes" }]);
+  assert.deepEqual(exceptions(wb({ "cv-facts": removePatch(rules, "metric", "75%") })), [{ kind: "fact", value: "kubernetes" }]);
   assert.equal(visibilityId("🚀✨").length, "entry-".length + 8, "symbol-only headings hash through the browser sha256");
 });
 
@@ -47,7 +47,7 @@ test("voice check (cv-voice.mjs): a stock phrase not in the CV blocks, a long da
   assert.equal(r.verdict, "block");
   assert.deepEqual(r.voice?.issues.filter((i) => i.kind === "banned-phrase").map((i) => i.value), ["spearheaded"]);
   assert.match(r.message ?? "", /^Voice check failed for cv\.pdf: "spearheaded"/);
-  const allowed = checkCvFacts(html, wb({ "cv-facts": { config: allowException(null, "fact", "spearheaded") } }), { voice: { text: html, mode: "pdf" } });
+  const allowed = checkCvFacts(html, wb({ "cv-facts": allowPatch(wb(), "fact", "spearheaded") }), { voice: { text: html, mode: "pdf" } });
   assert.equal(allowed.verdict, "pass");
   const dash = job("Cut deploy time by 40% across 12 services — using Terraform");
   const d = checkCvFacts(dash, wb(), { voice: { text: dash, mode: "pdf" } });
@@ -55,4 +55,24 @@ test("voice check (cv-voice.mjs): a stock phrase not in the CV blocks, a long da
   assert.match(d.voice?.dash ?? "", /an em dash/);
   const tex = "\\begin{document}\\resumeItem{Leveraged Terraform to cut deploy time by 40\\%}\\end{document}";
   assert.equal(checkCvFacts(tex, wb(), { voice: { text: tex, mode: "latex" } }).voice?.tell?.includes('"leveraged"'), true);
+});
+
+test("fact rules (CV › Fact rules = config/cv-facts.json): forbidden blocks, warn warns, swaps allow a verb change, a bad swap is reported", () => {
+  assert.equal(factConfigText(wb()), null, "no rules: the file is missing, as upstream reports");
+  const legacy = wb({ "cv-facts": { config: JSON.stringify({ allow_metrics: ["10 users"] }) } });
+  assert.match(factConfigText(legacy) ?? "", /10 users/, "step 25's JSON field still counts");
+  const html = job("Cut deploy time by 40% across 12 services using Terraform, maybe for a Fortune 500 client");
+  const r = checkCvFacts(html, wb({ "cv-facts": { forbidden_phrases: "Fortune 500", warn_phrases: "maybe" } }));
+  assert.equal(r.verdict, "block");
+  assert.deepEqual(r.forbidden, ["Fortune 500"]);
+  assert.deepEqual(r.warnings, ["maybe"]);
+  const drift = job("Led deploy time cuts of 40% across 12 services using Terraform");
+  const driftCv = "# Jane\n\n## Experience\n### Acme — Platform Engineer\n- Used Terraform to cut deploy time by 40% across 12 services\n";
+  const d = checkCvFacts(drift, { "master-cv": { cv: driftCv } });
+  const swap = checkCvFacts(drift, { "master-cv": { cv: driftCv }, "cv-facts": { allow_swaps: "used -> led" } });
+  assert.ok(d.unsupportedFacts.some((c) => c.kind === "drift") || d.advisoryFacts.some((c) => c.kind === "drift"), "the verb change is caught");
+  assert.ok(!swap.unsupportedFacts.some((c) => c.kind === "drift") && !swap.advisoryFacts.some((c) => c.kind === "drift"), "an allowed swap clears it");
+  const bad = checkCvFacts(html, wb({ "cv-facts": { allow_swaps: "just one side" } }));
+  assert.equal(bad.verdict, "block");
+  assert.match(bad.configError ?? "", /allow_swaps entries must read "source word -> CV word"/);
 });

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, ShieldAlert, X } from "lucide-react";
 import { mergeDoc, paths } from "@/lib/firestore/db";
-import { FACTS_SECTION, allowException, claimAdvice, exceptions, factConfigText, removeException, type FactResult } from "@/lib/pdf/factGate";
+import { FACTS_SECTION, allowPatch, claimAdvice, exceptions, removePatch, type FactResult } from "@/lib/pdf/factGate";
 import type { Workbook } from "@/lib/pipeline/types";
 
 const KIND: Record<string, string> = {
@@ -17,23 +17,23 @@ const KIND: Record<string, string> = {
 // upstream's config/cv-facts.json allow lists — or, better, added to Profile › CV.
 export default function FactGate({ result, workbook, uid }: { result: FactResult; workbook: Workbook | null | undefined; uid?: string }) {
   const [busy, setBusy] = useState(false);
-  const config = factConfigText(workbook);
-  const allowed = exceptions(config);
+  const allowed = exceptions(workbook);
   const voiceTells = (result.voice?.issues ?? []).filter((i) => i.kind === "banned-phrase").map((i) => i.value);
   const dashes = [...new Set((result.voice?.issues ?? []).filter((i) => i.kind === "em-dash").map((i) => i.value))];
 
-  async function save(next: string) {
+  async function save(patch: Record<string, string>) {
     if (!uid) return;
     setBusy(true);
-    try { await mergeDoc(paths.workbook(uid), { [FACTS_SECTION]: { config: next } }); } finally { setBusy(false); }
+    try { await mergeDoc(paths.workbook(uid), { [FACTS_SECTION]: patch }); } finally { setBusy(false); }
   }
-  const allow = (kind: "metric" | "fact", value: string) => void save(allowException(config, kind, value));
+  const allow = (kind: "metric" | "fact", value: string) => void save(allowPatch(workbook, kind, value));
   const AllowBtn = ({ kind, value }: { kind: "metric" | "fact"; value: string }) => uid ? <button type="button" disabled={busy} onClick={() => allow(kind, value)} className="quiet shrink-0 text-xs">It&rsquo;s true — allow</button> : null;
 
   return (
     <section className="space-y-2 rounded-sm border border-jh-line p-3" aria-label="CV fact check">
       {result.verdict === "pass" && <p className="flex items-center gap-1.5 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Fact check passed — every number, employer, title and tool is in your CV or proof points.</p>}
-      {result.verdict === "block" && (
+      {result.configError && <p role="alert" className="text-sm text-jh-red"><span className="font-semibold">Fact rules can&rsquo;t be read:</span> {result.configError}. Fix it under <Link href="/cv?section=cv-facts" className="link text-sm">CV › Fact rules</Link> — nothing was checked.</p>}
+      {result.verdict === "block" && !result.configError && (
         <>
           <p className="flex items-center gap-1.5 text-sm font-semibold text-jh-red"><ShieldAlert className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {result.invented.length || result.unsupportedFacts.length || result.forbidden.length ? "Fact check failed — this CV says things your CV and proof points don’t back, so it can’t be downloaded." : "Voice check failed — this CV uses stock wording that isn’t yours, so it can’t be downloaded."}</p>
           <ul className="space-y-1.5 text-sm">
@@ -55,16 +55,16 @@ export default function FactGate({ result, workbook, uid }: { result: FactResult
                 </li>
               );
             })}
-            {result.forbidden.map((f) => <li key={`x:${f}`}><span className="font-mono text-xs text-jh-mute">forbidden phrase</span> <span className="text-jh-ink">{f}</span></li>)}
+            {result.forbidden.map((f) => <li key={`x:${f}`}><span className="font-mono text-xs text-jh-mute">forbidden phrase</span> <span className="text-jh-ink">{f}</span> <span className="text-xs text-jh-mute">— on your Fact rules list</span></li>)}
           </ul>
-          <p className="text-xs text-jh-mute">Build again so the tailoring drops them, or add the evidence to <Link href="/cv" className="link text-xs">your CV</Link> or proof points. Allow one only when it&rsquo;s true and you can back it up.</p>
+          <p className="text-xs text-jh-mute">Build again so the tailoring drops them, or add the evidence to <Link href="/cv" className="link text-xs">your CV</Link> or proof points. Allow one only when it&rsquo;s true and you can back it up. All rules: <Link href="/cv?section=cv-facts" className="link text-xs">CV › Fact rules</Link>.</p>
         </>
       )}
       {result.verdict === "warn" && <p className="text-sm font-semibold text-jh-ink">Fact check passed with warnings — read these before you send it.</p>}
       {result.verdict !== "pass" && (result.warnings.length > 0 || result.advisoryFacts.length > 0 || result.coverage || dashes.length > 0) && (
         <ul className="space-y-1 text-xs text-jh-body">
           {dashes.length > 0 && <li>Long dash ({dashes.join(", ")}) in wording that isn&rsquo;t from your CV — a common AI tell. Swap it for a comma, colon or full stop.</li>}
-          {result.warnings.map((w) => <li key={`w:${w}`}>Advisory phrase: {w}</li>)}
+          {result.warnings.map((w) => <li key={`w:${w}`}>Warning phrase (your Fact rules): {w}</li>)}
           {result.advisoryFacts.map((c) => (
             <li key={`a:${c.kind}:${c.value}`}>
               {c.kind === "drift" ? `Possible change of meaning: ${c.value}` : `Unsourced ${KIND[c.kind] ?? c.kind}: ${c.value}`}
@@ -79,7 +79,7 @@ export default function FactGate({ result, workbook, uid }: { result: FactResult
           <summary className="cursor-pointer">{allowed.length} allowed exception{allowed.length === 1 ? "" : "s"}</summary>
           <ul className="mt-1 space-y-1">
             {allowed.map((a) => (
-              <li key={`${a.kind}:${a.value}`} className="flex items-center gap-2"><span className="text-jh-body">{a.value}</span>{uid && <button type="button" disabled={busy} onClick={() => void save(removeException(config, a.kind, a.value))} aria-label={`Remove ${a.value}`} className="quiet"><X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></button>}</li>
+              <li key={`${a.kind}:${a.value}`} className="flex items-center gap-2"><span className="text-jh-body">{a.value}</span>{uid && <button type="button" disabled={busy} onClick={() => void save(removePatch(workbook, a.kind, a.value))} aria-label={`Remove ${a.value}`} className="quiet"><X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></button>}</li>
             ))}
           </ul>
         </details>
