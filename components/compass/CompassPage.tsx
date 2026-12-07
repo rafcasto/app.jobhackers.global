@@ -19,6 +19,7 @@ import TrueNorthStatement from "./TrueNorthStatement";
 import DiscoverByName from "./DiscoverByName";
 import ArchetypePreview from "./ArchetypePreview";
 import CvLead from "./CvLead";
+import CoverageCheck from "./CoverageCheck";
 import { VOICE_DNA_TEMPLATE } from "@/lib/modes/careerops/voice-dna-template.generated";
 import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 
@@ -119,7 +120,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
       title={def.title}
       intro={def.intro}
       identity={!isMaterial ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
-      lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : page === "companies" ? <DiscoverByName workbook={workbook ?? null} /> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
+      lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : page === "companies" ? <div className="space-y-4"><DiscoverByName workbook={workbook ?? null} /><CoverageCheck /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
       items={items}
       rows={rows}
       active={active && sections.some((s) => s.key === active) ? active : null}
