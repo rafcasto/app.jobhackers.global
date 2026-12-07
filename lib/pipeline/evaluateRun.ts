@@ -1,7 +1,7 @@
 import type { PostingFetch } from "@/app/api/posting/route";
 import { createDoc, patchDoc, paths } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
-import { finishReport, hasReport, parseMachineSummary, parseNeedsConfirmation, parseStopNote, priorContactLines, summaryForRow } from "./evaluation";
+import { finishReport, homeLocationOf, hasReport, parseMachineSummary, parseNeedsConfirmation, parseStopNote, priorContactLines, summaryForRow } from "./evaluation";
 import { STATE_LABEL } from "./stages";
 import { ensureReportNum } from "./reportNum";
 import type { Application, Workbook } from "./types";
@@ -97,7 +97,7 @@ export async function evaluateRowHeadless(app: Application, ctx: { user: { getId
   const halted = parseStopNote(raw);
   if (halted || !hasReport(raw)) return { kind: "error", message: halted ? `The model stopped before finishing: ${halted}.` : "The model returned no report." };
 
-  const report = finishReport(raw, { jd, cv: ctx.workbook?.["master-cv"]?.cv ?? "" });
+  const report = finishReport(raw, { jd, cv: ctx.workbook?.["master-cv"]?.cv ?? "", homeLocation: homeLocationOf(ctx.workbook) });
   const summary = parseMachineSummary(report);
   if (!summary) return { kind: "error", message: "The report has no readable Machine Summary." };
   const state = summary.hard_stop ? "skip" : "evaluated";

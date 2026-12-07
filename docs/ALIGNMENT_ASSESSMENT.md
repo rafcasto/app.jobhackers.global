@@ -11,7 +11,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 | # | Gap | To align |
 |---|---|---|
 | 1 | ~~Mode instructions paraphrased~~ — **done 2026-12-07**: `cover`, `email`, `contacto`, `deep`, `reply-watch`, `text`, `apply` (answer steps 4b/5b/6/7 only), `interview-prep`, `interview/practice`, `interview/debrief`, `interview-redflag`, `offer-prep`, `triage`, `intake` now run career-ops' own file, synced verbatim (`scripts/sync-careerops.mjs` → `lib/modes/careerops/modes.generated.ts`), behind a preface that maps files and fixes the output the portal reads (`lib/modes/vendored.ts`); `_writing.md` and `heuristics/recruiter-side.md` load where upstream loads them. Left app-written: negotiation (upstream is a script, `negotiation-roi.mjs`). Prompts are now 0.6k–10.7k tokens, in the cached half | — |
-| 2 | ~~Block G signals not evaluated~~ — **done 2026-12-07**: signals 8–15 and 19–22 (`modes/oferta-signals/*.md`) and the 8 tables they read (`templates/agency-licensing.yml`, `immigration-status-requirements.yml`, `jurisdiction-*.yml`, full-line comments dropped) ride in the evaluation; the model derives the candidate's jurisdiction key from the profile location. Still out: **Signal 17** (needs `salary-gap.mjs`; its own rule makes a scriptless run "not evaluated" — porting the script would close it) and Signal 15's `invite-match.mjs` cross-check. The evaluation prompt is now ~60k tokens, one prefix shared by every member | Port `salary-gap.mjs --relocation` server-side for 17 |
+| 2 | ~~Block G signals not evaluated~~ — **done 2026-12-07**: signals 8–15 and 19–22 (`modes/oferta-signals/*.md`) and the 8 tables they read ride in the evaluation; the model derives the candidate's jurisdiction key from the profile location. **Signal 17 done (step 10):** `salary-gap.mjs`'s relocation engine (`matchJurisdiction`, `bracketTax`, `computeRelocationAdjustment`), `providers/_salary-text.mjs` and `templates/jurisdiction-relocation-tax.yml` vendored verbatim (`lib/pipeline/careerops/`); the app runs it after the report, from the Machine Summary's `posting_location` / `advertised_comp` and Location › City, and writes the 📍 note, the Risk Summary row and `risk_summary.relocation_purchasing_power` (`computed` / `no_jurisdiction_match`, every other reason left `not_evaluated`). Differences: monthly and hourly figures are not annualised (hourly needs the JD's weekly hours) → not evaluated; the note is written in English. Still out: Signal 15's `invite-match.mjs` cross-check | — |
 | 3 | ~~Inbox triage~~ — **decided 2026-12-07: a setting per member** (Config › Triage after a scan): Automatic, the default (career-ops' CLI pipeline), or Manual (career-ops' web: new roles wait in Explore unscored; tick, then Triage). Applies to scans you run and scheduled scans. Capturing a single posting (extension, share sheet) still triages it | — |
 | 4 | Assistant chat — **decided 2026-12-07: no chat.** Upstream web has one; the app keeps every AI step a named mode (GAP_ANALYSIS A1) | — |
 | 5 | ~~Vendored snapshot behind~~ — **re-synced 2026-12-07** to `6dbc19c`; 165 providers (+`instahyre`) | — |
@@ -42,7 +42,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 ## Order
 
 1. ~~Re-sync; vendor every mode text plus `_writing.md` and `heuristics/recruiter-side.md`.~~ **Done 2026-12-07.**
-2. ~~Block G jurisdiction tables; output language.~~ **Done 2026-12-07** (Signal 17 and market mode files left — see §1).
+2. ~~Block G jurisdiction tables; output language.~~ **Done 2026-12-07** (Signal 17 done in step 10; market mode files left — see §1).
 3. ~~Compare, batch, auto-pipeline, outcome, calibrate.~~ **Done 2026-12-07.**
 4. ~~Workspace, CV studio, evaluation options.~~ **Done 2026-12-07.**
 5. ~~Inbox shortlist and facets; pipeline views, CSV, bulk status.~~ **Done 2026-12-07.**
@@ -53,7 +53,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 ## Order, round 2 (remaining gaps)
 
 9. ~~Follow-up retire / enabled; report numbers.~~ **Done 2026-12-07.**
-10. Signal 17: port `salary-gap.mjs --relocation` server-side.
+10. ~~Signal 17: port `salary-gap.mjs --relocation`.~~ **Done 2026-12-07.**
 11. Market mode files (`angebot.md`, `bewerben.md`, …) replacing the English evaluation / apply; `zh-CN` PDF typography.
 12. LinkedIn alert paste; `interview` onboarding mode.
 13. CV Studio: keyword-coverage meter, AI bullet rewrite.
