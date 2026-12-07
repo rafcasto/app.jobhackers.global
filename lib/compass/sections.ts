@@ -25,6 +25,8 @@ export interface SectionDef {
   summaryField?: string;
   /** A section shown on one page but stored in another section's fields (section → field per field key). Intake skips it. */
   storedIn?: { section: string; fields: Record<string, string> };
+  /** Rules the member writes by hand, never a fact to read out of a document: intake leaves it alone. */
+  noIntake?: boolean;
 }
 /** Sidebar groups, named as career-ops' user layer: the profile (profile.yml + _profile.md), the search (portals.yml), the materials (cv.md, story-bank.md). */
 export type PageGroup = "profile" | "search" | "materials";
@@ -151,8 +153,18 @@ export const SECTIONS: readonly SectionDef[] = [
     ask: "One story per block, separated by a blank line: a title line, then S: T: A: R: and Reflection: lines. Figures only if they are in your CV.",
     fields: [{ key: "stories", label: "Stories", kind: "textarea", rows: 16, placeholder: "[Leadership] Turning around the eval pipeline\nS: Model regressions were reaching production weekly.\nT: Own the release gate.\nA: Built an eval harness and made it the merge check.\nR: Regressions fell 40% in a quarter.\nReflection: Ship the gate before the model.\nBest for: ambiguity, ownership" }] },
   { key: "master-cv", page: "master-cv", label: "cv.md", title: "cv.md", icon: FileText, summaryField: "cv",
-    ask: "Markdown. `## ` for sections, `### ` for each role with dates, bullets for outcomes with numbers. This is the one source every tailored CV and every evidence match reads.",
+    ask: "Markdown. `## ` for sections, `### ` for each role with dates, bullets for outcomes with numbers. This is the one source every tailored CV and every evidence match reads. To keep an entry out of generated CVs, put `<!-- visibility: hidden -->` on the line under its heading; `<!-- visibility: ask -->` lets you approve it per application.",
     fields: [{ key: "cv", label: "CV (Markdown)", kind: "textarea", rows: 24 }] },
+  // ---- config/cv-facts.json — the CV fact gate's rules (verify-cv-facts.mjs, lib/pdf/factGate.ts) ----
+  { key: "cv-facts", page: "master-cv", label: "Fact rules", title: "Fact rules", icon: ShieldCheck, summaryField: "forbidden_phrases", noIntake: true,
+    ask: "career-ops' config/cv-facts.json: what the fact check on a generated CV allows, blocks and warns about. Optional — the check reads your CV either way. Add an exception only when it's true and you can back it up.",
+    fields: [
+      { key: "allow_metrics", label: "Allowed numbers", kind: "list", help: "One per line, numbers your CV doesn't state but you can prove, e.g. “10 users”." },
+      { key: "allow_facts", label: "Allowed facts and wording", kind: "list", help: "One per line: a title, employer, tool or phrase your CV doesn't state but is true. Also counts as your own wording for the voice check." },
+      { key: "allow_swaps", label: "Allowed verb changes", kind: "list", help: "One per line, “source word -> CV word”, e.g. “evaluated -> conducted”: a true restatement of a bullet's verb." },
+      { key: "forbidden_phrases", label: "Forbidden phrases", kind: "list", help: "One per line. A generated CV containing one is blocked, e.g. “Fortune 500”." },
+      { key: "warn_phrases", label: "Warning phrases", kind: "list", help: "One per line. A generated CV containing one gets a warning, e.g. “maybe”." },
+    ] },
   { key: "linkedin-profile", page: "linkedin", label: "Profile", title: "Profile", icon: IdCard, summaryField: "headline",
     ask: "Headline (220 characters) and About (2,600). The counter turns red only over the limit.",
     fields: [{ key: "headline", label: "Headline", kind: "text", limit: 220 }, { key: "about", label: "About", kind: "textarea", rows: 10, limit: 2600 }, { key: "skills", label: "Top skills", kind: "list", help: "One per line, the pinned three first." }] },

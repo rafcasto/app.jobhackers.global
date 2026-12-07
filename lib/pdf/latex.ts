@@ -4,16 +4,17 @@ import { escapeLatex, sanitizeUrl } from "./careerops/latex/latex-escape.mjs";
 import { validatePayload } from "./careerops/latex/cv-payload-schema.mjs";
 import { stripEmptySections } from "./careerops/latex/cv-sections-core.mjs";
 import { applyPatches, buildManifest } from "./careerops/latex/latex-content.mjs";
+import { latexPayloadFactHtml } from "./careerops/facts/cv-payload-facts.mjs";
 
 // career-ops' LaTeX export, the deterministic half: build-cv-latex.mjs main() (validate the payload, drop empty
 // sections, fill the template, refuse an unresolved placeholder) and patch-latex-content.mjs (refuse unknown, duplicate
 // or stale slots, then apply). Upstream's own builders, escaping, schema and slot patcher do the work (vendored). What
-// stays behind: the file handling, the CV fact gate (verify-cv-facts.mjs) and the TeX engine — the member downloads the
+// stays behind: the file handling and the TeX engine. The CV fact gate runs on `factSurface` (lib/pdf/factGate.ts) — the member downloads the
 // .tex and compiles it (Overleaf, or tectonic locally).
 
 export type LatexTemplate = "base" | "cjk";
 export interface LatexPayload { [key: string]: unknown }
-export interface LatexBuild { tex: string; warnings: string[]; counts: { education: number; experience: number; projects: number; awards: number; skills: number; bullets: number } }
+export interface LatexBuild { tex: string; warnings: string[]; /** lib/cv-payload-facts.mjs: the payload's records as the fact gate reads them (never rendered). */ factSurface: string; counts: { education: number; experience: number; projects: number; awards: number; skills: number; bullets: number } }
 
 /** Scripts the base (pdfLaTeX) template can't set: upstream blocks CJK there and points to --template=cjk. */
 export const hasCjk = (s: string) => /[぀-ヿ㐀-鿿가-힯]/.test(s);
@@ -23,6 +24,7 @@ export function renderLatexCv(payload: LatexPayload, o: { template?: LatexTempla
   const { errors, warnings } = validatePayload(payload, "tex") as { errors: string[]; warnings: string[] };
   if (errors.length) throw new Error(`Invalid CV payload: ${errors.join("; ")}`);
   let template: string = stripEmptySections(LATEX_TEMPLATES[o.template ?? "base"], payload, "tex");
+  const factSurface = latexPayloadFactHtml(payload, template) as string;
   const p = payload as Record<string, any>; // upstream's untyped payload
   const emailUrl = sanitizeUrl(p.email?.url || "");
   const substitutions: Record<string, string> = {
@@ -47,7 +49,7 @@ export function renderLatexCv(payload: LatexPayload, o: { template?: LatexTempla
   if (unresolved) throw new Error(`Unresolved placeholders: ${[...new Set(unresolved)].join(", ")}`);
   const arr = (v: unknown) => (Array.isArray(v) ? v : []);
   const bullets = [...arr(p.experience), ...arr(p.projects)].reduce((n: number, e: { bullets?: unknown }) => n + arr(e?.bullets).length, 0);
-  return { tex: template, warnings, counts: { education: arr(p.education).length, experience: arr(p.experience).length, projects: arr(p.projects).length, awards: arr(p.awards).length, skills: arr(p.skills).length, bullets } };
+  return { tex: template, warnings, factSurface, counts: { education: arr(p.education).length, experience: arr(p.experience).length, projects: arr(p.projects).length, awards: arr(p.awards).length, skills: arr(p.skills).length, bullets } };
 }
 
 export interface TexSlot { id: string; kind: string; text: string; span: { start: number; end: number } }

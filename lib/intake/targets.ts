@@ -20,7 +20,7 @@ export const SOURCE_KINDS: { key: SourceKind; label: string; help: string; feeds
 export interface IntakeTarget { section: string; field: string; page: string; pageLabel: string; sectionLabel: string; label: string; kind: FieldKind; help?: string; href: string }
 
 /** Every field intake may propose for — the registry, flattened, with the page it lives on. */
-export const INTAKE_TARGETS: IntakeTarget[] = SECTIONS.filter((s) => !s.storedIn).flatMap((s) => {
+export const INTAKE_TARGETS: IntakeTarget[] = SECTIONS.filter((s) => !s.storedIn && !s.noIntake).flatMap((s) => {
   const page = findPage(s.page)!;
   return s.fields.map((f) => ({ section: s.key, field: f.key, page: s.page, pageLabel: page.label, sectionLabel: s.label, label: f.label, kind: f.kind, help: f.help, href: sectionHref(page, s.key) }));
 });
@@ -28,7 +28,7 @@ export const findTarget = (section: string, field: string) => INTAKE_TARGETS.fin
 
 /** The target list as the model sees it: one line per field, with the shape a value must take. */
 export function targetsForPrompt(): string {
-  return SECTIONS.filter((s) => !s.storedIn).map((s) => {
+  return SECTIONS.filter((s) => !s.storedIn && !s.noIntake).map((s) => {
     const page = findPage(s.page)!;
     const fields = s.fields.map((f) => `  - ${s.key}.${f.key} — ${f.label} (${f.kind === "list" ? "list: one item per line" : f.kind === "textarea" ? "multi-line text" : "one line"})${f.help ? ` — ${f.help}` : ""}${f.limit ? ` — at most ${f.limit} characters` : ""}`).join("\n");
     return `${page.group === "search" ? "Search" : "Profile"} › ${page.label} › ${s.label}: ${s.ask}\n${fields}`;

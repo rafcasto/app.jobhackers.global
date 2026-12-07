@@ -13,6 +13,9 @@ import { applyEdits, buildStudioDoc, parseBaseCv, sourceHash } from "@/lib/pipel
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { postingContext } from "./DraftSheet";
+import { skillGapCheck, skillGapSummary } from "@/lib/pipeline/jdSkillGap";
+import { checkCvFacts } from "@/lib/pdf/factGate";
+import FactGate from "./FactGate";
 import { fmtDate } from "../shared";
 
 type Phase = "idle" | "building" | "ready" | "rendering";
@@ -45,12 +48,18 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
   }, [payload, app.cvPayload, app.cvStudioEdits, workbook]);
   const studioApplied = printed !== payload;
 
+  // modes/pdf.md Step 4: the zero-LLM skill-gap check runs before anything is drafted, on the archived JD.
+  const gaps = useMemo(() => (app.jd?.trim() && hasMaster ? skillGapCheck(app.jd, workbook?.["master-cv"]?.cv ?? "") : null), [app.jd, hasMaster, workbook]);
+
   // The preview is the exact document the server prints: same builder, same template, same @page rule.
   const preview = useMemo(() => {
     if (!printed) return null;
     try { const r = renderCvHtml(printed, { format }); return { html: r.html, problem: experienceOrderProblem(r.html), warnings: r.warnings }; }
     catch (e) { return { html: "", problem: e instanceof Error ? e.message : "The payload could not be rendered.", warnings: [] as string[] }; }
   }, [printed, format]);
+
+  // generate-pdf.mjs's fact gate and voice check on the exact HTML that prints: a block stops the download.
+  const facts = useMemo(() => (preview?.html && hasMaster ? checkCvFacts(preview.html, workbook, { label: `${app.company} CV`, voice: { text: preview.html, mode: "pdf" }, allowAsk: app.factAllowAsk }) : null), [preview, hasMaster, workbook, app.company, app.factAllowAsk]);
 
   async function build() {
     if (!pipeline.user || !pipeline.uid || !hasMaster) return;
@@ -60,6 +69,8 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
       const ask = [
         `Build the render payload for my CV PDF for this posting.`,
         postingContext(app),
+        app.factAllowAsk?.length ? `\nAsk-first cv.md entries approved for this application (--allow-ask): ${app.factAllowAsk.join(", ")}.` : "",
+        gaps ? `\nThe zero-LLM skill-gap check (career-ops jd-skill-gap.mjs --summary, modes/pdf.md Step 4) already ran on the archived JD, and the member has seen it. "Already in Skills" is safe to lead with; "mentioned in resume prose" may enter the Skills section in the member's own words; a real gap is never claimed. A LOW CONFIDENCE block means nothing was classified — read the posting yourself for the required skills.\n\n${skillGapSummary(gaps)}` : "\nNo job description is archived on this row, so the skill-gap check could not run: read the posting context yourself for the required skills.",
         app.tailoredCv ? `\nThe tailored CV saved on this row — the source of the tailoring, convert it faithfully:\n\n${app.tailoredCv}` : "\nNo tailored CV is saved on this row — tailor from your CV.",
       ].join("\n");
       const raw = await runMode({ token, mode: "pdf", messages: [{ role: "user", content: ask }], context: workbook ?? {} }, (c) => setStreamed((n) => n + c.length));
@@ -105,7 +116,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
   }
 
   const busy = phase === "building" || phase === "rendering";
-  const canDownload = !!printed && !!preview && !preview.problem && !busy;
+  const canDownload = !!printed && !!preview && !preview.problem && !busy && facts?.verdict !== "block";
   const footer = payload
     ? <SheetFooter primary={{ label: phase === "rendering" ? "Rendering…" : "Download PDF", onClick: download, disabled: !canDownload, busy: phase === "rendering", busyLabel: "Rendering…" }} secondary={{ label: phase === "building" ? "Tailoring…" : "Build again", onClick: build, disabled: busy || !hasMaster }} />
     : <SheetFooter primary={{ label: phase === "building" ? "Tailoring…" : "Build the PDF", onClick: build, disabled: busy || !hasMaster, busy: phase === "building", busyLabel: "Tailoring…" }} secondary={{ label: "Cancel", onClick: onClose }} />;
@@ -126,11 +137,13 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
           {app.cvPdfAt && <span className="text-sm text-jh-mute">Last downloaded {fmtDate(app.cvPdfAt)}</span>}
           {downloaded && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Downloaded</p>}
         </div>
+        {hasMaster && <SkillGapPanel check={gaps} />}
         {studioApplied && <p className="text-sm text-jh-mute">Your CV Studio edits are applied to this PDF.</p>}
         {phase === "building" && <p className="flex items-center gap-2 text-sm text-jh-mute"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Tailoring your CV into the render payload… {streamed > 0 && <span className="font-mono text-xs">{Math.round(streamed / 1000)}k</span>}</p>}
         {preview?.problem && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">Won&rsquo;t render:</span> {preview.problem}</p>}
         {(warnings.length > 0 || (preview?.warnings.length ?? 0) > 0) && <ul className="text-xs text-jh-mute list-disc pl-4">{[...warnings, ...(preview?.warnings ?? [])].map((w, i) => <li key={i}>{w}</li>)}</ul>}
         {notes && <section className="space-y-1"><p className="label">Notes from the tailoring</p><p className="fact whitespace-pre-wrap text-sm">{notes}</p></section>}
+        {facts && phase !== "building" && <FactGate result={facts} workbook={workbook} uid={pipeline.uid} app={app} />}
         {preview?.html ? (
           <div className="rounded-sm border border-jh-line bg-jh-mist/40 p-2">
             <iframe title="CV preview" srcDoc={preview.html} sandbox="" className="h-[70vh] w-full rounded-sm bg-white" />
@@ -152,4 +165,36 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
 function parseSaved(text: string | undefined): CvPayload | null {
   if (!text) return null;
   try { const v = JSON.parse(text); return v && typeof v === "object" && !Array.isArray(v) ? (v as CvPayload) : null; } catch { return null; }
+}
+
+const GAP_REASON: Record<string, string> = {
+  "empty-jd": "the saved job description is empty — check it was saved correctly",
+  "no-requirements-section": "no requirements section was recognized in the job description",
+  "no-skill-candidates": "a requirements section was found, but no skill names came out of it (the check only picks up capitalized names)",
+};
+
+/** modes/pdf.md Step 4, shown to the member before the CV is drafted: gaps named, never papered over. */
+function SkillGapPanel({ check }: { check: ReturnType<typeof skillGapCheck> | null }) {
+  if (!check) return <p className="text-sm text-jh-mute">No job description is saved on this row, so the skill-gap check can&rsquo;t run. Paste the posting on the row to see which requirements your CV covers.</p>;
+  const row = (label: string, items: string[], tone: string) => (
+    <div className="grid gap-1 sm:grid-cols-[11rem_minmax(0,1fr)]"><dt className="text-jh-mute">{label}</dt><dd className={tone}>{items.length ? items.join(", ") : "—"}</dd></div>
+  );
+  return (
+    <section className="space-y-2 rounded-sm border border-jh-line p-3" aria-label="Skill-gap check">
+      <p className="section-label">Skill-gap check — {check.jdSkills.length} requirement{check.jdSkills.length === 1 ? "" : "s"} read from the posting</p>
+      {check.lowConfidence ? (
+        <p className="text-sm text-jh-body"><span className="font-semibold text-jh-ink">Inconclusive:</span> {GAP_REASON[check.lowConfidence.reason] ?? check.lowConfidence.message}. Empty results here don&rsquo;t mean &ldquo;no gaps&rdquo; — the tailoring reads the posting itself instead.</p>
+      ) : (
+        <dl className="space-y-1 text-sm">
+          {row("Already in your Skills", check.existing, "text-jh-ink")}
+          {row("Shown in your experience", check.supportedByResume, "text-jh-ink")}
+          {row("Not in your CV", check.gap, check.gap.length ? "font-semibold text-jh-red" : "text-jh-ink")}
+        </dl>
+      )}
+      {!check.lowConfidence && check.gap.length > 0 && <p className="text-xs text-jh-mute">The PDF won&rsquo;t claim these. Decide whether to apply anyway, cover them in the letter or interview, or skip the role.</p>}
+      {check.noSkillsSection && !check.lowConfidence && <p className="text-xs text-jh-mute">No Skills heading found in your CV, so nothing counts as &ldquo;already in your Skills&rdquo;.</p>}
+      {check.partialCoverage && <p className="text-xs text-jh-mute">Not every requirement was read: {check.partialCoverage.unreadLines.slice(0, 3).map((l) => `“${l}”`).join(", ")}{check.partialCoverage.unreadLines.length > 3 ? "…" : ""}</p>}
+      <p className="text-xs text-jh-mute">Matched by name, no AI. Things like &ldquo;k8s&rdquo; and &ldquo;Kubernetes&rdquo; count as the same.</p>
+    </section>
+  );
 }

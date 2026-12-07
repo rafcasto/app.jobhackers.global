@@ -88,6 +88,8 @@ export interface Application {
   cvPdfNotes?: string;
   /** The day the PDF was last downloaded. */
   cvPdfAt?: string;
+  /** Ask-first cv.md entries (`<!-- visibility: ask -->`) the member agreed to use for this application: career-ops' `--allow-ask=<id>`. */
+  factAllowAsk?: string[] | null;
   /** career-ops' latex / latex-tex: the last tailored .tex built for this posting (the member compiles it). */
   cvTex?: string;
   /** The application kit — each a Markdown draft saved on the row (career-ops' cover · apply answers · email modes). */

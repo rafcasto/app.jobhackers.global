@@ -5,7 +5,9 @@ import { Sparkles } from "lucide-react";
 import { runMode } from "@/lib/modes/client";
 import { buildRewritePrompt, MAX_INSTRUCTION, parseRewrite } from "@/lib/pipeline/careerops/cv-rewrite.mjs";
 import { coverageBand } from "@/lib/pipeline/careerops/keyword-coverage.mjs";
-import { keywordsIn, unsupportedFigures, type StudioBullet, type StudioCoverage } from "@/lib/pipeline/cvStudio";
+import { keywordsIn, type StudioBullet, type StudioCoverage } from "@/lib/pipeline/cvStudio";
+import { rewriteClaims } from "@/lib/pdf/factGate";
+import type { Workbook } from "@/lib/pipeline/types";
 
 // career-ops' CV Studio coverage meter (web components/cv-studio/coverage-meter.tsx): the report's keywords the CV as it
 // will print carries, upstream's bands (75 / 50), what your edits removed and what is missing.
@@ -29,12 +31,13 @@ export function CoverageMeter({ coverage }: { coverage: StudioCoverage }) {
   );
 }
 
-type Proposal = { kind: "idle" } | { kind: "running" } | { kind: "ready"; text: string; keywords: string[] } | { kind: "failed"; error: string };
+type Proposal = { kind: "idle" } | { kind: "running" } | { kind: "ready"; text: string; keywords: string[]; warning: string | null } | { kind: "failed"; error: string };
 const QUICK = ["Shorter", "Lead with the result", "Plainer wording", "Use a job keyword only if it is true"];
 
 // career-ops' CV Studio rewrite (section-card RewritePanel, rewrite.mjs): upstream's prompt and reply parser, verbatim;
-// the model proposes, the figure check discards a metric the bullet doesn't carry, and you accept or reject.
-export function RewritePanel({ bullet, current, keywords, user, onUse }: { bullet: StudioBullet; current: string; keywords: string[]; user: { getIdToken: () => Promise<string> } | null; onUse: (text: string) => void }) {
+// the model proposes, upstream's rewrite check (the CV fact gate on the bullet, auditClaims against it, cv-voice's stock
+// phrases) discards anything your CV doesn't support, and you accept or reject.
+export function RewritePanel({ bullet, current, keywords, user, workbook, onUse }: { bullet: StudioBullet; current: string; keywords: string[]; user: { getIdToken: () => Promise<string> } | null; workbook: Workbook | null | undefined; onUse: (text: string) => void }) {
   const [instruction, setInstruction] = useState("");
   const [proposal, setProposal] = useState<Proposal>({ kind: "idle" });
   async function run(text: string) {
@@ -46,9 +49,10 @@ export function RewritePanel({ bullet, current, keywords, user, onUse }: { bulle
       const reply = await runMode({ token, mode: "tool", messages: [{ role: "user", content: prompt }], context: {}, options: { toolId: "cv-rewrite" } }, () => {});
       const out = parseRewrite(reply) as string | null;
       if (!out) return setProposal({ kind: "failed", error: "The AI replied without a usable bullet. Try a different instruction." });
-      const claims = unsupportedFigures(out, [bullet.base, bullet.tailored, current].filter((t) => t !== null).join("\n"));
-      if (claims.length) return setProposal({ kind: "failed", error: `The rewrite was discarded because it adds wording this bullet does not support: ${claims.join(", ")}.` });
-      setProposal({ kind: "ready", text: out, keywords: keywordsIn(keywords, out).filter((k) => !keywordsIn(keywords, current).includes(k)) });
+      const check = rewriteClaims(out, [bullet.base, bullet.tailored].filter((t) => t !== null).join("\n"), workbook);
+      if (check.error) return setProposal({ kind: "failed", error: check.error });
+      if (check.claims.length) return setProposal({ kind: "failed", error: `The rewrite was discarded because it adds wording this bullet does not support: ${check.claims.join(", ")}.` });
+      setProposal({ kind: "ready", text: out, keywords: keywordsIn(keywords, out).filter((k) => !keywordsIn(keywords, current).includes(k)), warning: check.warning });
     } catch (e) { setProposal({ kind: "failed", error: e instanceof Error ? e.message : "The rewrite failed." }); }
   }
   return (
@@ -65,6 +69,7 @@ export function RewritePanel({ bullet, current, keywords, user, onUse }: { bulle
       {proposal.kind === "ready" && (
         <div className="space-y-1.5 rounded-sm border border-jh-line bg-white p-2 text-sm">
           <p className="text-jh-body" aria-label="Suggested rewrite">{proposal.text}</p>
+          {proposal.warning && <p className="text-xs text-jh-mute">A long dash in new wording — a common AI tell; the PDF keeps it as written.</p>}
           {proposal.keywords.length > 0 && <p className="flex flex-wrap gap-1">{proposal.keywords.map((k) => <span key={k} className="rounded-pill bg-jh-mist px-2 py-0.5 text-[11px] text-jh-ink" title="Job keyword this rewrite added">{k}</span>)}</p>}
           <div className="flex gap-2">
             <button type="button" onClick={() => onUse(proposal.text)} className="btn-primary btn-sm">Accept</button>
