@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { BellOff, CalendarClock, ChevronDown, ChevronRight, Inbox, Plus, X } from "lucide-react";
 import InvitePaste from "./InvitePaste";
+import WarmIntros from "./WarmIntros";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
@@ -69,6 +70,7 @@ export default function MessagingView() {
         </>} />
 
       <InvitePaste pipeline={p} />
+      <WarmIntros pipeline={p} />
 
       <Segmented items={tabs} value={tab} onChange={setTab} fill label="Follow-up lists" />
 
