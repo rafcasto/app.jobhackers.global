@@ -10,7 +10,7 @@ import { ENGINE_RULES } from "@/lib/modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS, focusedEvaluateInstructions, parseEvaluationOptions } from "@/lib/modes/evaluatePrompt";
 import { STOP_NOTE_PREFIX } from "@/lib/pipeline/evaluation";
 import { PDF_INSTRUCTIONS, PDF_MAX_TOKENS } from "@/lib/modes/pdfPrompt";
-import { ANSWERS_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
+import { ANSWERS_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, TOOL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -77,6 +77,8 @@ Output, in Markdown:
   compare: { maxTokens: 4000, contextChars: 40_000, effort: "medium", instructions: COMPARE_INSTRUCTIONS },
   // career-ops' web New application: the whole kit (answers, cover letter, tailored CV, outreach) as one JSON object.
   kit: { maxTokens: 14000, contextChars: 160_000, effort: "medium", instructions: KIT_INSTRUCTIONS },
+  // Career tools: career-ops' remaining modes; options.toolId picks the mode text (lib/modes/tools.ts).
+  tool: { maxTokens: 6000, contextChars: 160_000, effort: "medium", instructions: "" },
   // career-ops' text (tailored Markdown CV) plus _writing.md and heuristics/recruiter-side.md, verbatim behind a preface.
   "tailor-cv": { maxTokens: 6000, contextChars: 160_000, effort: "medium", instructions: TAILOR_CV_INSTRUCTIONS },
 };
@@ -87,7 +89,7 @@ export async function POST(req: Request) {
   if (isResponse(user)) return user;
   if (!anthropicConfigured()) return new Response("The engine isn't configured yet (ANTHROPIC_API_KEY).", { status: 503 });
 
-  const body = await req.json().catch(() => null) as { mode?: string; messages?: { role: "user" | "assistant"; content: string }[]; context?: Record<string, unknown>; options?: { evaluationSections?: unknown } } | null;
+  const body = await req.json().catch(() => null) as { mode?: string; messages?: { role: "user" | "assistant"; content: string }[]; context?: Record<string, unknown>; options?: { evaluationSections?: unknown; toolId?: unknown } } | null;
   const modeName = body?.mode && MODES[body.mode] ? body.mode : null;
   const mode = modeName ? MODES[modeName] : null;
   const langBlock = modeName && modeName !== "classify-reply" ? languageBlock(body?.context, { markets: MARKET_MODES.has(modeName) }) : null;
@@ -98,7 +100,9 @@ export async function POST(req: Request) {
   const sections = modeName === "evaluate" ? body?.options?.evaluationSections : undefined;
   if (sections !== undefined && !parseEvaluationOptions(sections).ok) return new Response("Choose valid evaluation sections before scoring.", { status: 400 });
   const focused = sections !== undefined ? focusedEvaluateInstructions(sections) : null;
-  const instructions = focused ?? mode.instructions;
+  const toolText = modeName === "tool" ? TOOL_INSTRUCTIONS[String(body?.options?.toolId ?? "")] : undefined;
+  if (modeName === "tool" && !toolText) return new Response("Unknown tool.", { status: 400 });
+  const instructions = toolText ?? focused ?? mode.instructions;
 
   const model = await modelFor(modeName as ModeName);
   const client = anthropicClient();

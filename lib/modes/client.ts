@@ -1,6 +1,6 @@
 // The browser side of the modes: one POST, a stream of text back. A mode is a named, single-purpose
 // task run against the member's own data — never a conversation.
-export type Mode = "evaluate" | "tailor-cv" | "pdf" | "cover" | "answers" | "email" | "research" | "interview-prep" | "practice" | "debrief" | "redflags" | "offer-prep" | "negotiation" | "outreach" | "classify-reply" | "compare" | "kit";
+export type Mode = "evaluate" | "tailor-cv" | "pdf" | "cover" | "answers" | "email" | "research" | "interview-prep" | "practice" | "debrief" | "redflags" | "offer-prep" | "negotiation" | "outreach" | "classify-reply" | "compare" | "kit" | "tool";
 
 export interface ModeMessage { role: "user" | "assistant"; content: string }
 
@@ -11,7 +11,7 @@ export interface ModeRequest {
   /** The member's own data the mode works from — profile, CV and story bank sections, as stored. */
   context: Record<string, unknown>;
   /** Mode options — today only the evaluation's focused sections (career-ops' "Evaluation options"). */
-  options?: { evaluationSections?: string[] };
+  options?: { evaluationSections?: string[]; toolId?: string };
 }
 
 /** POST to the mode and feed each text chunk to `onChunk`. Resolves with the full text. */

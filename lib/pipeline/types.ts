@@ -37,6 +37,8 @@ export interface Application {
   outreach?: Record<string, string> | null;
   /** The CV Studio's edits on the tailored CV (lib/pipeline/cvStudio.ts), bound to the cvPayload they were made against. */
   cvStudioEdits?: StudioEdits | null;
+  /** Career tools run on this row (ideas · hm-audit · ats), each answer with the day it was run. */
+  toolOutputs?: Record<string, { text: string; at: string }> | null;
   /** Evaluation options: "focused" when the member picked sections (career-ops' evaluation-options), with the ids. */
   evaluationScope?: "full" | "focused" | null;
   evaluationSections?: string[] | null;

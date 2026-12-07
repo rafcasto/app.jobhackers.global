@@ -17,7 +17,9 @@ import DebriefSheet from "./kit/DebriefSheet";
 import RedFlagSheet from "./kit/RedFlagSheet";
 import OfferPrepSheet from "./kit/OfferPrepSheet";
 import SalaryGapSheet from "./kit/SalaryGapSheet";
-import type { DraftKey } from "./kit/DraftSheet";
+import { postingContext, type DraftKey } from "./kit/DraftSheet";
+import ToolRunner from "./ToolRunner";
+import { TOOLS } from "@/lib/modes/tools";
 import { ConfirmBand, Sheet, SheetFooter, SheetInline } from "@/components/tracker/Sheet";
 import Segmented from "@/components/shell/Segmented";
 import OutcomePanel from "./OutcomePanel";
@@ -195,7 +197,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
                 ? <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => go("evaluation")} onSaved={() => go("evaluation")} />
                 : <EvaluationPanel app={app} pipeline={pipeline} onRun={() => go("evaluation", "run")} />)
               : tool ? <ToolSheet tool={tool.key} app={app} pipeline={pipeline} onClose={() => go(section)} autoStart={autoStart} />
-              : <ToolList section={section} app={app} onOpen={(slug) => go(section, slug)} />}
+              : <ToolList section={section} app={app} pipeline={pipeline} onOpen={(slug) => go(section, slug)} />}
           </SheetInline>
         </div>
       </div>
@@ -398,7 +400,7 @@ function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline:
   );
 }
 
-function ToolList({ section, app, onOpen }: { section: "kit" | "interview"; app: Application; onOpen: (slug: string) => void }) {
+function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interview"; app: Application; pipeline: Pipeline; onOpen: (slug: string) => void }) {
   const tools = section === "kit" ? KIT : INTERVIEW;
   const done = tools.filter((k) => app[k.key]).length;
   return (
@@ -432,6 +434,7 @@ function ToolList({ section, app, onOpen }: { section: "kit" | "interview"; app:
           </dl>
         </details>
       )}
+      {section === "kit" && <AppTools app={app} pipeline={pipeline} />}
     </Panel>
   );
 }
@@ -453,4 +456,28 @@ function ToolSheet({ tool, app, pipeline, onClose, autoStart = false }: { tool: 
     case "salaryGap": return <SalaryGapSheet {...props} />;
     default: return null;
   }
+}
+
+/** career-ops' application-scoped tools (ideas, hm-audit, ats) on the Kit section; each answer is saved on the row. */
+function AppTools({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
+  const { data: workbook } = useLiveDoc<Workbook>(pipeline.uid ? paths.workbook(pipeline.uid) : null);
+  const tools = TOOLS.filter((t) => t.scope === "application");
+  const cv = app.tailoredCv ? `\nThe tailored CV (Markdown):\n\n${app.tailoredCv.slice(0, 14_000)}` : app.cvPayload ? `\nThe tailored CV (the PDF payload, JSON):\n\n${app.cvPayload.slice(0, 14_000)}` : "\nNo tailored CV on this row yet.";
+  const ask = (id: string) => () => [postingContext(app), id === "ideas" ? "" : cv].join("\n");
+  return (
+    <details className="rounded-sm border border-jh-line p-3 text-sm">
+      <summary className="cursor-pointer font-semibold text-jh-ink">More career-ops modes <span className="font-normal text-jh-mute">— gaps, hiring-manager read, ATS check</span></summary>
+      <ol className="mt-3 space-y-4">
+        {tools.map((t) => (
+          <li key={t.id} className="space-y-2">
+            <p><span className="font-semibold text-jh-ink">{t.label}</span> <span className="text-jh-mute">— {t.description}</span></p>
+            {t.id !== "ideas" && !app.tailoredCv && !app.cvPayload ? <p className="text-xs text-jh-mute">Draft the tailored CV or the CV PDF first.</p> : (
+              <ToolRunner tool={t} user={pipeline.user ?? null} workbook={workbook ?? null} buildAsk={ask(t.id)} saved={app.toolOutputs?.[t.id]?.text}
+                onDone={(text) => { if (pipeline.uid) void patchDoc(paths.application(pipeline.uid, app.id), { [`toolOutputs.${t.id}`]: { text, at: pipeline.today } }); }} />
+            )}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
 }

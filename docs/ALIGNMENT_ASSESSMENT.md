@@ -22,8 +22,8 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 ## 2. Modes missing
 
 - **Done 2026-12-07:** `ofertas` — Pipeline › Compare (upstream web's side-by-side of up to 3 rows, plus the vendored ofertas ranking as the `compare` mode); `batch` — Inbox › Passed triage › Evaluate {n} (headless, one at a time, up to 10, upstream's unattended gate defaults; runs while the tab is open); `auto-pipeline` — a new evaluation saves, then the CV PDF builds by itself (Step 4's answers are oferta's Block H); `outcome` — Status › Outcome on each applied row (outcome.md's types and mapping, append-only journal, verbatim feedback; nothing to archive — the kit stays on the row); `calibrate` — Analytics › Calibration (`calibrate.mjs` computeCalibration ported, its self-test cases as tests).
-- **High, left:** `discover` (names → boards), `ats` (CV ATS check), `gambit` (Speculative pitch).
-- **Medium:** `titles` (CV-driven), `upskill` / skill gaps, `ideas`, `training`, `project`, `add`, `expand`, `master-profile`, `interview` (onboarding interview), `proposal`, `latex`, `latex-tex`, `eu-swe`, PDF `hm-audit`, LinkedIn alert paste.
+- **Done 2026-12-07 (step 7):** `discover` — Portals › Find boards by company name (`/api/discover/names`: Greenhouse, Ashby, Lever, Workable, SmartRecruiters probed by name, tick to track); Career tools (`/tools`, one `tool` mode, each running career-ops' own file behind a preface): `titles`, `upskill`, `training`, `project`, `add`, `expand`, `master-profile`, `proposal`, `gambit` (pitch → Track as Speculative), `eu-swe`; on each application's Kit: `ideas`, PDF `hm-audit`, `ats` (judged from the text — upstream's deterministic checks don't run).
+- **Left:** `latex` / `latex-tex` (need a TeX engine), `interview` (onboarding questions — Intake covers it), LinkedIn alert paste, the other regional mode sets.
 - **Out of scope (hosted):** `agent-inbox`, `retro`, `update`, `_custom.md`, plugins, live form filler (submits — excluded on purpose), local parsers, `search_queries`.
 
 ## 3. Upstream web features missing
@@ -35,7 +35,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 - Application: Role Change Radar, score levers, score methodology, skill gaps, company evidence, prep pack, apply checklist. (**Done 2026-12-07:** evaluation options — upstream's `evaluation-options.mjs` vendored verbatim, Full / Essentials / pick sections, remembered per browser, search only with research, invalid selections rejected before any run; CV Studio at `/pipeline/{id}/cv-studio` — upstream's bullet pairing (Jaccard, greedy, 0.3 floor), same / rewritten / new, tailored / original / own wording, hide / show, add back dropped bullets, one-page preset, conservative tone, live preview; edits bound to the tailored payload and printed by the CV PDF. Not yet: the keyword-coverage meter and the AI bullet rewrite.)
 - ~~New application workspace~~ — **done 2026-12-07**: `/workspace`, upstream's kit prompt vendored as the `kit` mode (answers, cover letter, tailored CV, 7 outreach messages, fit summary, gaps), edited in place, saved only on **Mark applied now** (new row, or the existing row for that company and role → Applied).
 - Documents page, Preparation page.
-- Analytics: Sankey, role mix, compensation, location / work mode, fit quality, weekly cadence, Insights (ATS vendor rates, cutoff).
+- ~~Analytics~~ — **done 2026-12-07**: upstream web's `analytics-metrics.mjs` and `pipeline-sankey.mjs` (with `status-alias.mjs`, `analytics/view-model.mjs`) vendored verbatim; the pipeline Sankey, role mix with average fit, fit-quality tiers, seniority, work mode, top locations, USD compensation; Insights from `analyze-patterns.mjs`'s pure parts (outcome classes, best / worst archetype family by decided outcomes, the score-cutoff rule, ATS-vendor advance rates with the 8-per-vendor floor). Not ported: the weekly cadence chart and analyze-patterns' report-reading signals (tech stack, blockers, role-family Wilson intervals).
 - CV: upload PDF / TeX → review → update cv.md, live preview.
 - Command palette, first-score view, onboarding banner, company logos.
 
@@ -46,8 +46,8 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 3. ~~Compare, batch, auto-pipeline, outcome, calibrate.~~ **Done 2026-12-07.**
 4. ~~Workspace, CV studio, evaluation options.~~ **Done 2026-12-07.**
 5. ~~Inbox shortlist and facets; pipeline views, CSV, bulk status.~~ **Done 2026-12-07.**
-6. Analytics: Sankey, insights, compensation, location.
-7. Remaining modes.
+6. ~~Analytics: Sankey, insights, compensation, location.~~ **Done 2026-12-07.**
+7. ~~Remaining modes.~~ **Done 2026-12-07** (latex, interview and LinkedIn paste left — see §2).
 8. Decide: assistant chat, server-side scheduled scans.
 
 Rough estimate: ~100% on wording and flow, ~60% on features (out-of-scope items excluded).

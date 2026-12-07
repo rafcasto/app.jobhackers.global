@@ -165,3 +165,24 @@ export const KIT_INSTRUCTIONS = vendoredMode({
 - Nothing is submitted or sent; the member edits the drafts and marks the application applied themselves.`,
   output: `ONLY the JSON object, in the prompt's shape — no prose, no code fence.`,
 });
+
+// ---- Career tools (lib/modes/tools.ts): the remaining prompt-driven modes. ----
+const NO_SCRIPTS = "- The scripts and files the mode names (doctor.mjs, upskill.mjs, add-entry.mjs, verify-cv-facts.mjs, generate-pdf.mjs, merge-tracker.mjs, ats-payload.mjs, career-profile.mjs, …) do not run here: do their reading yourself from what you were given, and never claim a script ran, a file was written or a status changed.\n- Confirm-before-write steps end at the proposal: write what you would add or change, exactly, for the member to confirm and paste in themselves.";
+const tool = (key: Parameters<typeof vendoredMode>[0]["key"], mode: string, map: string, output: string, o: { writing?: boolean; recruiterSide?: boolean } = {}) =>
+  vendoredMode({ key, mode, map: `${map}\n${NO_SCRIPTS}`, output, ...o });
+
+export const TOOL_INSTRUCTIONS: Record<string, string> = {
+  titles: tool("titles", "titles", "- Read cv.md and the target roles and archetypes in the profile JSON; the member's message may steer it.", "The mode's suggested titles in Markdown, grouped as it groups them, each with why the CV backs it."),
+  upskill: tool("upskill", "upskill", "- The message carries the member's evaluated applications: company, role, score, and each report's gap and requirement sections. That is the pipeline to read across; no liveness checks run.", "The mode's skill-gap analysis and plan, in Markdown."),
+  training: tool("training", "training", "- The message carries the course or certification.", "The mode's evaluation, in Markdown."),
+  project: tool("project", "project", "- The message carries the project idea.", "The mode's evaluation, in Markdown."),
+  add: tool("add", "add", "- The message describes what to add. Facts only from the message and the profile JSON.", "The cv.md entry to add, in Markdown, exactly as it should be pasted, then where it goes and anything the member must confirm.", { writing: true }),
+  expand: tool("expand", "expand", "- Read cv.md, the proof points and the story bank; the message may add context. No GitHub or external evidence is fetched.", "The mode's proposed competencies, in Markdown, each with its evidence and the exact cv.md wording to add, for the member to confirm.", { writing: true }),
+  "master-profile": tool("masterProfile", "master-profile", "- The profile JSON is the current master profile; the message may carry sources to check it against.", "The mode's review, in Markdown: what each claim rests on, what is missing, what conflicts."),
+  proposal: tool("proposal", "proposal", "- The message carries the gig post. Draft only; never submit.", "The proposal draft in Markdown, then the mode's notes.", { writing: true }),
+  gambit: tool("gambit", "gambit", "- The message carries the company and the idea. No PDF, no tracker write: the member tracks it as Speculative from the page.", "The mode's pitch in Markdown — the message to send and the one-page outline — then the mode's notes.", { writing: true }),
+  "eu-swe": tool("euSwe", "eu-swe", "- The message carries the posting; advisory only.", "The mode's calibration, in Markdown."),
+  ideas: tool("ideas", "ideas", "- The message carries the posting and its evaluation report; the gaps are the report's.", "The mode's ideas, in Markdown."),
+  "hm-audit": tool("hmAudit", "pdf/hm-audit", "- The message carries the posting, the evaluation and the tailored CV (Markdown or the PDF payload as JSON). There is no PDF step to sit between.", "The mode's hiring-manager read, in Markdown, ending with the fixes to make.", { recruiterSide: true }),
+  ats: tool("ats", "ats", "- The message carries the tailored CV (Markdown or the PDF payload as JSON) and the posting. The deterministic checks (ats-payload.mjs, verify-ats.mjs) do not run: judge parseability from the text and say which checks are judgement, not measurement.", "The mode's ATS report, in Markdown: the parseability verdict and each issue with its fix.", { recruiterSide: true }),
+};
