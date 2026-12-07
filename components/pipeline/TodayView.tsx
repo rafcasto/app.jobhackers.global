@@ -7,7 +7,9 @@ import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
 import { paths, useLiveDoc } from "@/lib/firestore/db";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
-import { isBestFit } from "@/lib/pipeline/stages";
+import { STATE_LABEL, isBestFit } from "@/lib/pipeline/stages";
+import { URGENCY_LABEL, isDue, type FollowupEntry } from "@/lib/pipeline/followups";
+import { LogFollowupSheet } from "./FollowupSheets";
 import type { Profile } from "@/lib/pipeline/types";
 import { daysBetween, type Thread } from "@/lib/pipeline/cadence";
 import { appHref } from "@/lib/pipeline/routes";
@@ -25,7 +27,10 @@ export default function TodayView() {
   const [compose, setCompose] = useState<Thread | null>(null);
   const [reply, setReply] = useState<Thread | null>(null);
 
-  const due = useMemo(() => p.threads.filter((t) => t.status === "due").sort((a, b) => (b.silentDays ?? 0) - (a.silentDays ?? 0)), [p.threads]);
+  // career-ops' cadence, per application: urgent and overdue first (followup-cadence.mjs).
+  const due = useMemo(() => p.followups.filter(isDue), [p.followups]);
+  const [logging, setLogging] = useState<FollowupEntry | null>(null);
+  const draftTo = (e: FollowupEntry) => { const t = p.threads.find((x) => e.contacts.some((c) => c.id === x.contact.id)); if (t) setCompose(t); };
   const replied = useMemo(() => p.threads.filter((t) => t.status === "replied"), [p.threads]);
   const bestFit = useMemo(() => p.applications.filter((a) => isBestFit(a.score) && (a.state === "evaluated" || a.state === "discovered")).sort((a, b) => (b.score ?? 0) - (a.score ?? 0)), [p.applications]);
 
@@ -48,15 +53,18 @@ export default function TodayView() {
       ) : (
         <>
           <section className="space-y-3" aria-label="Follow-ups due">
-            <SectionHeading count={due.length}>Follow-ups due</SectionHeading>
+            <SectionHeading count={due.length} right={due.length ? <Link href="/followups" className="link text-sm">Open follow-ups →</Link> : undefined}>Follow-ups due</SectionHeading>
             {due.length === 0 ? <p className="text-sm text-jh-mute">Nothing to chase.</p> : (
-              <ol className="rows">{due.map((t) => (
-                <li key={t.contact.id} className="row grid-cols-[minmax(0,1fr)_auto]">
-                  <button type="button" onClick={() => setCompose(t)} className="min-w-0 text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                    <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{t.contact.name} <span className="font-body text-sm font-normal text-jh-mute">· {t.contact.company}</span></span>
-                    <span className="block truncate text-sm text-jh-mute">silent <Mono className="text-jh-ink">{t.silentDays} d</Mono> · {t.position}</span>
-                  </button>
-                  <button type="button" onClick={() => setCompose(t)} className="btn-secondary btn-sm">Draft</button>
+              <ol className="rows">{due.map((e) => (
+                <li key={e.application.id} className="row grid-cols-[minmax(0,1fr)_auto]">
+                  <Link href={appHref(e.application.id)} className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                    <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{e.application.company} <span className="font-body text-sm font-normal text-jh-mute">— {e.application.role}</span></span>
+                    <span className="block truncate text-sm text-jh-mute"><span className="font-semibold text-jh-red">{URGENCY_LABEL[e.urgency]}</span> · {STATE_LABEL[e.application.state]} · {e.followupCount === 0 ? `applied ${e.daysSinceApplication} d ago, no follow-ups yet` : `${e.followupCount} follow-up${e.followupCount === 1 ? "" : "s"}, last ${e.daysSinceLastFollowup} d ago`}</span>
+                  </Link>
+                  <span className="flex items-center gap-1">
+                    {e.contacts.length > 0 && <button type="button" onClick={() => draftTo(e)} className="btn-secondary btn-sm">Draft</button>}
+                    <button type="button" onClick={() => setLogging(e)} className="btn-secondary btn-sm">Log</button>
+                  </span>
                 </li>
               ))}</ol>
             )}
@@ -103,6 +111,7 @@ export default function TodayView() {
 
       {compose && <ComposerSheet thread={compose} pipeline={p} onClose={() => setCompose(null)} />}
       {reply && <ReplySheet thread={reply} pipeline={p} onClose={() => setReply(null)} />}
+      {logging && <LogFollowupSheet entry={logging} pipeline={p} onClose={() => setLogging(null)} />}
     </div>
   );
 }

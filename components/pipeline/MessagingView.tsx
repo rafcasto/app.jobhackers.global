@@ -1,46 +1,64 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronRight, Inbox, Plus } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, ChevronDown, ChevronRight, Inbox, Plus, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
-import { usePipeline } from "@/lib/pipeline/usePipeline";
+import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
+import { URGENCY_LABEL, isDue, type FollowupEntry } from "@/lib/pipeline/followups";
+import { appHref } from "@/lib/pipeline/routes";
+import { paths, removeDoc } from "@/lib/firestore/db";
 import type { Thread } from "@/lib/pipeline/cadence";
-import { CONTACT_TYPE_LABEL } from "@/lib/pipeline/stages";
+import { CONTACT_TYPE_LABEL, STATE_LABEL } from "@/lib/pipeline/stages";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ContactSheet from "./ContactSheet";
 import ReplySheet from "./ReplySheet";
+import { LogFollowupSheet, PinNextDateSheet } from "./FollowupSheets";
 
-type Tab = "due" | "waiting" | "replied" | "contacts";
+type Tab = "followups" | "replied" | "contacts";
+type Filter = "all" | "overdue" | "cold";
 
-// Three questions the member actually has — who is silent, who wrote back, who should I write to —
-// and the phonebook. Alarms are derived from the cadence, never stored.
+// career-ops' Follow-ups (web /followups, followup-cadence.mjs): one row per active application — Applied,
+// Responded, Assessment, Interview — with its urgency, next date and logged follow-ups. Log one, pin the next
+// date, or draft it to a contact. Replies (reply-watch) and Contacts (contacto) are the people behind them.
+// Every date is derived from the cadence in Config, never stored.
 export default function MessagingView() {
   const p = usePipeline();
-  const [tab, setTab] = useState<Tab>("due");
+  const [tab, setTab] = useState<Tab>("followups");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [compose, setCompose] = useState<Thread | null>(null);
   const [reply, setReply] = useState<Thread | null>(null);
   const [adding, setAdding] = useState(false);
+  const [logging, setLogging] = useState<FollowupEntry | null>(null);
+  const [pinning, setPinning] = useState<FollowupEntry | null>(null);
 
   const lists = useMemo(() => ({
-    due: p.threads.filter((t) => t.status === "due").sort((a, b) => (b.silentDays ?? 0) - (a.silentDays ?? 0)),
-    waiting: p.threads.filter((t) => t.status === "waiting").sort((a, b) => (a.dueOn ?? "").localeCompare(b.dueOn ?? "")),
     replied: p.threads.filter((t) => t.status === "replied"),
     contacts: [...p.threads].sort((a, b) => a.contact.company.localeCompare(b.contact.company) || a.contact.name.localeCompare(b.contact.name)),
   }), [p.threads]);
   const never = p.threads.filter((t) => t.status === "none");
+  const due = p.followups.filter(isDue);
+  const cold = p.followups.filter((e) => e.urgency === "cold");
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return p.followups
+      .filter((e) => filter === "all" || (filter === "overdue" ? isDue(e) : e.urgency === "cold"))
+      .filter((e) => !q || `${e.application.company} ${e.application.role}`.toLowerCase().includes(q));
+  }, [p.followups, filter, query]);
 
   const tabs = [
-    { key: "due" as Tab, label: "Overdue", badge: lists.due.length ? { n: lists.due.length, tone: "alert" as const } : undefined },
-    { key: "waiting" as Tab, label: "Waiting", badge: lists.waiting.length ? { n: lists.waiting.length } : undefined },
-    { key: "replied" as Tab, label: "Replied", badge: lists.replied.length ? { n: lists.replied.length } : undefined },
+    { key: "followups" as Tab, label: "Follow-ups", badge: due.length ? { n: due.length, tone: "alert" as const } : p.followups.length ? { n: p.followups.length } : undefined },
+    { key: "replied" as Tab, label: "Replies", badge: lists.replied.length ? { n: lists.replied.length } : undefined },
     { key: "contacts" as Tab, label: "Contacts", badge: p.contacts.length ? { n: p.contacts.length } : undefined },
   ];
+  const draftTo = (e: FollowupEntry) => { const t = p.threads.find((x) => e.contacts.some((c) => c.id === x.contact.id)); if (t) setCompose(t); };
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="JobHacking" title="Follow-ups" intro="Keep your applications alive — a nudge beats silence. Contacts, outreach drafts and the follow-up cadence. Drafts only — you press send."
+      <PageHeader eyebrow="JobHacking" title="Follow-ups" intro="Keep your applications alive — a nudge beats silence. Drafts only — you press send."
         actions={<>
           <button type="button" onClick={() => setReply(lists.replied[0] ?? p.threads[0] ?? null)} disabled={p.threads.length === 0} className="btn-secondary btn-sm"><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Paste a reply</button>
           <button type="button" onClick={() => setAdding(true)} className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add contact</button>
@@ -48,26 +66,91 @@ export default function MessagingView() {
 
       <Segmented items={tabs} value={tab} onChange={setTab} fill label="Follow-up lists" />
 
-      {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.contacts.length === 0 ? (
-        <div className="card p-5"><EmptyState title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). The follow-up cadence does the rest." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
-      ) : (
+      {p.loading ? <p className="text-jh-mute animate-pulse">Computing cadence…</p> : (
         <>
-          {tab === "due" && <ThreadList threads={lists.due} empty={{ title: "Nothing to chase", body: "Follow-ups done — every one is sent or not due yet." }} line={(t) => <>silent <Mono className="text-jh-ink">{t.silentDays} d</Mono> · {t.position}</>} action="Draft" onAct={setCompose} onOpen={setCompose} />}
-          {tab === "waiting" && <ThreadList threads={lists.waiting} empty={{ title: "Not due yet", body: "Write to someone from the Contacts tab and their next follow-up date shows here." }} line={(t) => <>sent {fmtDate(t.lastOut!.at)} · due <Mono className="text-jh-ink">{fmtDate(t.dueOn!)}</Mono> · {t.position}</>} onOpen={setCompose} />}
+          {tab === "followups" && (p.followups.length === 0 ? (
+            <div className="card p-5"><EmptyState title="Nothing to chase" body="Follow-ups start once an application is Applied. Mark one applied on the Pipeline and its first follow-up date appears here." action={<Link href="/pipeline?tab=tracked" className="btn-secondary btn-sm">Open pipeline</Link>} /></div>
+          ) : (
+            <section className="space-y-3" aria-label="Follow-ups">
+              <p className="text-sm text-jh-mute">{due.length ? <span className="text-jh-red">Overdue follow-ups: <Mono>{due.length}</Mono></span> : "Follow-ups done."} · <Mono>{p.followups.length}</Mono> tracked{cold.length ? <> · <Mono>{cold.length}</Mono> cold</> : null}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {(["all", "overdue", "cold"] as Filter[]).map((k) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={filter === k ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>{k.toUpperCase()}</button>)}
+                <input className="field h-9 max-w-xs flex-1 py-0 text-sm" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search company or role…" aria-label="Search company or role" />
+              </div>
+              {shown.length === 0 ? <div className="card p-5"><EmptyState title="No matches" body="Nothing matches this filter." /></div> : (
+                <ol className="rows">{shown.map((e) => <FollowupRow key={e.application.id} entry={e} pipeline={p} onLog={() => setLogging(e)} onPin={() => setPinning(e)} onDraft={e.contacts.length ? () => draftTo(e) : undefined} />)}</ol>
+              )}
+              <p className="text-xs text-jh-mute">career-ops&rsquo; cadence: first follow-up {p.cadence.applied_first} days after applying, then every {p.cadence.applied_subsequent}, cold after {p.cadence.applied_max_followups}; a company response every {p.cadence.responded_subsequent} days; a thank-you {p.cadence.interview_thankyou} day after an interview. <Link href="/settings" className="link text-xs">Change the cadence</Link></p>
+            </section>
+          ))}
           {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.replyType && <> · <span className="pill-neutral">{t.lastIn.replyType}</span></>}</>} action="Answer" onAct={setCompose} onOpen={setReply} />}
-          {tab === "contacts" && (
+          {tab === "contacts" && (p.contacts.length === 0 ? (
+            <div className="card p-5"><EmptyState title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
+          ) : (
             <div className="space-y-8">
-              <ThreadList threads={lists.contacts} empty={{ title: "No contacts yet", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={setCompose} onOpen={setCompose} />
-              {never.length > 0 && tab === "contacts" && <p className="text-xs text-jh-mute">{never.length} contact{never.length === 1 ? "" : "s"} you haven&rsquo;t written to yet.</p>}
+              <ThreadList threads={lists.contacts} empty={{ title: "No contacts yet", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.application ? <> · {t.application.company} — {t.application.role}</> : null}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={setCompose} onOpen={setCompose} />
+              {never.length > 0 && <p className="text-xs text-jh-mute">{never.length} contact{never.length === 1 ? "" : "s"} you haven&rsquo;t written to yet.</p>}
             </div>
-          )}
+          ))}
         </>
       )}
 
       {compose && <ComposerSheet thread={compose} pipeline={p} onClose={() => setCompose(null)} />}
       {reply && <ReplySheet thread={reply} pipeline={p} onClose={() => setReply(null)} />}
       {adding && <ContactSheet pipeline={p} onClose={() => setAdding(false)} />}
+      {logging && <LogFollowupSheet entry={logging} pipeline={p} onClose={() => setLogging(null)} />}
+      {pinning && <PinNextDateSheet entry={pinning} pipeline={p} onClose={() => setPinning(null)} />}
     </div>
+  );
+}
+
+/** One application's follow-up row — career-ops' followups-view columns as a row: urgency, next date, days since applying and since the last follow-up, the log. */
+function FollowupRow({ entry: e, pipeline, onLog, onPin, onDraft }: { entry: FollowupEntry; pipeline: Pipeline; onLog: () => void; onPin: () => void; onDraft?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const a = e.application;
+  const tone = e.urgency === "urgent" || e.urgency === "overdue" ? "text-jh-red font-semibold" : e.urgency === "cold" ? "text-jh-mute-2" : "text-jh-mute";
+  async function remove(id: string) {
+    if (!pipeline.uid) return;
+    if (removing !== id) { setRemoving(id); return; }
+    await removeDoc(paths.touch(pipeline.uid, id)); setRemoving(null);
+  }
+  return (
+    <li className="py-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <div className="min-w-0">
+          <Link href={appHref(a.id)} className="block truncate font-display text-[15px] font-semibold text-jh-ink hover:underline">{a.company} <span className="font-body text-sm font-normal text-jh-mute">— {a.role}</span></Link>
+          <p className="truncate text-sm text-jh-mute">
+            <span className={tone}>{URGENCY_LABEL[e.urgency]}</span>
+            {" · "}{STATE_LABEL[a.state]}{typeof a.score === "number" ? <> · <Mono>{a.score.toFixed(1)}</Mono></> : null}
+            {" · "}applied <Mono>{e.daysSinceApplication} d</Mono> ago
+            {" · "}{e.followupCount === 0 ? "no follow-ups yet" : <><Mono>{e.followupCount}</Mono> follow-up{e.followupCount === 1 ? "" : "s"}, last <Mono>{e.daysSinceLastFollowup} d</Mono> ago</>}
+          </p>
+          <p className="truncate text-sm">
+            {e.nextFollowupDate ? <>Next <Mono className="text-jh-ink">{fmtDate(e.nextFollowupDate)}</Mono>{e.daysUntilNext !== null && <span className="text-jh-mute"> ({e.daysUntilNext < 0 ? `${-e.daysUntilNext} d overdue` : e.daysUntilNext === 0 ? "today" : `in ${e.daysUntilNext} d`})</span>}{e.nextOverride && <span className="text-jh-mute" title="Pinned to this date — cleared when you log a follow-up"> · pinned manually</span>}</> : <span className="text-jh-mute">No next date — the lead has gone cold.</span>}
+            {e.contacts.length > 0 && <span className="text-jh-mute"> · Suggested contacts: {e.contacts.map((c) => c.name).join(", ")}</span>}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          {onDraft && <button type="button" onClick={onDraft} className="btn-secondary btn-sm">Draft</button>}
+          <button type="button" onClick={onLog} className="btn-secondary btn-sm" aria-label={`Log follow-up for ${a.company}`}>Log</button>
+          <button type="button" onClick={onPin} className="icon-btn" aria-label={`Next date for ${a.company}`} title="Pin a custom next follow-up date"><CalendarClock className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
+          {e.followupCount > 0 && <button type="button" onClick={() => setOpen(!open)} className="icon-btn" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} follow-up history for ${a.company}`}><ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden /></button>}
+        </div>
+      </div>
+      {open && (
+        <ol className="mt-2 space-y-1 border-l border-jh-line pl-3">
+          {e.followups.map((f) => (
+            <li key={f.id} className="flex items-start justify-between gap-2 text-sm">
+              <span className="min-w-0"><Mono>{fmtDate(f.date)}</Mono> · {f.channel}{f.contact ? ` · ${f.contact}` : ""}{f.notes ? <span className="block truncate text-jh-mute">{f.notes}</span> : null}</span>
+              {removing === f.id
+                ? <span className="flex items-center gap-1"><button type="button" onClick={() => remove(f.id)} className="quiet text-sm text-jh-red">Remove</button><button type="button" onClick={() => setRemoving(null)} className="quiet text-sm">Keep</button></span>
+                : <button type="button" onClick={() => remove(f.id)} className="icon-btn" aria-label={`Remove follow-up logged ${fmtDate(f.date)}`} title="Remove this logged follow-up (added by mistake?)"><X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></button>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </li>
   );
 }
 

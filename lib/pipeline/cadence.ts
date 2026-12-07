@@ -13,6 +13,7 @@ export const DEFAULT_CADENCE: CadenceSettings = {
   responded_initial: 1,
   responded_subsequent: 3,
   interview_thankyou: 1,
+  interview_followups: true,
 };
 
 export const todayISO = (d = new Date()): string => {
