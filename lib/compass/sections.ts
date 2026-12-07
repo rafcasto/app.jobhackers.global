@@ -76,7 +76,7 @@ export const SECTIONS: readonly SectionDef[] = [
     ask: "career-ops' language settings. Output language: what every report, letter, email, message and answer is written in, whatever the posting's language — English when empty. Markets: the job markets you are actively applying in; each adds that market's vocabulary and rules (benefits, contracts, legal terms) to the evaluation, cover letters and form answers. The first is primary.",
     fields: [
       { key: "output", label: "Output language", kind: "text", placeholder: "en", help: "An ISO language code: en, es, de, fr, pt-BR, zh-CN…" },
-      { key: "markets", label: "Markets", kind: "list", help: `Optional. One per line, primary first: ${Object.entries(MARKET_LABELS).map(([k, v]) => `${k} (${v})`).join(" · ")}` },
+      { key: "markets", label: "Markets", kind: "list", help: `Optional. One per line, primary first: ${Object.entries(MARKET_LABELS).map(([k, v]) => `${k} (${v})`).join(" · ")} · modes (the global rules, for a market with no set of its own)` },
     ] },
   // ---- Targets — profile.yml target_roles, compensation, location + _profile.md: the gates and dimensions of every score ----
   { key: "industry", page: "true-north", label: "Target industry", title: "Target industry", icon: Factory, summaryField: "industry",
