@@ -68,6 +68,16 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 
 Round 2 complete.
 
+## Order, round 3 (the gaps left after round 2)
+
+21. ~~Company card: the posting-churn (repost) axis.~~ **Done 2026-12-08:** upstream's `detect-reposts.mjs` detector (title identity, same source host, 1-day minimum span, 90-day window), `normalizeCompanyName` with its suffix lists, and `company-history.mjs` `computePostingChurn` vendored as verbatim slices; the discover candidates and the rows' posting URLs stand in for `data/scan-history.tsv` (a closed posting is a dead listing, not a repost); no sightings → "not checked", as upstream. The card's "Repeat postings are not checked here" line is gone.
+22. Signal 15's `invite-match.mjs` cross-check.
+23. Analytics: predicted discard reasons (`templates/discard-reasons.yml`) and the Via-channel (recruiter) advance rates.
+24. Per-posting skill gaps (`jd-skill-gap.mjs`) on the application page.
+25. The CV fact gate (`verify-cv-facts.mjs`) on the CV PDF and LaTeX payloads.
+
+Still out by nature: the commute filter (no commute time is kept) and a TeX engine (no binary on the server). The other regional mode sets: upstream ships one (`modes/regional/eu-swe.md`), already a Career tool.
+
 Not planned: the commute filter (needs a commute time the app does not keep).
 
 Rough estimate: ~100% on wording and flow, ~90% on features (out-of-scope items excluded).

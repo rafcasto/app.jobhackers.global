@@ -408,7 +408,7 @@ function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline:
       <ScoreLevers report={app.report} />
       <Report markdown={displayReport(app.report)} />
       <PrepPack report={app.report} company={app.company} />
-      <CompanyEvidence company={app.company} applications={pipeline.applications} touches={pipeline.touches} today={pipeline.today} />
+      <CompanyEvidence uid={pipeline.uid} company={app.company} applications={pipeline.applications} touches={pipeline.touches} today={pipeline.today} />
       <ScoreMethodology />
     </Panel>
   );
