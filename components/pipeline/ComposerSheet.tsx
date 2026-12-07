@@ -40,7 +40,7 @@ export default function ComposerSheet({ thread, pipeline, onClose }: { thread: T
         `Message kind: ${kind}.${thread.silentDays ? ` They have been silent ${thread.silentDays} days.` : ""}${thread.position ? ` This is ${thread.position}.` : ""}`,
         history.length ? `Thread so far (newest first):\n${history.slice(0, 4).map((t) => `- ${t.at} ${t.direction === "out" ? "me" : contact.name}: ${t.body || "(no text saved)"}`).join("\n")}` : "No previous messages.",
       ].filter(Boolean).join("\n");
-      await runMode({ token, mode: "outreach", messages: [{ role: "user", content: ask }], context: { narrative: workbook?.contact, language: workbook?.language, headline: workbook?.headline, story: workbook?.story, competencies: workbook?.competencies, trueNorth: { roles: workbook?.roles, industry: workbook?.industry } } }, (chunk) => setBody((b) => b + chunk));
+      await runMode({ token, mode: "outreach", messages: [{ role: "user", content: ask }], context: { narrative: workbook?.contact, language: workbook?.language, headline: workbook?.headline, story: workbook?.story, competencies: workbook?.competencies, trueNorth: { roles: workbook?.roles, industry: workbook?.industry }, "voice-dna": workbook?.["voice-dna"] } }, (chunk) => setBody((b) => b + chunk));
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't draft."); }
     finally { setDrafting(false); }
   }

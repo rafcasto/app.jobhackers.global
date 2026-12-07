@@ -182,10 +182,22 @@ const vendored = new Set(), packages = new Set();
 const NODE_BUILTINS = new Set(["fs", "path", "url", "crypto", "os", "util", "net", "tls", "dns", "async_hooks", "child_process", "stream", "zlib", "events", "buffer", "http", "https", "readline", "worker_threads", "perf_hooks", "string_decoder", "assert", "process", "timers"]);
 const npmPackages = [...packages].filter((p) => !NODE_BUILTINS.has(p)).sort();
 check(npmPackages.every((p) => ["undici", "js-yaml"].includes(p)), `the provider layer now imports ${npmPackages.join(", ")} — add it to package.json and to this list`);
+// Hosting patches, each checked so an upstream change stops the sync instead of slipping past:
+// - url-key.mjs reads data-static/aggregator-domains.txt from disk beside itself; nothing ships that file next to a
+//   bundled server, so every read failed and only the built-in supplement applied. The file is embedded, verbatim.
+// - path-resolver.mjs joins process.cwd() for a relative user path: Turbopack then traces the whole project into the
+//   server bundle. The scan never resolves user paths, so the call is marked for Turbopack to ignore.
+const AGGREGATOR_TXT = read("data-static/aggregator-domains.txt");
+const HOSTING_PATCHES = {
+  "url-key.mjs": [["readFileSync(AGGREGATOR_DOMAINS_PATH, 'utf-8')", `AGGREGATOR_DOMAINS_TEXT /* data-static/aggregator-domains.txt, embedded by the sync */`],
+    ["let aggregatorDomainsCache = null;", `let aggregatorDomainsCache = null;\nconst AGGREGATOR_DOMAINS_TEXT = ${JSON.stringify(AGGREGATOR_TXT)};`]],
+  "path-resolver.mjs": [["return join(process.cwd(), arg);", "return join(/*turbopackIgnore: true*/ process.cwd(), arg);"]],
+};
 for (const rel of vendored) {
   const out = path.join(UP, rel);
   mkdirSync(path.dirname(out), { recursive: true });
-  const text = noTsCheck(read(rel));
+  let text = noTsCheck(read(rel));
+  for (const [from, to] of HOSTING_PATCHES[rel] ?? []) { check(text.split(from).length === 2, `${rel}: hosting patch target moved: ${from}`); text = text.replace(from, () => to); }
   // A shebang must stay the first line; the header goes under it.
   const shebang = text.startsWith("#!") ? text.slice(0, text.indexOf("\n") + 1) : "";
   writeFileSync(out, shebang + (rel.endsWith(".js") || rel.endsWith(".mjs") ? scanHeader(rel) : "") + text.slice(shebang.length));

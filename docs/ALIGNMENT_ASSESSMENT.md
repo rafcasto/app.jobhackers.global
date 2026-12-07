@@ -94,6 +94,13 @@ Round 4 complete.
 
 Round 5 complete.
 
+## Order, round 6 (what step 31 left)
+
+32. ~~Voice DNA in the follow-up composer.~~ **Done 2026-12-08:** upstream's `followup.md` and `offer-prep.md` read `voice-dna.md` directly. Offer prep already received the whole profile; the Follow-ups composer (contacto) hand-picks its context and now carries `voice-dna` too.
+33. ~~The two build warnings.~~ **Done 2026-12-08:** `url-key.mjs` read `data-static/aggregator-domains.txt` beside itself, a file nothing ships next to a bundled server: every read failed and only the built-in supplement applied, so posts reposted by aggregators like zippia.com or builtin.com weren't recognized as such. The sync now embeds the file verbatim. `path-resolver.mjs`'s `process.cwd()` join (never reached by the scan) carries Turbopack's ignore comment, so the whole project is no longer traced into the server bundle. Both are checked hosting patches in the sync.
+
+Round 6 complete.
+
 Still out by nature: the commute filter (no commute time is kept) and a TeX engine (no binary on the server). The other regional mode sets: upstream ships one (`modes/regional/eu-swe.md`), already a Career tool.
 
 Not planned: the commute filter (needs a commute time the app does not keep).
