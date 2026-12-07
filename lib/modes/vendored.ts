@@ -1,3 +1,4 @@
+import { OUTPUT_CONTRACT as HUNT_OUTPUT_CONTRACT } from "../discover/careerops/web/ai-hunt.mjs";
 import { MODE_TEXT, MODES_UPSTREAM } from "./careerops/modes.generated";
 
 // career-ops' modes as the portal runs them: a short preface — what the member's message carries, which steps the
@@ -191,3 +192,12 @@ export const TOOL_INSTRUCTIONS: Record<string, string> = {
   "cv-ingest": "You are running career-ops' CV upload inside the JobHackers portal (web /cv › Upload PDF / TeX). The member's message is career-ops' own ingest prompt (web/src/app/api/cv/ingest/route.ts ingestPrompt), verbatim, with the CV's text: follow it exactly, markers included. The member's saved CV and profile are deliberately not in your context — convert only the source in the message. Nothing is written for you; the member reviews and saves.",
   ats: tool("ats", "ats", "- The message carries the tailored CV (Markdown or the PDF payload as JSON) and the posting. The deterministic checks (ats-payload.mjs, verify-ats.mjs) do not run: judge parseability from the text and say which checks are judgement, not measurement.", "The mode's ATS report, in Markdown: the parseability verdict and each issue with its fix.", { recruiterSide: true }),
 };
+
+// career-ops' Explore › AI hunt (web /api/explore/ai): the route sends modes/discover.md, then its OUTPUT_CONTRACT, then
+// the member's memory, the dedup block and the intent. Both texts verbatim (the contract from the route itself,
+// lib/discover/careerops/web/ai-hunt.mjs); the member's message carries the tail, built by the same code (huntTail).
+export const HUNT_INSTRUCTIONS = [
+  `You are running career-ops' Explore › AI hunt inside the JobHackers portal. Below is what career-ops' web sends for it (career-ops-hq/career-ops @ ${MODES_UPSTREAM.sha.slice(0, 7)}): its \`${MODES_UPSTREAM.files.discover}\`, verbatim, then the route's output contract, verbatim. The scripts the mode names (discover-ats.mjs, the providers layer, portals.yml) do not run here and no file is written; you have the web_search tool to hunt the public web. The output contract decides what you emit. The member's profile JSON stands in for the persistent memory.`,
+  `---\n\n# career-ops \`${MODES_UPSTREAM.files.discover}\`\n\n${MODE_TEXT.discover}`,
+  HUNT_OUTPUT_CONTRACT.trim(),
+].join("\n\n");

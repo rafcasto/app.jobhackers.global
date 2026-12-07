@@ -10,7 +10,7 @@ import { ENGINE_RULES } from "@/lib/modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS, focusedEvaluateInstructions, parseEvaluationOptions } from "@/lib/modes/evaluatePrompt";
 import { STOP_NOTE_PREFIX } from "@/lib/pipeline/evaluation";
 import { PDF_INSTRUCTIONS, PDF_MAX_TOKENS } from "@/lib/modes/pdfPrompt";
-import { ANSWERS_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, TOOL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
+import { ANSWERS_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, HUNT_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, TOOL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -79,6 +79,8 @@ Output, in Markdown:
   kit: { maxTokens: 14000, contextChars: 160_000, effort: "medium", instructions: KIT_INSTRUCTIONS },
   // Career tools: career-ops' remaining modes; options.toolId picks the mode text (lib/modes/tools.ts).
   tool: { maxTokens: 6000, contextChars: 160_000, effort: "medium", instructions: "" },
+  // career-ops' Explore › AI hunt: modes/discover.md + the route's output contract, verbatim; searches the public web.
+  hunt: { maxTokens: 8000, contextChars: 60_000, effort: "medium", webSearch: true, instructions: HUNT_INSTRUCTIONS },
   // career-ops' text (tailored Markdown CV) plus _writing.md and heuristics/recruiter-side.md, verbatim behind a preface.
   "tailor-cv": { maxTokens: 6000, contextChars: 160_000, effort: "medium", instructions: TAILOR_CV_INSTRUCTIONS },
 };
@@ -154,7 +156,7 @@ export async function POST(req: Request) {
       stream.on("end", () => {
         if (halted) controller.enqueue(encoder.encode(`${STOP_NOTE_PREFIX}${halted}_`));
         // The evaluation's Machine Summary must stay last: its sources go to the console, not the report.
-        if (sources.size && modeName !== "evaluate") controller.enqueue(encoder.encode(`\n\n### Sources read\n${[...sources].map(([url, title]) => `- [${title}](${url})`).join("\n")}\n`));
+        if (sources.size && modeName !== "evaluate" && modeName !== "hunt") controller.enqueue(encoder.encode(`\n\n### Sources read\n${[...sources].map(([url, title]) => `- [${title}](${url})`).join("\n")}\n`));
         close();
       });
     },
