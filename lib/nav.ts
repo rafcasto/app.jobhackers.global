@@ -1,4 +1,4 @@
-import { BarChart3, Compass, FilePlus, Inbox, LayoutDashboard, ListChecks, Send, Shield, UserRound, Wrench } from "lucide-react";
+import { BarChart3, CalendarClock, Compass, FilePlus, Inbox, LayoutDashboard, ListChecks, Send, Shield, UserRound, Wrench } from "lucide-react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { PAGES } from "@/lib/compass/sections";
 
@@ -18,6 +18,7 @@ const page = (key: string) => PAGES.find((p) => p.key === key)!;
 
 export const SEARCH = [
   { key: "explore", label: "Explore", href: EXPLORE_HREF, icon: Compass },
+  { key: "scheduled-scans", label: "Scheduled scans", href: "/scheduled-scans", icon: CalendarClock },
   { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks },
   { key: "workspace", label: "New application", href: "/workspace", icon: FilePlus },
   { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send },

@@ -11,6 +11,23 @@ export interface Profile {
   lastName?: string;
   country?: string;
   createdAt?: number;
+  /** Triage after a scan: "auto" (career-ops' CLI pipeline — every new role is scored) or "manual" (career-ops' web —
+   *  new roles wait unscored until you pick some and press Triage). Default auto. */
+  triageMode?: "auto" | "manual";
+  /** The scheduled scan (career-ops' web Scheduled scans), run on the server once a day at this local hour. */
+  scanSchedule?: ScanSchedule | null;
+}
+
+export interface ScanSchedule {
+  enabled: boolean;
+  /** 0–23, in `tz`. */
+  hour: number;
+  /** IANA time zone, from the browser when saved. */
+  tz: string;
+  /** Written by the server after a run. */
+  lastRunDate?: string | null;
+  lastRunAt?: string | null;
+  lastResult?: string | null;
 }
 
 /** One row of the tracker — a posting the member found, whatever happened to it since. */

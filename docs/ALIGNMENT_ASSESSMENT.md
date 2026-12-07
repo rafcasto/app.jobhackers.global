@@ -12,8 +12,8 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 |---|---|---|
 | 1 | ~~Mode instructions paraphrased~~ — **done 2026-12-07**: `cover`, `email`, `contacto`, `deep`, `reply-watch`, `text`, `apply` (answer steps 4b/5b/6/7 only), `interview-prep`, `interview/practice`, `interview/debrief`, `interview-redflag`, `offer-prep`, `triage`, `intake` now run career-ops' own file, synced verbatim (`scripts/sync-careerops.mjs` → `lib/modes/careerops/modes.generated.ts`), behind a preface that maps files and fixes the output the portal reads (`lib/modes/vendored.ts`); `_writing.md` and `heuristics/recruiter-side.md` load where upstream loads them. Left app-written: negotiation (upstream is a script, `negotiation-roi.mjs`). Prompts are now 0.6k–10.7k tokens, in the cached half | — |
 | 2 | ~~Block G signals not evaluated~~ — **done 2026-12-07**: signals 8–15 and 19–22 (`modes/oferta-signals/*.md`) and the 8 tables they read (`templates/agency-licensing.yml`, `immigration-status-requirements.yml`, `jurisdiction-*.yml`, full-line comments dropped) ride in the evaluation; the model derives the candidate's jurisdiction key from the profile location. Still out: **Signal 17** (needs `salary-gap.mjs`; its own rule makes a scriptless run "not evaluated" — porting the script would close it) and Signal 15's `invite-match.mjs` cross-check. The evaluation prompt is now ~60k tokens, one prefix shared by every member | Port `salary-gap.mjs --relocation` server-side for 17 |
-| 3 | Inbox: triage runs automatically after a scan; upstream web has you shortlist and press "Score {n}" | Product decision |
-| 4 | Upstream web has an assistant chat; the app removed chat on purpose (GAP_ANALYSIS A1) | Product decision |
+| 3 | ~~Inbox triage~~ — **decided 2026-12-07: a setting per member** (Config › Triage after a scan): Automatic, the default (career-ops' CLI pipeline), or Manual (career-ops' web: new roles wait in Explore unscored; tick, then Triage). Applies to scans you run and scheduled scans. Capturing a single posting (extension, share sheet) still triages it | — |
+| 4 | Assistant chat — **decided 2026-12-07: no chat.** Upstream web has one; the app keeps every AI step a named mode (GAP_ANALYSIS A1) | — |
 | 5 | ~~Vendored snapshot behind~~ — **re-synced 2026-12-07** to `6dbc19c`; 165 providers (+`instahyre`) | — |
 | 6 | ~~English only~~ — **done 2026-12-07**: Profile › Narrative › Language holds `language.output` (ISO code) and `language.modes_dir` (markets, primary first). Every mode writes human-facing prose in the output language (labels, headings and Machine Summary keys stay English, so parsing holds); each declared market's `_shared.md` (23 vendored) loads in evaluate, cover and form answers — where upstream loads `_shared.md` — as its own cached block. Still out: the market's own evaluation / apply files (`angebot.md`, `bewerben.md`, …) replacing the English ones, and `zh-CN` PDF typography | Vendor market mode files; CJK PDF rules |
 | 7 | Follow-ups: retire directives, `follow_ups.enabled`, duplicate redirects not ported | Small |
@@ -28,7 +28,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 
 ## 3. Upstream web features missing
 
-- Scheduled scans (server-side); the app has only the extension's daily alarm.
+- ~~Scheduled scans~~ — **done 2026-12-07** (decision: opt-in per member): `/scheduled-scans` — on/off and a local hour; Vercel Cron calls `/api/cron/scan` hourly (`CRON_SECRET`), which runs the same scan Explore runs (`lib/server/scan.ts`) for each member whose hour has come, keeps the result for Explore, and triages the new roles when triage is automatic (`lib/server/scoreRoles.ts`). Missed runs are picked up the next hour; members beyond the 4-minute budget are due again next hour.
 - Explore › AI hunt.
 - ~~Inbox tools~~ — **done 2026-12-07**: facet chips (upstream's seniority scale, 24h / 14d / 30d, company-or-role text), sort preference (Best fit / Newest, remembered), a shortlist you evaluate together ("Evaluate {n}", the only step that spends), Skip with Undo, keyboard j / k / s / x / Shift+X.
 - ~~Pipeline tools~~ — **done 2026-12-07**: search, score floor (≥ 3.5 / 4 / 4.2), saved views (up to 8, per browser), Download CSV (upstream's columns and formula escape), status for selected rows. Not ported: the commute filter (upstream reads a commute time the app does not keep).
@@ -48,6 +48,6 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 5. ~~Inbox shortlist and facets; pipeline views, CSV, bulk status.~~ **Done 2026-12-07.**
 6. ~~Analytics: Sankey, insights, compensation, location.~~ **Done 2026-12-07.**
 7. ~~Remaining modes.~~ **Done 2026-12-07** (latex, interview and LinkedIn paste left — see §2).
-8. Decide: assistant chat, server-side scheduled scans.
+8. ~~Decide: assistant chat, server-side scheduled scans.~~ **Decided and built 2026-12-07:** no chat; triage per member (auto default); scheduled scans opt-in per member.
 
 Rough estimate: ~100% on wording and flow, ~60% on features (out-of-scope items excluded).

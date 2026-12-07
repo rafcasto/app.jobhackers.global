@@ -50,6 +50,7 @@ Open http://localhost:3000. The first run shows the sign-in page; create an acco
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | The service-account JSON, base64-encoded, for the server routes (admin, intake, modes, posting, discover) |
 | `ANTHROPIC_API_KEY` | A key for the modes. A workspace-scoped key works alone |
 | `ANTHROPIC_WORKSPACE_ID` | Only with an organisation-wide key: the workspace to bill (`wrkspc_…`) |
+| `CRON_SECRET` | A random secret; Vercel Cron sends it to `/api/cron/scan` (the hourly check for members' scheduled scans, `vercel.json`). Without it the route refuses every call. An hourly cron needs a Vercel plan that allows one |
 | `RESEARCH_WEB_SEARCH` | `on` (default) lets company research and the evaluation (Blocks D and G) use the web-search tool, capped at 5 searches a run; `off` makes research write the prompt to paste into a search-enabled assistant instead, and the evaluation mark those signals not evaluated |
 
 ### Firestore
