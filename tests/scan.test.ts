@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runScan, freshJobs, originOf, type ScanDriver, type PageSnapshot } from "../extension/src/background/scan";
-import type { CaptureRequest, CaptureResult, CaptureJob, ScanProgress } from "../lib/extension/contract";
+import { runScan, freshJobs, originOf, UNREACHABLE, type ScanDriver, type PageSnapshot } from "../extension/src/background/scan";
+import type { ApiReadRequest, ApiReadResult, CaptureBoard, CaptureRequest, CaptureResult, CaptureJob, ScanProgress } from "../lib/extension/contract";
 import { CONTRACT_VERSION } from "../lib/extension/contract";
 
 // A scripted browser: each URL is a page; each page classifies to a fixed result. The driver records what it did.
@@ -112,4 +112,59 @@ test("progress is reported as it happens, and fresh = matched, not on the tracke
   const fresh = freshJobs(p, new Set(["a.example/jobs/4"]));
   assert.deepEqual(fresh.map((x) => x.job.title), ["New", "Old"]);
   assert.equal(originOf("acme.com/jobs"), "https://acme.com"); assert.equal(originOf("not a url"), null);
+});
+
+// ---- Public feeds before tabs ----
+const gh = { ats: "greenhouse" as const, label: "Greenhouse", slug: "acme", listUrl: "https://boards-api.greenhouse.io/v1/boards/acme/jobs" };
+const apiOk = (label: string, jobs: CaptureJob[], board: CaptureBoard | null = null): ApiReadResult => ({ status: "ok", label, board, total: jobs.length, matched: jobs.filter((j) => j.matches).length, jobs });
+
+test("boards with a public feed are read through the API — no tab, no permission prompt; the rest are scraped", async () => {
+  const f = fake({ "https://acme.example/careers": listing("https://acme.example/careers", [job("Engineer", "https://acme.example/jobs/1")]) }, { denied: ["https://boards.greenhouse.io"], grant: false });
+  const calls: ApiReadRequest[] = [];
+  f.driver.readApi = async (req) => { calls.push(req); return { v: CONTRACT_VERSION, results: req.boards.map((b) => b.url.includes("greenhouse") ? apiOk("Greenhouse", [job("Head of AI", "https://boards.greenhouse.io/stripe/jobs/1", true, "2026-12-05")], gh) : { status: "skip" as const }) }; };
+  const p = await runScan({ boards: [{ name: "Stripe", url: "https://boards.greenhouse.io/stripe" }, { name: "Acme", url: "https://acme.example/careers" }], include: ["ai"], exclude: [] }, f.driver);
+  assert.equal(calls.length, 1); assert.deepEqual(calls[0].include, ["ai"]);
+  const [s, a] = p.boards;
+  assert.equal(s.status, "ok"); assert.equal(s.api?.label, "Greenhouse"); assert.equal(s.total, 1); assert.match(s.note ?? "", /Greenhouse's public API/);
+  assert.equal(a.status, "ok"); assert.equal(a.api, undefined); assert.equal(a.total, 1);
+  assert.ok(!f.log.some((l) => l.includes("greenhouse"))); // never opened, never asked for
+  assert.deepEqual(p.needsPermission, []);
+});
+
+test("a page that embeds a board hands it to the API instead of paging the page", async () => {
+  const embedded: CaptureResult = { ...listing("https://acme.example/careers", [job("Engineer", "https://acme.example/jobs/1")], "https://acme.example/careers?page=2"), board: gh } as CaptureResult;
+  const f = fake({ "https://acme.example/careers": embedded });
+  const calls: ApiReadRequest[] = [];
+  f.driver.readApi = async (req) => { calls.push(req); return { v: CONTRACT_VERSION, results: req.boards.map((b) => b.board ? apiOk("Greenhouse", [job("A", "https://boards.greenhouse.io/acme/jobs/1"), job("B", "https://boards.greenhouse.io/acme/jobs/2", false)], gh) : { status: "skip" as const }) }; };
+  const p = await runScan({ boards: [{ name: "Acme", url: "https://acme.example/careers" }], include: [], exclude: [] }, f.driver, { pausePerPageMs: 0 });
+  const b = p.boards[0];
+  assert.equal(calls.length, 2); assert.equal(calls[1].boards[0].board?.listUrl, gh.listUrl);
+  assert.equal(b.status, "ok"); assert.equal(b.total, 2); assert.equal(b.matched, 1); assert.equal(b.api?.label, "Greenhouse");
+  assert.match(b.note ?? "", /found its Greenhouse board on the page/);
+  assert.equal(f.log.filter((l) => l.startsWith("goto")).length, 1); // no "next" page followed
+  assert.equal(f.open(), 0);
+});
+
+test("a board with a feed is never scraped: a failed feed read is an error, and an unreachable server stops the scan", async () => {
+  // The server can't be reached: nothing is scraped — there's no telling which boards have a feed.
+  const f = fake({ "https://acme.example/careers": listing("https://acme.example/careers", [job("Engineer", "https://acme.example/jobs/1")]) });
+  f.driver.readApi = async () => { throw new Error("offline"); };
+  const p = await runScan({ boards: [{ name: "Acme", url: "https://acme.example/careers" }], include: [], exclude: [] }, f.driver);
+  assert.equal(p.boards[0].status, "error"); assert.equal(p.boards[0].error, UNREACHABLE); assert.ok(p.finishedAt);
+  assert.ok(!f.log.some((l) => l.startsWith("open"))); // no tab at all
+  // The feed answered with an error: reported on the board, no tab opened.
+  const g = fake({ "https://boards.greenhouse.io/acme": listing("https://boards.greenhouse.io/acme", [job("Engineer", "https://boards.greenhouse.io/acme/jobs/1")]) });
+  g.driver.readApi = async () => ({ v: CONTRACT_VERSION, results: [{ status: "error", label: "Greenhouse", error: "Greenhouse rate-limited the request" }] });
+  const q = await runScan({ boards: [{ name: "Acme", url: "https://boards.greenhouse.io/acme" }], include: [], exclude: [] }, g.driver);
+  assert.equal(q.boards[0].status, "error"); assert.match(q.boards[0].error ?? "", /rate-limited.*wasn't scraped/); assert.equal(q.boards[0].api?.label, "Greenhouse");
+  assert.ok(!g.log.some((l) => l.startsWith("open")));
+});
+
+test("an embedded board whose feed read fails is an error — the page is not paged instead", async () => {
+  const embedded: CaptureResult = { ...listing("https://acme.example/careers", [job("Engineer", "https://acme.example/jobs/1")], "https://acme.example/careers?page=2"), board: gh } as CaptureResult;
+  const f = fake({ "https://acme.example/careers": embedded });
+  f.driver.readApi = async (req) => ({ v: CONTRACT_VERSION, results: req.boards.map((b) => b.board ? { status: "error" as const, label: "Greenhouse", error: "Greenhouse has no board under that address" } : { status: "skip" as const }) });
+  const p = await runScan({ boards: [{ name: "Acme", url: "https://acme.example/careers" }], include: [], exclude: [] }, f.driver, { pausePerPageMs: 0 });
+  assert.equal(p.boards[0].status, "error"); assert.equal(p.boards[0].total, 0); assert.match(p.boards[0].error ?? "", /found on the page, but Greenhouse has no board/);
+  assert.equal(f.log.filter((l) => l.startsWith("goto")).length, 1); assert.equal(f.open(), 0);
 });

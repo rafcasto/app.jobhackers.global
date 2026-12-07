@@ -145,6 +145,8 @@ export interface ScanBoardResult {
   total: number; matched: number; jobs: CaptureJob[];
   /** A note for the member — which hop was followed, why it stopped. */
   note?: string; error?: string;
+  /** Set when the board was read through its public API by the server rather than scraped in a tab: who read it. */
+  api?: { label: string; provider?: string };
 }
 export interface ScanProgress {
   id: string; startedAt: string; finishedAt: string | null;
@@ -163,6 +165,30 @@ export const SCAN_DEFAULTS = {
   /** Between pages of one board, so a site sees a reader, not a crawler. */
   pausePerPageMs: 800,
 } as const;
+
+// ---- Public ATS feeds, read by the server for the extension's scan ----
+// A careers page on Greenhouse, Lever, Ashby, Workday — or any of the vendors career-ops' providers read — has a public
+// JSON feed: faster, complete (no page limit), with posting dates, and no bot wall. The rule: a board the app can read
+// through a feed is never scraped. The extension hands every board to /api/extension/read-boards before it opens a
+// single tab; the server finds the feed by the URL, the page's HTML or the company's name, and only what it "skip"s is
+// read in a tab. A page that draws its embedded board by script (so only the browser sees it — a capture's `board`)
+// goes back the same way, by the board's API address. A failed feed read is reported, not scraped around.
+
+export interface ApiReadBoard {
+  name: string; url: string;
+  /** A board the page embedded, as capture reported it — read by its `listUrl` instead of `url`. */
+  board?: CaptureBoard;
+}
+export interface ApiReadRequest { boards: ApiReadBoard[]; include: string[]; exclude: string[]; archetypes?: SearchArchetype[] }
+export type ApiReadResult =
+  /** Read: every open role (up to API_READ_MAX_JOBS, newest first), each marked whether its title passes. */
+  | { status: "ok"; label: string; provider?: string; board: CaptureBoard | null; total: number; matched: number; jobs: CaptureJob[]; /** How the feed was found when the URL wasn't one: "embedded on the page" · "found by name". */ note?: string }
+  /** No public feed could be found for this URL, by its address, the page's HTML or the company's name — the browser reads it. */
+  | { status: "skip" }
+  /** A feed claims it but the read failed. Final: a board with a feed is never scraped instead. */
+  | { status: "error"; label: string; error: string };
+export interface ApiReadResponse { v: typeof CONTRACT_VERSION; results: ApiReadResult[] }
+export const API_READ_MAX_JOBS = 300;
 
 // ---- The app page ↔ extension bridge ----
 // The extension's content script runs on the app's own pages (host permission the extension already has). A page posts

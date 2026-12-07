@@ -1,13 +1,13 @@
 import { adminAuth } from "@/lib/firebase/admin";
 import { FetchRefused, safeFetch, safeFetchJson } from "@/lib/server/safeFetch";
+import { readBoard, isBotWall, MAX_BYTES, PROVIDER_TIMEOUT } from "@/lib/server/boardRead";
 import { robotsVerdict } from "@/lib/server/robots";
 import { extractListing, listingLinkFrom } from "@/lib/posting/listing";
 import { metaRefreshTarget } from "@/lib/posting/html";
-import { BOT_CHALLENGE } from "@/lib/posting/liveness";
 import { SCAN_MAX_BOARDS } from "@/lib/discover/starter";
 import { readerFor, readWith, boardEntry, type Reader } from "@/lib/server/careerops/readers";
 import { resolveJobBoards } from "@/lib/discover/jobBoards";
-import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, workdayBody, workdayTotal, ATS_LABEL, WORKDAY_PAGE, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
+import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, ATS_LABEL, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -20,13 +20,7 @@ export const maxDuration = 120;
 
 const PARALLEL = 4;
 const MAX_JOBS_PER_BOARD = 300;
-const WORKDAY_MAX_PAGES = 15; // 300 postings, newest first
-const TIMEOUTS: Record<Ats, number> = { greenhouse: 20_000, ashby: 30_000, lever: 30_000, workable: 20_000, smartrecruiters: 20_000, workday: 25_000, page: 15_000 };
-const LISTING_MAX_PAGES = 5; // the first page and up to four "next" pages — a listing, not a crawl
 const PROBE_TIMEOUT = 8_000;
-const MAX_BYTES = 64 * 1024 * 1024;
-/** A career-ops provider read: generous, since some page through a whole board (Himalayas, Workday). */
-const PROVIDER_TIMEOUT = 45_000;
 
 export interface DiscoverBoard {
   name: string; url: string; ats: Ats | null; atsLabel: string | null;
@@ -43,51 +37,6 @@ export interface DiscoverBoard {
   jobs: BoardJob[];
 }
 export interface DiscoverResult { boards: DiscoverBoard[]; scannedAt: string }
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const statusMessage = (status: number, ats: Ats) => status === 429 ? `${ATS_LABEL[ats]} rate-limited the request — scan again in a minute` : status === 404 || (ats === "workday" && status === 422) ? `${ATS_LABEL[ats]} has no board under that address` : status === 403 ? `${ATS_LABEL[ats]} refused the request (HTTP 403)` : `the board answered HTTP ${status}`;
-
-/** One list request, retried once after a short pause when the vendor rate-limits (Cloudflare fronts several of them). */
-async function listOnce(board: Board, offset = 0) {
-  const opts = board.ats === "workday" ? { timeoutMs: TIMEOUTS.workday, method: "POST" as const, body: workdayBody(offset), headers: { accept: "application/json" } } : { timeoutMs: TIMEOUTS[board.ats], maxBytes: MAX_BYTES };
-  let r = await safeFetchJson(board.listUrl, opts);
-  if (r.status === 429) { await sleep(1500); r = await safeFetchJson(board.listUrl, opts); }
-  if (r.status !== 200) throw new Error(statusMessage(r.status, board.ats));
-  return r.json;
-}
-
-const isBotWall = (text: string) => BOT_CHALLENGE.some((re) => re.test(text.slice(0, 4000)));
-
-/** A careers page read as a listing: this page, then its "next" link, a few times. Never past a bot wall. */
-async function readListingPages(url: string): Promise<BoardJob[]> {
-  const jobs: BoardJob[] = []; const seen = new Set<string>(); let href: string | null = url;
-  for (let i = 0; i < LISTING_MAX_PAGES && href; i++) {
-    const page = await safeFetch(href, { timeoutMs: TIMEOUTS.page });
-    if (page.status === 429) throw new Error("the site rate-limited the request — scan again in a minute");
-    if (page.status !== 200) throw new Error(`the page answered HTTP ${page.status}`);
-    if (isBotWall(page.text)) { if (i === 0) throw new Error("the site put up a bot wall — we don't work around those; open it by hand"); break; }
-    const l = extractListing(page.text, page.finalUrl);
-    let fresh = 0;
-    for (const j of l.jobs) if (!seen.has(j.url)) { seen.add(j.url); jobs.push(j); fresh++; }
-    if (fresh === 0) break;
-    href = l.next;
-  }
-  return jobs;
-}
-
-/** Read a whole board — one GET for most vendors, a POST per page for Workday, the page and its next pages for a careers site. */
-async function readBoard(board: Board): Promise<BoardJob[]> {
-  if (board.ats === "page") return readListingPages(board.listUrl);
-  if (board.ats !== "workday") return parseBoardJobs(board, await listOnce(board));
-  const all: BoardJob[] = [];
-  for (let page = 0; page < WORKDAY_MAX_PAGES; page++) {
-    const json = await listOnce(board, page * WORKDAY_PAGE);
-    const jobs = parseBoardJobs(board, json);
-    all.push(...jobs);
-    if (jobs.length < WORKDAY_PAGE || all.length >= workdayTotal(json)) break;
-  }
-  return all;
-}
 
 /**
  * A careers page that isn't a feed, resolved the way career-ops' agent does (scan.md Level 1 + discover-ats.mjs):

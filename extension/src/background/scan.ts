@@ -2,8 +2,14 @@
 // each board, a couple at a time, reporting as it goes. Nothing here touches a browser API, so it runs in node under
 // test with a scripted driver; scanDriver.ts is the real one. Mirrors /api/discover's limits (pages, boards,
 // parallelism) so the two scans behave alike; the difference is who renders the page.
+//
+// The rule: a board the app can read through a public feed (Greenhouse, Lever, Ashby, Workday and the other vendors
+// career-ops reads) is never scraped. Every board goes to the server's API read before any tab opens; the server finds
+// the feed by URL, by the page's HTML or by the company's name, and only boards with no feed anywhere come back for a
+// tab. A page that draws its embedded board by script hands that board back the same way. A failed feed read is an
+// error on the board, never a reason to scrape it instead; a scan that can't reach the server stops rather than scrape.
 
-import type { CaptureJob, CaptureRequest, CaptureResult, ScanBoardResult, ScanProgress, ScanRequest } from "../../../lib/extension/contract";
+import type { ApiReadBoard, ApiReadRequest, ApiReadResponse, ApiReadResult, CaptureJob, CaptureRequest, CaptureResult, ScanBoardResult, ScanProgress, ScanRequest } from "../../../lib/extension/contract";
 import { SCAN_DEFAULTS } from "../../../lib/extension/contract";
 import { matchTitle } from "../../../lib/search/archetypes";
 import { urlKey } from "../../../lib/extension/inbox";
@@ -21,6 +27,8 @@ export interface ScanDriver {
   /** Navigate the tab and resolve with the page once it has settled, or throw on timeout. */
   goTo(tabId: number, url: string, timeoutMs: number): Promise<PageSnapshot>;
   capture(req: CaptureRequest): Promise<CaptureResult>;
+  /** The server's read of boards with a public feed; "skip" for the ones a tab must read. Absent: every board is scraped. */
+  readApi?: (req: ApiReadRequest) => Promise<ApiReadResponse>;
   sleep(ms: number): Promise<void>;
   now?: () => number;
 }
@@ -34,6 +42,20 @@ function emptyResult(b: { name: string; url: string }): ScanBoardResult {
   return { name: b.name, url: b.url, status: "queued", pages: 0, finalUrl: null, board: null, total: 0, matched: 0, jobs: [] };
 }
 
+/** A board the server read through its API, written onto the board's result. */
+function applyApi(r: ScanBoardResult, x: Extract<ApiReadResult, { status: "ok" }>, how: string) {
+  r.status = "ok"; r.board = x.board; r.api = { label: x.label, ...(x.provider ? { provider: x.provider } : {}) };
+  r.jobs = x.jobs; r.total = x.total; r.matched = x.matched;
+  r.note = [how, x.note, x.total > x.jobs.length ? `the newest ${x.jobs.length} of ${x.total} kept` : ""].filter(Boolean).join(" · ");
+  delete r.error;
+}
+/** A board with a feed whose read failed: an error on the board, with nothing scraped in its place. */
+function apiFailed(r: ScanBoardResult, label: string, error: string) {
+  r.status = "error"; r.api = { label }; r.jobs = []; r.total = 0; r.matched = 0;
+  r.error = `${error} — it has a ${label} feed, so it wasn't scraped instead; scan again in a minute`;
+}
+export const UNREACHABLE = "couldn't reach JobHackers to look for API feeds, so nothing was scraped — scan again";
+
 export async function runScan(req: ScanRequest, driver: ScanDriver, opts: ScanOptions = {}): Promise<ScanProgress> {
   const now = () => (driver.now ? driver.now() : Date.now());
   const boards = req.boards.filter((b) => originOf(b.url)).slice(0, SCAN_DEFAULTS.maxBoards);
@@ -44,9 +66,32 @@ export async function runScan(req: ScanRequest, driver: ScanDriver, opts: ScanOp
   const progress: ScanProgress = { id: opts.id ?? `scan-${now().toString(36)}`, startedAt: new Date(now()).toISOString(), finishedAt: null, boards: boards.map(emptyResult), needsPermission: [] };
   const report = () => opts.onProgress?.(progress);
   const cancelled = () => !!opts.signal?.aborted;
+  const apiRead = (list: ApiReadBoard[]) => driver.readApi!({ boards: list, include: req.include, exclude: req.exclude, ...(req.archetypes ? { archetypes: req.archetypes } : {}) });
 
-  // Permissions first, all at once, so the popup can ask for every missing origin in one prompt.
-  const origins = [...new Set(boards.map((b) => originOf(b.url)!))];
+  // Public feeds first: every board with a feed is read by the server through its API (or fails there), with no tab
+  // and no permission prompt. Without the server's answer there's no telling which boards have a feed — so the scan
+  // stops there rather than scrape a board that has one.
+  const settled = new Set<number>();
+  if (driver.readApi && boards.length && !cancelled()) {
+    const res = await apiRead(boards.map((b) => ({ name: b.name, url: b.url }))).catch(() => null);
+    if (!res || !Array.isArray(res.results)) {
+      for (const r of progress.boards) { r.status = "error"; r.error = UNREACHABLE; }
+      progress.finishedAt = new Date(now()).toISOString();
+      report();
+      return progress;
+    }
+    boards.forEach((_, i) => {
+      const x = res.results[i], r = progress.boards[i];
+      if (x?.status === "skip") return; // no feed anywhere — a tab reads it
+      settled.add(i);
+      if (x?.status === "ok") applyApi(r, x, `read through ${x.label}'s public API`);
+      else if (x?.status === "error") apiFailed(r, x.label, x.error);
+      else { r.status = "error"; r.error = UNREACHABLE; }
+    });
+  }
+
+  // Permissions next, all at once, so the popup can ask for every missing origin in one prompt — only for boards a tab will read.
+  const origins = [...new Set(boards.filter((_, i) => !settled.has(i)).map((b) => originOf(b.url)!))];
   const allowed = new Map<string, boolean>();
   for (const o of origins) {
     let ok = await driver.hasPermission(o);
@@ -60,6 +105,7 @@ export async function runScan(req: ScanRequest, driver: ScanDriver, opts: ScanOp
   async function worker() {
     for (;;) {
       const i = next++; if (i >= boards.length) return;
+      if (settled.has(i)) continue; // read (or failed) through its feed — never scraped
       const r = progress.boards[i];
       if (cancelled()) { r.status = "cancelled"; report(); continue; }
       const origin = originOf(r.url)!;
@@ -75,7 +121,7 @@ export async function runScan(req: ScanRequest, driver: ScanDriver, opts: ScanOp
       tabId = await driver.openTab();
       const seenPages = new Set<string>();
       const byKey = new Map<string, CaptureJob>();
-      let href = full(r.url), hopNote = "";
+      let href = full(r.url), hopNote = "", triedEmbedded = false;
       while (r.pages < maxPages && !cancelled()) {
         const key = urlKey(href);
         if (seenPages.has(key)) break; seenPages.add(key);
@@ -85,6 +131,16 @@ export async function runScan(req: ScanRequest, driver: ScanDriver, opts: ScanOp
         r.pages++; r.finalUrl = page.url;
         if (res.kind === "listing") {
           r.board ??= res.board;
+          // The rendered page embeds a board the server couldn't see in the HTML (drawn by script): that board has a
+          // feed, so it is read through the API — never paged here — and a failed read is an error, not a scrape.
+          if (res.board && driver.readApi && !triedEmbedded) {
+            triedEmbedded = true;
+            const x = (await apiRead([{ name: r.name, url: r.url, board: res.board }]).catch(() => null))?.results?.[0];
+            if (x?.status === "ok") { applyApi(r, x, `found its ${x.label} board on the page${hopNote ? ` (${hopNote})` : ""} — read through the API`); return; }
+            if (x?.status === "error") { apiFailed(r, x.label, `its ${x.label} board was found on the page, but ${x.error}`); return; }
+            if (!x) { apiFailed(r, res.board.label, `its ${res.board.label} board was found on the page, but JobHackers couldn't be reached to read it`); return; }
+            // "skip": the server didn't recognise the board's address — read the page as it is.
+          }
           for (const j of res.jobs) { const k = urlKey(j.url); if (!byKey.has(k)) byKey.set(k, j); }
           if (res.next && !seenPages.has(urlKey(res.next))) { href = res.next; await driver.sleep(pausePerPageMs); continue; }
           break;
