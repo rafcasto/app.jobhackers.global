@@ -37,7 +37,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 - ~~New application workspace~~ — **done 2026-12-07**: `/workspace`, upstream's kit prompt vendored as the `kit` mode (answers, cover letter, tailored CV, 7 outreach messages, fit summary, gaps), edited in place, saved only on **Mark applied now** (new row, or the existing row for that company and role → Applied).
 - ~~Documents page, Preparation page.~~ Done (step 15).
 - ~~Analytics~~ — **done 2026-12-07**: upstream web's `analytics-metrics.mjs` and `pipeline-sankey.mjs` (with `status-alias.mjs`, `analytics/view-model.mjs`) vendored verbatim; the pipeline Sankey, role mix with average fit, fit-quality tiers, seniority, work mode, top locations, USD compensation; Insights from `analyze-patterns.mjs`'s pure parts (outcome classes, best / worst archetype family by decided outcomes, the score-cutoff rule, ATS-vendor advance rates with the 8-per-vendor floor). Not ported: the weekly cadence chart and analyze-patterns' report-reading signals (tech stack, blockers, role-family Wilson intervals).
-- CV: upload PDF / TeX → review → update cv.md, live preview.
+- ~~CV: upload PDF / TeX → review → update cv.md, live preview.~~ Done (step 16).
 - Command palette, first-score view, onboarding banner, company logos.
 
 ## Order
@@ -60,7 +60,7 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 13. ~~CV Studio: keyword-coverage meter, AI bullet rewrite.~~ **Done 2026-12-07.**
 14. ~~Application panels: Role Change Radar, score levers, score methodology, company evidence, prep pack, apply checklist.~~ **Done 2026-12-07** (skill gaps → 16).
 15. ~~Documents page, Preparation page.~~ **Done 2026-12-07:** `/documents` (generated CVs and cover letters as cards, titled by `document-title.mjs`, vendored; a CV is printed from the row's render payload on Open PDF) and `/preparation` (upstream's `/output`: every draft on a row laid out as `output/<company>/<role>/<file>`, a tree, a viewer with tickable Markdown checklists and "My prep tasks" per company — `prep.mjs` vendored verbatim; ticks and tasks in `users/{uid}/settings/prepProgress`, never in the drafts). "Preparation files" link on every application. Differences: no files on disk, so the cover letter is the Kit draft (no PDF), and the CV preview is the template HTML, not the printed PDF.
-16. CV upload (PDF / TeX → review → cv.md); skill gaps across the pipeline (`upskill` / `jd-skill-gap.mjs`, on the CV page as upstream has it).
+16. ~~CV upload; skill gaps.~~ **Done 2026-12-07:** CV › Upload PDF / TeX — paste, or a PDF / TeX / Word / Markdown / text file (PDF and Word read on the server, nothing kept; Markdown and text skip the model, as upstream) → upstream's own ingest prompt (`api/cv/ingest` `ingestPrompt` — the route's fallback, which is what upstream runs since `modes/cv-ingest.md` does not exist; the sync stops if it lands) through the `tool` mode with no context → review the Markdown beside its preview, readiness badge (`readiness.mjs`) → Update cv.md, the previous CV backed up to `settings/cvBackup`, a CV changed meanwhile never overwritten silently. `upload.mjs`, `quality.ts` (stream markers) vendored. "What keeps costing you roles" on the CV page: `upskill.mjs`'s pure part (`parseReportGaps`, `aggregateGaps`, `knownSkillsText`), `skill-extract.mjs`, `skip-blockers.mjs` and the panel's `skill-gaps.mjs` vendored verbatim; `analyze()` ported over the rows' reports, the CV and the profile sections (as JSON, which is YAML); five scored reports minimum, as upstream; the skip-blocker list links each report. Differences: both panels sit above the CV sections (upstream: upload above, gaps below the editor); the seed (title / roles) the ingest emits is not used — upstream uses it only for the onboarding variant's first scan. `jd-skill-gap.mjs` (per-posting targeted gaps) is not ported: no web surface upstream uses it.
 17. Explore › AI hunt.
 18. Analytics leftovers: weekly cadence chart, report-reading signals.
 19. Command palette, first-score view, onboarding banner, company logos.
@@ -68,4 +68,4 @@ Navigation, page names, profile fields, inbox → pipeline flow · the 11 states
 
 Not planned: the commute filter (needs a commute time the app does not keep).
 
-Rough estimate: ~100% on wording and flow, ~75% on features (out-of-scope items excluded).
+Rough estimate: ~100% on wording and flow, ~78% on features (out-of-scope items excluded).
