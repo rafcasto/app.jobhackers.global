@@ -17,6 +17,8 @@ import PipelineRow from "./PipelineRow";
 import { EmptyState, Mono, ScoreMark, SectionHeading, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ReplySheet from "./ReplySheet";
+import OnboardingBanner from "./OnboardingBanner";
+import type { Workbook } from "@/lib/pipeline/types";
 
 // career-ops' Today (web /): your action queue — follow-ups due, replies to answer, fresh matches this week, and
 // evaluated roles awaiting your decision. A to-do, not a dashboard.
@@ -24,6 +26,7 @@ export default function TodayView() {
   const p = usePipeline();
   const { user } = useAuth();
   const { data: profile } = useLiveDoc<Profile>(user ? paths.profile(user.uid) : null);
+  const { data: workbook, loading: workbookLoading } = useLiveDoc<Workbook>(user ? paths.workbook(user.uid) : null);
   const [compose, setCompose] = useState<Thread | null>(null);
   const [reply, setReply] = useState<Thread | null>(null);
 
@@ -44,6 +47,8 @@ export default function TodayView() {
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="JobHacking" title={name ? `${greet}, ${name}` : greet} intro={`${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} — your action queue for today, in one place.`} />
+
+      {!workbookLoading && <OnboardingBanner workbook={workbook} />}
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : nothing ? (
         <div className="card p-5">

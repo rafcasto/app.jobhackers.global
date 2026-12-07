@@ -9,6 +9,7 @@ import { dedupLines, huntTail } from "@/lib/discover/careerops/web/ai-hunt.mjs";
 import { SCORE_BATCH } from "@/lib/discover/candidates";
 import type { ScoreResult } from "@/app/api/discover/score/route";
 import type { Workbook } from "@/lib/pipeline/types";
+import CompanyLogo from "@/components/shell/CompanyLogo";
 
 type Offer = Extract<AiTraceChunk, { kind: "offer" }>["offer"];
 type User = { getIdToken: () => Promise<string> };
@@ -132,7 +133,7 @@ export default function AiHunt({ user, workbook, today, known }: { user: User | 
                         <li key={o.url} className="flex flex-col justify-between rounded-sm border border-jh-line p-3">
                           <div>
                             <p className="font-medium text-jh-ink">{o.title || "Untitled role"}</p>
-                            <p className="text-sm text-jh-body">{o.company}{o.location ? <span className="text-jh-mute"> · {o.location}</span> : null}</p>
+                            <p className="flex items-center gap-1.5 text-sm text-jh-body"><CompanyLogo name={o.company} size={16} />{o.company}{o.location ? <span className="text-jh-mute"> · {o.location}</span> : null}</p>
                             {o.why && <p className="mt-2 text-xs text-jh-mute">{o.why}</p>}
                             <p className="mt-2 flex flex-wrap gap-x-2 text-xs text-jh-mute">
                               <span className="rounded-full border border-jh-line px-1.5">unverified</span>

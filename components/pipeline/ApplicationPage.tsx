@@ -36,6 +36,7 @@ import { CompanyEvidence, PrepPack, ScoreLevers, ScoreMethodology } from "./Repo
 import RoleChangeRadar from "./RoleChangeRadar";
 import { companySlug } from "@/lib/pipeline/documents";
 import { PREPARATION_HREF } from "@/lib/nav";
+import CompanyLogo from "@/components/shell/CompanyLogo";
 
 type Section = "status" | "evaluation" | "kit" | "interview";
 interface Tool { key: DraftKey; slug: string; label: string; body: string }
@@ -137,7 +138,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
             <p className="mt-1.5 text-xs text-jh-mute">{band ? BAND_LABEL[band] : "not scored"}</p>
           </div>
           <div className="min-w-0">
-            <h1 className="text-2xl leading-tight md:text-3xl">{app.company}</h1>
+            <h1 className="flex items-center gap-3 text-2xl leading-tight md:text-3xl"><CompanyLogo name={app.company} size={28} />{app.company}</h1>
             <p className="mt-1 text-base text-jh-body">{app.role}</p>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-jh-mute">
               {typeof app.reportNum === "number" && <Mono title="Report number — career-ops' tracker #">{fmtReportNum(app.reportNum)}</Mono>}
