@@ -20,6 +20,7 @@ import DiscoverByName from "./DiscoverByName";
 import ArchetypePreview from "./ArchetypePreview";
 import CvLead from "./CvLead";
 import CoverageCheck from "./CoverageCheck";
+import TitleFilterAudit from "./TitleFilterAudit";
 import { VOICE_DNA_TEMPLATE } from "@/lib/modes/careerops/voice-dna-template.generated";
 import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 
@@ -130,6 +131,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
         const s = sections.find((x) => x.key === key)!;
         const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null)
           // career-ops' onboarding copies voice-dna.template.md into place; here it is one click, only while the box is empty.
+          : key === "title-filter" ? (f: { key: string }, draft: string) => (f.key === "keywords" ? <TitleFilterAudit uid={uid} draft={draft} /> : null)
           : key === "voice-dna" ? (_f: { key: string }, draft: string) => (!draft.trim() ? <button type="button" onClick={() => void save("voice-dna", { dna: VOICE_DNA_TEMPLATE })} className="btn-secondary btn-sm mt-2">Start from career-ops&rsquo; template</button> : null)
           : undefined;
         return <SectionPanel def={s} values={valuesFor(key)} onSave={(v) => save(key, v)} under={under} />;
