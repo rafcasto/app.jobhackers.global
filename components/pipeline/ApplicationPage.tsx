@@ -421,6 +421,7 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
     <Panel title={section === "kit" ? "Application kit" : "Interview and offer"} description={section === "kit" ? "Everything here is a draft you copy out. Nothing is submitted or sent from JobHackers." : "Drafts and readings for you. The offer walk-through never says whether to sign — that's yours and your lawyer's."}
       actions={<Mono>{done} of {tools.length} drafted</Mono>}>
       {section === "kit" && <p className="text-sm"><Link href={appHref(app.id, "apply")} className="link">Apply checklist ›</Link> <span className="text-jh-mute">— the posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.</span></p>}
+      {section === "kit" && <p className="text-sm"><Link href={appHref(app.id, "latex")} className="link">LaTeX / Overleaf ›</Link> <span className="text-jh-mute">— your CV as a .tex file, from your CV or your own .tex, to compile on Overleaf.</span></p>}
       {section === "kit" && !app.report && <p className="fact">Evaluate the posting first — every draft reads the evaluation, and a score under {APPLY_MIN.toFixed(1)} is a reason not to draft at all.</p>}
       {section === "interview" && !app.interviewPrep && <p className="text-sm text-jh-mute">Start with the prep; the mock interviewer and the debrief both read it.</p>}
       <ol className="rows">

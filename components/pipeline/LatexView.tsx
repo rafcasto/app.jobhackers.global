@@ -1,0 +1,172 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Download, ExternalLink, FileCode, Upload } from "lucide-react";
+import { paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
+import { usePipeline } from "@/lib/pipeline/usePipeline";
+import { appHref } from "@/lib/pipeline/routes";
+import type { Application, Workbook } from "@/lib/pipeline/types";
+import { runMode } from "@/lib/modes/client";
+import { extractJson } from "@/lib/pipeline/kit";
+import { cvFileStem } from "@/lib/pdf/cvHtml";
+import { hasCjk, patchTex, renderLatexCv, texManifest, type LatexBuild, type TexManifest } from "@/lib/pdf/latex";
+import Segmented from "@/components/shell/Segmented";
+import { postingContext } from "./kit/DraftSheet";
+import { EmptyState } from "./shared";
+
+type Tab = "latex" | "latex-tex";
+type User = { getIdToken: () => Promise<string> };
+
+// career-ops' LaTeX export, both modes. `latex` (modes/latex.md): the model tailors cv.md into the LaTeX payload, and
+// upstream's build-cv-latex.mjs builders fill its .tex template. `latex-tex` (modes/latex-tex.md): upload the .tex you
+// maintain; upstream's slot reader finds the bullets and skills it can edit, the model tailors only those, and upstream's
+// patcher writes them back — your preamble, macros and spacing untouched. Either way you get the .tex: download it, or
+// open it in Overleaf. There is no TeX engine on the server, and the CV fact gate does not run here.
+export default function LatexView({ id }: { id: string }) {
+  const p = usePipeline();
+  const app = p.applications.find((a) => a.id === id) ?? null;
+  const { data: workbook } = useLiveDoc<Workbook>(p.uid ? paths.workbook(p.uid) : null);
+  const [tab, setTab] = useState<Tab>("latex");
+
+  if (p.loading) return <p className="text-jh-mute animate-pulse">Loading…</p>;
+  if (!app) return <div className="card p-5"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
+  const stem = cvFileStem(workbook?.contact?.name ?? "", app.company, p.today);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <Link href={appHref(app.id, "kit")} className="quiet inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Back to the kit</Link>
+      <header>
+        <p className="section-label">LaTeX / Overleaf</p>
+        <h1 className="mt-2 text-3xl">{app.company}</h1>
+        <p className="mt-1 text-jh-mute">{app.role}</p>
+        <p className="mt-3 max-w-prose text-sm text-jh-mute">A tailored CV as a <span className="font-mono">.tex</span> file. Compile it on Overleaf or with tectonic — this app writes the file, it doesn&rsquo;t run a TeX engine.</p>
+      </header>
+      <Segmented items={[{ key: "latex" as Tab, label: "From your CV" }, { key: "latex-tex" as Tab, label: "Your own .tex" }]} value={tab} onChange={setTab} fill label="LaTeX source" />
+      {tab === "latex"
+        ? <FromCv app={app} workbook={workbook} user={p.user ?? null} uid={p.uid} stem={stem} />
+        : <OwnTex app={app} workbook={workbook} user={p.user ?? null} uid={p.uid} stem={stem} />}
+      {app.cvTex && <p className="text-xs text-jh-mute">The last .tex is saved on this application — it shows under <Link href={`/preparation?company=${encodeURIComponent(app.company.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""))}`} className="link text-xs">Preparation</Link>.</p>}
+    </div>
+  );
+}
+
+function Output({ tex, stem, cjk, warnings }: { tex: string; stem: string; cjk: boolean; warnings: string[] }) {
+  function download() {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([tex], { type: "application/x-tex;charset=utf-8" }));
+    a.download = `${stem}.tex`; a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  return (
+    <div className="space-y-3">
+      {warnings.length > 0 && <ul className="space-y-1 text-xs text-jh-mute">{warnings.map((w) => <li key={w}>Warning: {w}</li>)}</ul>}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={download} className="btn-primary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download .tex</button>
+        {/* Overleaf's documented /docs endpoint: the file opens as a new project in your Overleaf account. */}
+        <form action="https://www.overleaf.com/docs" method="post" target="_blank">
+          <input type="hidden" name="encoded_snip" value={encodeURIComponent(tex)} />
+          <input type="hidden" name="snip_name" value={`${stem}.tex`} />
+          {cjk && <input type="hidden" name="engine" value="xelatex" />}
+          <button type="submit" className="btn-secondary btn-sm"><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Open in Overleaf</button>
+        </form>
+        <span className="text-xs text-jh-mute">Open in Overleaf sends this .tex to overleaf.com{cjk ? " and sets the XeLaTeX compiler (the CJK template needs it)" : ""}.</span>
+      </div>
+      <pre className="max-h-96 overflow-auto rounded-sm border border-jh-line bg-jh-mist p-3 font-mono text-[11px] leading-relaxed text-jh-body">{tex}</pre>
+    </div>
+  );
+}
+
+function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook: Workbook | null; user: User | null; uid?: string; stem: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [built, setBuilt] = useState<(LatexBuild & { cjk: boolean }) | null>(null);
+  const hasCv = !!workbook?.["master-cv"]?.cv?.trim();
+
+  async function build() {
+    if (!user || !uid || busy) return;
+    setBusy(true); setError("");
+    try {
+      const token = await user.getIdToken();
+      const raw = await runMode({ token, mode: "tool", messages: [{ role: "user", content: `Build the LaTeX payload for my CV for this posting.\n${postingContext(app)}` }], context: workbook ?? {}, options: { toolId: "latex" } }, () => {});
+      const payload = extractJson(raw);
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("The model's answer held no JSON payload. Build again.");
+      const cjk = hasCjk(JSON.stringify(payload));
+      // upstream: CJK content needs the CJK template (XeTeX); the base pdfLaTeX template can't set it.
+      const out = renderLatexCv(payload as Record<string, unknown>, { template: cjk ? "cjk" : "base", format: app.cvPdfFormat ?? "a4" });
+      setBuilt({ ...out, cjk });
+      await patchDoc(paths.application(uid, app.id), { cvTex: out.tex });
+    } catch (e) { setError(e instanceof Error ? e.message : "The .tex didn't build."); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className="space-y-4">
+      <p className="text-sm text-jh-body">career-ops&rsquo; <span className="font-mono">latex</span> mode: your CV tailored to this posting — keywords reordered and woven in, nothing invented — in career-ops&rsquo; one-column ATS template. {app.cvPdfFormat === "letter" ? "US Letter" : "A4"}, as your CV PDF.</p>
+      {!hasCv && <p className="text-sm text-jh-red">Add your CV first — <Link href="/cv" className="link text-sm">CV</Link>.</p>}
+      <button type="button" onClick={() => void build()} disabled={busy || !hasCv || !user} className="btn-secondary btn-sm"><FileCode className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? "Tailoring…" : built ? "Build again" : "Build the .tex"}</button>
+      {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
+      {built && (
+        <>
+          <p className="text-xs text-jh-mute">{built.counts.experience} roles · {built.counts.bullets} bullets · {built.counts.projects} projects · {built.counts.education} education · {built.counts.skills} skill lines{built.cjk ? " · CJK template (XeLaTeX)" : ""}</p>
+          <Output tex={built.tex} stem={stem} cjk={built.cjk} warnings={built.warnings} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function OwnTex({ app, workbook, user, uid, stem }: { app: Application; workbook: Workbook | null; user: User | null; uid?: string; stem: string }) {
+  const [source, setSource] = useState<{ name: string; tex: string; manifest: TexManifest } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [out, setOut] = useState<{ tex: string; patched: number } | null>(null);
+
+  async function load(file: File) {
+    setError(""); setOut(null);
+    if (!/\.tex$/i.test(file.name)) { setError("Choose a .tex file."); return; }
+    const tex = await file.text().catch(() => "");
+    if (!tex.trim()) { setError("That file is empty."); return; }
+    setSource({ name: file.name, tex, manifest: texManifest(file.name, tex) });
+  }
+
+  async function tailor() {
+    if (!user || !uid || !source || busy) return;
+    setBusy(true); setError("");
+    try {
+      const token = await user.getIdToken();
+      const slots = source.manifest.slots.map((s) => ({ id: s.id, kind: s.kind, text: s.text }));
+      const raw = await runMode({ token, mode: "tool", messages: [{ role: "user", content: `Tailor my .tex (${source.manifest.family}) for this posting.\n${postingContext(app)}\n\nThe slots (extract manifest):\n\n${JSON.stringify({ slots }, null, 1)}` }], context: workbook ?? {}, options: { toolId: "latex-tex" } }, () => {});
+      const j = extractJson(raw) as { patches?: unknown } | null;
+      const patches = (Array.isArray(j?.patches) ? j!.patches : []).filter((x): x is { id: string; text: string } => !!x && typeof (x as { id?: unknown }).id === "string" && typeof (x as { text?: unknown }).text === "string");
+      if (patches.length === 0) throw new Error("The model proposed no changes. Tailor again.");
+      const tex = patchTex(source.name, source.tex, source.manifest.slots, patches);
+      setOut({ tex, patched: patches.length });
+      await patchDoc(paths.application(uid, app.id), { cvTex: tex });
+    } catch (e) { setError(e instanceof Error ? e.message : "The .tex didn't patch."); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className="space-y-4">
+      <p className="text-sm text-jh-body">career-ops&rsquo; <span className="font-mono">latex-tex</span> mode: for a CV you keep in LaTeX. Only the bullets and skill lines change; your preamble, macros, section titles, dates, companies and titles stay as you wrote them. Supported layouts: <span className="font-mono">\resumeSubheading</span> / <span className="font-mono">\resumeItem</span> (Jake&rsquo;s resume and its relatives) and <span className="font-mono">tabularx</span> + <span className="font-mono">itemize</span>.</p>
+      <label className="btn-secondary btn-sm inline-flex cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {source ? "Choose another .tex" : "Choose your .tex"}
+        <input type="file" accept=".tex,text/x-tex" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void load(f); }} />
+      </label>
+      {source && !source.manifest.supported && <p role="alert" className="text-sm text-jh-red">{source.manifest.error} {source.manifest.hint ? <span className="text-jh-mute">{source.manifest.hint}</span> : null}</p>}
+      {source?.manifest.supported && (
+        <div className="space-y-3">
+          <p className="text-sm text-jh-mute"><span className="font-mono text-jh-ink">{source.name}</span> · layout <span className="font-mono">{source.manifest.family}</span> · {source.manifest.slots.length} editable slot{source.manifest.slots.length === 1 ? "" : "s"}</p>
+          <button type="button" onClick={() => void tailor()} disabled={busy || !user} className="btn-secondary btn-sm"><FileCode className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? "Tailoring…" : out ? "Tailor again" : "Tailor for this posting"}</button>
+        </div>
+      )}
+      {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
+      {out && (
+        <>
+          <p className="text-xs text-jh-mute">{out.patched} slot{out.patched === 1 ? "" : "s"} changed.</p>
+          <Output tex={out.tex} stem={stem} cjk={hasCjk(out.tex)} warnings={[]} />
+        </>
+      )}
+    </section>
+  );
+}

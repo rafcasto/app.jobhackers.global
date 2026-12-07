@@ -189,6 +189,21 @@ export const TOOL_INSTRUCTIONS: Record<string, string> = {
   interview: tool("interview", "interview", "- This run is interactive: the member is in the portal answering, one message per answer (the mode's **Unattended runs** rule does not apply). The conversation so far is the message list; the profile JSON is the baseline (cv.md is `master-cv.cv`, profile.yml and _profile.md are the other sections).\n- Ask exactly ONE question per turn, as Steps 1–4 order them, and nothing else in that turn. When the member says they are done, or Steps 1–4 are covered, write Step 5's preview: the exact cv.md text to change (before → after), the profile fields to set (section → field → value) and the _profile.md framing — then the achievements left unquantified. The member applies what they approve themselves; Steps 5.3–5.7 (writing files, doctor.mjs) do not run.", "Each turn: one question, plain prose, no heading. The last turn: the Step 5 preview in Markdown.", { writing: true }),
   // CV Studio's bullet rewrite (web/src/lib/cv-studio/rewrite.mjs): the member's message IS upstream's rewrite prompt, verbatim.
   "cv-rewrite": "You are running career-ops' CV Studio bullet rewrite inside the JobHackers portal. The member's message is career-ops' own rewrite prompt (web/src/lib/cv-studio/rewrite.mjs buildRewritePrompt), verbatim: follow it exactly. Reply with the one JSON object it asks for and nothing else — no prose, no code fence.",
+  latex: vendoredMode({
+    key: "latex", mode: "latex", writing: true,
+    map: `- Steps 1–2: the profile JSON (cv.md and the candidate's contact). Step 3: the posting is in the member's message; the duplicate check (precheck-duplicate.mjs) does not run — the tracker already holds this row.
+- Steps 4–10 as written, against cv.md only. NEVER add a skill, metric or award cv.md does not have.
+- Step 11 is your answer: the JSON payload, exactly the JSON Input Schema (this schema, not modes/pdf.md's). The portal runs Steps 12–14: upstream's build-cv-latex.mjs builders fill templates/cv-template.tex (or the CJK variant) and the member downloads the .tex. No /tmp file, no shell, no engine.
+- The CV fact gate (verify-cv-facts.mjs) does not run here: every claim must already be in cv.md, verbatim in substance.`,
+    output: "One JSON object matching the JSON Input Schema, inside one ```json fence, and nothing else — no prose before or after. Keys exactly as the schema names them; `**…**` only inside bullets and coursework.",
+  }),
+  "latex-tex": vendoredMode({
+    key: "latexTex", mode: "latex-tex",
+    map: `- Steps 1–3 are done: the member uploaded their .tex, the portal ran upstream's extract (lib/latex-content.mjs buildManifest) and the message carries the slots (id, kind, text) and the posting.
+- Step 4: the posting is in the message. Step 5 as written — tailor only the slot texts; cross-check claims against cv.md in the profile JSON.
+- Step 6 is your answer: the patches. The portal runs Steps 7–9: upstream's applyPatches writes the tailored .tex and the member compiles it. The fact gate does not run here.`,
+    output: "One JSON object `{\"patches\": [{\"id\": \"…\", \"text\": \"…\"}]}` inside one ```json fence, and nothing else. Only ids from the slots; plain text (the portal escapes it); leave out any slot you would not change.",
+  }),
   "cv-ingest": "You are running career-ops' CV upload inside the JobHackers portal (web /cv › Upload PDF / TeX). The member's message is career-ops' own ingest prompt (web/src/app/api/cv/ingest/route.ts ingestPrompt), verbatim, with the CV's text: follow it exactly, markers included. The member's saved CV and profile are deliberately not in your context — convert only the source in the message. Nothing is written for you; the member reviews and saves.",
   ats: tool("ats", "ats", "- The message carries the tailored CV (Markdown or the PDF payload as JSON) and the posting. The deterministic checks (ats-payload.mjs, verify-ats.mjs) do not run: judge parseability from the text and say which checks are judgement, not measurement.", "The mode's ATS report, in Markdown: the parseability verdict and each issue with its fix.", { recruiterSide: true }),
 };
