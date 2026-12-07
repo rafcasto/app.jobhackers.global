@@ -8,21 +8,18 @@ import Segmented from "@/components/shell/Segmented";
 import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveCollection, useLiveDoc } from "@/lib/firestore/db";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
-import type { Workbook } from "@/lib/pipeline/types";
+import type { Profile, Workbook } from "@/lib/pipeline/types";
 import type { DiscoverResult } from "@/app/api/discover/route";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import { cancelScan, scanStatus, startScan, useExtensionBridge } from "@/lib/extension/bridge";
 import { compactScan, discoverResultFromScan, scanSummary, type ScanEngine, type StoredScan } from "@/lib/extension/discoverMap";
 import type { ScanProgress } from "@/lib/extension/contract";
-import { trackedCompaniesText } from "@/lib/discover/starter";
+import { hostOf, scanInputFor, seenKey } from "@/lib/discover/scanInput";
 import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
 import { SCORE_BATCH, SCORE_PER_SCAN, companyRoleKey, newRoles, type DiscoverCandidate, type ScanRole } from "@/lib/discover/candidates";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
-import { jobBoardNames } from "@/lib/discover/jobBoards";
 
 type Tab = "unscored" | "boards";
-/** A URL, or a bare host like careers.acme.com — the thing on a company line that isn't the name. */
-const URL_RE = /^(https?:\/\/\S+|[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?)$/i;
 interface Seen { dismissed?: Record<string, string> }
 
 // career-ops' Explore (web /explore, scan.mjs): the scan reads your portals — tracked companies' careers feeds and
@@ -38,6 +35,10 @@ export default function DiscoverView() {
   const { data: workbook, loading: workbookLoading } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
   const { data: seen } = useLiveDoc<Seen>(uid ? paths.discoverSeen(uid) : null);
   const { data: stored } = useLiveDoc<StoredScan>(uid ? paths.discoverLast(uid) : null);
+  // Triage after a scan (Config): automatic (career-ops' CLI pipeline) or manual (career-ops' web — pick, then Triage).
+  const { data: profile } = useLiveDoc<Profile>(uid ? paths.profile(uid) : null);
+  const manual = profile?.triageMode === "manual";
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [tab, setTab] = useState<Tab>("unscored");
   // This visit's scan, when there is one; until then the kept scan is the page's result — whichever engine read the boards, here or in the extension.
   const [live, setResult] = useState<DiscoverResult | null>(null);
@@ -56,22 +57,18 @@ export default function DiscoverView() {
   const engine = liveEngine ?? (!touched && stored?.result ? stored.engine : null);
 
   const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
-  const parts = (l: string) => l.split(/\s+[—–|]\s+|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
   // The member's tracked companies, or career-ops' starter list until they have saved that section (lib/discover/starter.ts).
   // Nothing until the workbook has loaded, so a member with their own list never sees the starter list flash by.
   // watchlist: a pre-Portals list, read until the Portals page folds it into Tracked companies.
-  const tracked = useMemo(() => workbookLoading ? { text: "", starter: false } : trackedCompaniesText(workbook?.tracked?.companies, { reserve: lines(workbook?.watchlist?.urls).length }), [workbook, workbookLoading]);
-  const boards = useMemo(() => {
-    const out: { name: string; url: string }[] = [];
-    for (const l of lines(tracked.text)) { const ps = parts(l); const url = ps.find((x) => URL_RE.test(x)); if (url) out.push({ name: ps.find((x) => x !== url) ?? hostOf(url), url }); }
-    for (const u of lines(workbook?.watchlist?.urls)) out.push({ name: "", url: u });
-    return out;
-  }, [workbook, tracked]);
-  const companiesWithoutUrl = useMemo(() => lines(tracked.text).filter((l) => !parts(l).some((x) => URL_RE.test(x))).length, [tracked]);
-  // career-ops' job_boards (Portals › Job boards): the template's enabled boards until the member saves the section.
-  const jobBoards = useMemo(() => workbookLoading ? [] : jobBoardNames(workbook).names, [workbook, workbookLoading]);
-  const include = lines(workbook?.roles?.keywords);
-  const exclude = lines(workbook?.roles?.exclude);
+  // What the scan reads (lib/discover/scanInput.ts — the same builder the scheduled scan uses). Nothing until the
+  // workbook has loaded, so a member with their own list never sees the starter list flash by.
+  const input = useMemo(() => (workbookLoading ? null : scanInputFor(workbook)), [workbook, workbookLoading]);
+  const tracked = input?.tracked ?? { text: "", starter: false };
+  const boards = useMemo(() => input?.boards ?? [], [input]);
+  const companiesWithoutUrl = input?.companiesWithoutUrl ?? 0;
+  const jobBoards = useMemo(() => input?.jobBoards ?? [], [input]);
+  const include = useMemo(() => input?.include ?? [], [input]);
+  const exclude = useMemo(() => input?.exclude ?? [], [input]);
 
   const { data: candidates } = useLiveCollection<DiscoverCandidate>(uid, paths.discoverCandidates, "foundAt");
   const dismissed = useMemo(() => seen?.dismissed ?? {}, [seen]);
@@ -86,7 +83,7 @@ export default function DiscoverView() {
     for (const b of result?.boards ?? []) {
       if (b.status !== "ok") continue;
       for (const j of b.jobs) {
-        if (dismissed[hash(j.url)]) continue;
+        if (dismissed[seenKey(j.url)]) continue;
         const v = verdict(j);
         if (v !== "pass") { hidden[v]++; continue; }
         roles.push({ url: j.url, company: j.company || b.name, role: j.title, location: j.location, postedAt: j.postedAt, source: b.atsLabel ?? "a careers page" });
@@ -126,8 +123,10 @@ export default function DiscoverView() {
   // extension's daily one — waits for the button under Unscored.
   const scoreScan = useCallback((r: DiscoverResult) => {
     const roles = rolesFrom(r).pending.slice(0, SCORE_PER_SCAN);
-    if (roles.length) { setTab("unscored"); void scoreRoles(roles); }
-  }, [rolesFrom, scoreRoles]);
+    if (!roles.length) return;
+    setTab("unscored");
+    if (!manual) void scoreRoles(roles);
+  }, [rolesFrom, scoreRoles, manual]);
 
   // The server's read of the public ATS feeds — the fallback when the extension isn't installed in this browser.
   const scanOnServer = useCallback(async () => {
@@ -184,7 +183,7 @@ export default function DiscoverView() {
 
   async function dismissRole(r: ScanRole) {
     if (!uid) return;
-    await mergeDoc(paths.discoverSeen(uid), { dismissed: { [hash(r.url)]: p.today } });
+    await mergeDoc(paths.discoverSeen(uid), { dismissed: { [seenKey(r.url)]: p.today } });
   }
 
   const tabs = [
@@ -238,10 +237,12 @@ export default function DiscoverView() {
           )}
           {tab === "unscored" && pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">
-              <SectionHeading count={pending.length} right={<button type="button" onClick={() => scoreRoles(pending.slice(0, SCORE_PER_SCAN))} disabled={!!scoring} className="btn-primary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Triage {Math.min(pending.length, SCORE_PER_SCAN)}</button>}>Keyword match — not yet scored</SectionHeading>
+              {manual && <p className="text-sm text-jh-mute">Triage is manual (Config): tick the roles worth a look, then Triage — only those spend.</p>}
+              <SectionHeading count={pending.length} right={(() => { const sel = pending.filter((r) => picked.has(r.url)); const go = sel.length ? sel : pending; return <button type="button" onClick={() => { void scoreRoles(go.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-primary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Triage {sel.length ? `${Math.min(sel.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>; })()}>Keyword match — not yet scored</SectionHeading>
               <ol className="rows">
                 {pending.slice(0, 200).map((r) => (
-                  <li key={r.url} className="row grid-cols-[minmax(0,1fr)_auto]">
+                  <li key={r.url} className="row grid-cols-[1.75rem_minmax(0,1fr)_auto]">
+                    <input type="checkbox" checked={picked.has(r.url)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(r.url)) n.delete(r.url); else n.add(r.url); return n; })} aria-label={`Select ${r.company}, ${r.role}`} />
                     <a href={r.url} target="_blank" rel="noopener noreferrer" className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
                       <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{r.role}</span>
                       <span className="block truncate text-sm text-jh-mute">{[r.company, r.location, r.postedAt ? `posted ${fmtDate(r.postedAt)}` : ""].filter(Boolean).join(" · ")}</span>
@@ -253,7 +254,7 @@ export default function DiscoverView() {
                   </li>
                 ))}
               </ol>
-              <p className="text-xs text-jh-mute">{result ? `From the scan of ${fmtDateTime(result.scannedAt)}${engine === "browser" ? " in your browser" : ""}. ` : ""}A scan you run here is triaged automatically, up to {SCORE_PER_SCAN} roles at a time{duplicates ? `; ${duplicates} already on your tracker or seen before were skipped` : ""}.</p>
+              <p className="text-xs text-jh-mute">{result ? `From the scan of ${fmtDateTime(result.scannedAt)}${engine === "browser" ? " in your browser" : ""}. ` : ""}{manual ? "With manual triage nothing is scored until you press Triage" : `A scan you run here is triaged automatically, up to ${SCORE_PER_SCAN} roles at a time`}{duplicates ? `; ${duplicates} already on your tracker or seen before were skipped` : ""}.</p>
             </section>
           )}
 
@@ -302,16 +303,9 @@ export default function DiscoverView() {
   );
 }
 
-function hash(s: string): string {
-  // FNV-1a — a short stable key for a URL inside a Firestore map field (dots and slashes can't be field names).
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(36) + s.length.toString(36);
-}
 /** One scan's result with the job boards read beside it (the extension's scan doesn't read them). */
 function mergeResults(a: DiscoverResult | null, b: DiscoverResult | null): DiscoverResult | null {
   if (!a || !b) return a ?? b;
   return { boards: [...a.boards.filter((x) => x.kind !== "board"), ...b.boards.filter((x) => x.kind === "board")], scannedAt: a.scannedAt };
 }
-function hostOf(url: string): string { try { return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return url; } }
 function fmtDateTime(iso: string): string { const d = new Date(iso); return d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
