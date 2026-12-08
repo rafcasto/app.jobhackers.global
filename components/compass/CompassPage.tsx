@@ -19,6 +19,10 @@ import TrueNorthStatement from "./TrueNorthStatement";
 import DiscoverByName from "./DiscoverByName";
 import ArchetypePreview from "./ArchetypePreview";
 import CvLead from "./CvLead";
+import CoverageCheck from "./CoverageCheck";
+import TitleFilterAudit from "./TitleFilterAudit";
+import { VOICE_DNA_TEMPLATE } from "@/lib/modes/careerops/voice-dna-template.generated";
+import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 
 /** Saving any of these changes what the AI reads the archetypes with (lib/server/searchProfile.ts) — so the cache is refreshed after. */
 const PROFILE_SECTIONS = new Set(["roles", "seniority", "industry"]);
@@ -101,8 +105,9 @@ export default function CompassPage({ page }: { page: PageKey }) {
   async function save(section: string, values: SectionValues) {
     if (!uid) return;
     const st = sections.find((x) => x.key === section)?.storedIn;
-    if (st) { await mergeDoc(paths.workbook(uid), { [st.section]: Object.fromEntries(Object.entries(st.fields).map(([f, to]) => [to, values[f] ?? ""])) }); return; }
+    if (st) { await mergeDoc(paths.workbook(uid), { [st.section]: Object.fromEntries(Object.entries(st.fields).map(([f, to]) => [to, values[f] ?? ""])) }); void recordSourceChanges(uid, [st.section]); return; }
     await mergeDoc(paths.workbook(uid), { [section]: values });
+    void recordSourceChanges(uid, [section]);
     if (PROFILE_SECTIONS.has(section)) void refreshProfile();
   }
 
@@ -116,7 +121,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
       title={def.title}
       intro={def.intro}
       identity={!isMaterial ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
-      lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : page === "companies" ? <DiscoverByName workbook={workbook ?? null} /> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
+      lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : page === "companies" ? <div className="space-y-4"><DiscoverByName workbook={workbook ?? null} /><CoverageCheck /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
       items={items}
       rows={rows}
       active={active && sections.some((s) => s.key === active) ? active : null}
@@ -124,7 +129,11 @@ export default function CompassPage({ page }: { page: PageKey }) {
       parent={isMaterial ? { label: "Profile", href: PAGES.find((p) => p.group === "profile")!.href, mobileOnly: true } : undefined}
       panel={(key) => {
         const s = sections.find((x) => x.key === key)!;
-        const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null) : undefined;
+        const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null)
+          // career-ops' onboarding copies voice-dna.template.md into place; here it is one click, only while the box is empty.
+          : key === "title-filter" ? (f: { key: string }, draft: string) => (f.key === "keywords" ? <TitleFilterAudit uid={uid} draft={draft} /> : null)
+          : key === "voice-dna" ? (_f: { key: string }, draft: string) => (!draft.trim() ? <button type="button" onClick={() => void save("voice-dna", { dna: VOICE_DNA_TEMPLATE })} className="btn-secondary btn-sm mt-2">Start from career-ops&rsquo; template</button> : null)
+          : undefined;
         return <SectionPanel def={s} values={valuesFor(key)} onSave={(v) => save(key, v)} under={under} />;
       }}
     />

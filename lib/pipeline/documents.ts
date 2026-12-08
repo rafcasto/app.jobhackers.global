@@ -55,6 +55,7 @@ export interface PrepFile { path: string; appId: string; kind: "md" | "pdf" | "t
 /** Each saved draft on a row, as the file career-ops writes for it. */
 const FILES: { field: keyof Application; name: string; read?: (s: string) => string }[] = [
   { field: "interviewPrep", name: "interview-prep.md" },
+  { field: "interviewPlan", name: "interview-plan.md" },
   { field: "report", name: "evaluation.md", read: displayReport },
   { field: "research", name: "company-research.md" },
   { field: "tailoredCv", name: "tailored-cv.md" },

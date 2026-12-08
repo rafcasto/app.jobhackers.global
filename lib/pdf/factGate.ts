@@ -57,7 +57,8 @@ export function factConfigText(workbook: Workbook | null | undefined): string | 
 const digestOf = (workbook: Workbook | null | undefined) => [workbook?.proof?.proof, workbook?.competencies?.competencies].map((s) => s?.trim()).filter(Boolean).join("\n\n");
 
 function load(workbook: Workbook | null | undefined, extra: Record<string, string>) {
-  setFactFiles({ ...extra, "cv.md": workbook?.["master-cv"]?.cv ?? "", "article-digest.md": digestOf(workbook), "config/cv-facts.json": factConfigText(workbook) ?? undefined });
+  // voice-dna.md is read only by cv-voice's candidateOwnWords: wording the member wrote outside cv.md.
+  setFactFiles({ ...extra, "cv.md": workbook?.["master-cv"]?.cv ?? "", "article-digest.md": digestOf(workbook), "config/cv-facts.json": factConfigText(workbook) ?? undefined, "voice-dna.md": workbook?.["voice-dna"]?.dna?.trim() || undefined });
 }
 
 /**

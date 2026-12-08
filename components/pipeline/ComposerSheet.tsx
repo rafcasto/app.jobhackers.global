@@ -1,5 +1,6 @@
 "use client";
 
+import MarkerAudit from "./kit/MarkerAudit";
 import { useMemo, useState } from "react";
 import { Check, Copy, Sparkles } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
@@ -40,7 +41,7 @@ export default function ComposerSheet({ thread, pipeline, onClose }: { thread: T
         `Message kind: ${kind}.${thread.silentDays ? ` They have been silent ${thread.silentDays} days.` : ""}${thread.position ? ` This is ${thread.position}.` : ""}`,
         history.length ? `Thread so far (newest first):\n${history.slice(0, 4).map((t) => `- ${t.at} ${t.direction === "out" ? "me" : contact.name}: ${t.body || "(no text saved)"}`).join("\n")}` : "No previous messages.",
       ].filter(Boolean).join("\n");
-      await runMode({ token, mode: "outreach", messages: [{ role: "user", content: ask }], context: { narrative: workbook?.contact, language: workbook?.language, headline: workbook?.headline, story: workbook?.story, competencies: workbook?.competencies, trueNorth: { roles: workbook?.roles, industry: workbook?.industry } } }, (chunk) => setBody((b) => b + chunk));
+      await runMode({ token, mode: "outreach", messages: [{ role: "user", content: ask }], context: { narrative: workbook?.contact, language: workbook?.language, headline: workbook?.headline, story: workbook?.story, competencies: workbook?.competencies, trueNorth: { roles: workbook?.roles, industry: workbook?.industry }, "voice-dna": workbook?.["voice-dna"] } }, (chunk) => setBody((b) => b + chunk));
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't draft."); }
     finally { setDrafting(false); }
   }
@@ -72,6 +73,7 @@ export default function ComposerSheet({ thread, pipeline, onClose }: { thread: T
             <p className="text-xs text-jh-mute">LinkedIn connection requests cap at {LIMIT} characters.</p>
             <span className={`font-mono text-xs tabular-nums ${over ? "text-jh-red" : "text-jh-mute"}`} role={over ? "alert" : undefined}>{body.length} / {LIMIT}</span>
           </div>
+          {body && !drafting && <MarkerAudit text={body} onClean={setBody} />}
           {copied && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Copied — paste it on LinkedIn, then mark it sent.</p>}
           {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
         </section>

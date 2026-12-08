@@ -72,11 +72,14 @@ export const SECTIONS: readonly SectionDef[] = [
   { key: "proof", page: "narrative", label: "Proof points", title: "Proof points", icon: Award, summaryField: "proof",
     ask: "Quantified accomplishments with a number in them — the evidence a requirement gets matched against. Exact figures only; a figure not here or in your CV is never claimed.",
     fields: [{ key: "proof", label: "Proof points", kind: "list", help: "One per line: Name — hero metric — URL (optional). e.g. “Eval harness — cut model regressions 40% — github.com/…”" }] },
+  { key: "voice-dna", page: "narrative", label: "Voice DNA", title: "Voice DNA", icon: Quote, summaryField: "dna", noIntake: true,
+    ask: "career-ops' voice-dna.md — optional. Its banned words and patterns guard everything written for you, CV bullets included; its conversational voice shapes only letters, outreach and follow-ups. Your own facts always win: it changes wording, never content. Wording you write here also counts as yours in the CV voice check.",
+    fields: [{ key: "dna", label: "Voice DNA (Markdown)", kind: "textarea", rows: 18, help: "Start from career-ops' template and make it yours, or leave it empty." }] },
   { key: "language", page: "narrative", label: "Language", title: "Language", icon: Languages, summaryField: "output",
     ask: "career-ops' language settings. Output language: what every report, letter, email, message and answer is written in, whatever the posting's language — English when empty. Markets: the job markets you are actively applying in; each adds that market's vocabulary and rules (benefits, contracts, legal terms) to the evaluation, cover letters and form answers. The first is primary.",
     fields: [
       { key: "output", label: "Output language", kind: "text", placeholder: "en", help: "An ISO language code: en, es, de, fr, pt-BR, zh-CN…" },
-      { key: "markets", label: "Markets", kind: "list", help: `Optional. One per line, primary first: ${Object.entries(MARKET_LABELS).map(([k, v]) => `${k} (${v})`).join(" · ")}` },
+      { key: "markets", label: "Markets", kind: "list", help: `Optional. One per line, primary first: ${Object.entries(MARKET_LABELS).map(([k, v]) => `${k} (${v})`).join(" · ")} · modes (the global rules, for a market with no set of its own)` },
     ] },
   // ---- Targets — profile.yml target_roles, compensation, location + _profile.md: the gates and dimensions of every score ----
   { key: "industry", page: "true-north", label: "Target industry", title: "Target industry", icon: Factory, summaryField: "industry",

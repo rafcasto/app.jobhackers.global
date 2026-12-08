@@ -16,6 +16,9 @@ export interface Profile {
   triageMode?: "auto" | "manual";
   /** The scheduled scan (career-ops' web Scheduled scans), run on the server once a day at this local hour. */
   scanSchedule?: ScanSchedule | null;
+  /** The day each career-ops primary source last changed (cv.md, article-digest.md, config/profile.yml, modes/_profile.md),
+   *  recorded on save — reeval-candidates.mjs reads it from git or the file's mtime (lib/pipeline/sourceChanges.ts). */
+  sourcesChangedAt?: Record<string, string> | null;
 }
 
 export interface ScanSchedule {
@@ -100,6 +103,10 @@ export interface Application {
   research?: string;
   /** The interview suite (interview-prep · interview/practice · interview/debrief · interview-redflag) and the offer stage (offer-prep · salary-gap). */
   interviewPrep?: string;
+  /** career-ops' assessment-log.mjs: skills assessments and take-homes, append-only (lib/pipeline/assessments.ts). */
+  assessments?: AssessmentRow[];
+  /** career-ops' interview/plan: the time-blocked prep plan to the interview, with its calendar JSON (plan-ics.mjs). */
+  interviewPlan?: string;
   practice?: string;
   debrief?: string;
   redFlags?: string;
@@ -111,6 +118,13 @@ export interface Application {
   liveness?: { result: "active" | "closed" | "uncertain"; code: string; evidence: string; checkedAt: string } | null;
   createdAt?: number;
   updatedAt?: number;
+}
+
+/** One assessment-log.mjs row (data/assessments.tsv's columns, parsed): a skills test or a take-home. */
+export interface AssessmentRow {
+  date: string; company: string; reportNum: string | null; platform: string; subject: string;
+  threshold: number | null; score: number | null; staleNote: string | null;
+  kind: "skills-test" | "take-home"; deadline: string | null; deliverable: string | null; requirementsUrl: string | null; submittedAt: string | null; proof: string | null;
 }
 
 /** The first-pass verdict on an inbox row — modes/triage.md's one line. The row stays Discovered whatever it says. */

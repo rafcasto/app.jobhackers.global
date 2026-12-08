@@ -90,3 +90,17 @@ test("the primary market's evaluation and apply files layer on the English ones 
   assert.match(ap, /# career-ops `modes\/fr\/postuler\.md`/);
   assert.doesNotMatch(languageBlock({ language: { markets: "de" } }, { markets: true })!, /angebot\.md/);
 });
+
+test("modes/_markets.md: `modes` as a list entry — a declared market with no localized set", async () => {
+  const { languageBlock, languageSettings } = await import("../lib/modes/language");
+  assert.deepEqual(languageSettings({ language: { markets: "modes\nmodes/de" } }).markets, ["modes", "de"]);
+  assert.equal(languageBlock({ language: { markets: "modes" } }, { markets: true, modeFile: "evaluation" }), null, "a lone `modes` is the default");
+  const first = languageBlock({ language: { markets: "modes\nde" } }, { markets: true, modeFile: "evaluation" })!;
+  assert.match(first, /The first, `modes`, is primary/);
+  assert.match(first, /modes\/de\/_shared\.md/);
+  assert.doesNotMatch(first, /primary market's evaluation mode/, "`modes` first keeps oferta.md: no market evaluation file");
+  assert.doesNotMatch(first, /`modes\/modes/);
+  const second = languageBlock({ language: { markets: "de\nmodes" } }, { markets: true, modeFile: "evaluation" })!;
+  assert.match(second, /primary market's evaluation mode/, "a localized primary still layers its own file");
+  assert.match(second, /the English `modes\/_shared\.md` above is its baseline, not added again/);
+});

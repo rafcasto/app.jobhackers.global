@@ -10,14 +10,15 @@ import { paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { runMode, type Mode } from "@/lib/modes/client";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
+import MarkerAudit from "./MarkerAudit";
 
 export type KitKey = "coverLetter" | "answers" | "email" | "tailoredCv";
-export type DraftKey = KitKey | "cvPayload" | "research" | "interviewPrep" | "practice" | "debrief" | "redFlags" | "offerPrep" | "salaryGap";
+export type DraftKey = KitKey | "cvPayload" | "research" | "interviewPrep" | "interviewPlan" | "practice" | "debrief" | "redFlags" | "offerPrep" | "salaryGap";
 /** Drafts that have a print view (an ATS-clean page the browser saves as PDF). */
 export const PRINTABLE: Partial<Record<DraftKey, "cv" | "cover">> = { tailoredCv: "cv", coverLetter: "cover" };
 
 /** The one shape every kit sheet shares: the member's inputs on top, one Run, the draft streamed below, Copy · Download · Save to this row. */
-export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, inputs, buildAsk, ready = true, notReady, needsMaster = true, prelude }: {
+export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, inputs, buildAsk, ready = true, notReady, needsMaster = true, prelude, after }: {
   app: Application; pipeline: Pipeline; onClose: () => void;
   mode: Mode; saveKey: DraftKey;
   title: string; eyebrow: string; description: string;
@@ -35,6 +36,8 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
   needsMaster?: boolean;
   /** Rendered above the inputs — a warning, a computed table. */
   prelude?: ReactNode;
+  /** Rendered under the draft once it is complete — an action on what was drafted (the plan's calendar file). */
+  after?: (text: string) => ReactNode;
 }) {
   const [text, setText] = useState(app[saveKey] ?? "");
   const [running, setRunning] = useState(false);
@@ -96,6 +99,9 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
         <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-blockquote:border-jh-line prose-blockquote:text-jh-ink prose-blockquote:not-italic" aria-live="polite">
           {text ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown> : running ? <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading your documents and the posting…</p> : <p className="text-sm text-jh-mute not-prose">Nothing drafted yet.</p>}
         </div>
+        {/* clean-markers.mjs: before it is copied, downloaded or saved. */}
+        {text && !running && <MarkerAudit text={text} onClean={(t) => { setText(t); setSaved(false); }} />}
+        {text && !running && after?.(text)}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </div>
     </Sheet>

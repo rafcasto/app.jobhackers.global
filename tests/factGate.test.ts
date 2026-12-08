@@ -105,3 +105,11 @@ test("CV Studio rewrite check (unsupportedRewriteClaims): cv.md facts, this bull
   assert.ok(rewriteClaims("Spearheaded cutting deploy time by 40% across 12 services using Terraform", bullet, w).claims.includes("spearheaded"));
   assert.match(rewriteClaims("Cut deploy time by 40% across 12 services — using Terraform", bullet, w).warning ?? "", /em dash/);
 });
+
+test("voice-dna.md (Narrative › Voice DNA): wording written there counts as the member's own; its banned list does not", () => {
+  const html = job("Spearheaded cutting deploy time by 40% across 12 services using Terraform");
+  const voice = { text: html, mode: "pdf" as const };
+  assert.match(checkCvFacts(html, wb(), { voice }).voice?.tell ?? "", /"spearheaded"/);
+  assert.equal(checkCvFacts(html, wb({ "voice-dna": { dna: "# VOICE DNA\n\n## Phrases I use\n- I spearheaded it, plainly.\n" } }), { voice }).voice?.tell, null);
+  assert.match(checkCvFacts(html, wb({ "voice-dna": { dna: "# VOICE DNA\n\n## 3. Banned list\n- spearheaded\n" } }), { voice }).voice?.tell ?? "", /"spearheaded"/, "upstream skips banned / patterns-to-avoid sections");
+});

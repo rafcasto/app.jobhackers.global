@@ -178,14 +178,28 @@ const vendored = new Set(), packages = new Set();
     for (const d of importsOf(t)) (d.startsWith(".") ? next.push(path.posix.join(path.posix.dirname(n), d)) : packages.add(d.replace(/^node:/, "").split("/")[0]));
     walk(next);
   }
-})([...providerFiles.map((f) => `providers/${f}`), "providers/_registry.mjs", "providers/_http.mjs", "providers/_country.mjs", "lib/location-normalize.mjs", "lib/us-metros.mjs"]);
+})([...providerFiles.map((f) => `providers/${f}`), "providers/_registry.mjs", "providers/_http.mjs", "providers/_country.mjs", "lib/location-normalize.mjs", "lib/us-metros.mjs",
+  // Step 42: confirm-at-employer's helpers whose closures stay inside this mirror (the posting liveness API, the board URLs).
+  "liveness-api.mjs", "lib/ats-board-url.mjs"]);
 const NODE_BUILTINS = new Set(["fs", "path", "url", "crypto", "os", "util", "net", "tls", "dns", "async_hooks", "child_process", "stream", "zlib", "events", "buffer", "http", "https", "readline", "worker_threads", "perf_hooks", "string_decoder", "assert", "process", "timers"]);
 const npmPackages = [...packages].filter((p) => !NODE_BUILTINS.has(p)).sort();
 check(npmPackages.every((p) => ["undici", "js-yaml"].includes(p)), `the provider layer now imports ${npmPackages.join(", ")} — add it to package.json and to this list`);
+// Hosting patches, each checked so an upstream change stops the sync instead of slipping past:
+// - url-key.mjs reads data-static/aggregator-domains.txt from disk beside itself; nothing ships that file next to a
+//   bundled server, so every read failed and only the built-in supplement applied. The file is embedded, verbatim.
+// - path-resolver.mjs joins process.cwd() for a relative user path: Turbopack then traces the whole project into the
+//   server bundle. The scan never resolves user paths, so the call is marked for Turbopack to ignore.
+const AGGREGATOR_TXT = read("data-static/aggregator-domains.txt");
+const HOSTING_PATCHES = {
+  "url-key.mjs": [["readFileSync(AGGREGATOR_DOMAINS_PATH, 'utf-8')", `AGGREGATOR_DOMAINS_TEXT /* data-static/aggregator-domains.txt, embedded by the sync */`],
+    ["let aggregatorDomainsCache = null;", `let aggregatorDomainsCache = null;\nconst AGGREGATOR_DOMAINS_TEXT = ${JSON.stringify(AGGREGATOR_TXT)};`]],
+  "path-resolver.mjs": [["return join(process.cwd(), arg);", "return join(/*turbopackIgnore: true*/ process.cwd(), arg);"]],
+};
 for (const rel of vendored) {
   const out = path.join(UP, rel);
   mkdirSync(path.dirname(out), { recursive: true });
-  const text = noTsCheck(read(rel));
+  let text = noTsCheck(read(rel));
+  for (const [from, to] of HOSTING_PATCHES[rel] ?? []) { check(text.split(from).length === 2, `${rel}: hosting patch target moved: ${from}`); text = text.replace(from, () => to); }
   // A shebang must stay the first line; the header goes under it.
   const shebang = text.startsWith("#!") ? text.slice(0, text.indexOf("\n") + 1) : "";
   writeFileSync(out, shebang + (rel.endsWith(".js") || rel.endsWith(".mjs") ? scanHeader(rel) : "") + text.slice(shebang.length));
@@ -287,6 +301,8 @@ if (tmp) rmSync(tmp, { recursive: true, force: true });
     // apply: the answer-drafting part only — the live Playwright form filler (it can submit) stays out, by design.
     applyAnswers: { rel: "modes/apply.md", take: keepOnly("Scope", "Step 5b — Pre-scan for knock-out questions", "Step 4b — Resolve the tailored CV (source of truth for experience fields)", "Step 6 — Analyze form questions", "Step 7 — Generate responses"), must: ["## Step 6 — Analyze form questions", "## Step 7 — Generate responses"] },
     interviewPrep: { rel: "modes/interview-prep.md", take: drop("URL entry — prep for a role that was never evaluated", "Post-Research"), must: ["## Step 2.5 — Audience Map", "## Step 4 — Likely Questions (per audience)", "## Step 5 — Story Bank Mapping", "## Output"] },
+    // Step 39: interview/plan — the time-blocked prep plan, verbatim (its Step 5 calendar JSON feeds plan-ics.mjs).
+    interviewPlan: { rel: "modes/interview/plan.md", take: strip, must: ["## Step 3 — Build the Time-Blocked Plan", "## Step 4 — Priority Quick-Reference", "## Step 5 — Save Output"] },
     practice: { rel: "modes/interview/practice.md", take: drop("Write Session Transcript"), must: ["### After Each Answer — Structured Feedback", "## Question Sets by Round Type"] },
     debrief: { rel: "modes/interview/debrief.md", take: drop("Step 1d — Check for an Earlier Debrief of This Round", "Step 3 — Update Question Bank", "Step 9 — Write Session Transcript", "Step 10 — Record the call on the tracker"), must: ["## Step 2 — Honest Assessment Per Question", "## Step 5 — Extract New Stories", "## Step 8 — Save Debrief"] },
     redflag: { rel: "modes/interview-redflag.md", take: drop("Dependency", "Step 1 — Discover Sessions"), must: ["## Step 2 — Classify Interviewer Signals Per Session", "## Step 4 — Assign Warning Level", "## Step 5 — Generate Output"] },
@@ -404,6 +420,10 @@ export interface MarketSet { label: string; shared: string; evaluation: { file: 
 export const MARKETS: Record<string, MarketSet> = ${JSON.stringify(markets, null, 1)};
 `);
   // The labels alone, for the browser (the profile field's help) — the market texts stay server-side.
+  // Step 31: voice-dna.template.md, the starting point Profile › Narrative › Voice DNA offers (modes/_writing.md reads voice-dna.md).
+  const vd = read("voice-dna.template.md");
+  check(/^# VOICE DNA/m.test(vd) && /## 1\. WRITING RULES/.test(vd), "voice-dna.template.md changed shape");
+  writeFileSync(path.join(path.dirname(OUT), "voice-dna-template.generated.ts"), `// GENERATED by scripts/sync-careerops.mjs — do not edit. career-ops-hq/career-ops @ ${sha} (${date}), voice-dna.template.md.\n\nexport const VOICE_DNA_TEMPLATE = ${JSON.stringify(vd)};\n`);
   writeFileSync(path.join(path.dirname(OUT), "market-labels.generated.ts"), `// GENERATED by scripts/sync-careerops.mjs — do not edit. career-ops-hq/career-ops @ ${sha} (${date}), modes/_markets.md.\n\nexport const MARKET_LABELS: Record<string, string> = ${JSON.stringify(Object.fromEntries(Object.entries(markets).map(([k, v]) => [k, v.label])), null, 1)};\n`);
   console.log(`wrote ${path.relative(process.cwd(), MARKETS_OUT)}: ${Object.keys(markets).length} markets`);
 }
@@ -878,6 +898,203 @@ export function huntTail({ memory = "", lines = [], query }) {
   writeFileSync(path.join(IM_DIR, "invite-match.mjs"), head("invite-match.mjs (extractors, classifyEmail, matchInvite, clarification draft, analyzeInvite, selectApplyTarget) + tracker-parse.mjs REQ_NUMBER_RE / extractReqNumber")
     + 'import { LEGAL_SUFFIXES, GENERIC_DESCRIPTORS } from "./detect-reposts.mjs";\nimport { inviteEvidence } from "./invite-evidence.mjs";\nimport { parseDate } from "./parse-date.mjs";\n' + stubs + tp.slice(r0, r1) + "\n" + body);
   console.log("wrote lib/pipeline/careerops/web/invite-match.mjs (invite / rejection matcher)");
+}
+
+// ---- Step 34: closing-soon.mjs — the closing-date reader (markers "closes", "closing date", "deadline", "apply by"; ISO,
+// "Mon D, YYYY", "Mon D" with the 60-day rollover, unambiguous MM/DD/YYYY; everything else unparsed, never guessed),
+// verbatim. computeClosingSoon's walk over the rows lives in lib/pipeline/closingSoon.ts (the app's rows, not tracker
+// Markdown); the states lookup, the jds/ reader and the CLI stay behind. ----
+{
+  const CS_DIR = path.join(path.dirname(OUT), "..", "..", "pipeline", "careerops", "web");
+  const head = (rel) => `// GENERATED by scripts/sync-careerops.mjs from career-ops-hq/career-ops ${rel} @ ${sha} (${date}) — do not edit.\n// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main\n// @ts-nocheck — upstream JavaScript, verbatim.\n`;
+  const cs = read("closing-soon.mjs");
+  check(cs.includes("import { parseDate } from './lib/parse-date.mjs';"), "closing-soon.mjs: parseDate import moved");
+  const c0 = cs.indexOf("export const DEFAULT_WITHIN_DAYS"), c1 = cs.indexOf("/** Canonical states from templates/states.yml");
+  check(c0 !== -1 && c1 > c0, "closing-soon.mjs: markers moved");
+  const body = cs.slice(c0, c1);
+  check(!/\b(readFileSync|existsSync|process\.)/.test(body) && body.includes("export function extractClosingDates(") && body.includes("export const ROLLOVER_GRACE_DAYS"), "closing-soon.mjs: the reader slice changed");
+  writeFileSync(path.join(CS_DIR, "closing-soon.mjs"), head("closing-soon.mjs (the closing-date reader)") + 'import { parseDate } from "./parse-date.mjs";\n' + body + "export { daysBetween };\n");
+  console.log("wrote lib/pipeline/careerops/web/closing-soon.mjs (closing-date reader)");
+}
+
+// ---- Step 35: reeval-candidates.mjs — its pure readers, verbatim: the primary source names, the report header's
+// evaluation date (reportHeaderDate) and the `Re-eval YYYY-MM-DD` notes markers (reevalMarkerDates). Upstream dates a
+// source change with git or the file's mtime; the app records the day on each save (lib/pipeline/sourceChanges.ts). ----
+{
+  const RE_DIR = path.join(path.dirname(OUT), "..", "..", "pipeline", "careerops", "web");
+  const head = (rel) => `// GENERATED by scripts/sync-careerops.mjs from career-ops-hq/career-ops ${rel} @ ${sha} (${date}) — do not edit.\n// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main\n// @ts-nocheck — upstream JavaScript, verbatim.\n`;
+  const rc = read("reeval-candidates.mjs");
+  const cut = (from, to) => { const a = rc.indexOf(from), b = rc.indexOf(to, a + 1); check(a !== -1 && b > a, `reeval-candidates.mjs: "${from}" … "${to}" moved`); return rc.slice(a, b); };
+  const parts = [
+    cut("export const DEFAULT_STATUS", "// Variables that tell git"),
+    cut("const isoDay = (value)", "/** Canonical state labels"),
+    cut("/** The evaluation date in a report's header block", "function readReportHead("),
+    cut("/** Every `Re-eval YYYY-MM-DD` marker", "/**\n * The date a row was last evaluated"),
+  ];
+  const body = parts.join("\n");
+  check(!/\b(readFileSync|existsSync|statSync|process\.|execFileSync)/.test(body) && body.includes("export function reportHeaderDate(") && body.includes("export function reevalMarkerDates(") && body.includes("export const SOURCE_NAMES"), "reeval-candidates.mjs: the reader slices changed");
+  writeFileSync(path.join(RE_DIR, "reeval-candidates.mjs"), head("reeval-candidates.mjs (source names, report header date, re-eval markers)") + 'import { parseDate } from "./parse-date.mjs";\n' + body);
+  console.log("wrote lib/pipeline/careerops/web/reeval-candidates.mjs (re-evaluation readers)");
+}
+
+// ---- Step 38: linkedin-join.mjs — the warm-intro finder's company matcher (companyTokens / matchCompany: exact,
+// strong = equal distinctive token sets, weak = overlap), the Connections.csv parser (parseConnections, by header name),
+// the second-degree people-search link it builds and never fetches, and joinConnections, verbatim; with lib/ascii-fold.mjs
+// and tracker-parse's normalizeTextKey (vendored in dedup.mjs). The tracker / portals.yml / contacts.tsv readers stay
+// behind: lib/pipeline/warmIntros.ts builds the targets from the rows and Portals. ----
+{
+  const LJ_DIR = path.join(path.dirname(OUT), "..", "..", "pipeline", "careerops", "web");
+  const head = (rel) => `// GENERATED by scripts/sync-careerops.mjs from career-ops-hq/career-ops ${rel} @ ${sha} (${date}) — do not edit.\n// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main\n// @ts-nocheck — upstream JavaScript, verbatim.\n`;
+  const af = read("lib/ascii-fold.mjs");
+  check(!/^import /m.test(af) && af.includes("export function asciiFold("), "lib/ascii-fold.mjs changed shape");
+  writeFileSync(path.join(LJ_DIR, "ascii-fold.mjs"), head("lib/ascii-fold.mjs") + af);
+  const lj = read("linkedin-join.mjs");
+  const cut = (from, to) => { const a = lj.indexOf(from), b = lj.indexOf(to, a + 1); check(a !== -1 && b > a, `linkedin-join.mjs: "${from}" … "${to}" moved`); return lj.slice(a, b); };
+  const body = [cut("// --- Company name normalization", "// --- Target lists"), cut("/**\n * Prefilled second-degree", "// --- Output")].join("\n");
+  check(!/\b(readFileSync|existsSync|process\.|loadYaml|parseTrackerRow)/.test(body) && ["export function companyTokens(", "export function matchCompany(", "export function parseConnections(", "export function joinConnections(", "export function secondDegreeSearchUrl("].every((f) => body.includes(f)), "linkedin-join.mjs: the slices changed");
+  writeFileSync(path.join(LJ_DIR, "linkedin-join.mjs"), head("linkedin-join.mjs (company matcher, Connections.csv parser, join)") + 'import { asciiFold } from "./ascii-fold.mjs";\nimport { normalizeTextKey } from "../../../discover/careerops/dedup.mjs";\n' + body);
+  console.log("wrote lib/pipeline/careerops/web/linkedin-join.mjs (warm-intro finder)");
+}
+
+// ---- Step 39: plan-ics.mjs — the interview plan's time blocks as one .ics: parseWall, escapeText, utcStamp, planEvents
+// (every problem listed; a time the clocks skip refused, a repeated one warned; overlaps and blocks running into the
+// interview warned; stable UIDs) and buildCalendar, verbatim; with ics-interview.mjs's zone helpers (isValidZone,
+// zoneParts, offsetMs, wallToInstant, formatInZone) and contacts.mjs's foldLine. node's sha256 goes to lib/pdf/sha256.mjs
+// and Buffer.byteLength to TextEncoder, so it runs in the browser. ----
+{
+  const PI_DIR = path.join(path.dirname(OUT), "..", "..", "pipeline", "careerops", "web");
+  const head = (rel) => `// GENERATED by scripts/sync-careerops.mjs from career-ops-hq/career-ops ${rel} @ ${sha} (${date}) — do not edit.\n// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main\n// @ts-nocheck — upstream JavaScript, verbatim.\n`;
+  const pi = read("plan-ics.mjs"), ic = read("ics-interview.mjs"), ct = read("contacts.mjs");
+  const between = (t, file, from, to) => { const a = t.indexOf(from), b = t.indexOf(to, a + 1); check(a !== -1 && b > a, `${file}: "${from}" … "${to}" moved`); return t.slice(a, b); };
+  check(pi.includes("import { formatInZone, isValidZone, resolveDisplayZone, wallToInstant } from './ics-interview.mjs';") && pi.includes("import { foldLine } from './contacts.mjs';"), "plan-ics.mjs imports changed");
+  const core = between(pi, "plan-ics.mjs", "const WALL = /^", "function positionalOperand(");
+  const zones = between(ic, "ics-interview.mjs", "export function isValidZone(", "const pad = (n) => String(n).padStart(2, '0');\nconst wallString");
+  const fold = between(ct, "contacts.mjs", "export function foldLine(", "// UID slug:");
+  check(!/\b(readFileSync|existsSync|process\.)/.test(core + zones + fold) && core.includes("export function planEvents(") && core.includes("export function buildCalendar(") && zones.includes("export function wallToInstant(") && /Buffer\.byteLength/.test(fold) && !/Buffer\.(?!byteLength)/.test(fold), "plan-ics slices changed");
+  const shim = 'import { sha256Hex } from "../../../pdf/sha256.mjs";\n// node shims: crypto sha256 (the event UIDs) and Buffer.byteLength (line folding).\nconst createHash = () => { let text = ""; const h = { update: (t) => { text += t; return h; }, digest: () => sha256Hex(text) }; return h; };\nconst Buffer = { byteLength: (s) => new TextEncoder().encode(String(s)).length };\n// ics-interview.mjs (zone helpers), verbatim.\n';
+  writeFileSync(path.join(PI_DIR, "plan-ics.mjs"), head("plan-ics.mjs (planEvents, buildCalendar), ics-interview.mjs zone helpers, contacts.mjs foldLine") + shim + zones + "// contacts.mjs foldLine, verbatim.\n" + fold + "// plan-ics.mjs, verbatim.\n" + core);
+  console.log("wrote lib/pipeline/careerops/web/plan-ics.mjs (interview plan calendar)");
+}
+
+// ---- Step 40: assessment-log.mjs — skills assessments and take-homes: the kinds and deliverables, parsePct,
+// parseAssessments, summarize, buildRow (every validation), the strict date / offset checks, formatInZone, and the
+// take-home fold (foldTakeHomes / openTakeHomes, 48-hour warning), verbatim. The file append, the profile-zone reader
+// and the CLI stay behind: each entry lives on its application row (lib/pipeline/assessments.ts). ----
+{
+  const AL_DIR = path.join(path.dirname(OUT), "..", "..", "pipeline", "careerops", "web");
+  const head = (rel) => `// GENERATED by scripts/sync-careerops.mjs from career-ops-hq/career-ops ${rel} @ ${sha} (${date}) — do not edit.\n// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main\n// @ts-nocheck — upstream JavaScript, verbatim.\n`;
+  const al = read("assessment-log.mjs");
+  const cut = (from, to) => { const a = al.indexOf(from), b = al.indexOf(to, a + 1); check(a !== -1 && b > a, `assessment-log.mjs: "${from}" … "${to}" moved`); return al.slice(a, b); };
+  const body = [cut("export const KINDS", "const USAGE"), cut("// --- Percent parsing", "// Zone precedence:"), cut("export function formatInZone(", "function printOpen(")].join("\n");
+  check(!/\b(readFileSync|existsSync|appendFileSync|process\.|getProfilePath)/.test(body) && ["export function buildRow(", "export function parseAssessments(", "export function summarize(", "export function openTakeHomes(", "export function foldTakeHomes(", "export const WARN_HOURS"].every((f) => body.includes(f)), "assessment-log.mjs: the slices changed");
+  writeFileSync(path.join(AL_DIR, "assessment-log.mjs"), head("assessment-log.mjs (kinds, parsing, validation, take-home fold)") + body);
+  console.log("wrote lib/pipeline/careerops/web/assessment-log.mjs (assessments and take-homes)");
+}
+
+// ---- Step 41: clean-markers.mjs — the hidden-character audit and clean (zero-width, bidi, tag characters, variation
+// selectors, soft hyphen; --keep-script-joiners' rule; --ascii punctuation; <style>/<script> masked), verbatim. The
+// file reading and the CLI stay behind: the app audits each draft before it is copied, downloaded or saved. ----
+{
+  const CM_DIR = path.join(path.dirname(OUT), "..", "..", "pipeline", "careerops", "web");
+  const head = (rel) => `// GENERATED by scripts/sync-careerops.mjs from career-ops-hq/career-ops ${rel} @ ${sha} (${date}) — do not edit.\n// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main\n// @ts-nocheck — upstream JavaScript, verbatim.\n`;
+  const cm = read("clean-markers.mjs");
+  const a = cm.indexOf("const NAMED = {"), b = cm.indexOf("function processFile(");
+  check(a !== -1 && b > a, "clean-markers.mjs: markers moved");
+  const body = cm.slice(a, b);
+  check(!/\b(readFileSync|writeFileSync|existsSync|process\.)/.test(body) && ["function scanText(", "function cleanText(", "function maskCode(", "function restoreCode(", "function isScriptJoiner("].every((f) => body.includes(f)), "clean-markers.mjs: the slice changed");
+  writeFileSync(path.join(CM_DIR, "clean-markers.mjs"), head("clean-markers.mjs (audit and clean)") + body + "export { scanText, cleanText, maskCode, restoreCode, label };\n");
+  console.log("wrote lib/pipeline/careerops/web/clean-markers.mjs (hidden-character audit)");
+}
+
+// ---- Step 42: confirm-at-employer.mjs — find an aggregator listing on the employer's own board: everything above its CLI,
+// verbatim, into the provider mirror beside the files it imports; with discover-ats.mjs's VENDORS table, deriveSlug,
+// buildCandidateUrls and emptyProbeProvesNothing sliced in (the rest of discover-ats writes portals.yml and takes the
+// pipeline lock), tracker-utils' normalizeCompany as normalizeTextKey, and one hosting patch: the board lister reads the
+// static provider index instead of the providers/ directory. ----
+{
+  const ce = read("confirm-at-employer.mjs"), da = read("discover-ats.mjs");
+  const between = (t, file, from, to) => { const a = t.indexOf(from), b = t.indexOf(to, a + 1); check(a !== -1 && b > a, `${file}: "${from}" … "${to}" moved`); return t.slice(a, b); };
+  const fn = (t, file, sig) => { const a = t.indexOf(sig); check(a !== -1, `${file}: ${sig} moved`); return t.slice(a, t.indexOf("\n}\n", a) + 3); };
+  const ceImports = ["import { checkLivenessViaApi, isAtsPosting, resolveAtsApi } from './liveness-api.mjs';", "import { isAggregatorUrl } from './url-key.mjs';", "import { normalizeCompany } from './tracker-utils.mjs';", "import { loadProviders, resolveProvider } from './providers/_registry.mjs';", "import { buildCandidateUrls, deriveSlug, emptyProbeProvesNothing } from './discover-ats.mjs';"];
+  for (const i of ceImports) check(ce.includes(i), `confirm-at-employer.mjs: import changed: ${i}`);
+  let body = between(ce, "confirm-at-employer.mjs", "export const VERDICTS", "// ── CLI ──");
+  const lister = "providers ||= await loadProviders(fileURLToPath(new URL('./providers', import.meta.url)));";
+  check(body.split(lister).length === 2, "confirm-at-employer.mjs: the board lister's provider load moved");
+  body = body.replace(lister, () => "providers ||= (await import('../providers-index.mjs')).PROVIDERS; // hosting patch: the static index of providers/");
+  check(!/\b(readFileSync|existsSync|process\.)/.test(body) && body.includes("export async function confirmAtEmployer("), "confirm-at-employer.mjs: the slice now reads files");
+  check(da.includes("import { BOARD_URL_BUILDERS, SLUG_RE } from './lib/ats-board-url.mjs';"), "discover-ats.mjs: ats-board-url import changed");
+  const vendors = between(da, "discover-ats.mjs", "const lower = (s) => String(s).toLowerCase();", "// Workday instance subdomains");
+  const daFns = [fn(da, "discover-ats.mjs", "export function deriveSlug("), fn(da, "discover-ats.mjs", "export function buildCandidateUrls("), fn(da, "discover-ats.mjs", "export function emptyProbeProvesNothing(")];
+  const provs = ["greenhouse", "ashby", "lever", "workable", "smartrecruiters", "recruitee", "breezy", "bamboohr", "pinpoint", "rippling"].map((p) => `import ${p} from './providers/${p}.mjs';`).join("\n") + "\nimport joinProvider from './providers/join.mjs';\n";
+  const imports = [
+    "import { fileURLToPath } from 'node:url';",
+    "import { checkLivenessViaApi, isAtsPosting, resolveAtsApi } from './liveness-api.mjs';",
+    "import { isAggregatorUrl } from './url-key.mjs';",
+    "import { normalizeTextKey } from '../dedup.mjs';",
+    "import { resolveProvider } from './providers/_registry.mjs';",
+    "import { makeHttpCtx } from './providers/_http.mjs';",
+    "import { ripplingBoardSlug } from './providers/_rippling-board.mjs';",
+    "import { BOARD_URL_BUILDERS, SLUG_RE, buildBoardUrl } from './lib/ats-board-url.mjs';",
+    "import { forEachScanHistoryLine, forEachScanHistoryTextLine, scanHistoryCell } from './lib/scan-history-columns.mjs';",
+    "import { loadYaml } from './lib/yaml-document.mjs';",
+    "import { boardTruncation, markTruncated } from './lib/board-truncation.mjs';",
+    "import { resolveHost as builtinHost } from './providers/builtin.mjs';",
+  ].join("\n") + "\n" + provs + "// tracker-utils.mjs normalizeCompany, verbatim.\nconst normalizeCompany = (name) => normalizeTextKey(name);\n// discover-ats.mjs: the vendor table and the three helpers confirm-at-employer imports, verbatim.\n";
+  writeFileSync(path.join(UP, "confirm-at-employer.mjs"), scanHeader("confirm-at-employer.mjs (above the CLI; discover-ats.mjs VENDORS, deriveSlug, buildCandidateUrls, emptyProbeProvesNothing)") + imports + vendors + daFns.join("\n") + "\n" + body);
+  console.log("wrote lib/discover/careerops/upstream/confirm-at-employer.mjs (confirm at the employer)");
+}
+
+// ---- Step 43: sponsor-check.mjs — the UK Skilled Worker sponsor-licence cross-check: the register's GOV.UK source, its
+// parsing by column name (parseRegister), the index and lookup (lookupSponsor: exact, the linkedin-join company rule,
+// initialisms; `ambiguous` rather than a guess, `not-found` = unconfirmed), the tracker annotation, and the CSV's
+// discovery through the Content API (pickRegisterCsvUrl, fetchRegisterCsv), verbatim. Its file cache, the tracker /
+// pipeline readers and the CLI stay behind: lib/server/sponsorRegister.ts caches the register on the server. ----
+{
+  const SC_DIR = path.join(path.dirname(OUT), "..", "..", "discover", "careerops");
+  const head = (rel) => `// GENERATED by scripts/sync-careerops.mjs from career-ops-hq/career-ops ${rel} @ ${sha} (${date}) — do not edit.\n// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main\n// @ts-nocheck — upstream JavaScript, verbatim.\n`;
+  const sc = read("sponsor-check.mjs");
+  const between = (from, to) => { const a = sc.indexOf(from), b = sc.indexOf(to, a + 1); check(a !== -1 && b > a, `sponsor-check.mjs: "${from}" … "${to}" moved`); return sc.slice(a, b); };
+  // A slice ends where the next function's doc comment starts.
+  const dropTrailingDoc = (t) => { const i = t.lastIndexOf("/**"); return i > t.lastIndexOf("\n}\n") ? t.slice(0, i) : t; };
+  for (const i of ["import { normalizeCompany } from './tracker-utils.mjs';", "import { companyTokens, matchCompany, parseCsv } from './linkedin-join.mjs';", "import { DEFAULT_USER_AGENT } from './user-agent.mjs';"]) check(sc.includes(i), `sponsor-check.mjs: import changed: ${i}`);
+  const parts = [
+    between("/** GOV.UK Content API entry", "const VALUE_FLAGS"),
+    dropTrailingDoc(between("// ── Register parsing", "export function extractTrackerCompanies(")),
+    dropTrailingDoc(between("export function annotateCompanies(", "export function readCacheMeta(")),
+    (() => { const t = between("export function isCacheFresh(", "export async function refreshCache("); const a = sc.lastIndexOf("/**", sc.indexOf("export function isCacheFresh(")); return dropTrailingDoc(sc.slice(a, sc.indexOf("export function isCacheFresh(")) + t); })(),
+  ];
+  // annotateCompanies' own doc comment precedes it: take it from the source.
+  const annDoc = sc.slice(sc.lastIndexOf("/**", sc.indexOf("export function annotateCompanies(")), sc.indexOf("export function annotateCompanies("));
+  parts[2] = annDoc + parts[2];
+  // Step 44: the sweep's caution, verbatim — what every not-found row in a whole-tracker check means.
+  parts.push(between("const UNCONFIRMED_FOOTER = [", "function registerProvenance(").replace("const UNCONFIRMED_FOOTER = [", "export const UNCONFIRMED_FOOTER = ["));
+  const body = parts.join("\n");
+  check(!/\b(readFileSync|existsSync|writeFileSync|statSync|process\.|CACHE_DIR|CACHE_CSV|resolveColumns\(|parseTrackerRow\()/.test(body) && ["export function parseRegister(", "export function buildRegisterIndex(", "export function lookupSponsor(", "export function annotateCompanies(", "export function pickRegisterCsvUrl(", "export async function fetchRegisterCsv(", "export const REGISTER_CONTENT_API"].every((f) => body.includes(f)), "sponsor-check.mjs: the slices changed");
+  const imports = 'import { normalizeTextKey } from "./dedup.mjs";\nimport { companyTokens, matchCompany, parseCsv } from "../../pipeline/careerops/web/linkedin-join.mjs";\nimport { DEFAULT_USER_AGENT } from "./upstream/user-agent.mjs";\n// tracker-utils.mjs normalizeCompany, verbatim.\nconst normalizeCompany = (name) => normalizeTextKey(name);\n';
+  check(body.includes("\nconst MIN_REGISTER_ROWS = "), "sponsor-check.mjs: MIN_REGISTER_ROWS moved");
+  writeFileSync(path.join(SC_DIR, "sponsor-check.mjs"), head("sponsor-check.mjs (register parsing, lookup, annotation, GOV.UK source)") + imports + body.replace("\nconst MIN_REGISTER_ROWS = ", "\nexport const MIN_REGISTER_ROWS = "));
+  console.log("wrote lib/discover/careerops/sponsor-check.mjs (UK sponsor register)");
+}
+
+// ---- Step 36: coverage-check.mjs — the closed verdict set (GAPS), the job-site reader (atsFromUrl), the careers URL a
+// tracked entry should read (careersUrlFor) and its company key, verbatim (tracker-utils' normalizeCompany is
+// normalizeTextKey, already vendored in dedup.mjs). diagnose() is ported over the app's Portals, scan candidates and
+// tracker in lib/server/coverageCheck.ts; the YAML / TSV / dataset readers and the misses log stay behind. ----
+{
+  const CC_DIR = path.join(path.dirname(OUT), "..", "..", "discover", "careerops");
+  const head = (rel) => `// GENERATED by scripts/sync-careerops.mjs from career-ops-hq/career-ops ${rel} @ ${sha} (${date}) — do not edit.\n// MIT License, Copyright (c) 2026 Santiago Fernández de Valderrama. Re-sync: node scripts/sync-careerops.mjs --clone main\n// @ts-nocheck — upstream JavaScript, verbatim.\n`;
+  const cc = read("coverage-check.mjs");
+  const cut = (from, to) => { const a = cc.indexOf(from), b = cc.indexOf(to, a + 1); check(a !== -1 && b > a, `coverage-check.mjs: "${from}" … "${to}" moved`); return cc.slice(a, b); };
+  const parts = [
+    cut("export const GAPS = {", "// The job sites the reverse sweep"),
+    cut("// The job sites the reverse sweep", "// The boards an entry reads"),
+  ];
+  const body = parts.join("\n");
+  check(!/\b(readFileSync|existsSync|process\.)/.test(body) && ["export function atsFromUrl(", "export function careersUrlFor(", "export const companyKey"].every((f) => body.includes(f)), "coverage-check.mjs: the slices changed");
+  const tu = read("tracker-utils.mjs");
+  check(tu.includes("export function normalizeCompany(name) {\n  return normalizeTextKey(name);\n}"), "tracker-utils.mjs: normalizeCompany changed");
+  writeFileSync(path.join(CC_DIR, "coverage-check.mjs"), head("coverage-check.mjs (GAPS, atsFromUrl, careersUrlFor, companyKey)") + 'import { normalizeTextKey } from "./dedup.mjs";\n// tracker-utils.mjs normalizeCompany, verbatim.\nconst normalizeCompany = (name) => normalizeTextKey(name);\n' + body);
+  console.log("wrote lib/discover/careerops/coverage-check.mjs (coverage verdicts, job-site reader)");
 }
 
 // ---- Analytics: upstream web's metrics and Sankey (web/src/lib), verbatim — pure modules, relative imports kept. ----

@@ -1,5 +1,6 @@
 "use client";
 
+import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 import { useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -102,6 +103,7 @@ export default function CvIngest({ uid, user, current, onDone }: { uid: string; 
     try {
       if (current.trim()) await replaceDoc(paths.cvBackup(uid), { cv: current, at: new Date().toISOString() });
       await mergeDoc(paths.workbook(uid), { "master-cv": { cv: md } });
+      void recordSourceChanges(uid, ["master-cv"]);
       onDone();
     } catch {
       setSaveErr("Couldn't save your CV — check your connection and try again.");

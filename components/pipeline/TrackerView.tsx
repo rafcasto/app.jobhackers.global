@@ -18,6 +18,7 @@ import PipelineRow from "./PipelineRow";
 import InboxView, { useInboxCandidates } from "./InboxView";
 import { useAuth } from "@/components/AuthProvider";
 import AddApplicationSheet from "./AddApplicationSheet";
+import SponsorSweep from "./SponsorSweep";
 import { appHref } from "@/lib/pipeline/routes";
 
 type View = "inbox" | "tracked";
@@ -203,6 +204,7 @@ export default function TrackerView() {
           ))}
         </div>
       )}
+      {!p.loading && rows.length > 0 && <SponsorSweep pipeline={p} apps={rows} />}
       </>}
 
       {adding && <AddApplicationSheet uid={p.uid!} today={p.today} onClose={() => setAdding(false)} />}

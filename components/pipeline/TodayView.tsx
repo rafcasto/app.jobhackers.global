@@ -18,6 +18,11 @@ import { EmptyState, Mono, ScoreMark, SectionHeading, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ReplySheet from "./ReplySheet";
 import OnboardingBanner from "./OnboardingBanner";
+import { closingSoon } from "@/lib/pipeline/closingSoon";
+import { reevalCandidates } from "@/lib/pipeline/sourceChanges";
+import { ASSESSMENT_WARN_HOURS, openAcross } from "@/lib/pipeline/assessments";
+
+const SOURCE_LABEL: Record<string, string> = { "cv.md": "your CV", "article-digest.md": "your proof points", "config/profile.yml": "your profile", "modes/_profile.md": "your narrative and targets" };
 import type { Workbook } from "@/lib/pipeline/types";
 
 // career-ops' Today (web /): your action queue — follow-ups due, replies to answer, fresh matches this week, and
@@ -39,10 +44,18 @@ export default function TodayView() {
 
   // Fresh matches: what the scan put in the inbox in the last 7 days, best triage first.
   const fresh = useMemo(() => p.applications.filter((a) => a.state === "discovered" && daysBetween(a.stateAt, p.today) <= 7).sort((a, b) => (b.triage?.score ?? -1) - (a.triage?.score ?? -1)), [p.applications, p.today]);
+  // closing-soon.mjs: evaluated roles whose posting closes within 7 days, from dates typed into the notes or the posting.
+  const closing = useMemo(() => closingSoon(p.applications, p.today), [p.applications, p.today]);
+  const closingCount = closing.closingSoon.length + closing.overdue.length;
+  // reeval-candidates.mjs: evaluated roles scored before the CV or profile last changed — worth evaluating again.
+  const reeval = useMemo(() => reevalCandidates(p.applications, p.events, profile?.sourcesChangedAt), [p.applications, p.events, profile?.sourcesChangedAt]);
+  // assessment-log.mjs `open`: unsubmitted take-homes across the tracker, soonest deadline first.
+  const [tz] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  const takeHomes = useMemo(() => openAcross(p.applications, tz), [p.applications, tz]);
   const name = profile?.firstName?.trim();
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const nothing = !p.loading && due.length === 0 && replied.length === 0 && fresh.length === 0 && bestFit.length === 0;
+  const nothing = !p.loading && due.length === 0 && replied.length === 0 && fresh.length === 0 && bestFit.length === 0 && closingCount === 0 && closing.unparsed.length === 0 && reeval.candidates.length === 0 && takeHomes.length === 0;
 
   return (
     <div className="space-y-8">
@@ -74,6 +87,47 @@ export default function TodayView() {
               ))}</ol>
             )}
           </section>
+
+          {takeHomes.length > 0 && (
+            <section className="space-y-3" aria-label="Take-homes due">
+              <SectionHeading count={takeHomes.length}>Take-homes due</SectionHeading>
+              <ol className="rows">{takeHomes.map((t) => (
+                <li key={`${t.app.id}:${t.subject}`}>
+                  <Link href={appHref(t.app.id, "interview")} className="row grid-cols-[minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                    <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{t.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {t.subject}</span></span><span className="block truncate text-sm text-jh-mute">{t.platform}{t.deliverable ? ` · ${t.deliverable}` : ""}{t.deadlineLocal ? ` · due ${t.deadlineLocal}` : " · no deadline recorded"}</span></span>
+                    <Mono className={t.overdue || t.warn ? "self-center font-semibold text-jh-red" : "self-center"}>{t.hoursLeft === null ? "—" : t.overdue ? "overdue" : t.hoursLeft < 24 ? `${Math.max(1, Math.round(t.hoursLeft))} h` : `${Math.round(t.hoursLeft / 24)} d`}</Mono>
+                  </Link>
+                </li>
+              ))}</ol>
+              <p className="text-xs text-jh-mute">Red inside {ASSESSMENT_WARN_HOURS} hours. Record the submission on the application once it&rsquo;s in.</p>
+            </section>
+          )}
+
+          {(closingCount > 0 || closing.unparsed.length > 0) && (
+            <section className="space-y-3" aria-label="Closing soon">
+              <SectionHeading count={closing.closingSoon.length}>Closing soon</SectionHeading>
+              <ol className="rows">
+                {closing.closingSoon.map((r) => (
+                  <li key={r.app.id}>
+                    <Link href={appHref(r.app.id)} className="row grid-cols-[minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                      <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{r.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {r.app.role}</span></span><span className="block truncate text-sm text-jh-mute">{r.marker} {fmtDate(r.closes)} · from the {r.source === "notes" ? "notes" : "posting"}{r.allDates ? ` · also ${r.allDates.slice(1).map(fmtDate).join(", ")}` : ""}</span></span>
+                      <Mono className={r.daysLeft <= 2 ? "self-center font-semibold text-jh-red" : "self-center"}>{r.daysLeft === 0 ? "today" : r.daysLeft === 1 ? "tomorrow" : `${r.daysLeft} days`}</Mono>
+                    </Link>
+                  </li>
+                ))}
+                {closing.overdue.map((r) => (
+                  <li key={r.app.id}>
+                    <Link href={appHref(r.app.id)} className="row grid-cols-[minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                      <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{r.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {r.app.role}</span></span><span className="block truncate text-sm text-jh-mute">{r.marker} {fmtDate(r.closes)} — passed. Still open? Check, or discard it.</span></span>
+                      <Mono className="self-center text-jh-mute">{r.daysOverdue} d ago</Mono>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+              {closing.unparsed.length > 0 && <p className="text-xs text-jh-mute">Couldn&rsquo;t read a date: {closing.unparsed.map((u) => `${u.app.company} (“${u.text}” — ${u.reason})`).join("; ")}. Write it as 2026-10-22 or Oct 22, 2026.</p>}
+              <p className="text-xs text-jh-mute">Evaluated roles with a closing date in their notes (&ldquo;closes Oct 22&rdquo;, &ldquo;deadline 2026-10-22&rdquo;) or in the saved posting, within 7 days.</p>
+            </section>
+          )}
 
           <section className="space-y-3" aria-label="Replies to answer">
             <SectionHeading count={replied.length}>Replies to answer</SectionHeading>
@@ -111,6 +165,22 @@ export default function TodayView() {
               ))}</ol>
             )}
           </section>
+
+          {reeval.candidates.length > 0 && (
+            <section className="space-y-3" aria-label="Scored before your profile changed">
+              <SectionHeading count={reeval.candidates.length}>Scored before your profile changed</SectionHeading>
+              <ol className="rows">{reeval.candidates.map((c) => (
+                <li key={c.app.id}>
+                  <Link href={appHref(c.app.id)} className="row grid-cols-[2.5rem_minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                    <span className="pt-0.5 text-right"><ScoreMark score={c.app.score} /></span>
+                    <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{c.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {c.app.role}</span></span><span className="block truncate text-sm text-jh-mute">evaluated {fmtDate(c.evaluated)} · since then: {c.changedSince.map((x) => `${SOURCE_LABEL[x.source] ?? x.source} (${fmtDate(x.changed)})`).join(", ")}</span></span>
+                    <ChevronRight className="h-4 w-4 self-center text-jh-mute-2" aria-hidden />
+                  </Link>
+                </li>
+              ))}</ol>
+              <p className="text-xs text-jh-mute">The score was set against what your profile said then. Evaluate again where the change matters — nothing is re-scored for you.</p>
+            </section>
+          )}
         </>
       )}
 
