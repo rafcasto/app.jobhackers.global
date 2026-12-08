@@ -178,7 +178,9 @@ const vendored = new Set(), packages = new Set();
     for (const d of importsOf(t)) (d.startsWith(".") ? next.push(path.posix.join(path.posix.dirname(n), d)) : packages.add(d.replace(/^node:/, "").split("/")[0]));
     walk(next);
   }
-})([...providerFiles.map((f) => `providers/${f}`), "providers/_registry.mjs", "providers/_http.mjs", "providers/_country.mjs", "lib/location-normalize.mjs", "lib/us-metros.mjs"]);
+})([...providerFiles.map((f) => `providers/${f}`), "providers/_registry.mjs", "providers/_http.mjs", "providers/_country.mjs", "lib/location-normalize.mjs", "lib/us-metros.mjs",
+  // Step 42: confirm-at-employer's helpers whose closures stay inside this mirror (the posting liveness API, the board URLs).
+  "liveness-api.mjs", "lib/ats-board-url.mjs"]);
 const NODE_BUILTINS = new Set(["fs", "path", "url", "crypto", "os", "util", "net", "tls", "dns", "async_hooks", "child_process", "stream", "zlib", "events", "buffer", "http", "https", "readline", "worker_threads", "perf_hooks", "string_decoder", "assert", "process", "timers"]);
 const npmPackages = [...packages].filter((p) => !NODE_BUILTINS.has(p)).sort();
 check(npmPackages.every((p) => ["undici", "js-yaml"].includes(p)), `the provider layer now imports ${npmPackages.join(", ")} — add it to package.json and to this list`);
@@ -1002,6 +1004,44 @@ export function huntTail({ memory = "", lines = [], query }) {
   check(!/\b(readFileSync|writeFileSync|existsSync|process\.)/.test(body) && ["function scanText(", "function cleanText(", "function maskCode(", "function restoreCode(", "function isScriptJoiner("].every((f) => body.includes(f)), "clean-markers.mjs: the slice changed");
   writeFileSync(path.join(CM_DIR, "clean-markers.mjs"), head("clean-markers.mjs (audit and clean)") + body + "export { scanText, cleanText, maskCode, restoreCode, label };\n");
   console.log("wrote lib/pipeline/careerops/web/clean-markers.mjs (hidden-character audit)");
+}
+
+// ---- Step 42: confirm-at-employer.mjs — find an aggregator listing on the employer's own board: everything above its CLI,
+// verbatim, into the provider mirror beside the files it imports; with discover-ats.mjs's VENDORS table, deriveSlug,
+// buildCandidateUrls and emptyProbeProvesNothing sliced in (the rest of discover-ats writes portals.yml and takes the
+// pipeline lock), tracker-utils' normalizeCompany as normalizeTextKey, and one hosting patch: the board lister reads the
+// static provider index instead of the providers/ directory. ----
+{
+  const ce = read("confirm-at-employer.mjs"), da = read("discover-ats.mjs");
+  const between = (t, file, from, to) => { const a = t.indexOf(from), b = t.indexOf(to, a + 1); check(a !== -1 && b > a, `${file}: "${from}" … "${to}" moved`); return t.slice(a, b); };
+  const fn = (t, file, sig) => { const a = t.indexOf(sig); check(a !== -1, `${file}: ${sig} moved`); return t.slice(a, t.indexOf("\n}\n", a) + 3); };
+  const ceImports = ["import { checkLivenessViaApi, isAtsPosting, resolveAtsApi } from './liveness-api.mjs';", "import { isAggregatorUrl } from './url-key.mjs';", "import { normalizeCompany } from './tracker-utils.mjs';", "import { loadProviders, resolveProvider } from './providers/_registry.mjs';", "import { buildCandidateUrls, deriveSlug, emptyProbeProvesNothing } from './discover-ats.mjs';"];
+  for (const i of ceImports) check(ce.includes(i), `confirm-at-employer.mjs: import changed: ${i}`);
+  let body = between(ce, "confirm-at-employer.mjs", "export const VERDICTS", "// ── CLI ──");
+  const lister = "providers ||= await loadProviders(fileURLToPath(new URL('./providers', import.meta.url)));";
+  check(body.split(lister).length === 2, "confirm-at-employer.mjs: the board lister's provider load moved");
+  body = body.replace(lister, () => "providers ||= (await import('../providers-index.mjs')).PROVIDERS; // hosting patch: the static index of providers/");
+  check(!/\b(readFileSync|existsSync|process\.)/.test(body) && body.includes("export async function confirmAtEmployer("), "confirm-at-employer.mjs: the slice now reads files");
+  check(da.includes("import { BOARD_URL_BUILDERS, SLUG_RE } from './lib/ats-board-url.mjs';"), "discover-ats.mjs: ats-board-url import changed");
+  const vendors = between(da, "discover-ats.mjs", "const lower = (s) => String(s).toLowerCase();", "// Workday instance subdomains");
+  const daFns = [fn(da, "discover-ats.mjs", "export function deriveSlug("), fn(da, "discover-ats.mjs", "export function buildCandidateUrls("), fn(da, "discover-ats.mjs", "export function emptyProbeProvesNothing(")];
+  const provs = ["greenhouse", "ashby", "lever", "workable", "smartrecruiters", "recruitee", "breezy", "bamboohr", "pinpoint", "rippling"].map((p) => `import ${p} from './providers/${p}.mjs';`).join("\n") + "\nimport joinProvider from './providers/join.mjs';\n";
+  const imports = [
+    "import { fileURLToPath } from 'node:url';",
+    "import { checkLivenessViaApi, isAtsPosting, resolveAtsApi } from './liveness-api.mjs';",
+    "import { isAggregatorUrl } from './url-key.mjs';",
+    "import { normalizeTextKey } from '../dedup.mjs';",
+    "import { resolveProvider } from './providers/_registry.mjs';",
+    "import { makeHttpCtx } from './providers/_http.mjs';",
+    "import { ripplingBoardSlug } from './providers/_rippling-board.mjs';",
+    "import { BOARD_URL_BUILDERS, SLUG_RE, buildBoardUrl } from './lib/ats-board-url.mjs';",
+    "import { forEachScanHistoryLine, forEachScanHistoryTextLine, scanHistoryCell } from './lib/scan-history-columns.mjs';",
+    "import { loadYaml } from './lib/yaml-document.mjs';",
+    "import { boardTruncation, markTruncated } from './lib/board-truncation.mjs';",
+    "import { resolveHost as builtinHost } from './providers/builtin.mjs';",
+  ].join("\n") + "\n" + provs + "// tracker-utils.mjs normalizeCompany, verbatim.\nconst normalizeCompany = (name) => normalizeTextKey(name);\n// discover-ats.mjs: the vendor table and the three helpers confirm-at-employer imports, verbatim.\n";
+  writeFileSync(path.join(UP, "confirm-at-employer.mjs"), scanHeader("confirm-at-employer.mjs (above the CLI; discover-ats.mjs VENDORS, deriveSlug, buildCandidateUrls, emptyProbeProvesNothing)") + imports + vendors + daFns.join("\n") + "\n" + body);
+  console.log("wrote lib/discover/careerops/upstream/confirm-at-employer.mjs (confirm at the employer)");
 }
 
 // ---- Step 36: coverage-check.mjs — the closed verdict set (GAPS), the job-site reader (atsFromUrl), the careers URL a

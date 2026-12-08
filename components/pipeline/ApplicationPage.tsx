@@ -14,6 +14,7 @@ import ResearchSheet from "./kit/ResearchSheet";
 import InterviewPrepSheet from "./kit/InterviewPrepSheet";
 import InterviewPlanSheet from "./kit/InterviewPlanSheet";
 import AssessmentsPanel from "./AssessmentsPanel";
+import ConfirmAtEmployer from "./ConfirmAtEmployer";
 import PracticeSheet from "./kit/PracticeSheet";
 import DebriefSheet from "./kit/DebriefSheet";
 import RedFlagSheet from "./kit/RedFlagSheet";
@@ -335,6 +336,7 @@ function StatusPanel({ app, pipeline, onEdit }: { app: Application; pipeline: Pi
         </section>
       )}
 
+      {app.url && (app.state === "discovered" || app.state === "evaluated") && <section className="space-y-3"><SectionHeading>The posting</SectionHeading><ConfirmAtEmployer app={app} pipeline={pipeline} /></section>}
       {app.notes && <section className="space-y-3"><SectionHeading>Notes</SectionHeading><p className="fact whitespace-pre-wrap">{app.notes}</p></section>}
       {app.state === "hired" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> You landed it.</p>}
     </Panel>
