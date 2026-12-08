@@ -1066,6 +1066,8 @@ export function huntTail({ memory = "", lines = [], query }) {
   // annotateCompanies' own doc comment precedes it: take it from the source.
   const annDoc = sc.slice(sc.lastIndexOf("/**", sc.indexOf("export function annotateCompanies(")), sc.indexOf("export function annotateCompanies("));
   parts[2] = annDoc + parts[2];
+  // Step 44: the sweep's caution, verbatim — what every not-found row in a whole-tracker check means.
+  parts.push(between("const UNCONFIRMED_FOOTER = [", "function registerProvenance(").replace("const UNCONFIRMED_FOOTER = [", "export const UNCONFIRMED_FOOTER = ["));
   const body = parts.join("\n");
   check(!/\b(readFileSync|existsSync|writeFileSync|statSync|process\.|CACHE_DIR|CACHE_CSV|resolveColumns\(|parseTrackerRow\()/.test(body) && ["export function parseRegister(", "export function buildRegisterIndex(", "export function lookupSponsor(", "export function annotateCompanies(", "export function pickRegisterCsvUrl(", "export async function fetchRegisterCsv(", "export const REGISTER_CONTENT_API"].every((f) => body.includes(f)), "sponsor-check.mjs: the slices changed");
   const imports = 'import { normalizeTextKey } from "./dedup.mjs";\nimport { companyTokens, matchCompany, parseCsv } from "../../pipeline/careerops/web/linkedin-join.mjs";\nimport { DEFAULT_USER_AGENT } from "./upstream/user-agent.mjs";\n// tracker-utils.mjs normalizeCompany, verbatim.\nconst normalizeCompany = (name) => normalizeTextKey(name);\n';
