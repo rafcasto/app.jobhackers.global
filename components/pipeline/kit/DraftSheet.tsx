@@ -10,6 +10,7 @@ import { paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { runMode, type Mode } from "@/lib/modes/client";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
+import MarkerAudit from "./MarkerAudit";
 
 export type KitKey = "coverLetter" | "answers" | "email" | "tailoredCv";
 export type DraftKey = KitKey | "cvPayload" | "research" | "interviewPrep" | "interviewPlan" | "practice" | "debrief" | "redFlags" | "offerPrep" | "salaryGap";
@@ -98,6 +99,8 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
         <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-blockquote:border-jh-line prose-blockquote:text-jh-ink prose-blockquote:not-italic" aria-live="polite">
           {text ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown> : running ? <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading your documents and the posting…</p> : <p className="text-sm text-jh-mute not-prose">Nothing drafted yet.</p>}
         </div>
+        {/* clean-markers.mjs: before it is copied, downloaded or saved. */}
+        {text && !running && <MarkerAudit text={text} onClean={(t) => { setText(t); setSaved(false); }} />}
         {text && !running && after?.(text)}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </div>
