@@ -500,6 +500,15 @@ export const MARKETS: Record<string, MarketSet> = ${JSON.stringify(markets, null
   const sc = read("web/src/lib/score-claims.mjs");
   check(/^import .* from "\.\/core\/score-action\.mjs";$/m.test(sc) && sc.includes("export function scoringDimensions(") && sc.includes("export function leverCopy("), "score-claims.mjs changed shape");
   put("score-claims.mjs", "web/src/lib/score-claims.mjs", sc);
+  // The pipeline's tab strip and its key (web /pipeline): PIPELINE_TABS, rowOnPipelineTab, the hidden-row rule (All
+  // leaves out Discarded, SKIP and closed postings; the stage tabs leave out closed ones; the Show button adds them back)
+  // and one sentence per tab. statusToken / canonStatus read a row's status the way the tabs and Analytics do. All pure.
+  for (const [name, imports] of [["status-alias.mjs", []], ["pipeline-sankey.mjs", ['import { canonStatus } from "./status-alias.mjs";']], ["pipeline-navigation.mjs", ['import { statusToken } from "./pipeline-sankey.mjs";']], ["pipeline-freshness.mjs", ['import { statusToken } from "./pipeline-sankey.mjs";']], ["pipeline-legend.mjs", ['import { PIPELINE_TABS } from "./pipeline-navigation.mjs";', 'import { scoreLegend } from "./score-claims.mjs";']]]) {
+    const src = read(`web/src/lib/${name}`);
+    const found = src.split("\n").filter((l) => /^import /.test(l));
+    check(found.length === imports.length && imports.every((i) => found.includes(i)) && !/\b(readFileSync|existsSync|process\.)/.test(src), `web/src/lib/${name}: imports or file reads changed`);
+    put(name, `web/src/lib/${name}`, src);
+  }
   const sa = read("web/src/lib/core/score-action.mjs");
   check(!/^import /m.test(sa) && sa.includes("export const SCORE_BANDS"), "core/score-action.mjs changed shape");
   put("core/score-action.mjs", "web/src/lib/core/score-action.mjs", sa);

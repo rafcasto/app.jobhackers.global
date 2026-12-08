@@ -23,11 +23,11 @@ test("tracker CSV: upstream's columns, formula escape, BOM, empty optional colum
 });
 
 test("views: normalized, replaced by name, capped at eight; sort preference defaults to fit", () => {
-  assert.deepEqual(parseViews('[{"name":" Hot ","min":"4","filter":"active"},{"name":""},{"x":1}]'), [{ name: "Hot", filter: "active", stage: null, q: "", min: 4 }]);
+  assert.deepEqual(parseViews('[{"name":" Hot ","min":"4","filter":"active"},{"name":""},{"x":1}]'), [{ name: "Hot", tab: "ALL", q: "", min: 4 }]);
   let views = upsertView([], { name: "A", min: 3.5 })!;
   views = upsertView(views, { name: "a", min: 4 })!;
   assert.equal(views.length, 1); assert.equal(views[0].min, 4);
-  const full = Array.from({ length: VIEW_LIMIT }, (_, i) => ({ name: `v${i}`, filter: "all", stage: null, q: "", min: null }));
+  const full = Array.from({ length: VIEW_LIMIT }, (_, i) => ({ name: `v${i}`, tab: "ALL" as const, q: "", min: null }));
   assert.equal(upsertView(full, { name: "ninth" }), null);
   assert.equal(parseInboxSort("newest"), "newest");
   assert.equal(parseInboxSort("weird"), "fit");

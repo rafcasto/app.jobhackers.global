@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Download, Plus, Scale, Sparkles, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
-import Segmented from "@/components/shell/Segmented";
 import { createDoc, patchDoc, paths } from "@/lib/firestore/db";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
-import { funnelCounts } from "@/lib/pipeline/funnel";
-import { STAGES, STAGE_LABEL, STATES, STATE_LABEL, isExit, stageOf, type ApplicationState, type Stage } from "@/lib/pipeline/stages";
+import { STATES, STATE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
 import { SCORE_FLOORS, VIEWS_STORAGE_KEY, parseViews, removeView, trackerCsv, trackerCsvFilename, upsertView, type PipelineView } from "@/lib/pipeline/pipelineTools";
+import { TABS, emptyTabs, hiddenOnTab, hiddenRows, rowsOnTab, tabCounts, tabFromParam, type PipelineTab } from "@/lib/pipeline/pipelineTabs";
+import { NO_SCORE_KEY, scoreLegendSentence, tabMeaning } from "@/lib/pipeline/careerops/web/pipeline-legend.mjs";
 import { useLocalPref } from "@/lib/pipeline/localPref";
 import { EmptyState, Mono, SectionHeading } from "./shared";
 import PipelineRow from "./PipelineRow";
@@ -21,49 +21,50 @@ import AddApplicationSheet from "./AddApplicationSheet";
 import SponsorSweep from "./SponsorSweep";
 import { appHref } from "@/lib/pipeline/routes";
 
-type View = "inbox" | "tracked";
-/** The tracked stages: everything but the inbox, which has its own tab. */
-const TRACKED_STAGES = STAGES.filter((s) => s !== "discovered");
-type Filter = "all" | "active" | "them" | "me" | "left";
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "All" }, { key: "active", label: "Active" }, { key: "them", label: "Waiting on them" }, { key: "me", label: "Waiting on me" }, { key: "left", label: "Left the funnel" },
-];
-const isFilter = (v: string): v is Filter => FILTERS.some((f) => f.key === v);
 /** The statuses a tracked row can be set to in bulk (the inbox has its own tab). */
 const BULK_STATES = STATES.filter((s) => s !== "discovered");
+/** ALL groups its rows by status, latest stage first, then the exits. */
+const ALL_ORDER: ApplicationState[] = ["hired", "offer", "interview", "assessment", "responded", "applied", "speculative", "evaluated", "rejected", "discarded", "skip"];
 
-// career-ops' Pipeline (web /pipeline): the inbox (data/pipeline.md — what the scan found and triage passed or left
-// for review) and the tracked applications (data/applications.md). Tracked: a stage strip for the counts, a filter,
-// search and a score floor, saved views, CSV download, and status changes for the selected rows — upstream's
-// pipeline-view, as rows grouped by stage rather than a table.
+// career-ops' Pipeline (web /pipeline): one tab strip — INBOX (data/pipeline.md: what the scan found and triage passed
+// or left for review), ALL, then one tab per tracker status (data/applications.md), each with upstream's count and
+// meaning (pipeline-navigation.mjs, pipeline-freshness.mjs, pipeline-legend.mjs, vendored). ALL leaves out DISCARDED,
+// SKIP and closed postings until "Show …". Then upstream's search, score floor, saved views, CSV download, and status
+// changes for the selected rows.
 export default function TrackerView() {
   const p = usePipeline();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [stage, setStage] = useState<Stage | null>(null);
-  const [q, setQ] = useState("");
-  const [min, setMin] = useState<number | null>(null);
   const router = useRouter();
-  // ?open=<id> — the old link straight to one row (the extension and Capture still send it): now the row's own page.
   const params = useSearchParams();
+  // ?open=<id> — the old link straight to one row (the extension and Capture still send it): now the row's own page.
   const open = params.get("open");
   const { user } = useAuth();
   const { review } = useInboxCandidates(user?.uid);
   const inboxCount = useMemo(() => p.applications.filter((a) => a.state === "discovered").length + review.length, [p.applications, review]);
   const tabParam = params.get("tab");
-  const [view, setView] = useState<View | null>(tabParam === "tracked" || tabParam === "inbox" ? tabParam : null);
-  // Default: the inbox when something waits there, else the tracked applications.
-  const shown: View = view ?? (inboxCount > 0 ? "inbox" : "tracked");
+  const [chosen, setChosen] = useState<PipelineTab | null>(tabParam ? tabFromParam(tabParam) : null);
+  // Default: the inbox when something waits there, else ALL.
+  const tab: PipelineTab = chosen ?? (inboxCount > 0 ? "INBOX" : "ALL");
   useEffect(() => { if (open) router.replace(appHref(open)); }, [open, router]);
   const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState("");
+  const [min, setMin] = useState<number | null>(null);
+  const [showHidden, setShowHidden] = useState(false);
+  const [showEmpty, setShowEmpty] = useState(false);
+
+  const tracked = useMemo(() => p.applications.filter((a) => a.state !== "discovered"), [p.applications]);
+  const hidden = useMemo(() => hiddenRows(tracked), [tracked]);
+  const counts = useMemo(() => tabCounts(tracked, inboxCount, hidden, showHidden), [tracked, inboxCount, hidden, showHidden]);
+  const folded = emptyTabs(counts, tab);
+  const hiddenHere = tab === "INBOX" ? 0 : hiddenOnTab(tracked, tab, hidden);
 
   // Saved views (pipeline-views.mjs): kept in this browser, at most eight.
   const [views, setViews] = useLocalPref<PipelineView[]>(VIEWS_STORAGE_KEY, parseViews, (v) => JSON.stringify(v));
   const [viewName, setViewName] = useState("");
   const [viewError, setViewError] = useState<string | null>(null);
-  const applyView = (v: PipelineView) => { setFilter(isFilter(v.filter) ? v.filter : "all"); setStage((TRACKED_STAGES as readonly string[]).includes(v.stage ?? "") ? (v.stage as Stage) : null); setQ(v.q); setMin(v.min); };
+  const applyView = (v: PipelineView) => { setChosen(v.tab); setQ(v.q); setMin(v.min); };
   const saveView = () => {
     if (!viewName.trim()) { setViewError("Name the view first."); return; }
-    const next = upsertView(views, { name: viewName, filter, stage, q, min });
+    const next = upsertView(views, { name: viewName, tab: tab === "INBOX" ? "ALL" : tab, q, min });
     if (!next) { setViewError("Remove a view first."); return; }
     setViews(next); setViewName(""); setViewError(null);
   };
@@ -74,29 +75,21 @@ export default function TrackerView() {
   const [bulkNote, setBulkNote] = useState<string | null>(null);
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  const counts = useMemo(() => funnelCounts(p.applications, p.events), [p.applications, p.events]);
-  // The strip counts rows by where they are now, not cumulatively — that is Analytics' job.
-  const byStage = useMemo(() => { const m = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>; for (const a of p.applications) { const s = stageOf(a.state); if (s) m[s] += 1; } return m; }, [p.applications]);
-  const tracked = useMemo(() => p.applications.filter((a) => a.state !== "discovered"), [p.applications]);
   const rows = useMemo(() => {
-    let list = tracked;
-    if (filter === "active") list = list.filter((a) => !isExit(a.state) && a.state !== "hired");
-    if (filter === "them") list = list.filter((a) => a.state === "applied" || a.state === "assessment" || a.state === "interview");
-    if (filter === "me") list = list.filter((a) => a.state === "evaluated" || a.state === "speculative" || a.state === "responded" || a.state === "offer");
-    if (filter === "left") list = list.filter((a) => isExit(a.state));
-    if (stage) list = list.filter((a) => stageOf(a.state) === stage);
+    if (tab === "INBOX") return [];
+    let list = rowsOnTab(tracked, tab, hidden, showHidden);
     if (min !== null) list = list.filter((a) => typeof a.score === "number" && a.score >= min);
     const needle = q.trim().toLowerCase();
     if (needle) list = list.filter((a) => `${a.company} ${a.role}`.toLowerCase().includes(needle));
     return [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt));
-  }, [tracked, filter, stage, min, q]);
+  }, [tracked, tab, hidden, showHidden, min, q]);
+  const tabTotal = tab === "INBOX" ? 0 : counts[tab];
   const selectedRows = rows.filter((a) => selected.has(a.id));
 
   const grouped = useMemo(() => {
-    const g = new Map<string, Application[]>();
-    for (const a of rows) { const k = isExit(a.state) ? "left" : (stageOf(a.state) ?? "evaluated"); (g.get(k) ?? g.set(k, []).get(k)!).push(a); }
-    const order = [...TRACKED_STAGES.slice().reverse(), "left"];
-    return order.filter((k) => g.has(k)).map((k) => ({ key: k, label: k === "left" ? "Left the funnel" : STAGE_LABEL[k as Stage], items: g.get(k)! }));
+    const g = new Map<ApplicationState, Application[]>();
+    for (const a of rows) (g.get(a.state) ?? g.set(a.state, []).get(a.state)!).push(a);
+    return ALL_ORDER.filter((s) => g.has(s)).map((s) => ({ key: s, label: STATE_LABEL[s], items: g.get(s)! }));
   }, [rows]);
 
   function downloadCsv() {
@@ -130,35 +123,61 @@ export default function TrackerView() {
           <Link href="/pipeline/new" className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</Link>
         </>} />
 
-      <Segmented items={[{ key: "inbox" as View, label: "Inbox", badge: inboxCount ? { n: inboxCount } : undefined }, { key: "tracked" as View, label: "Tracked applications", badge: tracked.length ? { n: tracked.length } : undefined }]} value={shown} onChange={setView} fill label="Pipeline views" />
-
-      {shown === "inbox" ? <InboxView p={p} review={review} /> : <>
-      {/* Stage strip */}
-      <ol className="grid grid-cols-4 gap-2 sm:grid-cols-7" aria-label="Applications by stage">
-        {TRACKED_STAGES.map((s) => {
-          const active = stage === s;
-          return (
-            <li key={s}>
-              <button type="button" onClick={() => setStage(active ? null : s)} aria-pressed={active}
-                className={`flex w-full flex-col items-start gap-1 rounded-sm px-3 py-2 text-left transition-colors duration-200 ease-out ${active ? "bg-jh-mist" : "hover:bg-jh-mist/60"}`}>
-                <span className="font-display text-2xl font-semibold leading-none text-jh-ink tabular-nums">{byStage[s]}</span>
-                <span className="section-label truncate">{STAGE_LABEL[s]}</span>
+      <div className="space-y-2">
+        {/* upstream's tab strip: one tab per status word, empty stages folded away */}
+        <div className="flex min-w-0 flex-nowrap gap-1 overflow-x-auto overflow-y-hidden border-b border-jh-line" role="group" aria-label="Pipeline tabs">
+          {TABS.map((t) => {
+            if (!showEmpty && folded.includes(t)) return null;
+            const n = counts[t] ?? 0;
+            return (
+              <button key={t} type="button" aria-pressed={tab === t} title={tabMeaning(t) as string} onClick={() => { setChosen(t); setSelected(new Set()); }}
+                className={`-mb-px inline-flex shrink-0 items-center gap-1 border-b-2 px-3 py-2 text-xs font-medium transition-colors max-sm:min-h-[44px] ${tab === t ? "border-jh-ink text-jh-ink" : n === 0 ? "border-transparent text-jh-mute-2 hover:text-jh-ink" : "border-transparent text-jh-mute hover:text-jh-ink"}`}>
+                {t} <span className="tabular-nums text-jh-mute-2">{n}</span>
               </button>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="text-xs text-jh-mute">Left the funnel: <Mono>{counts.exits.rejected}</Mono> rejected · <Mono>{counts.exits.discarded}</Mono> discarded · <Mono>{counts.exits.skip}</Mono> skipped. Skipped rows never enter it.</p>
+            );
+          })}
+          {folded.length > 0 && (
+            <button type="button" aria-expanded={showEmpty} onClick={() => setShowEmpty(!showEmpty)} className="-mb-px inline-flex shrink-0 items-center border-b-2 border-transparent px-3 py-2 text-xs text-jh-mute-2 transition-colors hover:text-jh-ink max-sm:min-h-[44px]">
+              {showEmpty ? "Hide empty stages" : `+ ${folded.length} empty ${folded.length === 1 ? "stage" : "stages"}`}
+            </button>
+          )}
+        </div>
 
-      <Segmented items={FILTERS} value={filter} onChange={setFilter} fill label="Filter applications" />
+        {hiddenHere > 0 && (
+          <button type="button" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)} className="link text-xs">
+            {`${showHidden ? "Hide" : "Show"} ${hiddenHere} ${tab === "ALL" ? "closed, skipped, or discarded" : "closed"} ${hiddenHere === 1 ? "posting" : "postings"}`}
+          </button>
+        )}
 
+        {/* What the open tab means, in the reader's words, with the full key one tap away. */}
+        <details className="group text-[13px] text-jh-mute">
+          <summary className="flex cursor-pointer list-none items-baseline gap-2 py-1">
+            <span className="min-w-0 flex-1"><span className="font-medium text-jh-ink">{tab}:</span> {tabMeaning(tab) as string}</span>
+            <span className="shrink-0 text-xs text-jh-ink underline-offset-2 group-open:hidden hover:underline">What do these mean?</span>
+            <span className="hidden shrink-0 text-xs text-jh-ink group-open:inline">Hide key</span>
+          </summary>
+          <div className="mt-1 rounded-sm border border-jh-line px-4 py-3">
+            <p><span className="font-medium text-jh-ink">Score</span> is the fit out of 5 from the evaluation report: {scoreLegendSentence() as string}. <span className="font-medium text-jh-ink">No score</span> {NO_SCORE_KEY as string}</p>
+            <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+              {TABS.map((t) => (
+                <div key={t} className="flex gap-2">
+                  <dt className="w-24 shrink-0 text-xs font-medium uppercase tracking-wide text-jh-ink">{t}</dt>
+                  <dd className="min-w-0">{tabMeaning(t) as string}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </details>
+      </div>
+
+      {tab === "INBOX" ? <InboxView p={p} review={review} /> : <>
       <div className="flex flex-wrap items-center gap-2">
         <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role…" aria-label="Search applications" />
         <select className="field h-9 w-auto py-0 text-sm" value={min ?? ""} onChange={(e) => setMin(e.target.value ? Number(e.target.value) : null)} aria-label="Minimum score">
           <option value="">Any score</option>
           {SCORE_FLOORS.map((f) => <option key={f} value={f}>score ≥ {f}</option>)}
         </select>
-        <button type="button" onClick={downloadCsv} disabled={rows.length === 0} className="btn-secondary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download CSV</button>
+        <button type="button" onClick={downloadCsv} disabled={rows.length === 0} className="btn-secondary btn-sm" title={rows.length === 1 ? "Download the 1 row shown as a CSV file" : `Download the ${rows.length} rows shown as a CSV file`}><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download CSV</button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {views.map((v) => (
@@ -170,7 +189,7 @@ export default function TrackerView() {
         <input className="field h-8 w-40 py-0 text-sm" value={viewName} onChange={(e) => setViewName(e.target.value)} placeholder="View name" aria-label="View name" maxLength={40} />
         <button type="button" onClick={saveView} className="quiet text-sm">Save view</button>
         {viewError && <span className="text-jh-red">{viewError}</span>}
-        <span className="text-xs text-jh-mute">This view stays in this browser.</span>
+        <span className="text-xs text-jh-mute">This view stays on this page only.</span>
       </div>
 
       {selectedRows.length > 0 && (
@@ -190,13 +209,13 @@ export default function TrackerView() {
           <EmptyState title="No tracked applications yet" body="Evaluate a posting from your inbox, or paste the one you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<Link href="/pipeline/new" className="btn-secondary btn-sm">Evaluate a posting</Link>} />
         </div>
       ) : rows.length === 0 ? (
-        <div className="card p-5"><EmptyState title="Nothing here" body="No application matches this filter." /></div>
+        <div className="card p-5"><EmptyState title="Nothing here" body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : "No application matches this filter."} /></div>
       ) : (
         <div className="space-y-8">
-          <p className="text-xs text-jh-mute"><Mono>{rows.length}</Mono> of <Mono>{tracked.length}</Mono> shown · <button type="button" className="link text-xs" onClick={() => setSelected(new Set(rows.map((a) => a.id)))}>Select all shown</button></p>
+          <p className="text-xs text-jh-mute"><Mono>{rows.length}</Mono> of <Mono>{tabTotal}</Mono> shown · <button type="button" className="link text-xs" onClick={() => setSelected(new Set(rows.map((a) => a.id)))}>Select all shown applications</button></p>
           {grouped.map((g) => (
             <section key={g.key} className="space-y-3" aria-label={g.label}>
-              <SectionHeading count={g.items.length}>{g.label}</SectionHeading>
+              {tab === "ALL" && <SectionHeading count={g.items.length}>{g.label}</SectionHeading>}
               <ol className="rows">
                 {g.items.map((a) => <PipelineRow key={a.id} app={a} today={p.today} selected={selected.has(a.id)} onToggle={() => toggle(a.id)} />)}
               </ol>

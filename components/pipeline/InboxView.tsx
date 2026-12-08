@@ -20,7 +20,7 @@ import LinkedInPaste from "./LinkedInPaste";
 
 // The Pipeline's inbox — career-ops' data/pipeline.md. Explore's scan feeds it; career-ops' pipeline mode runs
 // liveness → triage on every new role. Those at or above the triage gate (3.5, or a priority company) are rows here;
-// the rest wait under "Needs review" for you to keep or skip. Upstream's inbox tools: facet chips (seniority, age, text —
+// the rest wait under "Needs review" for you to save to the shortlist or skip. Upstream's inbox tools: facet chips (seniority, age, text —
 // filtering is free), the sort preference, a shortlist you evaluate together, keyboard (j / k move, s saves, x skips,
 // Shift+X skips the checked rows) and an undo for every skip. Nothing is evaluated or discarded on your behalf.
 
@@ -69,6 +69,8 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [review, levels, age, needle, sort, p.today]);
   const hiddenCount = passedAll.length + review.length - passed.length - reviewShown.length;
+  // upstream's list header: the match count while a facet is on, else the slice the sort shows.
+  const passedTitle = facetOn ? `${passed.length} ${passed.length === 1 ? "match" : "matches"}` : sort === "newest" ? "Fresh — worth a look" : "Best fits";
 
   // The shortlist (shortlist-tray.tsx): rows saved together, evaluated together.
   const [shortlist, setShortlist] = useState<Set<string>>(new Set());
@@ -103,14 +105,16 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
     } catch { setError("Could not undo this skip. Please try again."); }
   }
 
-  /** A "needs review" role into the inbox, carrying its triage — no second fetch, no second model call. */
+  /** Save to shortlist: a "needs review" role into the inbox and onto the shortlist, carrying its triage — no second fetch, no second model call. */
   async function keep(c: DiscoverCandidate) {
     if (!uid) return;
     setBusy(c.id);
     try {
       const ref = await createDoc(paths.applications(uid), { company: c.company, role: c.role, url: c.url, source: c.source || "scan", industry: "", score: null, state: "discovered", stateAt: p.today, discoveredAt: c.postedAt ?? p.today, appliedAt: null, discardReason: null, notes: c.location ? `Location: ${c.location}` : "", triage: c.triage ?? null, triageStatus: c.triage ? "done" : "pending", ...(c.jd ? { jd: c.jd } : {}), ...(c.liveness ? { liveness: c.liveness } : {}), updatedAt: Date.now() });
-      await createDoc(paths.statusEvents(uid), { applicationId: ref.id, from: null, to: "discovered", at: p.today, source: "user", note: `Kept from Needs review${c.triage ? ` — triage ${c.triage.score ?? "?"}/5` : ""}` });
+      await createDoc(paths.statusEvents(uid), { applicationId: ref.id, from: null, to: "discovered", at: p.today, source: "user", note: `Saved to shortlist from Needs review${c.triage ? ` — triage ${c.triage.score ?? "?"}/5` : ""}` });
       await mergeDoc(paths.discoverCandidate(uid, c.id), { status: "inbox", applicationId: ref.id, updatedAt: Date.now() });
+      // upstream's Save: the role goes on the shortlist, scored with the rest.
+      setShortlist((s) => new Set(s).add(ref.id));
       // No triage yet (it failed): run it on the row.
       if (!c.triage && user) void user.getIdToken().then((token) => fetch("/api/triage", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ ids: [ref.id] }) })).catch(() => { /* shown as pending on the row */ });
     } finally { setBusy(null); }
@@ -143,7 +147,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
   }
   const running = !!batch && !!batch.current;
 
-  // Keyboard: j / k move, s saves to the shortlist (or keeps a needs-review role), x skips, Shift+X skips the checked rows.
+  // Keyboard: j / k move, s saves to the shortlist (a needs-review role too), x skips, Shift+X skips the checked rows.
   const [focus, setFocus] = useState(0);
   const flat: ({ kind: "row"; app: Application } | { kind: "candidate"; c: DiscoverCandidate })[] = [...passed.map((app) => ({ kind: "row" as const, app })), ...reviewShown.map((c) => ({ kind: "candidate" as const, c }))];
   // Re-registered on every render so the handler always sees the current rows and focus.
@@ -193,7 +197,6 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
         <p className="flex flex-wrap items-center gap-2 text-sm text-jh-mute" role="status">
           {skipped.length === 1 ? `Skipped ${skipped[0].kind === "row" ? skipped[0].app.company : skipped[0].c.company}` : `Skipped ${skipped.length}`}
           <button type="button" onClick={undoSkips} className="link text-sm">Undo</button>
-          <button type="button" onClick={() => setSkipped([])} className="quiet text-sm">Dismiss</button>
         </p>
       )}
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
@@ -201,19 +204,19 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
       {shortRows.length > 0 && (
         <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-sm" role="region" aria-label="Shortlist">
           <span className="text-jh-ink">Shortlist · <Mono>{shortRows.length}</Mono></span>
-          <button type="button" onClick={() => runBatch(shortRows.slice(0, BATCH_MAX))} disabled={running} className="btn-primary btn-sm"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(shortRows.length, BATCH_MAX)}</button>
+          <button type="button" onClick={() => runBatch(shortRows.slice(0, BATCH_MAX))} disabled={running} className="btn-primary btn-sm"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Score {Math.min(shortRows.length, BATCH_MAX)}</button>
           <button type="button" onClick={() => shortRows.forEach((a) => void skipRow(a))} className="btn-secondary btn-sm">Skip selected</button>
           <button type="button" onClick={() => setShortlist(new Set())} className="quiet text-sm">Clear</button>
-          <span className="text-xs text-jh-mute">Each is one full evaluation — the only step that spends.</span>
+          <span className="text-xs text-jh-mute">One full evaluation each — the only step that spends.</span>
         </div>
       )}
 
       {passedAll.length > 0 && (
-        <section className="space-y-3" aria-label="Passed triage">
-          <SectionHeading count={passed.length} right={running ? <button type="button" onClick={() => { stopRef.current = true; }} className="btn-secondary btn-sm">Stop after this one</button> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="btn-secondary btn-sm" title="career-ops' batch: one full A–H evaluation per row, one after another"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>Passed triage — {TRIAGE_PASS_MIN} or more</SectionHeading>
+        <section className="space-y-3" aria-label={passedTitle}>
+          <SectionHeading count={passed.length} right={running ? <button type="button" onClick={() => { stopRef.current = true; }} className="btn-secondary btn-sm">Stop after this one</button> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="btn-secondary btn-sm" title="career-ops' batch: one full A–H evaluation per row, one after another"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Score {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>{passedTitle}</SectionHeading>
           {batch && (
             <div className="space-y-1 text-sm" role="status">
-              {running ? <p className="text-jh-mute">Evaluating <Mono className="text-jh-ink">{batch.done + 1}</Mono> of <Mono>{batch.total}</Mono> — {batch.current}. Each is a full evaluation; it takes a minute or two.</p> : <p className="text-jh-mute">Batch done: <Mono className="text-jh-ink">{batch.results.filter((r) => r.result.kind === "evaluated").length}</Mono> evaluated of <Mono>{batch.total}</Mono>. Evaluated rows moved to Tracked applications.</p>}
+              {running ? <p className="text-jh-mute">Scoring <Mono className="text-jh-ink">{batch.done + 1}</Mono> of <Mono>{batch.total}</Mono> — Score · {batch.current}. Each is a full evaluation; it takes a minute or two.</p> : <p className="text-jh-mute">Batch done: <Mono className="text-jh-ink">{batch.results.filter((r) => r.result.kind === "evaluated").length}</Mono> scored of <Mono>{batch.total}</Mono>. Scored rows moved to EVALUATED.</p>}
               {batch.results.length > 0 && <ul className="space-y-0.5">{batch.results.map((r, i) => <li key={i} className={r.result.kind === "error" ? "text-jh-red" : "text-jh-mute"}>{r.company}: {r.result.kind === "evaluated" ? `${r.result.score ?? "—"} / 5 · ${r.result.decision}` : r.result.kind === "skip" ? `Skip — ${r.result.note}` : r.result.kind === "closed" ? `posting closed — ${r.result.evidence}` : r.result.kind === "needs-answer" ? r.result.note : r.result.message}</li>)}</ul>}
             </div>
           )}
@@ -237,7 +240,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
                 </a>
                 <span className="flex items-center gap-1">
                   {c.status === "error" && <button type="button" onClick={() => retry(c)} disabled={busy === c.id} className="icon-btn" aria-label={`Triage ${c.role} again`} title="Run triage again"><RotateCw className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>}
-                  <button type="button" onClick={() => keep(c)} disabled={busy === c.id} className="btn-secondary btn-sm"><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === c.id ? "Keeping…" : "Keep"}</button>
+                  <button type="button" onClick={() => keep(c)} disabled={busy === c.id} className="btn-secondary btn-sm"><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === c.id ? "Saving…" : "Save to shortlist"}</button>
                   <button type="button" onClick={() => skip(c)} className="icon-btn" aria-label={`Skip ${c.company} ${c.role}`} title="Skip — hide from the inbox"><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
                 </span>
               </li>
@@ -245,6 +248,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
           </ol>
         </section>
       )}
+      <p className="text-center text-xs text-jh-mute">Save roles worth a look, then score them together — one token spend.</p>
     </div>
   );
 }
