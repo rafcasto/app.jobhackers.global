@@ -20,6 +20,7 @@ import ReplySheet from "./ReplySheet";
 import OnboardingBanner from "./OnboardingBanner";
 import { closingSoon } from "@/lib/pipeline/closingSoon";
 import { reevalCandidates } from "@/lib/pipeline/sourceChanges";
+import { ASSESSMENT_WARN_HOURS, openAcross } from "@/lib/pipeline/assessments";
 
 const SOURCE_LABEL: Record<string, string> = { "cv.md": "your CV", "article-digest.md": "your proof points", "config/profile.yml": "your profile", "modes/_profile.md": "your narrative and targets" };
 import type { Workbook } from "@/lib/pipeline/types";
@@ -48,10 +49,13 @@ export default function TodayView() {
   const closingCount = closing.closingSoon.length + closing.overdue.length;
   // reeval-candidates.mjs: evaluated roles scored before the CV or profile last changed — worth evaluating again.
   const reeval = useMemo(() => reevalCandidates(p.applications, p.events, profile?.sourcesChangedAt), [p.applications, p.events, profile?.sourcesChangedAt]);
+  // assessment-log.mjs `open`: unsubmitted take-homes across the tracker, soonest deadline first.
+  const [tz] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  const takeHomes = useMemo(() => openAcross(p.applications, tz), [p.applications, tz]);
   const name = profile?.firstName?.trim();
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const nothing = !p.loading && due.length === 0 && replied.length === 0 && fresh.length === 0 && bestFit.length === 0 && closingCount === 0 && closing.unparsed.length === 0 && reeval.candidates.length === 0;
+  const nothing = !p.loading && due.length === 0 && replied.length === 0 && fresh.length === 0 && bestFit.length === 0 && closingCount === 0 && closing.unparsed.length === 0 && reeval.candidates.length === 0 && takeHomes.length === 0;
 
   return (
     <div className="space-y-8">
@@ -83,6 +87,21 @@ export default function TodayView() {
               ))}</ol>
             )}
           </section>
+
+          {takeHomes.length > 0 && (
+            <section className="space-y-3" aria-label="Take-homes due">
+              <SectionHeading count={takeHomes.length}>Take-homes due</SectionHeading>
+              <ol className="rows">{takeHomes.map((t) => (
+                <li key={`${t.app.id}:${t.subject}`}>
+                  <Link href={appHref(t.app.id, "interview")} className="row grid-cols-[minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                    <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{t.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {t.subject}</span></span><span className="block truncate text-sm text-jh-mute">{t.platform}{t.deliverable ? ` · ${t.deliverable}` : ""}{t.deadlineLocal ? ` · due ${t.deadlineLocal}` : " · no deadline recorded"}</span></span>
+                    <Mono className={t.overdue || t.warn ? "self-center font-semibold text-jh-red" : "self-center"}>{t.hoursLeft === null ? "—" : t.overdue ? "overdue" : t.hoursLeft < 24 ? `${Math.max(1, Math.round(t.hoursLeft))} h` : `${Math.round(t.hoursLeft / 24)} d`}</Mono>
+                  </Link>
+                </li>
+              ))}</ol>
+              <p className="text-xs text-jh-mute">Red inside {ASSESSMENT_WARN_HOURS} hours. Record the submission on the application once it&rsquo;s in.</p>
+            </section>
+          )}
 
           {(closingCount > 0 || closing.unparsed.length > 0) && (
             <section className="space-y-3" aria-label="Closing soon">

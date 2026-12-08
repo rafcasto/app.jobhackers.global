@@ -13,6 +13,7 @@ import EmailSheet from "./kit/EmailSheet";
 import ResearchSheet from "./kit/ResearchSheet";
 import InterviewPrepSheet from "./kit/InterviewPrepSheet";
 import InterviewPlanSheet from "./kit/InterviewPlanSheet";
+import AssessmentsPanel from "./AssessmentsPanel";
 import PracticeSheet from "./kit/PracticeSheet";
 import DebriefSheet from "./kit/DebriefSheet";
 import RedFlagSheet from "./kit/RedFlagSheet";
@@ -453,6 +454,7 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
         </details>
       )}
       {section === "kit" && <AppTools app={app} pipeline={pipeline} />}
+      {section === "interview" && <AssessmentsPanel app={app} pipeline={pipeline} />}
     </Panel>
   );
 }
