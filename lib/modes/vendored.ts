@@ -102,6 +102,14 @@ export const INTERVIEW_PREP_INSTRUCTIONS = vendoredMode({
   output: `The mode's **Output** document in Markdown, starting \`# Interview Intel: {Company} — {Role}\`, in its section order.`,
 });
 
+export const INTERVIEW_PLAN_INSTRUCTIONS = vendoredMode({
+  key: "interviewPlan", mode: "interview/plan", recruiterSide: true,
+  map: `- Inputs 1–4 and 11 come in the message: the posting and its evaluation, the interview's date, time, length and time zone, the interviewer and round type when known, a take-home brief only when the round is one. Inputs 5–7 are the profile JSON (cv.md, article-digest, profile, story bank). Input 8 (question bank) and Input 10 (session files) do not exist here: skip them silently. Input 9: a number the member already told an interviewer comes in the message when there is one.
+- No web here. Step 3's research check: when the message carries saved interview prep, reuse its sourced questions; otherwise every question is tagged [inferred from JD]. Never attribute a question to a source you were not given.
+- "Now" is the time the message gives; plan the blocks from it to the interview, in the member's time zone. No file is saved (Step 5's file write does not run).`,
+  output: `The plan in Markdown, starting \`# Interview Prep Plan: {Company} — {Role}\`: Step 1's assessment, Step 2's round intelligence, Step 3's time blocks, each with its day and start time, then Step 4's \`## 15-Minute Pre-Interview Review\`, and Step 6's checklist only when a brief was given. Then, when the interview's date and time are known (Step 5's calendar file), a final section \`## Calendar\` holding ONE \`\`\`json fence with exactly plan-ics.mjs's input: {"company", "role", "interview": {"start": "YYYY-MM-DDTHH:MM", "minutes"}, "blocks": [{"start": "YYYY-MM-DDTHH:MM", "minutes", "title", "notes"}]} — every time in the member's time zone, wall-clock, no offset; whole minutes; blocks never overlapping and ending before the interview. The portal builds the .ics from it. Leave the section out when the interview time is unknown.`,
+});
+
 export const PRACTICE_INSTRUCTIONS = vendoredMode({
   key: "practice", mode: "interview/practice",
   map: `- A multi-turn session: the member's first message names the round type and audience and carries the posting (and their interview prep when saved). Stay in that role for the whole conversation.

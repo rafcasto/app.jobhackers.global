@@ -12,6 +12,7 @@ import AnswersSheet from "./kit/AnswersSheet";
 import EmailSheet from "./kit/EmailSheet";
 import ResearchSheet from "./kit/ResearchSheet";
 import InterviewPrepSheet from "./kit/InterviewPrepSheet";
+import InterviewPlanSheet from "./kit/InterviewPlanSheet";
 import PracticeSheet from "./kit/PracticeSheet";
 import DebriefSheet from "./kit/DebriefSheet";
 import RedFlagSheet from "./kit/RedFlagSheet";
@@ -53,6 +54,7 @@ const KIT: Tool[] = [
 // The interview and offer stages — career-ops' interview suite and offer-prep, in the order they happen.
 const INTERVIEW: Tool[] = [
   { key: "interviewPrep", slug: "prep", label: "Interview prep", body: "Who you'll meet, what each is checking, the questions with your answers, which story answers which." },
+  { key: "interviewPlan", slug: "plan", label: "Prep plan", body: "Time blocks from now to the interview, sized to your gaps — and a calendar file to import them." },
   { key: "practice", slug: "practice", label: "Practice a round", body: "A mock interview, one question at a time, feedback after each answer." },
   { key: "debrief", slug: "debrief", label: "Debrief a round", body: "What was asked, what landed, the gaps to close before the next one." },
   { key: "redFlags", slug: "red-flags", label: "Red flags", body: "Even if you win — is the company safe to join? From how the interviewers behaved." },
@@ -465,6 +467,7 @@ function ToolSheet({ tool, app, pipeline, onClose, autoStart = false }: { tool: 
     case "email": return <EmailSheet {...props} />;
     case "research": return <ResearchSheet {...props} />;
     case "interviewPrep": return <InterviewPrepSheet {...props} />;
+    case "interviewPlan": return <InterviewPlanSheet {...props} />;
     case "practice": return <PracticeSheet {...props} />;
     case "debrief": return <DebriefSheet {...props} />;
     case "redFlags": return <RedFlagSheet {...props} />;

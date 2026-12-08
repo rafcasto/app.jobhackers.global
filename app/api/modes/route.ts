@@ -10,7 +10,7 @@ import { ENGINE_RULES } from "@/lib/modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS, focusedEvaluateInstructions, parseEvaluationOptions } from "@/lib/modes/evaluatePrompt";
 import { STOP_NOTE_PREFIX } from "@/lib/pipeline/evaluation";
 import { PDF_INSTRUCTIONS, PDF_MAX_TOKENS } from "@/lib/modes/pdfPrompt";
-import { ANSWERS_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, HUNT_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, TOOL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
+import { ANSWERS_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, HUNT_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, TOOL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, INTERVIEW_PLAN_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -54,6 +54,8 @@ const MODES: Record<string, { instructions: string; maxTokens: number; contextCh
   research: { maxTokens: 4000, contextChars: 120_000, effort: "medium", webSearch: true, instructions: WEB_SEARCH_ON ? researchRunInstructions(WEB_SEARCH_MAX_USES) : RESEARCH_PROMPT_INSTRUCTIONS },
   // career-ops' interview-prep plus recruiter-side.md, verbatim behind a preface.
   "interview-prep": { maxTokens: 7000, contextChars: 160_000, effort: "medium", instructions: INTERVIEW_PREP_INSTRUCTIONS },
+  // career-ops' interview/plan, verbatim behind a preface; its ## Calendar JSON becomes an .ics in the browser (plan-ics.mjs).
+  "interview-plan": { maxTokens: 7000, contextChars: 160_000, effort: "medium", instructions: INTERVIEW_PLAN_INSTRUCTIONS },
   // career-ops' interview/practice, verbatim behind a preface; multi-turn.
   practice: { maxTokens: 1500, contextChars: 160_000, effort: "low", instructions: PRACTICE_INSTRUCTIONS },
   // career-ops' interview/debrief, verbatim behind a preface.

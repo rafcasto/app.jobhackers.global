@@ -103,6 +103,8 @@ export interface Application {
   research?: string;
   /** The interview suite (interview-prep · interview/practice · interview/debrief · interview-redflag) and the offer stage (offer-prep · salary-gap). */
   interviewPrep?: string;
+  /** career-ops' interview/plan: the time-blocked prep plan to the interview, with its calendar JSON (plan-ics.mjs). */
+  interviewPlan?: string;
   practice?: string;
   debrief?: string;
   redFlags?: string;
