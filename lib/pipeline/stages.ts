@@ -12,7 +12,7 @@ export type ApplicationState = (typeof STATES)[number];
 export const STATE_LABEL: Record<ApplicationState, string> = {
   discovered: "Inbox", evaluated: "Evaluated", speculative: "Speculative", applied: "Applied", responded: "Responded",
   assessment: "Assessment", interview: "Interview", offer: "Offer", hired: "Hired",
-  rejected: "Rejected", discarded: "Discarded", skip: "Skip",
+  rejected: "Rejected", discarded: "Discarded", skip: "SKIP",
 };
 
 export const STATE_DESCRIPTION: Record<ApplicationState, string> = {

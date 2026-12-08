@@ -1,3 +1,4 @@
+import { tabFromParam, type PipelineTab } from "./pipelineTabs";
 import type { Application } from "./types";
 import { STATE_LABEL } from "./stages";
 import { reportStem } from "./reportLabel";
@@ -39,7 +40,7 @@ export const parseInboxSort = (v: unknown): InboxSort => (v === "newest" ? "newe
 export const VIEW_LIMIT = 8;
 export const SCORE_FLOORS = [3.5, 4, 4.2] as const;
 export const VIEWS_STORAGE_KEY = "career-ops:pipeline-views";
-export interface PipelineView { name: string; filter: string; stage: string | null; q: string; min: number | null }
+export interface PipelineView { name: string; tab: PipelineTab; q: string; min: number | null }
 
 export function normalizeView(input: unknown): PipelineView | null {
   if (!input || typeof input !== "object") return null;
@@ -52,7 +53,9 @@ export function normalizeView(input: unknown): PipelineView | null {
     min = typeof raw.min === "number" ? raw.min : Number(raw.min);
     if (!Number.isFinite(min)) return null;
   }
-  return { name, filter: typeof raw.filter === "string" ? raw.filter : "all", stage: typeof raw.stage === "string" ? raw.stage : null, q: typeof raw.q === "string" ? raw.q : "", min };
+  // upstream keeps the view's tab. A view saved before the tab strip (filter / stage) opens on its stage, else ALL.
+  const tab = typeof raw.tab === "string" ? tabFromParam(raw.tab) : typeof raw.stage === "string" && raw.stage !== "discovered" ? tabFromParam(raw.stage) : "ALL";
+  return { name, tab: tab === "INBOX" ? "ALL" : tab, q: typeof raw.q === "string" ? raw.q : "", min };
 }
 export function parseViews(raw: string | null | undefined): PipelineView[] {
   if (!raw) return [];
