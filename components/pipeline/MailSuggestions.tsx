@@ -1,0 +1,63 @@
+"use client";
+
+import { useState } from "react";
+import { UserPlus } from "lucide-react";
+import { createDoc, patchDoc, paths, useLiveCollection } from "@/lib/firestore/db";
+import type { MailSuggestion } from "@/lib/mail/types";
+import type { Pipeline } from "@/lib/pipeline/usePipeline";
+import ContactSheet from "./ContactSheet";
+import { Mono, SectionHeading, fmtDate } from "./shared";
+
+// People at companies on the pipeline who emailed the member and aren't contacts yet (the mail sync finds them by the
+// company's email domain). Add one and their message lands on the new contact's thread as a reply to classify, and
+// their mail is tracked from then on. Not a contact → dismissed for good.
+export default function MailSuggestions({ pipeline }: { pipeline: Pipeline }) {
+  const all = useLiveCollection<MailSuggestion>(pipeline.uid, paths.mailSuggestions, "lastSeenAt");
+  const pending = all.data.filter((s) => s.status === "pending");
+  const [adding, setAdding] = useState<MailSuggestion | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!pending.length) return null;
+
+  const dismiss = (s: MailSuggestion) => { if (pipeline.uid) void patchDoc(paths.mailSuggestion(pipeline.uid, s.id), { status: "dismissed" }); };
+
+  async function saved(s: MailSuggestion, contactId: string, applicationId: string | null) {
+    if (!pipeline.uid) return;
+    setError(null);
+    try {
+      const l = s.last;
+      await createDoc(paths.touches(pipeline.uid), {
+        contactId, applicationId, direction: "in", kind: "reply", at: l.at, body: l.body, replyType: null, channel: "Email",
+        mail: { provider: l.provider, messageId: l.messageId, threadId: l.threadId, rfcId: l.rfcId, subject: l.subject, from: s.name ? `${s.name} <${s.email}>` : s.email, to: null },
+      });
+      await patchDoc(paths.mailSuggestion(pipeline.uid, s.id), { status: "saved", contactId });
+    } catch (e) { setError(e instanceof Error ? e.message : "Couldn't record their message."); }
+  }
+
+  return (
+    <section className="space-y-3" aria-label="New people writing to you">
+      <SectionHeading count={pending.length}>New people writing to you</SectionHeading>
+      <ol className="card divide-y divide-jh-line px-4">
+        {pending.map((s) => (
+          <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3">
+            <div className="min-w-0">
+              <p className="truncate font-display text-[15px] font-semibold text-jh-ink">{s.name} <span className="font-body text-sm font-normal text-jh-mute">· {s.email}</span></p>
+              <p className="truncate text-sm text-jh-mute">{s.company}{s.last.subject ? <> · &ldquo;{s.last.subject}&rdquo;</> : null} · <Mono>{fmtDate(s.last.at)}</Mono>{s.count > 1 ? <> · <Mono>{s.count}</Mono> emails</> : null}</p>
+              {s.last.body && <p className="truncate text-sm text-jh-body">{s.last.body}</p>}
+            </div>
+            <div className="flex items-center gap-1">
+              <button type="button" className="btn-secondary btn-sm" onClick={() => setAdding(s)}><UserPlus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add contact</button>
+              <button type="button" className="quiet text-sm" onClick={() => dismiss(s)} aria-label={`Not a contact: ${s.email}`}>Not a contact</button>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs text-jh-mute">Found by the company&rsquo;s email domain in your linked mailbox. Adding someone keeps their mail on the thread from now on.</p>
+      {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
+      {adding && (
+        <ContactSheet pipeline={pipeline} onClose={() => setAdding(null)}
+          initial={{ name: adding.name, email: adding.email, company: adding.company, applicationId: adding.applicationId ?? "", type: "recruiter" }}
+          onSaved={(contactId, applicationId) => saved(adding, contactId, applicationId)} />
+      )}
+    </section>
+  );
+}

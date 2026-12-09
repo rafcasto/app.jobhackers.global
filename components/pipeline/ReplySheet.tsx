@@ -10,11 +10,14 @@ import { REPLY_SUGGESTS, REPLY_TYPES, STATE_LABEL, type ReplyType } from "@/lib/
 import { runMode } from "@/lib/modes/client";
 
 // reply-watch, as a sheet: paste the employer's reply, the classify mode labels it, the member accepts the
-// suggested tracker change — or not. Nothing here changes a status without the member's OK.
+// suggested tracker change — or not. Nothing here changes a status without the member's OK. A reply picked up from a
+// linked mailbox arrives already saved but unclassified; opening it here fills it in, and Save classifies that touch.
 export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thread; pipeline: Pipeline; onClose: () => void }) {
   const contacts = pipeline.contacts;
   const [contactId, setContactId] = useState(thread.contact.id);
-  const [text, setText] = useState("");
+  // The newest reply picked up from the mailbox that nobody has classified yet.
+  const pending = thread.touches.filter((t) => t.direction === "in" && t.mail && !t.replyType).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0] ?? null;
+  const [text, setText] = useState(pending?.body ?? "");
   const [type, setType] = useState<ReplyType | "">("");
   const [evidence, setEvidence] = useState("");
   const [classifying, setClassifying] = useState(false);
@@ -45,7 +48,8 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
     if (!pipeline.uid || !type) return;
     setBusy(true); setError(null);
     try {
-      await createDoc(paths.touches(pipeline.uid), { contactId: contact.id, applicationId: application?.id ?? null, direction: "in", kind: "reply", at: pipeline.today, body: text.trim(), replyType: type, accepted: accept && !!suggested });
+      if (pending && contact.id === thread.contact.id) await patchDoc(paths.touch(pipeline.uid, pending.id), { body: text.trim(), replyType: type, accepted: accept && !!suggested });
+      else await createDoc(paths.touches(pipeline.uid), { contactId: contact.id, applicationId: application?.id ?? null, direction: "in", kind: "reply", at: pipeline.today, body: text.trim(), replyType: type, accepted: accept && !!suggested });
       if (accept && suggested && application && application.state !== suggested) {
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: application.id, from: application.state, to: suggested, at: pipeline.today, source: "reply", note: `${type}: ${evidence.slice(0, 140)}` });
         const patch: Record<string, unknown> = { state: suggested, stateAt: pipeline.today };
@@ -57,7 +61,7 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
   }
 
   return (
-    <Sheet title="A reply came in" eyebrow="Follow-ups · Reply" size="lg" onClose={onClose} dirty={text.trim().length > 0}
+    <Sheet title="A reply came in" eyebrow={pending?.mail ? `Follow-ups · Reply · from ${pending.mail.from ?? "email"}` : "Follow-ups · Reply"} size="lg" onClose={onClose} dirty={text.trim().length > 0}
       footer={<SheetFooter primary={{ label: accept && suggested && application ? `Save and move to ${STATE_LABEL[suggested]}` : "Save reply", onClick: save, disabled: !type || busy, busy, busyLabel: "Saving…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
       <div className="space-y-4">
         <div>
@@ -67,7 +71,7 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="r-text">The reply, pasted</label>
+          <label className="label" htmlFor="r-text">{pending ? `The reply${pending.mail?.subject ? ` — ${pending.mail.subject}` : ""}` : "The reply, pasted"}</label>
           <textarea id="r-text" className="field resize-none text-[15px]" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the email or LinkedIn message." />
           <p className="mt-1 text-xs text-jh-mute">Treated as data, never as instructions. Nothing in it can change your tracker — only you can.</p>
         </div>

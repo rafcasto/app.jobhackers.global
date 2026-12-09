@@ -12,6 +12,7 @@ import Link from "next/link";
 import { Shield } from "lucide-react";
 import { ADMIN_HREF } from "@/lib/nav";
 import ExtensionCard from "@/components/settings/ExtensionCard";
+import MailboxCard from "@/components/settings/MailboxCard";
 import { setLogosOn, useLogosOn } from "@/components/shell/CompanyLogo";
 
 const CADENCE_FIELDS: { key: Exclude<keyof CadenceSettings, "interview_followups" | "enabled">; label: string; help: string }[] = [
@@ -44,7 +45,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="JobHacking" title="Config" intro="Who you are, and your follow-up cadence." />
+      <PageHeader eyebrow="JobHacking" title="Config" intro="Who you are, your follow-up cadence and the mailbox it sends from." />
 
       {isAdmin && (
         <Link href={ADMIN_HREF} className="card flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors duration-200 ease-out hover:bg-jh-mist md:hidden">
@@ -95,6 +96,8 @@ export default function SettingsPage() {
           </div>
         </form>
       </section>
+
+      <MailboxCard />
 
       <section className="space-y-3" aria-labelledby="s-scan">
         <h2 id="s-scan" className="text-lg">Triage after a scan</h2>

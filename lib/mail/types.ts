@@ -1,0 +1,75 @@
+// Linked mailboxes: the member connects Gmail or Outlook (OAuth) — or any other mailbox over IMAP/SMTP — once, then Follow-ups can send from it and pick up replies.
+// What the browser sees lives at users/{uid}/settings/mailbox (no secrets). The OAuth tokens live server-side only,
+// encrypted, in the top-level `mailTokens` collection that the Firestore rules close to every client.
+
+export const MAIL_PROVIDERS = ["gmail", "outlook", "imap"] as const;
+export type MailProvider = (typeof MAIL_PROVIDERS)[number];
+export const isMailProvider = (v: unknown): v is MailProvider => (MAIL_PROVIDERS as readonly unknown[]).includes(v);
+
+export const PROVIDER_LABEL: Record<MailProvider, string> = { gmail: "Gmail", outlook: "Outlook", imap: "IMAP/SMTP" };
+export const OAUTH_PROVIDERS = ["gmail", "outlook"] as const satisfies readonly MailProvider[];
+/** "Send from Gmail" — or the address itself for an IMAP mailbox. */
+export const senderLabel = (provider: MailProvider, email: string) => (provider === "imap" ? email : PROVIDER_LABEL[provider]);
+
+export interface MailAccount {
+  email: string;
+  connectedAt: number;
+  /** Written by the reply sync. */
+  lastSyncAt?: number | null;
+  lastSyncResult?: string | null;
+  /** Set when a refresh failed (revoked access, password change) — the member must connect again. */
+  needsReconnect?: boolean;
+  /** IMAP/SMTP only: the hosts, shown in Config (the password stays on the server). */
+  imapHost?: string;
+  smtpHost?: string;
+}
+
+/** users/{uid}/mailSuggestions/{id}: someone at a pipeline company wrote in who isn't a saved contact yet. */
+export interface MailSuggestion {
+  id: string;
+  email: string;
+  name: string;
+  domain: string;
+  company: string;
+  applicationId: string | null;
+  status: "pending" | "saved" | "dismissed";
+  count: number;
+  firstSeenAt: number;
+  lastSeenAt: number;
+  /** The latest message — recorded on the new contact's thread when the member saves them. */
+  last: { provider: MailProvider; messageId: string; threadId: string; rfcId: string | null; subject: string; body: string; receivedAt: number; at: string };
+  createdAt: number;
+}
+
+/** users/{uid}/settings/mailbox */
+export interface MailboxSettings {
+  accounts?: Partial<Record<MailProvider, MailAccount | null>>;
+  /** Which account Send uses when more than one is linked. */
+  defaultProvider?: MailProvider | null;
+}
+
+/** Stamped on a touch that went out through, or came in from, a linked mailbox. */
+export interface TouchMail {
+  provider: MailProvider;
+  /** The provider's message id (Gmail id / Graph immutable id). */
+  messageId: string;
+  /** Gmail threadId / Graph conversationId — how replies are found. */
+  threadId: string;
+  /** RFC 5322 Message-ID, for In-Reply-To on the next follow-up. */
+  rfcId?: string | null;
+  subject?: string | null;
+  from?: string | null;
+  to?: string | null;
+}
+
+export function connectedAccounts(s: MailboxSettings | null | undefined): { provider: MailProvider; account: MailAccount }[] {
+  const out: { provider: MailProvider; account: MailAccount }[] = [];
+  for (const p of MAIL_PROVIDERS) { const a = s?.accounts?.[p]; if (a?.email) out.push({ provider: p, account: a }); }
+  return out;
+}
+
+/** The account Send uses: the default if it is linked, else the first linked one. */
+export function sendingAccount(s: MailboxSettings | null | undefined): { provider: MailProvider; account: MailAccount } | null {
+  const all = connectedAccounts(s).filter((a) => !a.account.needsReconnect);
+  return all.find((a) => a.provider === s?.defaultProvider) ?? all[0] ?? null;
+}
