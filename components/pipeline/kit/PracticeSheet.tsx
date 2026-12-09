@@ -64,7 +64,7 @@ export default function PracticeSheet({ app, pipeline, onClose }: { app: Applica
         ? <SheetFooter primary={{ label: "Start the round", onClick: start, disabled: busy || !workbook?.["master-cv"]?.cv?.trim() }} secondary={{ label: "Cancel", onClick: onClose }} />
         : <div className="space-y-2">
             <div className="flex items-end gap-2">
-              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder={ended ? "The round is over — save it, or start another." : "Your answer…"} disabled={busy || ended} aria-label="Your answer" className="field resize-none text-[15px]"
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder={ended ? "The round is over — save it, or start another." : "Your answer…"} disabled={busy || ended} aria-label="Your answer" className="field resize-none text-ui"
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && draft.trim()) { e.preventDefault(); void send(draft.trim()); } }} />
               <button type="button" onClick={() => draft.trim() && void send(draft.trim())} disabled={busy || ended || !draft.trim()} aria-label="Send" className="btn-primary h-11 w-11 shrink-0 !px-0"><Send className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
             </div>
@@ -84,7 +84,7 @@ export default function PracticeSheet({ app, pipeline, onClose }: { app: Applica
         )}
         {messages.slice(1).map((m, i) =>
           m.role === "user" ? (
-            <div key={i} className="rounded-md bg-jh-mist px-4 py-3"><p className="section-label mb-1">You</p><p className="whitespace-pre-wrap text-[15px] text-jh-ink">{m.content}</p></div>
+            <div key={i} className="rounded-md bg-jh-mist px-4 py-3"><p className="section-label mb-1">You</p><p className="whitespace-pre-wrap text-ui text-jh-ink">{m.content}</p></div>
           ) : (
             <div key={i} className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink">
               {m.content ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown> : <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> …</p>}

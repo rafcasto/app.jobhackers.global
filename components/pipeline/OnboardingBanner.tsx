@@ -34,7 +34,7 @@ export default function OnboardingBanner({ workbook }: { workbook: Workbook | nu
   if (missing.length === 0 || dismissedKey === key || bannerStaysDismissed(stored, paths)) return null;
 
   return (
-    <section className="relative rounded-md border border-jh-ink/20 bg-jh-mist p-5" aria-label="Finish setting up">
+    <section className="relative rounded-md border border-jh-ink/20 bg-jh-mist p-6" aria-label="Finish setting up">
       <button type="button" onClick={() => { try { localStorage.setItem(SETUP_BANNER_KEY, key); } catch { /* this visit only */ } setDismissedKey(key); }}
         className="absolute right-3 top-3 text-jh-mute hover:text-jh-ink" aria-label="Dismiss"><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
       <h2 className="font-display text-xl text-jh-ink">Let&rsquo;s finish setting you up</h2>

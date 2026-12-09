@@ -52,11 +52,11 @@ export default function FirstScoreView() {
   const legitOk = done.legitimacy ? /high|verified|legit/i.test(done.legitimacy) : false;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Your first score" onClick={close}>
-      <div ref={panelRef} className="relative w-full max-w-[34rem] overflow-hidden rounded-md border border-jh-line bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-jh-ink/40 p-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Your first score" onClick={close}>
+      <div ref={panelRef} className="relative w-full max-w-[34rem] overflow-hidden rounded-md border border-jh-line bg-white shadow-jh-3" onClick={(e) => e.stopPropagation()}>
         <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 rounded-sm p-1.5 text-jh-mute hover:text-jh-ink"><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
         <div className="px-7 pb-7 pt-8">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-jh-ink"><span className="text-jh-mute">{"//"}</span> your first score</p>
+          <p className="font-mono text-xs uppercase tracking-widest text-jh-ink"><span className="text-jh-mute">{"//"}</span> your first score</p>
           <div className="mt-4 flex items-start gap-4">
             <CompanyLogo name={done.company} size={36} className="mt-1" />
             <div className="min-w-0 flex-1">
@@ -66,15 +66,15 @@ export default function FirstScoreView() {
             {done.score != null && (
               <div className="shrink-0 text-right">
                 <div className={`font-mono text-5xl font-semibold leading-none tabular-nums ${tone}`}>{done.score.toFixed(1)}</div>
-                <div className="text-[11px] uppercase tracking-wide text-jh-mute">/ 5 fit</div>
+                <div className="text-xs uppercase tracking-wide text-jh-mute">/ 5 fit</div>
               </div>
             )}
           </div>
-          <blockquote className="mt-5 border-l-2 border-jh-ink/30 pl-4 font-display text-[19px] leading-snug text-jh-ink">
+          <blockquote className="mt-5 border-l-2 border-jh-ink/30 pl-4 font-display text-xl leading-snug text-jh-ink">
             <Sparkles className="mb-1 inline h-4 w-4" strokeWidth={1.5} aria-hidden /> {why}
           </blockquote>
           {done.legitimacy && (
-            <p className={`mt-4 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${legitOk ? "border-rb-green-dark/30 text-rb-green-dark" : "border-jh-line text-jh-body"}`}>
+            <p className={`mt-4 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${legitOk ? "border-rb-green-dark/30 text-rb-green-dark" : "border-jh-line text-jh-body"}`}>
               <ShieldCheck className="h-3 w-3" strokeWidth={1.5} aria-hidden /> Legitimacy: {done.legitimacy}
             </p>
           )}

@@ -106,12 +106,12 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
   return (
     <section ref={panel} className="card scroll-mt-6 p-4" aria-label="AI hunt">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-jh-ink"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> AI hunt</span><span className="block text-sm text-jh-mute">Describe the role — an AI hunts the open web for it.</span></span>
+        <span><span className="flex items-center gap-1.5 font-display text-ui font-semibold text-jh-ink"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> AI hunt</span><span className="block text-sm text-jh-mute">Describe the role — an AI hunts the open web for it.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
         <div className="mt-3 space-y-4">
-          <div className="rounded-sm border border-jh-line p-3 focus-within:border-jh-ink">
+          <div className="rounded-sm border border-jh-line p-3 transition-colors duration-200 ease-out hover:border-jh-line-2 focus-within:border-jh-red focus-within:ring-2 focus-within:ring-jh-red/15">
             <textarea ref={field} rows={2} value={intent} onChange={(e) => setIntent(e.target.value)} aria-label="Describe the role"
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void hunt(); } }}
               placeholder="“AI infra at climate startups, remote EU, not staff-level” — plain language, your words"

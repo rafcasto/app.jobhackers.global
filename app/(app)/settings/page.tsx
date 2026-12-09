@@ -50,14 +50,14 @@ export default function SettingsPage() {
       {isAdmin && (
         <Link href={ADMIN_HREF} className="card flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors duration-200 ease-out hover:bg-jh-mist md:hidden">
           <Shield className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden />
-          <span className="font-display text-[15px] font-semibold text-jh-ink">Members</span>
+          <span className="font-display text-ui font-semibold text-jh-ink">Members</span>
           <span className="text-sm text-jh-mute">· admin</span>
         </Link>
       )}
 
       <section className="space-y-3" aria-labelledby="s-you">
         <h2 id="s-you" className="text-lg">You</h2>
-        <form onSubmit={saveProfile} className="card space-y-4 p-5">
+        <form onSubmit={saveProfile} className="card space-y-4 p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div><label className="label" htmlFor="fn">First name</label><input id="fn" className="field h-11 py-0" value={name.firstName} onChange={(e) => setName({ ...name, firstName: e.target.value })} /></div>
             <div><label className="label" htmlFor="ln">Last name</label><input id="ln" className="field h-11 py-0" value={name.lastName} onChange={(e) => setName({ ...name, lastName: e.target.value })} /></div>
@@ -71,7 +71,7 @@ export default function SettingsPage() {
       <section className="space-y-3" aria-labelledby="s-cad">
         <h2 id="s-cad" className="text-lg">Follow-up cadence</h2>
         <p className="max-w-prose text-sm text-jh-mute">Every date on Follow-ups and Today is derived from these. Change a number and every due date recomputes.</p>
-        <form onSubmit={saveCadence} className="card space-y-4 p-5">
+        <form onSubmit={saveCadence} className="card space-y-4 p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             {CADENCE_FIELDS.map((f) => (
               <div key={f.key}>
@@ -101,7 +101,7 @@ export default function SettingsPage() {
 
       <section className="space-y-3" aria-labelledby="s-scan">
         <h2 id="s-scan" className="text-lg">Triage after a scan</h2>
-        <div className="card space-y-3 p-5">
+        <div className="card space-y-3 p-6">
           {([["auto", "Automatic", "Every new role a scan finds is scored right away and the ones that pass land in your inbox — career-ops' pipeline mode. One small AI call per new role, up to 60 a scan."], ["manual", "Manual", "New roles wait in Explore, unscored. You tick the ones worth a look and press Triage — only those spend. career-ops' web inbox works this way."]] as const).map(([k, label, help]) => (
             <label key={k} className="flex items-start gap-3 text-sm">
               <input type="radio" name="triage-mode" className="mt-1" checked={(profile?.triageMode ?? "auto") === k} onChange={() => { if (uid) void mergeDoc(paths.profile(uid), { triageMode: k }); }} />
@@ -114,7 +114,7 @@ export default function SettingsPage() {
 
       <section className="space-y-3" aria-labelledby="s-display">
         <h2 id="s-display" className="text-lg">Display</h2>
-        <div className="card p-5">
+        <div className="card p-6">
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={logosOn} onChange={(e) => setLogosOn(e.target.checked)} />
             <span><span className="font-semibold text-jh-ink">Company logos</span><span className="block text-xs text-jh-mute">Shows each company&rsquo;s favicon beside its name, looked up by company name through this app (your browser never asks Google). Off shows a colored monogram. Saved in this browser. career-ops&rsquo; Config › logos.</span></span>

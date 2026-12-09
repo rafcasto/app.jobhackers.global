@@ -70,7 +70,7 @@ export default function InterviewPlanSheet({ app, pipeline, onClose }: { app: Ap
           <div><label className="label" htmlFor="pl-who">Interviewer(s) (optional)</label><input id="pl-who" className="field h-11 py-0" value={who} onChange={(e) => setWho(e.target.value)} placeholder="Sam Lee, Head of Data" /></div>
         </div>
         <div><label className="label" htmlFor="pl-stated">Already stated to an interviewer (optional)</label><input id="pl-stated" className="field h-11 py-0" value={stated} onChange={(e) => setStated(e.target.value)} placeholder="Told the recruiter 190k on Monday" /></div>
-        {round === "Take-home or demo" && <div><label className="label" htmlFor="pl-brief">The brief (and your draft, if any)</label><textarea id="pl-brief" className="field resize-none text-[15px]" rows={5} value={brief} onChange={(e) => setBrief(e.target.value)} /></div>}
+        {round === "Take-home or demo" && <div><label className="label" htmlFor="pl-brief">The brief (and your draft, if any)</label><textarea id="pl-brief" className="field resize-none text-ui" rows={5} value={brief} onChange={(e) => setBrief(e.target.value)} /></div>}
       </>}
       buildAsk={buildAsk}
       after={(text) => (

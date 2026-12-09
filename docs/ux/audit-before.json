@@ -1,0 +1,179 @@
+{
+  "label": "before",
+  "files": 122,
+  "loc": 10824,
+  "kchars": 776,
+  "weightedPoints": 196.3,
+  "overall": 8,
+  "principles": {
+    "Typography": {
+      "points": 112.5,
+      "score": 4.4
+    },
+    "Spacing": {
+      "points": 35.8,
+      "score": 8.2
+    },
+    "Color": {
+      "points": 31,
+      "score": 8.4
+    },
+    "Depth": {
+      "points": 5,
+      "score": 9.8
+    },
+    "Accessibility": {
+      "points": 12,
+      "score": 9.4
+    }
+  },
+  "checks": [
+    {
+      "id": "arbitrary-text",
+      "principle": "Typography",
+      "weight": 1,
+      "count": 93,
+      "description": "Off-scale font size (text-[Npx])"
+    },
+    {
+      "id": "arbitrary-space",
+      "principle": "Spacing",
+      "weight": 1,
+      "count": 4,
+      "description": "Off-scale spacing (p-[..], gap-[..])"
+    },
+    {
+      "id": "odd-space",
+      "principle": "Spacing",
+      "weight": 0.25,
+      "count": 127,
+      "description": "Spacing outside 4/8/16/24/32/48/64 rhythm (½-steps, 5, 7…)"
+    },
+    {
+      "id": "arbitrary-leading",
+      "principle": "Typography",
+      "weight": 0.5,
+      "count": 1,
+      "description": "Arbitrary line-height"
+    },
+    {
+      "id": "arbitrary-tracking",
+      "principle": "Typography",
+      "weight": 0.25,
+      "count": 4,
+      "description": "Arbitrary letter-spacing"
+    },
+    {
+      "id": "hex-color",
+      "principle": "Color",
+      "weight": 2,
+      "count": 0,
+      "description": "Hard-coded hex colour outside palette"
+    },
+    {
+      "id": "off-palette",
+      "principle": "Color",
+      "weight": 1,
+      "count": 11,
+      "description": "Tailwind default colour, not brand token"
+    },
+    {
+      "id": "tiny-text",
+      "principle": "Typography",
+      "weight": 1,
+      "count": 18,
+      "description": "Text below 12px"
+    },
+    {
+      "id": "opacity-text",
+      "principle": "Color",
+      "weight": 0.5,
+      "count": 0,
+      "description": "Text colour via opacity (unpredictable contrast)"
+    },
+    {
+      "id": "arbitrary-radius",
+      "principle": "Depth",
+      "weight": 0.5,
+      "count": 0,
+      "description": "Off-scale border radius"
+    },
+    {
+      "id": "arbitrary-shadow",
+      "principle": "Depth",
+      "weight": 1,
+      "count": 5,
+      "description": "Shadow outside jh-1/2/3 elevation scale"
+    },
+    {
+      "id": "no-focus-outline",
+      "principle": "Accessibility",
+      "weight": 2,
+      "count": 3,
+      "description": "Focus outline removed without ring"
+    },
+    {
+      "id": "low-contrast-text",
+      "principle": "Color",
+      "weight": 2,
+      "count": 10,
+      "description": "Text in mute-2 (#9aa0ad ≈ 2.6:1 on white — fails WCAG AA)"
+    },
+    {
+      "id": "icon-btn-no-label",
+      "principle": "Accessibility",
+      "weight": 3,
+      "count": 0,
+      "description": "Icon button without aria-label"
+    },
+    {
+      "id": "clickable-div",
+      "principle": "Accessibility",
+      "weight": 2,
+      "count": 3,
+      "description": "onClick on div/span without role"
+    }
+  ],
+  "worstFiles": [
+    [
+      "components/pipeline/ReportPanels.tsx",
+      16
+    ],
+    [
+      "components/shell/FirstScoreView.tsx",
+      16
+    ],
+    [
+      "components/pipeline/ApplicationPage.tsx",
+      11
+    ],
+    [
+      "components/pipeline/CvStudioParts.tsx",
+      10
+    ],
+    [
+      "components/pipeline/TodayView.tsx",
+      10
+    ],
+    [
+      "components/intake/IntakeView.tsx",
+      9
+    ],
+    [
+      "components/pipeline/shared.tsx",
+      9
+    ],
+    [
+      "components/shell/CommandPalette.tsx",
+      9
+    ],
+    [
+      "app/page.tsx",
+      8
+    ],
+    [
+      "components/pipeline/MessagingView.tsx",
+      8
+    ]
+  ]
+}

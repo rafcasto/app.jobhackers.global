@@ -40,11 +40,11 @@ export default function CommandPalette({ pages }: { pages: Page[] }) {
       <button type="button" onClick={show} aria-label="Search" aria-keyshortcuts="Control+K Meta+K"
         className="flex w-full items-center gap-3 rounded-sm border border-jh-line px-3 py-2 text-sm text-jh-mute transition-colors hover:bg-jh-mist hover:text-jh-ink">
         <Search className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Search
-        {shortcut && <kbd className="ml-auto rounded border border-jh-line px-1.5 py-0.5 font-mono text-[10px] text-jh-mute">{shortcut}</kbd>}
+        {shortcut && <kbd className="ml-auto rounded border border-jh-line px-1.5 py-0.5 font-mono text-xs text-jh-mute">{shortcut}</kbd>}
       </button>
       {canPortal && createPortal(
         <dialog ref={dialogRef} onClose={() => setOpen(false)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
-          className="mx-auto mt-[12vh] w-[36rem] max-w-[calc(100vw-2rem)] rounded-md border border-jh-line bg-white p-0 text-jh-ink shadow-xl backdrop:bg-black/40">
+          className="mx-auto mt-[12vh] w-[36rem] max-w-[calc(100vw-2rem)] rounded-md border border-jh-line bg-white p-0 text-jh-ink shadow-jh-3 backdrop:bg-jh-ink/40">
           {open && <Results pages={pages} onChoose={() => dialogRef.current?.close()} />}
         </dialog>,
         document.body,
@@ -104,7 +104,7 @@ function Results({ pages, onChoose }: { pages: Page[]; onChoose: () => void }) {
             className={`flex cursor-pointer items-center gap-3 rounded-sm px-3 py-2 text-sm ${index === current ? "bg-jh-mist text-jh-ink" : "text-jh-body"}`}>
             <span className="shrink-0">{item.label}</span>
             {item.detail && <span className="truncate text-xs text-jh-mute">{item.detail}</span>}
-            <span className="ml-auto shrink-0 font-mono text-[10px] text-jh-mute">{item.tag}</span>
+            <span className="ml-auto shrink-0 font-mono text-xs text-jh-mute">{item.tag}</span>
           </li>
         ))}
       </ul>

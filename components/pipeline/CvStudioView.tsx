@@ -64,8 +64,8 @@ export default function CvStudioView({ id }: { id: string }) {
   }
 
   if (p.loading) return <p className="text-jh-mute animate-pulse">Loading the CV Studio…</p>;
-  if (!app) return <div className="card p-5"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
-  if (!payload || !doc) return <div className="card p-5"><EmptyState title="No tailored CV yet" body="Build the CV PDF first — the Studio edits that tailored CV bullet by bullet." action={<Link href={appHref(app.id, "kit", "cv-pdf")} className="btn-secondary btn-sm">Open CV PDF</Link>} /></div>;
+  if (!app) return <div className="card p-6"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
+  if (!payload || !doc) return <div className="card p-6"><EmptyState title="No tailored CV yet" body="Build the CV PDF first — the Studio edits that tailored CV bullet by bullet." action={<Link href={appHref(app.id, "kit", "cv-pdf")} className="btn-secondary btn-sm">Open CV PDF</Link>} /></div>;
 
   return (
     <div className="space-y-6">
@@ -96,7 +96,7 @@ export default function CvStudioView({ id }: { id: string }) {
               {s.items.map((item) => (
                 <div key={item.id} className={`card space-y-2 p-4 ${hidden.has(item.id) ? "opacity-50" : ""}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-display text-[15px] font-semibold text-jh-ink">{item.label}</p>
+                    <p className="font-display text-ui font-semibold text-jh-ink">{item.label}</p>
                     {s.id === "projects" && <button type="button" onClick={() => toggleHidden(item.id)} className="icon-btn" aria-label={`${hidden.has(item.id) ? "Show" : "Hide"} ${item.label}`}>{hidden.has(item.id) ? <Eye className="h-4 w-4" strokeWidth={1.5} /> : <EyeOff className="h-4 w-4" strokeWidth={1.5} />}</button>}
                   </div>
                   <ol className="space-y-2">

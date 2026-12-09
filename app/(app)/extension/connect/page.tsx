@@ -44,19 +44,19 @@ function Connect() {
     <div className="space-y-6">
       <PageHeader eyebrow="JobHacking" title="Connect the extension" intro="The JobHackers extension reads the careers page you're on and puts roles in your inbox. It acts as you, so it needs your say-so once." />
       {!validState ? (
-        <div className="card space-y-3 p-5">
-          <p className="font-display text-[15px] font-semibold text-jh-ink">Open this page from the extension</p>
+        <div className="card space-y-3 p-6">
+          <p className="font-display text-ui font-semibold text-jh-ink">Open this page from the extension</p>
           <p className="text-sm text-jh-mute">The extension opens it with a one-time code so it can tell the answer is for it. Click the JobHackers icon in {browserLabel} and choose <em>Connect</em>.</p>
           <Link href="/settings" className="link text-sm">Back to Settings</Link>
         </div>
       ) : phase === "done" ? (
-        <div className="card space-y-3 p-5" role="status">
-          <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink"><Check className="h-4 w-4 text-rb-green-dark" strokeWidth={1.5} aria-hidden /> Connected</p>
+        <div className="card space-y-3 p-6" role="status">
+          <p className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink"><Check className="h-4 w-4 text-rb-green-dark" strokeWidth={1.5} aria-hidden /> Connected</p>
           <p className="text-sm text-jh-mute">The extension in {browserLabel} is signed in as <span className="text-jh-ink">{user?.email}</span>. You can close this tab.</p>
         </div>
       ) : (
-        <div className="card space-y-4 p-5">
-          <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink"><Puzzle className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden /> Connect the extension in {browserLabel} to this account?</p>
+        <div className="card space-y-4 p-6">
+          <p className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink"><Puzzle className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden /> Connect the extension in {browserLabel} to this account?</p>
           <p className="text-sm text-jh-mute">Signed in as <span className="text-jh-ink">{user?.email}</span>. The extension will be able to read the pages you capture and add roles to your tracker — nothing else, and only when you click it.</p>
           {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
           <div className="flex flex-wrap items-center gap-3">

@@ -108,9 +108,9 @@ export default function MessagingView() {
       {p.loading ? <p className="text-jh-mute animate-pulse">Computing cadence…</p> : (
         <>
           {tab === "followups" && !p.followupsEnabled ? (
-            <div className="card p-5"><EmptyState title="Follow-ups are off" body="You turned follow-ups off in Config (career-ops' follow_ups.enabled). Your logged follow-ups are kept; turn it back on to see due dates again." action={<Link href="/settings" className="btn-secondary btn-sm">Open Config</Link>} /></div>
+            <div className="card p-6"><EmptyState title="Follow-ups are off" body="You turned follow-ups off in Config (career-ops' follow_ups.enabled). Your logged follow-ups are kept; turn it back on to see due dates again." action={<Link href="/settings" className="btn-secondary btn-sm">Open Config</Link>} /></div>
           ) : tab === "followups" && (p.followups.length === 0 && p.retiredFollowups.length === 0 ? (
-            <div className="card p-5"><EmptyState title="Nothing to chase" body="Follow-ups start once an application is Applied. Mark one applied on the Pipeline and its first follow-up date appears here." action={<Link href="/pipeline?tab=tracked" className="btn-secondary btn-sm">Open pipeline</Link>} /></div>
+            <div className="card p-6"><EmptyState title="Nothing to chase" body="Follow-ups start once an application is Applied. Mark one applied on the Pipeline and its first follow-up date appears here." action={<Link href="/pipeline?tab=tracked" className="btn-secondary btn-sm">Open pipeline</Link>} /></div>
           ) : (
             <section className="space-y-3" aria-label="Follow-ups">
               <p className="text-sm text-jh-mute">{due.length ? <span className="text-jh-red">Overdue follow-ups: <Mono>{due.length}</Mono></span> : "Follow-ups done."} · <Mono>{p.followups.length}</Mono> tracked{cold.length ? <> · <Mono>{cold.length}</Mono> cold</> : null}{p.retiredFollowups.length ? <> · <button type="button" className="link text-sm" aria-expanded={showRetired} onClick={() => setShowRetired(!showRetired)}><Mono>{p.retiredFollowups.length}</Mono> retired</button></> : null}</p>
@@ -128,7 +128,7 @@ export default function MessagingView() {
                 {(["all", "overdue", "cold"] as Filter[]).map((k) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={filter === k ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>{k.toUpperCase()}</button>)}
                 <input className="field h-9 max-w-xs flex-1 py-0 text-sm" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search company or role…" aria-label="Search company or role" />
               </div>
-              {shown.length === 0 ? <div className="card p-5"><EmptyState title="No matches" body="Nothing matches this filter." /></div> : (
+              {shown.length === 0 ? <div className="card p-6"><EmptyState title="No matches" body="Nothing matches this filter." /></div> : (
                 <ol className="rows">{shown.map((e) => <FollowupRow key={e.application.id} entry={e} pipeline={p} onLog={() => setLogging(e)} onPin={() => setPinning(e)} onRetire={() => setRetiring(e)} onDraft={e.contacts.length ? () => draftTo(e) : undefined} />)}</ol>
               )}
               <p className="text-xs text-jh-mute">career-ops&rsquo; cadence: first follow-up {p.cadence.applied_first} days after applying, then every {p.cadence.applied_subsequent}, cold after {p.cadence.applied_max_followups}; a company response every {p.cadence.responded_subsequent} days; a thank-you {p.cadence.interview_thankyou} day after an interview. <Link href="/settings" className="link text-xs">Change the cadence</Link></p>
@@ -136,7 +136,7 @@ export default function MessagingView() {
           ))}
           {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: linked.length ? "Mail from your contacts shows up by itself — threads you started here or in your own mailbox. Someone not saved as a contact? Paste it with Paste a reply." : "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.mail && <> · {PROVIDER_LABEL[t.lastIn.mail.provider]}</>}{t.lastIn?.replyType ? <> · <span className="pill-neutral">{t.lastIn.replyType}</span></> : t.lastIn?.mail ? <> · <span className="text-jh-red">to classify</span></> : null}{t.lastIn?.body && <span className="block truncate">{t.lastIn.body}</span>}</>} action={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? "Classify" : "Answer")} onAct={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? setReply(t) : setCompose(t))} onOpen={setReply} />}
           {tab === "contacts" && (p.contacts.length === 0 ? (
-            <div className="card p-5"><EmptyState title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
+            <div className="card p-6"><EmptyState title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
           ) : (
             <div className="space-y-8">
               <ThreadList threads={lists.contacts} empty={{ title: "No contacts yet", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.application ? <> · {t.application.company} — {t.application.role}</> : null}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={setCompose} onOpen={setCompose} />
@@ -161,7 +161,7 @@ function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft }: { 
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const a = e.application;
-  const tone = e.urgency === "urgent" || e.urgency === "overdue" ? "text-jh-red font-semibold" : e.urgency === "cold" ? "text-jh-mute-2" : "text-jh-mute";
+  const tone = e.urgency === "urgent" || e.urgency === "overdue" ? "text-jh-red font-semibold" : e.urgency === "cold" ? "text-jh-mute" : "text-jh-mute";
   async function remove(id: string) {
     if (!pipeline.uid) return;
     if (removing !== id) { setRemoving(id); return; }
@@ -171,7 +171,7 @@ function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft }: { 
     <li className="py-3">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
-          <Link href={appHref(a.id)} className="block truncate font-display text-[15px] font-semibold text-jh-ink hover:underline">{a.company} <span className="font-body text-sm font-normal text-jh-mute">— {a.role}</span></Link>
+          <Link href={appHref(a.id)} className="block truncate font-display text-ui font-semibold text-jh-ink hover:underline">{a.company} <span className="font-body text-sm font-normal text-jh-mute">— {a.role}</span></Link>
           <p className="truncate text-sm text-jh-mute">
             <span className={tone}>{URGENCY_LABEL[e.urgency]}</span>
             {" · "}{STATE_LABEL[a.state]}{typeof a.score === "number" ? <> · <Mono>{a.score.toFixed(1)}</Mono></> : null}
@@ -211,7 +211,7 @@ function ThreadList({ threads, empty, line, action, onAct, onOpen }: {
   threads: Thread[]; empty: { title: string; body: string }; line: (t: Thread) => React.ReactNode;
   action?: string | ((t: Thread) => string | undefined); onAct?: (t: Thread) => void; onOpen: (t: Thread) => void;
 }) {
-  if (threads.length === 0) return <div className="card p-5"><EmptyState title={empty.title} body={empty.body} /></div>;
+  if (threads.length === 0) return <div className="card p-6"><EmptyState title={empty.title} body={empty.body} /></div>;
   return (
     <section className="space-y-3">
       <SectionHeading count={threads.length}>People</SectionHeading>
@@ -221,7 +221,7 @@ function ThreadList({ threads, empty, line, action, onAct, onOpen }: {
           return (
             <li key={t.contact.id} className="row grid-cols-[minmax(0,1fr)_auto]">
               <button type="button" onClick={() => onOpen(t)} className="min-w-0 text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{t.contact.name} <span className="font-body text-sm font-normal text-jh-mute">· {t.contact.company}</span></span>
+                <span className="block truncate font-display text-ui font-semibold text-jh-ink">{t.contact.name} <span className="font-body text-sm font-normal text-jh-mute">· {t.contact.company}</span></span>
                 <span className="block truncate text-sm text-jh-mute">{line(t)}</span>
               </button>
               <span className="flex items-center gap-2">

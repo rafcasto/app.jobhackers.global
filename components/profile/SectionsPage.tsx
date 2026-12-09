@@ -129,7 +129,7 @@ export default function SectionsPage<K extends string>({
               </div>
               {count && <span className="shrink-0 font-mono text-xs text-jh-mute pt-1.5">{count}</span>}
             </header>
-            <div className="card p-5">
+            <div className="card p-6">
               {loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : <div key={`${shown}-${panelKey ?? 0}`}>{panel(shown)}</div>}
             </div>
             <nav className="flex items-center justify-between gap-3 md:hidden" aria-label="Neighbouring sections">

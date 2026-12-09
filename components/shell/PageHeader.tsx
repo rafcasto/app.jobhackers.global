@@ -19,7 +19,7 @@ export default function PageHeader({ eyebrow, title, intro, actions, className =
       <div className="min-w-0 flex-1">
         {eyebrow && <span className="eyebrow">{eyebrow}</span>}
         <h1 className="mt-1">{title}</h1>
-        {intro && <p className="mt-2 text-sm text-jh-mute">{intro}</p>}
+        {intro && <p className="mt-2 max-w-prose text-sm leading-relaxed text-jh-mute">{intro}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pt-1">{actions}</div>}
     </header>

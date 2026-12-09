@@ -44,8 +44,8 @@ export default function DiscoverByName({ workbook }: { workbook: Workbook | null
   }
 
   return (
-    <section className="card space-y-3 p-5" aria-label="Find boards by company name">
-      <p className="font-display text-[15px] font-semibold text-jh-ink">Find boards by company name</p>
+    <section className="card space-y-3 p-6" aria-label="Find boards by company name">
+      <p className="font-display text-ui font-semibold text-jh-ink">Find boards by company name</p>
       <p className="text-sm text-jh-mute">career-ops&rsquo; discover: paste company names, one per line (up to 20). Each is probed on Greenhouse, Ashby, Lever, Workable and SmartRecruiters; tick the ones to track.</p>
       <textarea className="field" rows={3} value={names} onChange={(e) => setNames(e.target.value)} placeholder={"Linear\nVercel\nCanva"} aria-label="Company names" />
       <div className="flex items-center gap-3">

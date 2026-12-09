@@ -33,7 +33,7 @@ export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, se
       <div className="mb-8 px-2 pt-1">{brand}</div>
       {search && <div className="-mt-4 mb-6">{search}</div>}
       {/* Grouped rows: a `.section-label` heading over its rows, 16px between groups, 4px within. */}
-      <nav className="flex-1 space-y-4" aria-label="Primary">
+      <nav className="-mx-1 flex-1 space-y-4 overflow-y-auto px-1" aria-label="Primary">
         {groupTabs(items).map(({ group, items: list }, gi) => (
           <div key={group ?? gi} className="space-y-1">
             {group && <p className="section-label px-3 pb-1">{group}</p>}

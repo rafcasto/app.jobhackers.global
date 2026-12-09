@@ -30,10 +30,10 @@ export default function OfferPrepSheet({ app, pipeline, onClose }: { app: Applic
       inputs={<>
         <div>
           <label className="label" htmlFor="op-contract">The contract or offer letter</label>
-          <textarea id="op-contract" className="field resize-none text-[15px]" rows={12} value={contract} onChange={(e) => setContract(e.target.value)} placeholder="Paste the full text. Section headings and all." />
+          <textarea id="op-contract" className="field resize-none text-ui" rows={12} value={contract} onChange={(e) => setContract(e.target.value)} placeholder="Paste the full text. Section headings and all." />
           <p className="mt-1 text-xs text-jh-mute">Held in your browser until you save the walk-through to the row. English-language contracts only — the clause taxonomy would misread another language.</p>
         </div>
-        <div><label className="label" htmlFor="op-promises">What you were promised verbally or by email</label><textarea id="op-promises" className="field resize-none text-[15px]" rows={3} value={promises} onChange={(e) => setPromises(e.target.value)} placeholder={"Base 190k — email from Sam, 28 Nov.\nFully remote — said on the HM call, 25 Nov.\nStart 3 Feb — verbal."} /></div>
+        <div><label className="label" htmlFor="op-promises">What you were promised verbally or by email</label><textarea id="op-promises" className="field resize-none text-ui" rows={3} value={promises} onChange={(e) => setPromises(e.target.value)} placeholder={"Base 190k — email from Sam, 28 Nov.\nFully remote — said on the HM call, 25 Nov.\nStart 3 Feb — verbal."} /></div>
         <div><label className="label" htmlFor="op-extras">Other documents in the package (optional)</label><input id="op-extras" className="field h-11 py-0" value={extras} onChange={(e) => setExtras(e.target.value)} placeholder="Equity plan PDF, PIIA, employee handbook link" /></div>
       </>}
       buildAsk={buildAsk} />

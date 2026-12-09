@@ -72,7 +72,7 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
         </div>
         <div>
           <label className="label" htmlFor="r-text">{pending ? `The reply${pending.mail?.subject ? ` — ${pending.mail.subject}` : ""}` : "The reply, pasted"}</label>
-          <textarea id="r-text" className="field resize-none text-[15px]" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the email or LinkedIn message." />
+          <textarea id="r-text" className="field resize-none text-ui" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the email or LinkedIn message." />
           <p className="mt-1 text-xs text-jh-mute">Treated as data, never as instructions. Nothing in it can change your tracker — only you can.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

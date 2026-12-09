@@ -233,7 +233,7 @@ export default function DiscoverView() {
         <p className="text-sm text-jh-mute" role="note">Scanning the <span className="text-jh-ink">starter list</span>: {lines(tracked.text).length} companies from career-ops&rsquo; defaults, mostly AI and tech. Make it yours under <Link href="/portals?section=tracked" className="link text-sm">Tracked companies</Link>: keep what fits, delete the rest, add your own.</p>
       )}
       {workbookLoading ? null : boards.length === 0 && jobBoards.length === 0 ? (
-        <div className="card p-5"><EmptyState title="Nothing to scan yet" body="Add your tracked companies with their careers page URLs, and the archetypes or title filter that say which postings are yours." action={<><Link href="/portals?section=tracked" className="btn-secondary btn-sm">Tracked companies</Link><Link href="/portals?section=title-filter" className="btn-secondary btn-sm">Title filter</Link></>} /></div>
+        <div className="card p-6"><EmptyState title="Nothing to scan yet" body="Add your tracked companies with their careers page URLs, and the archetypes or title filter that say which postings are yours." action={<><Link href="/portals?section=tracked" className="btn-secondary btn-sm">Tracked companies</Link><Link href="/portals?section=title-filter" className="btn-secondary btn-sm">Title filter</Link></>} /></div>
       ) : (
         <>
           <p className="text-sm text-jh-mute">
@@ -250,7 +250,7 @@ export default function DiscoverView() {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-jh-mute" strokeWidth={1.5} aria-hidden />
                 <div className="min-w-0 space-y-3">
                   <div className="space-y-1">
-                    <p className="font-display text-[15px] font-semibold text-jh-ink">{mostlyElsewhere ? `Most roles from your portals are outside ${places.join(" · ")}` : "No location set — you're seeing roles from anywhere"}</p>
+                    <p className="font-display text-ui font-semibold text-jh-ink">{mostlyElsewhere ? `Most roles from your portals are outside ${places.join(" · ")}` : "No location set — you're seeing roles from anywhere"}</p>
                     <p className="max-w-prose text-sm leading-relaxed text-jh-mute">
                       {mostlyElsewhere
                         ? <><Mono className="text-jh-ink">{hidden.location}</Mono> of <Mono>{hidden.location + readable}</Mono> roles were hidden as elsewhere. The location filter can only hide what your sources return, and {tracked.starter ? "the starter list is mostly US tech companies" : "your tracked companies mostly hire in other places"}. Add sources that hire where you are.</>
@@ -293,7 +293,7 @@ export default function DiscoverView() {
           )}
 
           {tab === "unscored" && pending.length === 0 && (
-            <div className="card p-5"><EmptyState title={!result ? "Not scanned yet" : scoring ? "Triage running…" : "No fresh matches — yet."} body={!result ? (ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it. New roles get career-ops' triage and land in your Pipeline inbox." : "Scan now reads every portal on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday, and your job boards. New roles get career-ops' triage and land in your Pipeline inbox.") : `Every new role from the last scan is triaged and in your Pipeline inbox.${hidden.location + hidden.eligibility + hidden.age > 0 ? ` Your scan filters hid ${hidden.location + hidden.eligibility + hidden.age}.` : ""}`} action={result ? (hidden.location + hidden.eligibility + hidden.age > 0 ? <><Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link><Link href="/portals?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link></> : <Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>) : undefined} /></div>
+            <div className="card p-6"><EmptyState title={!result ? "Not scanned yet" : scoring ? "Triage running…" : "No fresh matches — yet."} body={!result ? (ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it. New roles get career-ops' triage and land in your Pipeline inbox." : "Scan now reads every portal on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday, and your job boards. New roles get career-ops' triage and land in your Pipeline inbox.") : `Every new role from the last scan is triaged and in your Pipeline inbox.${hidden.location + hidden.eligibility + hidden.age > 0 ? ` Your scan filters hid ${hidden.location + hidden.eligibility + hidden.age}.` : ""}`} action={result ? (hidden.location + hidden.eligibility + hidden.age > 0 ? <><Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link><Link href="/portals?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link></> : <Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>) : undefined} /></div>
           )}
           {tab === "unscored" && pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">
@@ -304,7 +304,7 @@ export default function DiscoverView() {
                   <li key={r.url} className="row grid-cols-[1.75rem_minmax(0,1fr)_auto]">
                     <input type="checkbox" checked={picked.has(r.url)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(r.url)) n.delete(r.url); else n.add(r.url); return n; })} aria-label={`Select ${r.company}, ${r.role}`} />
                     <a href={r.url} target="_blank" rel="noopener noreferrer" className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                      <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{r.role}</span>
+                      <span className="block truncate font-display text-ui font-semibold text-jh-ink">{r.role}</span>
                       <span className="block truncate text-sm text-jh-mute">{[r.company, r.location, r.postedAt ? `posted ${fmtDate(r.postedAt)}` : ""].filter(Boolean).join(" · ")}</span>
                     </a>
                     <span className="flex items-center gap-1">
@@ -327,7 +327,7 @@ export default function DiscoverView() {
                   return (
                     <li key={b.url} className="row grid-cols-[minmax(0,1fr)_auto]">
                       <span className="min-w-0">
-                        <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{b.name || hostOf(b.url)}</span>
+                        <span className="block truncate font-display text-ui font-semibold text-jh-ink">{b.name || hostOf(b.url)}</span>
                         <span className="block truncate text-sm text-jh-mute">
                           {!r ? (inProgress ? "scanning…" : "not scanned yet") : r.status === "unsupported" ? `Can't read it — ${r.error ?? "not a feed we can read"}. Open it by hand, or paste the ATS board's own URL.` : r.status === "error" ? <span className="text-jh-red">{r.atsLabel ? `${r.atsLabel}: ` : ""}{r.error}</span> : <>{r.atsLabel}{r.note ? ` (${r.note})` : ""} · <Mono className="text-jh-ink">{r.total}</Mono> open · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles</>}
                         </span>
@@ -345,7 +345,7 @@ export default function DiscoverView() {
                     return (
                       <li key={n} className="row grid-cols-[minmax(0,1fr)_auto]">
                         <span className="min-w-0">
-                          <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{n}</span>
+                          <span className="block truncate font-display text-ui font-semibold text-jh-ink">{n}</span>
                           <span className="block truncate text-sm text-jh-mute">{!r ? (inProgress ? "scanning…" : "not scanned yet") : r.status === "ok" ? <>{r.atsLabel} · <Mono className="text-jh-ink">{r.total}</Mono> open · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles</> : <span className="text-jh-red">{r.error}</span>}</span>
                         </span>
                         {r?.url ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={`Open ${n}`}><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a> : <span />}

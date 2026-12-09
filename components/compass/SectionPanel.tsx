@@ -60,15 +60,15 @@ function Field({ id, def, value, onChange, ariaLabel }: { id: string; def: Field
       <div className="flex items-center gap-3">
         <button id={id} type="button" role="switch" aria-checked={on} aria-label={ariaLabel} onClick={() => onChange(on ? "off" : "on")}
           className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jh-ink ${on ? "bg-jh-ink" : "bg-jh-line"}`}>
-          <span aria-hidden className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${on ? "translate-x-[18px]" : "translate-x-0.5"}`} />
+          <span aria-hidden className={`inline-block h-5 w-5 rounded-full bg-white shadow-jh-1 transition-transform duration-200 ease-out ${on ? "translate-x-[18px]" : "translate-x-0.5"}`} />
         </button>
-        {!ariaLabel && <label htmlFor={id} className="cursor-pointer text-[15px] text-jh-ink">{def.label}</label>}
+        {!ariaLabel && <label htmlFor={id} className="cursor-pointer text-ui text-jh-ink">{def.label}</label>}
       </div>
     );
   }
   const invalid = !!def.limit && value.length > def.limit;
   if (def.kind === "text") return <input id={id} className="field h-11 py-0" value={value} onChange={(e) => onChange(e.target.value)} placeholder={def.placeholder} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
-  return <textarea id={id} className="field resize-none text-[15px]" rows={def.rows ?? (def.kind === "list" ? 5 : 4)} value={value} onChange={(e) => onChange(e.target.value)} placeholder={def.placeholder ?? (def.kind === "list" ? "One per line" : undefined)} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
+  return <textarea id={id} className="field resize-none text-ui" rows={def.rows ?? (def.kind === "list" ? 5 : 4)} value={value} onChange={(e) => onChange(e.target.value)} placeholder={def.placeholder ?? (def.kind === "list" ? "One per line" : undefined)} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
 }
 
 function Under({ def, value }: { def: FieldDef; value: string }) {

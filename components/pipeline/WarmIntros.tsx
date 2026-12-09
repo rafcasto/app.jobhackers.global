@@ -33,7 +33,7 @@ export default function WarmIntros({ pipeline: p }: { pipeline: Pipeline }) {
   return (
     <section className="card p-4" aria-label="Warm intros">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="block font-display text-[15px] font-semibold text-jh-ink">Who do you know there?</span><span className="block text-sm text-jh-mute">Your LinkedIn connections, matched against the companies on your tracker and in Portals — read in your browser, never stored.</span></span>
+        <span><span className="block font-display text-ui font-semibold text-jh-ink">Who do you know there?</span><span className="block text-sm text-jh-mute">Your LinkedIn connections, matched against the companies on your tracker and in Portals — read in your browser, never stored.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
@@ -72,7 +72,7 @@ export default function WarmIntros({ pipeline: p }: { pipeline: Pipeline }) {
                             <span className="min-w-0">
                               {c.linkedin ? <a href={c.linkedin} target="_blank" rel="noopener noreferrer" className="link text-sm">{c.name}</a> : <span className="text-jh-ink">{c.name}</span>}
                               <span className="text-jh-mute"> · {c.title || "—"}{c.linkedinCompany !== t.company ? ` at ${c.linkedinCompany}` : ""}{c.connectedOn ? ` · since ${fmtDate(c.connectedOn)}` : ""}</span>
-                              {c.match !== "exact" && <span className="ml-1 font-mono text-[11px] text-jh-mute">{c.match}</span>}
+                              {c.match !== "exact" && <span className="ml-1 font-mono text-xs text-jh-mute">{c.match}</span>}
                             </span>
                             {done ? <span className="inline-flex items-center gap-1 text-xs text-jh-mute"><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> In your contacts</span>
                               : <button type="button" onClick={() => void addContact(t.company, t.tracker?.appId ?? null, c)} className="quiet text-xs">Add as contact</button>}

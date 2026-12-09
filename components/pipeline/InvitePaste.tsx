@@ -68,7 +68,7 @@ export default function InvitePaste({ pipeline }: { pipeline: Pipeline }) {
   return (
     <section className="card p-4" aria-label="Paste an invite or rejection">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="block font-display text-[15px] font-semibold text-jh-ink">Paste an invite or rejection</span><span className="block text-sm text-jh-mute">Find the application it belongs to and move it on — no AI, nothing changes until you confirm.</span></span>
+        <span><span className="block font-display text-ui font-semibold text-jh-ink">Paste an invite or rejection</span><span className="block text-sm text-jh-mute">Find the application it belongs to and move it on — no AI, nothing changes until you confirm.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
@@ -90,7 +90,7 @@ export default function InvitePaste({ pipeline }: { pipeline: Pipeline }) {
                 {analysis.signals.interviewer && <><dt className="text-jh-mute">Interviewer</dt><dd className="text-jh-ink">{analysis.signals.interviewer}</dd></>}
                 {analysis.signals.reqId && <><dt className="text-jh-mute">Req id</dt><dd className="font-mono text-jh-ink">{analysis.signals.reqId}</dd></>}
               </dl>
-              {analysis.constraints.length > 0 && <p className="flex flex-wrap gap-1.5">{analysis.constraints.map((c) => <span key={c.key} className="rounded-full border border-jh-line px-2 py-0.5 font-mono text-[11px] text-jh-body" title={c.detail}>{c.tag}</span>)}</p>}
+              {analysis.constraints.length > 0 && <p className="flex flex-wrap gap-1.5">{analysis.constraints.map((c) => <span key={c.key} className="rounded-full border border-jh-line px-2 py-0.5 font-mono text-xs text-jh-body" title={c.detail}>{c.tag}</span>)}</p>}
 
               <div className="space-y-2">
                 <p className="section-label">Which application</p>

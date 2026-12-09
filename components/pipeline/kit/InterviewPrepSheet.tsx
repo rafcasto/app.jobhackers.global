@@ -27,7 +27,7 @@ export default function InterviewPrepSheet({ app, pipeline, onClose }: { app: Ap
       inputs={<>
         <div>
           <label className="label" htmlFor="ip-process">What you know about the process</label>
-          <textarea id="ip-process" className="field resize-none text-[15px]" rows={4} value={process} onChange={(e) => setProcess(e.target.value)} placeholder={"Round 1: 30 min with Sam (Talent), Thursday, Google Meet.\nRound 2: 60 min technical with two engineers, next week.\nThen a 45 min call with the hiring manager."} />
+          <textarea id="ip-process" className="field resize-none text-ui" rows={4} value={process} onChange={(e) => setProcess(e.target.value)} placeholder={"Round 1: 30 min with Sam (Talent), Thursday, Google Meet.\nRound 2: 60 min technical with two engineers, next week.\nThen a 45 min call with the hiring manager."} />
           <p className="mt-1 text-xs text-jh-mute">Rounds, names, titles, dates, the platform. Paste the scheduling email if you have one. Unknown is fine — it says so rather than guessing.</p>
         </div>
         <div><label className="label" htmlFor="ip-stated">Already stated to an interviewer (optional)</label><input id="ip-stated" className="field h-11 py-0" value={stated} onChange={(e) => setStated(e.target.value)} placeholder="Told the recruiter 190k on Monday; four weeks' notice" /></div>

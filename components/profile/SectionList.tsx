@@ -55,7 +55,7 @@ export function groupItems<K extends string>(items: readonly SectionItem<K>[]): 
 }
 
 const STATE_ICON: Record<StepState, ComponentType<LucideProps>> = { done: Check, partial: CircleDashed, empty: Circle };
-const STATE_TONE: Record<StepState, string> = { done: "text-rb-green-dark", partial: "text-jh-mute", empty: "text-jh-mute-2" };
+const STATE_TONE: Record<StepState, string> = { done: "text-rb-green-dark", partial: "text-jh-mute", empty: "text-jh-mute" };
 const STATE_TEXT: Record<StepState, string> = { done: "done", partial: "started", empty: "not set" };
 
 export default function SectionList<K extends string>({ items, rows, active, variant, label, onSelect }: {
@@ -120,7 +120,7 @@ export default function SectionList<K extends string>({ items, rows, active, var
                     <StateIcon className={`h-4 w-4 shrink-0 ${STATE_TONE[row.state]}`} strokeWidth={2} aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
-                        <span className="font-display font-semibold text-[15px] text-jh-ink">{s.label}</span>
+                        <span className="font-display font-semibold text-ui text-jh-ink">{s.label}</span>
                         {row.count && <span className="font-mono text-xs text-jh-mute">{row.count}</span>}
                       </span>
                       <span className="block truncate text-sm text-jh-mute">{row.summary}</span>

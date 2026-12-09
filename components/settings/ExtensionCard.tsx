@@ -41,10 +41,10 @@ export default function ExtensionCard() {
     <section className="space-y-3" aria-labelledby="s-ext">
       <h2 id="s-ext" className="text-lg">Browser extension</h2>
       <p className="max-w-prose text-sm text-jh-mute">On any careers page or posting, one click reads what&rsquo;s there — even the pages Explore can&rsquo;t — and puts the roles you choose in your inbox.</p>
-      <div className="card space-y-4 p-5">
+      <div className="card space-y-4 p-6">
         {connected ? (
           <>
-            <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink"><Puzzle className="h-4 w-4 text-rb-green-dark" strokeWidth={1.5} aria-hidden /> Connected</p>
+            <p className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink"><Puzzle className="h-4 w-4 text-rb-green-dark" strokeWidth={1.5} aria-hidden /> Connected</p>
             <p className="text-sm text-jh-mute">
               {BROWSER_LABEL[conn?.browser ?? ""] ?? "Your browser"}{conn?.version ? ` · v${conn.version}` : ""} · connected {fmt(conn?.connectedAt)}{conn?.lastSeenAt ? ` · last used ${fmt(conn.lastSeenAt)}` : ""}
             </p>
@@ -56,7 +56,7 @@ export default function ExtensionCard() {
           </>
         ) : (
           <>
-            <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink"><Puzzle className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden /> {conn?.revokedAt ? "Disconnected" : "Not connected"}</p>
+            <p className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink"><Puzzle className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden /> {conn?.revokedAt ? "Disconnected" : "Not connected"}</p>
             <ol className="list-decimal space-y-1 pl-5 text-sm text-jh-body">
               <li>Install it{STORE_LINKS.chrome || STORE_LINKS.firefox ? <>: {STORE_LINKS.chrome && <a href={STORE_LINKS.chrome} target="_blank" rel="noopener noreferrer" className="link">Chrome, Edge, Brave, Arc</a>}{STORE_LINKS.chrome && STORE_LINKS.firefox && " · "}{STORE_LINKS.firefox && <a href={STORE_LINKS.firefox} target="_blank" rel="noopener noreferrer" className="link">Firefox</a>}</> : " — the store listing is on its way; ask in the community for the early build"}.</li>
               <li>Click the JobHackers icon in the toolbar and choose <em>Connect</em>. A tab opens here; say yes once.</li>

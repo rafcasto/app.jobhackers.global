@@ -74,7 +74,7 @@ export default function AnalyticsMore({ applications, events }: { applications: 
                   <g key={n.id}>
                     <title>{`${labelOf(n.id, n.label)}: ${n.value}`}</title>
                     <rect x={n.x} y={n.y} width={n.width} height={Math.max(n.height, 2)} rx={3} className={NODE_TONE[n.tone] ?? NODE_TONE.neutral} />
-                    <text x={right ? n.x + n.width + 10 : n.x - 10} y={n.y + n.height / 2} textAnchor={right ? "start" : "end"} dominantBaseline="middle" className="fill-jh-ink text-[11px] font-medium" stroke="white" strokeWidth={4} paintOrder="stroke">{labelOf(n.id, n.label)}<tspan className="fill-jh-mute font-normal">{`  ${n.value}`}</tspan></text>
+                    <text x={right ? n.x + n.width + 10 : n.x - 10} y={n.y + n.height / 2} textAnchor={right ? "start" : "end"} dominantBaseline="middle" className="fill-jh-ink text-xs font-medium" stroke="white" strokeWidth={4} paintOrder="stroke">{labelOf(n.id, n.label)}<tspan className="fill-jh-mute font-normal">{`  ${n.value}`}</tspan></text>
                   </g>
                 );
               })}

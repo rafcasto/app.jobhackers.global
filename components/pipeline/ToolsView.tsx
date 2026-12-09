@@ -48,7 +48,7 @@ export default function ToolsView() {
         {general.map((t) => (
           <li key={t.id} className="card p-4">
             <button type="button" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id} className="w-full text-left">
-              <span className="block font-display text-[15px] font-semibold text-jh-ink">{t.label}</span>
+              <span className="block font-display text-ui font-semibold text-jh-ink">{t.label}</span>
               <span className="block text-sm text-jh-mute">{t.description}</span>
             </button>
             {open === t.id && (

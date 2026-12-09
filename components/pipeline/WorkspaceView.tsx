@@ -94,7 +94,7 @@ export default function WorkspaceView() {
 
       {!hasCv && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Profile › CV</span> first — every draft can only use what&rsquo;s there.</p>}
 
-      <section className="card space-y-4 p-5" aria-label="The posting">
+      <section className="card space-y-4 p-6" aria-label="The posting">
         <div>
           <label className="label" htmlFor="ws-url">Posting URL <span className="font-normal text-jh-mute">(optional)</span></label>
           <div className="flex gap-2">
@@ -114,7 +114,7 @@ export default function WorkspaceView() {
 
       {kit && (
         <>
-          <section className="card space-y-4 p-5" aria-label="The application">
+          <section className="card space-y-4 p-6" aria-label="The application">
             <div className="grid gap-4 sm:grid-cols-2">
               <div><label className="label" htmlFor="ws-co">Company</label><input id="ws-co" className="field h-11 py-0" value={kit.company} onChange={(e) => set("company", e.target.value)} /></div>
               <div><label className="label" htmlFor="ws-ro">Role</label><input id="ws-ro" className="field h-11 py-0" value={kit.role} onChange={(e) => set("role", e.target.value)} /></div>

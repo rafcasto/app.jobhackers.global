@@ -25,7 +25,7 @@ export default function DashboardView() {
       <PageHeader eyebrow="JobHacking" title="Analytics" intro="A read on the roles you are pursuing, the funnel they move through, and the patterns worth acting on." />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
-        <div className="card p-5"><EmptyState title="Nothing to measure yet" body="Analytics reads your tracker. It fills in as applications move." /></div>
+        <div className="card p-6"><EmptyState title="Nothing to measure yet" body="Analytics reads your tracker. It fills in as applications move." /></div>
       ) : (
         <>
           {/* ---- The funnel ---- */}
@@ -80,7 +80,7 @@ export default function DashboardView() {
                 {tally.rows.map((r) => (
                   <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-4 py-3 sm:grid-cols-[14rem_minmax(0,1fr)_4rem]">
                     <div className="min-w-0 sm:order-1">
-                      <p className="truncate font-display text-[15px] font-semibold text-jh-ink">{r.label}</p>
+                      <p className="truncate font-display text-ui font-semibold text-jh-ink">{r.label}</p>
                       <p className="truncate text-sm text-jh-mute">{r.when}</p>
                     </div>
                     <div className="col-span-2 h-2 w-full overflow-hidden rounded-pill bg-jh-mist sm:order-2 sm:col-span-1" aria-hidden>
@@ -128,7 +128,7 @@ function RateRow({ r }: { r: Rate }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 py-3 sm:grid-cols-[14rem_minmax(0,1fr)_auto]">
       <div className="min-w-0">
-        <p className="font-display text-[15px] font-semibold text-jh-ink">{r.label}</p>
+        <p className="font-display text-ui font-semibold text-jh-ink">{r.label}</p>
         <p className="truncate text-sm text-jh-mute">{r.formula}</p>
         {r.benchmark && <p className="mt-1 text-sm text-jh-mute sm:hidden">market <Mono>{r.benchmark.range[0]}–{r.benchmark.range[1]} %</Mono> <span className={`font-display font-semibold ${tone}`}>{r.calibration ?? ""}</span></p>}
       </div>
@@ -147,7 +147,7 @@ function HopRow({ h }: { h: Hop }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 py-3 sm:grid-cols-[14rem_minmax(0,1fr)_auto]">
       <div className="min-w-0">
-        <p className="font-display text-[15px] font-semibold text-jh-ink">{h.label}</p>
+        <p className="font-display text-ui font-semibold text-jh-ink">{h.label}</p>
         <p className="truncate text-sm text-jh-mute">{STAGE_LABEL[h.from]} → {STAGE_LABEL[h.to]}{h.waiting > 0 && <> · <Mono>{h.waiting}</Mono> still waiting, excluded</>}</p>
         {h.benchmark && <p className="mt-1 text-sm text-jh-mute sm:hidden">market <Mono>{h.benchmark.range[0]}–{h.benchmark.range[1]} d</Mono></p>}
       </div>

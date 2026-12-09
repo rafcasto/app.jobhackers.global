@@ -137,7 +137,7 @@ export default function IntakeView() {
       {/* ---- 1 · Documents ---- */}
       <section className="space-y-3" aria-labelledby="in-docs">
         <SectionHeading count={sources.length || undefined}>Documents</SectionHeading>
-        <div className="card space-y-4 p-5">
+        <div className="card space-y-4 p-6">
           <div className="flex flex-wrap items-center gap-2">
             <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.md,.txt,.tex,application/pdf,text/plain,text/markdown" className="sr-only" id="in-file" onChange={(e) => onFiles(e.target.files)} />
             <label htmlFor="in-file" className="btn-secondary btn-sm cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add files</label>
@@ -162,7 +162,7 @@ export default function IntakeView() {
                 <div><label className="label" htmlFor="in-pname">Name</label><input id="in-pname" className="field h-11 py-0" value={paste.name} onChange={(e) => setPaste({ ...paste, name: e.target.value })} placeholder="My CV, March" /></div>
                 <div><label className="label" htmlFor="in-pkind">What is it</label><select id="in-pkind" className="field h-11 py-0" value={paste.kind} onChange={(e) => setPaste({ ...paste, kind: e.target.value as SourceKind })}>{SOURCE_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select></div>
               </div>
-              <div><label className="label" htmlFor="in-ptext">The text</label><textarea id="in-ptext" className="field resize-none text-[15px]" rows={10} value={paste.text} onChange={(e) => setPaste({ ...paste, text: e.target.value })} placeholder="Paste the whole document." /></div>
+              <div><label className="label" htmlFor="in-ptext">The text</label><textarea id="in-ptext" className="field resize-none text-ui" rows={10} value={paste.text} onChange={(e) => setPaste({ ...paste, text: e.target.value })} placeholder="Paste the whole document." /></div>
               <div className="flex gap-2"><button type="button" onClick={addPaste} disabled={!paste.text.trim()} className="btn-secondary btn-sm">Add</button><button type="button" onClick={() => setPasting(false)} className="quiet">Cancel</button></div>
             </div>
           )}
@@ -173,7 +173,7 @@ export default function IntakeView() {
               {sources.map((s) => (
                 <li key={s.id} className="row grid-cols-[minmax(0,1fr)_auto_auto] items-center">
                   <div className="min-w-0">
-                    <p className="truncate font-display text-[15px] font-semibold text-jh-ink">{s.name}</p>
+                    <p className="truncate font-display text-ui font-semibold text-jh-ink">{s.name}</p>
                     <p className="truncate text-sm text-jh-mute"><Mono>{s.text.length.toLocaleString()}</Mono> characters{s.seenAt && <> · brought in {fmtDay(s.seenAt)} — proposes again only if you run it</>}</p>
                   </div>
                   <select aria-label={`What ${s.name} is`} className="field h-9 w-auto py-0 text-sm" value={s.kind} onChange={(e) => setSources((all) => all.map((x) => x.id === s.id ? { ...x, kind: e.target.value as SourceKind } : x))}>{SOURCE_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select>
@@ -206,7 +206,7 @@ export default function IntakeView() {
         <section className="space-y-4" aria-labelledby="in-props">
           <SectionHeading count={drafts.length} right={hasDrafts ? <span className="text-sm text-jh-mute"><Mono className="text-jh-ink">{chosen}</Mono> ticked</span> : undefined}>Proposals</SectionHeading>
           {!hasDrafts ? (
-            <div className="card p-5"><EmptyState title="Nothing new to propose" body="The documents don't support any field that isn't already filled the same way. Add another document, or go answer the questions below." /></div>
+            <div className="card p-6"><EmptyState title="Nothing new to propose" body="The documents don't support any field that isn't already filled the same way. Add another document, or go answer the questions below." /></div>
           ) : (
             <>
               <p className="max-w-prose text-sm text-jh-mute">Ticked by default: what a document states directly and nothing is there yet. Unticked: inferences, and anything that would replace a value you already have — those show what&rsquo;s there now so you can choose. Edit any value before applying.</p>
@@ -219,7 +219,7 @@ export default function IntakeView() {
                 <div key={g.page} className="space-y-3">
                   <h3 className="text-lg">{PAGES.find((p) => p.key === g.page)?.group === "search" ? "Search" : "Profile"} › {g.pageLabel}</h3>
                   {g.sections.map((s) => (
-                    <div key={s.key} className="card p-5">
+                    <div key={s.key} className="card p-6">
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="section-label">{s.label}</p>
                         <Link href={s.href} className="quiet text-xs">Open the section <ChevronRight className="inline h-3 w-3" aria-hidden /></Link>
@@ -233,13 +233,13 @@ export default function IntakeView() {
                               <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
                                 <input type="checkbox" id={`p-${d.key}`} className="mt-1 h-4 w-4 accent-jh-ink" checked={d.on} onChange={(e) => setDrafts((ds) => ds!.map((x) => x.key === d.key ? { ...x, on: e.target.checked } : x))} />
                                 <div className="min-w-0 space-y-2">
-                                  <label htmlFor={`p-${d.key}`} className="flex flex-wrap items-center gap-2 font-display text-[15px] font-semibold text-jh-ink">
+                                  <label htmlFor={`p-${d.key}`} className="flex flex-wrap items-center gap-2 font-display text-ui font-semibold text-jh-ink">
                                     {t.label}
                                     <span className="pill-neutral">{d.confidence}</span>
                                     <span className="font-body text-xs font-normal text-jh-mute">from {d.source}</span>
                                     {d.current && <span className="font-body text-xs font-normal text-jh-mute">· replaces what&rsquo;s there</span>}
                                   </label>
-                                  <textarea aria-label={`${t.label} — proposed value`} className={`field text-[15px] ${t.kind === "text" ? "h-11 py-2" : ""} ${t.field === "cv" ? "font-mono text-xs" : ""}`} rows={rows} value={d.value} onChange={(e) => setDrafts((ds) => ds!.map((x) => x.key === d.key ? { ...x, value: e.target.value } : x))} />
+                                  <textarea aria-label={`${t.label} — proposed value`} className={`field text-ui ${t.kind === "text" ? "h-11 py-2" : ""} ${t.field === "cv" ? "font-mono text-xs" : ""}`} rows={rows} value={d.value} onChange={(e) => setDrafts((ds) => ds!.map((x) => x.key === d.key ? { ...x, value: e.target.value } : x))} />
                                   {d.current && <details className="text-sm"><summary className="quiet cursor-pointer">What&rsquo;s there now</summary><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-sm bg-jh-mist p-3 font-body text-sm text-jh-body">{d.current}</pre></details>}
                                   {d.note && <p className="text-sm text-jh-mute">{d.note}</p>}
                                 </div>
@@ -276,7 +276,7 @@ export default function IntakeView() {
             {questions.map((q) => (
               <li key={`${q.section}.${q.field}`} className="row grid-cols-[minmax(0,1fr)_auto]">
                 <Link href={q.href} className="min-w-0 -mx-2 rounded-sm px-2 py-1 transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                  <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{q.q}</span>
+                  <span className="block truncate font-display text-ui font-semibold text-jh-ink">{q.q}</span>
                   <span className="block truncate text-sm text-jh-mute">{q.pageLabel} › {q.sectionLabel}{q.step === "basics" ? " · needed to score a posting" : ""}</span>
                 </Link>
                 <ChevronRight className="h-4 w-4 text-jh-mute-2" strokeWidth={1.5} aria-hidden />

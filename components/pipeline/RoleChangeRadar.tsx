@@ -42,7 +42,7 @@ export default function RoleChangeRadar({ id, company, role, user }: { id: strin
   return (
     <section className="card p-4" aria-labelledby="radar-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 id="radar-title" className="font-display text-[15px] font-semibold text-jh-ink">Role Change Radar</h2><p className="text-sm text-jh-mute">Has the posting changed since you saved it?</p></div>
+        <div><h2 id="radar-title" className="font-display text-ui font-semibold text-jh-ink">Role Change Radar</h2><p className="text-sm text-jh-mute">Has the posting changed since you saved it?</p></div>
         <button type="button" className="btn-secondary btn-sm" disabled={busy || !user} aria-expanded={open} aria-controls="radar-panel" onClick={() => { setOpen(!open); if (!open) void act("load"); }}>Check for changes</button>
       </div>
       {open && (
@@ -68,7 +68,7 @@ export default function RoleChangeRadar({ id, company, role, user }: { id: strin
                 <h3 className="font-semibold text-jh-ink">{comparison.changes.length ? `${comparison.changes.length} changed passages` : "No textual changes detected"}</h3>
                 <p className="break-words text-sm text-jh-mute">Latest capture: {when(latest.capturedAt)} · {latest.source}</p>
                 <p className="text-sm text-jh-mute">Comparison: {when(comparison.checkedAt)} · {comparison.reviewedAt ? `Reviewed ${when(comparison.reviewedAt)}` : "Unreviewed"}</p>
-                {comparison.warnings.map((w) => <p key={w} className="text-sm text-amber-800">{w}</p>)}
+                {comparison.warnings.map((w) => <p key={w} className="text-sm text-jh-warn">{w}</p>)}
                 {[...new Set(comparison.changes.flatMap((c) => c.categories))].map((category) => (
                   <section key={category} aria-label={category} className="space-y-2">
                     <h4 className="text-sm font-semibold text-jh-ink">{category}</h4>

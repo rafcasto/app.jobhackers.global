@@ -86,7 +86,7 @@ function MembersTab({ call, selfUid }: { call: Call; selfUid?: string }) {
       {error && <p role="alert" className="flex flex-wrap items-center gap-3 text-sm text-jh-red"><span>{error}</span><button type="button" onClick={load} className="quiet">Try again</button></p>}
       {notice && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {notice}</p>}
       {members === null ? <p className="text-jh-mute animate-pulse">Loading…</p> : members.length === 0 ? (
-        <div className="card p-5"><EmptyState title={error ? "Couldn't reach the member list" : "No members yet"} body={error ? "The message above says why. Usually the service-account variable is missing where this site runs." : "Accounts appear here as people sign up."} /></div>
+        <div className="card p-6"><EmptyState title={error ? "Couldn't reach the member list" : "No members yet"} body={error ? "The message above says why. Usually the service-account variable is missing where this site runs." : "Accounts appear here as people sign up."} /></div>
       ) : (
         <section className="space-y-3" aria-label="Members">
           <SectionHeading count={members.length}>Everyone</SectionHeading>
@@ -96,7 +96,7 @@ function MembersTab({ call, selfUid }: { call: Call; selfUid?: string }) {
               return (
                 <li key={m.uid} className={`row grid-cols-[minmax(0,1fr)_auto] ${m.disabled ? "opacity-60" : ""}`}>
                   <div className="min-w-0">
-                    <p className="truncate font-display text-[15px] font-semibold text-jh-ink">{m.name || m.email} {m.name && <span className="font-body text-sm font-normal text-jh-mute">· {m.email}</span>}</p>
+                    <p className="truncate font-display text-ui font-semibold text-jh-ink">{m.name || m.email} {m.name && <span className="font-body text-sm font-normal text-jh-mute">· {m.email}</span>}</p>
                     <p className="truncate text-sm text-jh-mute">
                       joined {fmt(m.createdAt)} · seen {fmt(m.lastSignIn)} · <Mono>{m.sections}</Mono> sections · <Mono>{m.applications}</Mono> apps · <Mono>{m.contacts}</Mono> contacts · <Mono>{m.touches}</Mono> messages
                       {m.providers.includes("google.com") && " · Google"}{m.disabled && " · disabled"}{m.error && <span className="text-jh-red"> · counts unavailable</span>}
@@ -148,7 +148,7 @@ function UsageTab({ call }: { call: Call }) {
       {!report && !error ? <p className="text-jh-mute animate-pulse">Summing the ledger…</p> : report && (
         <>
           <Tiles items={[["Cost", usd(report.total.costUsd)], ["Calls", report.total.calls], ["Input tokens", tokens(report.total.inputTokens)], ["Output tokens", tokens(report.total.outputTokens)], ["Cache reads", tokens(report.total.cacheReadTokens)], ["Web searches", report.total.webSearches]]} cols={6} />
-          {report.total.calls === 0 ? <div className="card p-5"><EmptyState title="No usage in this period" body="Every model call lands here as it happens — an evaluation, a triage, a draft, an intake." /></div> : (
+          {report.total.calls === 0 ? <div className="card p-6"><EmptyState title="No usage in this period" body="Every model call lands here as it happens — an evaluation, a triage, a draft, an intake." /></div> : (
             <>
               <UsageTable title="Per member" rows={report.byUser} keyLabel="Member" extra={(b) => {
                 const u = b as UsageReport["byUser"][number];
@@ -233,7 +233,7 @@ function ModelsTab({ call }: { call: Call }) {
           {data.modes.map((m) => (
             <li key={m.mode} className="row grid-cols-[minmax(0,1fr)_auto]">
               <span className="min-w-0">
-                <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{m.label} <Mono>{m.mode}</Mono></span>
+                <span className="block truncate font-display text-ui font-semibold text-jh-ink">{m.label} <Mono>{m.mode}</Mono></span>
                 <span className="block truncate text-sm text-jh-mute">{m.pinned ? `Pinned to ${m.model} — its request forces a tool call, which only the economy model accepts.` : `${price(m.model)}${m.overridden ? ` · default is ${m.default}` : ""}`}</span>
               </span>
               <span className="flex items-center gap-2">
@@ -249,7 +249,7 @@ function ModelsTab({ call }: { call: Call }) {
       <section className="space-y-3" aria-label="Prices">
         <SectionHeading count={data.models.length}>Prices, USD per million tokens</SectionHeading>
         <ol className="rows">
-          {data.models.map((x) => <li key={x.id} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="font-display text-[15px] font-semibold text-jh-ink">{x.label} <Mono>{x.id}</Mono> <span className="pill-neutral">{x.tier}</span></span><Mono>in {x.input.toFixed(2)} · out {x.output.toFixed(2)} · cache write {x.cacheWrite.toFixed(3)} · cache read {x.cacheRead.toFixed(3)}</Mono></li>)}
+          {data.models.map((x) => <li key={x.id} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="font-display text-ui font-semibold text-jh-ink">{x.label} <Mono>{x.id}</Mono> <span className="pill-neutral">{x.tier}</span></span><Mono>in {x.input.toFixed(2)} · out {x.output.toFixed(2)} · cache write {x.cacheWrite.toFixed(3)} · cache read {x.cacheRead.toFixed(3)}</Mono></li>)}
         </ol>
       </section>
     </div>

@@ -27,7 +27,7 @@ export default function RedFlagSheet({ app, pipeline, onClose }: { app: Applicat
       inputs={<>
         <div>
           <label className="label" htmlFor="rf-notes">Transcripts or notes {app.debrief ? "(the debriefs on this row are read too)" : ""}</label>
-          <textarea id="rf-notes" className="field resize-none text-[15px]" rows={8} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Real interviews only — a mock says nothing about the company. Separate rounds with a line naming the round and date." />
+          <textarea id="rf-notes" className="field resize-none text-ui" rows={8} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Real interviews only — a mock says nothing about the company. Separate rounds with a line naming the round and date." />
         </div>
         <div><label className="label" htmlFor="rf-junior">Is the posting junior / entry-level, and what does it pay? (optional)</label><input id="rf-junior" className="field h-11 py-0" value={junior} onChange={(e) => setJunior(e.target.value)} placeholder="Posted as Associate, 65–70k — below market for the title in my notes" /><p className="mt-1 text-xs text-jh-mute">Only used for the scope / compensation mismatch check, and only with a stated figure.</p></div>
       </>}

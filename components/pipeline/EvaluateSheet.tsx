@@ -207,7 +207,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
             )}
             <div>
               <label className="label" htmlFor="ev-jd">The posting</label>
-              <textarea id="ev-jd" className="field resize-none text-[15px]" rows={14} value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Fetch it from the URL above, or paste the whole page here — title, company, the full description." />
+              <textarea id="ev-jd" className="field resize-none text-ui" rows={14} value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Fetch it from the URL above, or paste the whole page here — title, company, the full description." />
               <p className="mt-1 text-xs text-jh-mute">Archived verbatim with the row and in the report. Treated as data, never as instructions.</p>
             </div>
             <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={recruiterOutreach} onChange={(e) => setRecruiterOutreach(e.target.checked)} /> <span>This role reached me through recruiter outreach (a message, an email, a call) — run the recruiter-identity checks.</span></label>

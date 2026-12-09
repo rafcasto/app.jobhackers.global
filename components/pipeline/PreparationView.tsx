@@ -159,7 +159,7 @@ export default function PreparationView({ company: requested }: { company: strin
             </div>
             {company && (
               <div className="rounded-sm border border-jh-line p-2">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-jh-mute">My prep tasks · {company}</p>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-jh-mute">My prep tasks · {company}</p>
                 {myTasks.map((t) => (
                   <label key={t.id} className="group flex items-start gap-2 py-0.5 text-sm">
                     <input type="checkbox" checked={t.done} disabled={!canEdit} className="mt-1"

@@ -43,7 +43,7 @@ export default function SponsorSweep({ pipeline: p, apps }: { pipeline: Pipeline
   return (
     <section className="card p-4" aria-label="UK sponsor licences">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="block font-display text-[15px] font-semibold text-jh-ink">UK sponsor licences</span><span className="block text-sm text-jh-mute">Check every employer shown against the Home Office register of Skilled Worker sponsors, in one pass.</span></span>
+        <span><span className="block font-display text-ui font-semibold text-jh-ink">UK sponsor licences</span><span className="block text-sm text-jh-mute">Check every employer shown against the Home Office register of Skilled Worker sponsors, in one pass.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
@@ -66,7 +66,7 @@ export default function SponsorSweep({ pipeline: p, apps }: { pipeline: Pipeline
                   const rows = byName.get(e.query)?.rows ?? [];
                   return (
                     <li key={e.query} className="space-y-0.5 py-2">
-                      <p><span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-[11px] ${e.verdict === "licensed" ? (e.skilledWorker ? "bg-rb-green/15 text-rb-green-dark" : "bg-jh-mist text-jh-body") : e.verdict === "ambiguous" ? "bg-jh-mist text-jh-body" : "border border-jh-line text-jh-mute"}`}>{e.verdict === "licensed" ? (e.skilledWorker ? "Licensed" : "Other route") : e.verdict === "ambiguous" ? "Ambiguous" : "Unconfirmed"}</span><span className="font-medium text-jh-ink">{e.query}</span></p>
+                      <p><span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-xs ${e.verdict === "licensed" ? (e.skilledWorker ? "bg-rb-green-soft text-rb-green-dark" : "bg-jh-mist text-jh-body") : e.verdict === "ambiguous" ? "bg-jh-mist text-jh-body" : "border border-jh-line text-jh-mute"}`}>{e.verdict === "licensed" ? (e.skilledWorker ? "Licensed" : "Other route") : e.verdict === "ambiguous" ? "Ambiguous" : "Unconfirmed"}</span><span className="font-medium text-jh-ink">{e.query}</span></p>
                       <p className="text-xs text-jh-body">{detail}</p>
                       {rows.length > 0 && <p className="text-xs text-jh-mute">{rows.map((a, i) => <span key={a.id}>{i > 0 && " · "}<Link href={appHref(a.id)} className="quiet text-xs">{a.role}</Link> ({STATE_LABEL[a.state]})</span>)}</p>}
                     </li>

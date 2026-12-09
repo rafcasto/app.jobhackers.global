@@ -116,7 +116,7 @@ export default function CvIngest({ uid, user, current, onDone }: { uid: string; 
   if (phase === "input" || phase === "error") {
     return (
       <div className="space-y-3">
-        <div className={`rounded-sm border border-dashed p-4 transition-colors ${over ? "border-jh-ink bg-jh-mist" : "border-jh-line"}`}
+        <div className={`rounded-sm border border-dashed p-4 transition-colors focus-within:border-jh-red focus-within:ring-2 focus-within:ring-jh-red/15 ${over ? "border-jh-ink bg-jh-mist" : "border-jh-line"}`}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }}
           onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) void ingestFile(f); }}>
@@ -142,7 +142,7 @@ export default function CvIngest({ uid, user, current, onDone }: { uid: string; 
       <div className="rounded-sm border border-jh-line p-4" role="status">
         <p className="animate-pulse text-jh-ink">{trace || "Reading your CV…"}</p>
         <p className="mt-2 text-xs text-jh-mute">Converting to Markdown with career-ops&rsquo; CV ingest…</p>
-        {md && <div className="mt-3 max-h-40 overflow-hidden rounded-sm border border-jh-line p-3 font-mono text-[11px] text-jh-mute">{md.slice(0, 400)}…</div>}
+        {md && <div className="mt-3 max-h-40 overflow-hidden rounded-sm border border-jh-line p-3 font-mono text-xs text-jh-mute">{md.slice(0, 400)}…</div>}
       </div>
     );
   }

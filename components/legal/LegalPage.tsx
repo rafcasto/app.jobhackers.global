@@ -15,7 +15,7 @@ export default function LegalPage({ title, intro, sections, other }: { title: st
       <h1 className="mb-2">{title}</h1>
       <p className="mb-6 text-jh-mute">Last updated {LEGAL.updated}.</p>
       <div className="mb-8 space-y-3">{intro}</div>
-      <nav aria-label="Contents" className="card mb-10 p-5">
+      <nav aria-label="Contents" className="card mb-10 p-6">
         <p className="label mb-2">Contents</p>
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           {sections.map((s) => <li key={s.id}><a href={`#${s.id}`} className="link text-sm">{s.title}</a></li>)}

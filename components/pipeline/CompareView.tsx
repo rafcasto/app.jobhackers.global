@@ -56,7 +56,7 @@ export default function CompareView() {
         actions={<Link href="/pipeline?tab=tracked" className="quiet">Pipeline</Link>} />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : evaluated.length < 2 ? (
-        <div className="card p-5"><EmptyState title="Nothing to compare yet" body="Compare needs at least two evaluated applications. Evaluate a posting from your inbox first." action={<Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>} /></div>
+        <div className="card p-6"><EmptyState title="Nothing to compare yet" body="Compare needs at least two evaluated applications. Evaluate a posting from your inbox first." action={<Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>} /></div>
       ) : (
         <>
           <section className="space-y-3" aria-label="Choose applications">
@@ -69,7 +69,7 @@ export default function CompareView() {
                     <label className={`row w-full cursor-pointer grid-cols-[1.5rem_2.5rem_minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm ${on ? "bg-jh-mist" : "hover:bg-jh-mist/60"}`}>
                       <input type="checkbox" checked={on} disabled={!on && ids.length >= COMPARE_MAX} onChange={() => toggle(a.id)} aria-label={`Compare ${a.company} — ${a.role}`} />
                       <span className="text-right"><ScoreMark score={a.score} /></span>
-                      <span className="min-w-0 truncate font-display text-[15px] font-semibold text-jh-ink">{a.company} <span className="font-body text-sm font-normal text-jh-mute">— {a.role}</span></span>
+                      <span className="min-w-0 truncate font-display text-ui font-semibold text-jh-ink">{a.company} <span className="font-body text-sm font-normal text-jh-mute">— {a.role}</span></span>
                       <span className="pill-neutral whitespace-nowrap">{STATE_LABEL[a.state]}</span>
                     </label>
                   </li>
@@ -86,7 +86,7 @@ export default function CompareView() {
                   <thead>
                     <tr className="border-b border-jh-line text-left">
                       <th className="p-3 font-normal text-jh-mute" />
-                      {chosen.map((a) => <th key={a.id} className="p-3 align-top"><Link href={appHref(a.id, "evaluation")} className="font-display text-[15px] font-semibold text-jh-ink hover:underline">{a.company}</Link><span className="block font-normal text-jh-mute">{a.role}</span></th>)}
+                      {chosen.map((a) => <th key={a.id} className="p-3 align-top"><Link href={appHref(a.id, "evaluation")} className="font-display text-ui font-semibold text-jh-ink hover:underline">{a.company}</Link><span className="block font-normal text-jh-mute">{a.role}</span></th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -108,7 +108,7 @@ export default function CompareView() {
               </div>
               {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
               {(ranking || running) && (
-                <div className="card p-5">
+                <div className="card p-6">
                   <p className="section-label mb-2 flex items-center gap-2"><Scale className="h-4 w-4" strokeWidth={1.5} aria-hidden /> ofertas ranking</p>
                   {ranking ? <Report markdown={ranking} /> : <p className="text-jh-mute animate-pulse">Scoring ten dimensions…</p>}
                 </div>

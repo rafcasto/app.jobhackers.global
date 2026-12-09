@@ -31,7 +31,7 @@ export default function CoverageCheck() {
   return (
     <section className="card p-4" aria-label="Coverage check">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="block font-display text-[15px] font-semibold text-jh-ink">Found a posting the scan missed?</span><span className="block text-sm text-jh-mute">See why, and the one Portals change that would have caught it — no AI, nothing changes for you.</span></span>
+        <span><span className="block font-display text-ui font-semibold text-jh-ink">Found a posting the scan missed?</span><span className="block text-sm text-jh-mute">See why, and the one Portals change that would have caught it — no AI, nothing changes for you.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
@@ -46,7 +46,7 @@ export default function CoverageCheck() {
           {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
           {verdict && (
             <div className="space-y-2 rounded-sm border border-jh-line p-3" role="status">
-              <p className="text-sm"><span className="font-semibold text-jh-ink">{verdict.label[0].toUpperCase() + verdict.label.slice(1)}.</span> <span className="font-mono text-[11px] text-jh-mute">{verdict.gap}</span></p>
+              <p className="text-sm"><span className="font-semibold text-jh-ink">{verdict.label[0].toUpperCase() + verdict.label.slice(1)}.</span> <span className="font-mono text-xs text-jh-mute">{verdict.gap}</span></p>
               <ul className="list-disc space-y-0.5 pl-4 text-xs text-jh-body">{verdict.evidence.map((x) => <li key={x}>{x}</li>)}</ul>
               <p className="text-sm text-jh-body"><span className="font-semibold text-jh-ink">Fix:</span> {verdict.fix}</p>
             </div>

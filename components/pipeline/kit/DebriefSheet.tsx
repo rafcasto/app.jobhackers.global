@@ -43,7 +43,7 @@ export default function DebriefSheet({ app, pipeline, onClose }: { app: Applicat
         </div>
         <div>
           <label className="label" htmlFor="db-notes">Transcript or notes</label>
-          <textarea id="db-notes" className="field resize-none text-[15px]" rows={10} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={"Paste the meeting transcript if you have one. Otherwise, in order: each question, what you said, how they reacted (nodded · pushed back · moved on fast)."} />
+          <textarea id="db-notes" className="field resize-none text-ui" rows={10} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={"Paste the meeting transcript if you have one. Otherwise, in order: each question, what you said, how they reacted (nodded · pushed back · moved on fast)."} />
         </div>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div><label className="label" htmlFor="db-next">Next round, if known</label><input id="db-next" className="field h-11 py-0" value={next} onChange={(e) => setNext(e.target.value)} placeholder="60 min system design with the staff engineer, next Tuesday" /></div>
