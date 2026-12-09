@@ -9,9 +9,10 @@ import type { TabItem } from "./MobileChrome";
 export const DESKTOP_SIDEBAR_WIDTH = 232;
 
 // One row recipe for every sidebar link (primary tabs + Settings) so they can't
-// drift apart: 8px radius, 44px tall, active = red text + icon on the red tint.
+// drift apart: 8px radius, 36px tall (the sidebar is pointer-only — 44px is the touch target, kept on mobile, and
+// at 44px the ~17 rows overflow a 13" laptop), active = red text + icon on the red tint.
 const rowCls = (active?: boolean) =>
-  `flex items-center gap-3 rounded-sm px-3 min-h-[44px] font-display font-semibold text-sm w-full text-left transition-colors duration-200 ease-out ${active ? "bg-jh-red-soft text-jh-red" : "text-jh-mute hover:bg-jh-mist hover:text-jh-ink"}`;
+  `flex items-center gap-3 rounded-sm px-3 min-h-[36px] font-display font-semibold text-sm w-full text-left transition-colors duration-200 ease-out ${active ? "bg-jh-red-soft text-jh-red" : "text-jh-mute hover:bg-jh-mist hover:text-jh-ink"}`;
 
 /** Consecutive rows under the same heading, in order; rows with no group run on their own with `group: null`. */
 export function groupTabs(items: readonly TabItem[]): { group: string | null; items: TabItem[] }[] {
@@ -48,14 +49,15 @@ export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, se
           </div>
         ))}
       </nav>
-      {/* Account group — separated from the product nav by a hairline + 16px. Settings is navigation (hover → ink); Sign out is the exit (hover → red). */}
+      {/* Account group — separated from the product nav by a hairline + 16px. Settings is navigation (hover → ink); Sign out
+          is the exit: medium weight (quieter than the semibold rows), an 8px gap so it isn't hit reaching for Config, red tint on hover. */}
       <div className="mt-auto pt-4 border-t border-jh-line space-y-1" aria-label="Account">
         <Link href={settingsHref} className={rowCls(settingsActive)} aria-current={settingsActive ? "page" : undefined}>
           <Settings className="h-5 w-5" strokeWidth={1.5} aria-hidden /> Config
         </Link>
         <button type="button" onClick={onSignOut} disabled={signingOut}
-          className="flex items-center gap-3 rounded-sm px-3 min-h-[44px] font-display font-semibold text-sm text-jh-mute hover:text-jh-red transition-colors duration-200 ease-out disabled:opacity-50 w-full text-left">
-          <LogOut className="h-5 w-5" strokeWidth={1.5} aria-hidden /> {signingOut ? "Signing out…" : "Sign out"}
+          className="!mt-2 flex items-center gap-3 rounded-sm px-3 min-h-[36px] font-display font-medium text-sm text-jh-mute hover:bg-jh-red-soft/60 hover:text-jh-red transition-colors duration-200 ease-out disabled:opacity-50 disabled:hover:bg-transparent w-full text-left">
+          <LogOut className="h-5 w-5" strokeWidth={1.5} aria-hidden /> <span aria-live="polite">{signingOut ? "Signing out…" : "Sign out"}</span>
         </button>
       </div>
     </aside>

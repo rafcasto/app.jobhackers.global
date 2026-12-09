@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   turbopack: { root: path.resolve("."), resolveAlias: { undici: "./lib/discover/undici-absent.mjs" } },
   // firebase-admin and the Anthropic SDK are server-only Node packages.
   serverExternalPackages: ["firebase-admin", "@anthropic-ai/sdk", "unpdf", "mammoth", "puppeteer-core", "@sparticuz/chromium"],
+  // @sparticuz/chromium reads its brotli archives (bin/*.br) by path at runtime, so the file tracer never sees them and
+  // Vercel ships the function without them ("input directory .../@sparticuz/chromium/bin does not exist"). Ship them.
+  outputFileTracingIncludes: { "/api/pdf": ["./node_modules/@sparticuz/chromium/bin/**/*"] },
   // Pages renamed to career-ops' words (docs/TERMINOLOGY_REALIGNMENT.md). Old links — the extension, emails, bookmarks — keep working.
   redirects() {
     return [

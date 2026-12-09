@@ -26,14 +26,16 @@ export function MobileHeader({ onSignOut, signingOut = false, brand, settingsHre
   return (
     <header className="sticky top-0 z-40 flex items-center justify-between h-14 pl-4 pr-2 bg-white border-b border-jh-line">
       {brand}
-      <div className="flex items-center gap-1" aria-label="Account">
+      {/* 12px between the two so a thumb aimed at Config doesn't sign out. */}
+      <div className="flex items-center gap-3" aria-label="Account">
         <Link href={settingsHref} aria-label="Config" aria-current={settingsActive ? "page" : undefined} className={iconCls(settingsActive)}>
           <Settings className="h-5 w-5" strokeWidth={1.5} aria-hidden />
         </Link>
         <button type="button" onClick={onSignOut} disabled={signingOut} aria-label={signingOut ? "Signing out…" : "Sign out"}
-          className="flex items-center justify-center h-11 w-11 rounded-sm text-jh-mute hover:text-jh-red transition-colors duration-200 ease-out disabled:opacity-50">
+          className="flex items-center justify-center h-11 w-11 rounded-sm text-jh-mute hover:bg-jh-red-soft/60 hover:text-jh-red transition-colors duration-200 ease-out disabled:opacity-50 disabled:hover:bg-transparent">
           <LogOut className="h-5 w-5" strokeWidth={1.5} aria-hidden />
         </button>
+        <span className="sr-only" aria-live="polite">{signingOut ? "Signing out…" : ""}</span>
       </div>
     </header>
   );

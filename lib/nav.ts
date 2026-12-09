@@ -36,11 +36,12 @@ export function sidebarItems(pathname: string, isAdmin = false): TabItem[] {
   return [
     { key: "today", label: "Today", href: TODAY_HREF, icon: LayoutDashboard, active: active(TODAY_HREF, pathname) },
     ...SEARCH.map((p) => ({ key: p.key, label: p.label, href: p.href, icon: p.icon, group: "Search", active: active(p.href, pathname) })),
-    ...you.map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: "Profile", active: active(p.href, pathname) })),
-    { key: "documents", label: "Documents", href: DOCUMENTS_HREF, icon: Files, group: "Profile", active: active(DOCUMENTS_HREF, pathname) },
-    { key: "preparation", label: "Preparation", href: PREPARATION_HREF, icon: FolderOpen, group: "Profile", active: active(PREPARATION_HREF, pathname) },
-    { key: "intake", label: "Intake", href: INTAKE_HREF, icon: Inbox, group: "Profile", active: active(INTAKE_HREF, pathname) },
-    { key: "tools", label: "Career tools", href: "/tools", icon: Wrench, group: "Profile", active: active("/tools", pathname) },
+    // Two headings instead of one eight-row "Profile": who you are (Narrative, Targets), then what you send out.
+    ...you.map((p) => ({ key: p.key, label: p.navLabel ?? p.label, href: p.href, icon: p.icon, group: p.group === "profile" ? "Profile" : "Materials", active: active(p.href, pathname) })),
+    { key: "documents", label: "Documents", href: DOCUMENTS_HREF, icon: Files, group: "Materials", active: active(DOCUMENTS_HREF, pathname) },
+    { key: "preparation", label: "Preparation", href: PREPARATION_HREF, icon: FolderOpen, group: "Materials", active: active(PREPARATION_HREF, pathname) },
+    { key: "intake", label: "Intake", href: INTAKE_HREF, icon: Inbox, group: "Materials", active: active(INTAKE_HREF, pathname) },
+    { key: "tools", label: "Career tools", href: "/tools", icon: Wrench, group: "Materials", active: active("/tools", pathname) },
     ...(isAdmin ? [{ key: "admin", label: "Admin", href: ADMIN_HREF, icon: Shield, group: "Admin", active: active(ADMIN_HREF, pathname) }] : []),
   ];
 }
