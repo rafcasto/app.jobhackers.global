@@ -22,7 +22,8 @@ type Phase = "input" | "running" | "gate" | "done";
 // check-liveness), or the posting is pasted; the evaluate mode runs the gates, then A–H against THIS member's profile,
 // CV and Story bank; the app appends what upstream's scripts append (role clarity, keyword coverage, the
 // archived JD); the Machine Summary becomes the tracker row. A gate that stops the run asks the member, as upstream's
-// interactive session does. The member reads the verdict; the member decides. A re-evaluation updates the same row.
+// interactive session does. A clean verdict is saved as soon as it is in; a gate or a report off career-ops' format waits for
+// the member. A re-evaluation updates the same row.
 export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: { pipeline: Pipeline; existing?: Application | null; onClose: () => void; onSaved?: (id: string, next?: { autoPdf: boolean }) => void }) {
   const [url, setUrl] = useState(existing?.url ?? "");
   const [jd, setJd] = useState(existing?.jd ?? "");
@@ -85,20 +86,26 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
         setPhase("done"); return;
       }
       // What career-ops' scripts append after the model: role clarity, keyword coverage against your CV, the archived JD.
-      setReport(finishReport(raw, { jd: jd.trim(), cv: workbook?.["master-cv"]?.cv ?? "", homeLocation: homeLocationOf(workbook ?? null) }));
+      const finished = finishReport(raw, { jd: jd.trim(), cv: workbook?.["master-cv"]?.cv ?? "", homeLocation: homeLocationOf(workbook ?? null) });
+      setReport(finished);
       setPhase("done");
+      // A clean report saves itself — the click on "Add to tracker" / "Update the row" was a formality. A report that
+      // departs from career-ops' format still waits for the member (evaluate again, or save as is); a failed save
+      // leaves the button there to retry.
+      if (parseMachineSummary(finished) && reportDrift(finished).length === 0) await save(finished);
     } catch (e) { setError(e instanceof Error ? e.message : "The evaluation didn't complete."); setPhase("input"); }
   }
 
   const livenessRow = fetched ? { result: fetched.liveness.result, code: fetched.liveness.code, evidence: fetched.liveness.evidence, checkedAt: pipeline.today } : existing?.liveness ?? null;
   const sourceOf = () => (url.trim() ? new URL(url.trim().startsWith("http") ? url.trim() : `https://${url.trim()}`).hostname.replace(/^www\./, "") : "pasted");
 
-  async function save() {
+  async function save(rep: string = report) {
+    const summary = parseMachineSummary(rep);
     if (!pipeline.uid || !summary) return;
     setBusy(true); setError(null);
     try {
       const data = {
-        company: summary.company || fetched?.company || existing?.company || "Unknown company", role: summary.role || fetched?.title || existing?.role || "Unknown role", url: url.trim(), jd: jd.trim(), report,
+        company: summary.company || fetched?.company || existing?.company || "Unknown company", role: summary.role || fetched?.title || existing?.role || "Unknown role", url: url.trim(), jd: jd.trim(), report: rep,
         score: summary.score, summary: summaryForRow(summary), liveness: livenessRow, evaluationScope: isFull(scope) ? "full" : "focused", evaluationSections: [...scope],
         ...(summary.discard_reasons[0] ? { discardReason: summary.discard_reasons[0] } : {}),
       };
@@ -106,14 +113,14 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
         await patchDoc(paths.application(pipeline.uid, existing.id), data);
         await ensureReportNum(pipeline.uid, existing.id);
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: existing.id, from: existing.state, to: existing.state, at: pipeline.today, source: "mode", note: `Re-evaluated ${summary.score ?? "—"} / 5 · ${summary.final_decision}${summary.legitimacy_tier ? ` · ${summary.legitimacy_tier}` : ""}` });
-        announceEvaluation({ id: existing.id, company: data.company, role: data.role, score: summary.score, legitimacy: summary.legitimacy_tier || null, report });
+        announceEvaluation({ id: existing.id, company: data.company, role: data.role, score: summary.score, legitimacy: summary.legitimacy_tier || null, report: rep });
         onSaved?.(existing.id);
       } else {
         const state = summary.hard_stop ? "skip" : "evaluated";
         const ref = await createDoc(paths.applications(pipeline.uid), { ...data, source: sourceOf(), industry: "", state, stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, discardReason: summary.discard_reasons[0] ?? null, notes: "", updatedAt: Date.now() });
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: ref.id, from: null, to: state, at: pipeline.today, source: "mode", note: `Evaluated ${summary.score ?? "—"} / 5 · ${summary.final_decision}${summary.legitimacy_tier ? ` · ${summary.legitimacy_tier}` : ""}` });
         await ensureReportNum(pipeline.uid, ref.id);
-        announceEvaluation({ id: ref.id, company: data.company, role: data.role, score: summary.score, legitimacy: summary.legitimacy_tier || null, report });
+        announceEvaluation({ id: ref.id, company: data.company, role: data.role, score: summary.score, legitimacy: summary.legitimacy_tier || null, report: rep });
         onSaved?.(ref.id, { autoPdf: autoPipeline && state !== "skip" });
       }
       onClose();
@@ -164,7 +171,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
   const gateIsClosed = gate?.gate === "posting_closed";
   const gateIsAgency = gate?.gate === "agency";
   const footer = phase === "done"
-    ? <SheetFooter primary={{ label: existing ? "Update the row" : summary?.hard_stop ? "Save as Skip" : "Add to tracker", onClick: save, disabled: !summary, busy, busyLabel: "Saving…" }} secondary={{ label: "Evaluate again", onClick: () => setPhase("input") }} />
+    ? <SheetFooter primary={{ label: existing ? "Update the row" : summary?.hard_stop ? "Save as Skip" : "Add to tracker", onClick: () => void save(), disabled: !summary, busy, busyLabel: "Saving…" }} secondary={{ label: "Evaluate again", onClick: () => setPhase("input") }} />
     : phase === "gate" && gate
     ? gateIsAgency
       ? <SheetFooter primary={{ label: "Evaluate via this agency", onClick: () => run({ ...answers, via: agency.trim(), direct: false }), disabled: !agency.trim() }} secondary={{ label: "Direct from the employer", onClick: () => run({ ...answers, via: null, direct: true }) }} />
