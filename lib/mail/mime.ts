@@ -13,6 +13,13 @@ export function addressesIn(header: string | null | undefined): string[] {
   return [...new Set((header ?? "").match(/[^\s<>,;"']+@[^\s<>,;"']+\.[^\s<>,;"']+/g)?.map((a) => a.toLowerCase()) ?? [])];
 }
 
+/** "Jane Doe <jane@acme.com>" → "Jane Doe"; a bare address → "". */
+export function displayName(header: string | null | undefined): string {
+  const h = (header ?? "").trim();
+  const i = h.indexOf("<");
+  return i > 0 ? h.slice(0, i).replace(/^["'\s]+|["'\s]+$/g, "").trim() : "";
+}
+
 export const isEmail = (v: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v.trim());
 
 /** RFC 2047 encoded-word for a header with non-ASCII text. */

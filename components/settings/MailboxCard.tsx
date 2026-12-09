@@ -71,7 +71,7 @@ export default function MailboxCard() {
       </div>
       {notice && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {notice}</p>}
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
-      <p className="text-xs text-jh-mute">Gmail and Outlook sign in with Google or Microsoft; other mailboxes connect with IMAP/SMTP and an app password (never your normal password), stored encrypted on our server. We send mail only when you press Send, and read it. About once an hour we look only at threads you started here and at mail to or from the email addresses on your contacts — nothing else is stored. Mail you send to a contact from your own mailbox counts as a follow-up. Disconnect revokes access. <a href="/privacy#email" className="link text-xs">How we handle your email</a>.</p>
+      <p className="text-xs text-jh-mute">Gmail and Outlook sign in with Google or Microsoft; other mailboxes connect with IMAP/SMTP and an app password (never your normal password), stored encrypted on our server. We send mail only when you press Send, and read it. About once an hour we look only at threads you started here, mail with your contacts, and hiring mail (like an interview invite) from companies you applied to — the first check reaches back 3 months, and nothing else is stored. Mail you send to a contact from your own mailbox counts as a follow-up. Disconnect revokes access. <a href="/privacy#email" className="link text-xs">How we handle your email</a>.</p>
     </section>
   );
 }
