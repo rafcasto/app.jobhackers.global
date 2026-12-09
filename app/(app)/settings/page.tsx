@@ -123,6 +123,8 @@ export default function SettingsPage() {
       </section>
 
       <ExtensionCard />
+
+      <p className="text-xs text-jh-mute"><Link href="/privacy" className="link text-xs">Privacy Policy</Link> · <Link href="/terms" className="link text-xs">Terms of Service</Link></p>
     </div>
   );
 }
