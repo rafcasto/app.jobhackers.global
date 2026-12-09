@@ -167,7 +167,11 @@ export function titlePasses(title: string, include: string[], exclude: string[],
 
 /** One open role on a board, in the shape Discover shows. */
 /** `company`: set when the posting names its own employer — a job board's postings do; a company's board leaves it to the board's name. */
-export interface BoardJob { id: string; title: string; url: string; location: string; postedAt: string | null; company?: string }
+export interface BoardJob {
+  id: string; title: string; url: string; location: string; postedAt: string | null; company?: string;
+  /** The phrase that restricts it away from the member's countries (lib/discover/eligibility.ts), when the scan found one. */
+  restricted?: string;
+}
 
 type Rec = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");

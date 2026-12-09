@@ -10,7 +10,8 @@ import type { SectionValues, Workbook } from "@/lib/pipeline/types";
 // which field feeds which part of the evaluation is in docs/CAREEROPS_MAPPING.md.
 
 export type PageKey = "narrative" | "true-north" | "companies" | "story-bank" | "master-cv" | "linkedin";
-export type FieldKind = "text" | "textarea" | "list";
+/** switch: stored "on" / "off"; empty (never saved) reads as on. */
+export type FieldKind = "text" | "textarea" | "list" | "switch";
 
 export interface FieldDef { key: string; label: string; kind: FieldKind; placeholder?: string; help?: string; rows?: number; limit?: number }
 export interface SectionDef {
@@ -147,6 +148,7 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "cities", label: "Cities — allow", kind: "list", help: "One per line, for roles that name only a city. Leave countries and cities empty to keep roles from anywhere." },
       { key: "block", label: "Blocked places — block", kind: "list", help: "One per line. Roles that name only these places are dropped." },
       { key: "maxAgeDays", label: "Max posting age (days)", kind: "text", placeholder: "45", help: "Older postings are hidden; a posting with no date is kept. 0 turns this off." },
+      { key: "eligibility", label: "Hide roles restricted to other countries", kind: "switch", help: "Reads each description for lines like “US-based candidates only” and hides the role when it rules out every country above. Turn off to explore roles you'd need work rights or a visa for. Applies from the next scan." },
     ] },
   { key: "priority", page: "companies", label: "Priority companies", title: "Priority companies", icon: Sparkles, summaryField: "companies",
     ask: "Companies you want surfaced whatever triage says — a warm intro, a specific interest. The triage returns Pass for them regardless of score; the full evaluation still scores them honestly.",

@@ -1,6 +1,7 @@
 import type { Workbook } from "@/lib/pipeline/types";
 import { trackedCompaniesText } from "./starter";
 import { jobBoardNames } from "./jobBoards";
+import { scanFilterConfig } from "./scanFilters";
 import type { DiscoverResult } from "@/lib/server/scan";
 import type { ScanRole } from "./candidates";
 
@@ -24,7 +25,15 @@ export function scanInputFor(workbook: Workbook | null | undefined) {
     companiesWithoutUrl: lines(tracked.text).filter((l) => !parts(l).some((x) => URL_RE.test(x))).length,
     jobBoards: jobBoardNames(workbook).names as string[],
     include: lines(workbook?.roles?.keywords), exclude: lines(workbook?.roles?.exclude),
+    /** For the country-eligibility flag; empty while the switch is off, so nothing is flagged. */
+    countries: eligibilityCountries(workbook),
   };
+}
+
+/** The countries a scan judges eligibility against: the scan filters' countries, while the switch is on. */
+export function eligibilityCountries(workbook: Workbook | null | undefined): string[] {
+  const f = scanFilterConfig(workbook);
+  return f.eligibility ? f.location_filter?.always_allow ?? [] : [];
 }
 
 /** The key a skipped scan role is remembered under (users/{uid}/discover/seen): FNV-1a of the URL plus its length. */
@@ -37,6 +46,6 @@ export function seenKey(s: string): string {
 /** Every role a scan returned, minus the ones the member skipped — what the triage step receives. */
 export function scanRoles(result: DiscoverResult, dismissed: Record<string, unknown> = {}): ScanRole[] {
   const out: ScanRole[] = [];
-  for (const b of result.boards) if (b.status === "ok") for (const j of b.jobs) if (!dismissed[seenKey(j.url)]) out.push({ url: j.url, company: j.company || b.name, role: j.title, location: j.location, postedAt: j.postedAt, source: b.atsLabel ?? "a careers page" });
+  for (const b of result.boards) if (b.status === "ok") for (const j of b.jobs) if (!dismissed[seenKey(j.url)]) out.push({ url: j.url, company: j.company || b.name, role: j.title, location: j.location, postedAt: j.postedAt, source: b.atsLabel ?? "a careers page", ...(j.restricted ? { restricted: j.restricted } : {}) });
   return out;
 }

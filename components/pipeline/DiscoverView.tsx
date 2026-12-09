@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Gauge, Inbox, Radar, X } from "lucide-react";
+import { ExternalLink, Gauge, Inbox, MapPin, Radar, Sparkles, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { useAuth } from "@/components/AuthProvider";
@@ -18,6 +18,8 @@ import { hostOf, scanInputFor, seenKey } from "@/lib/discover/scanInput";
 import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
 import { SCORE_BATCH, SCORE_PER_SCAN, companyRoleKey, newRoles, type DiscoverCandidate, type ScanRole } from "@/lib/discover/candidates";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
+import { JOB_BOARDS_SECTION } from "@/lib/discover/jobBoards";
+import { placeBoards, placesOf } from "@/lib/discover/localBoards";
 import AiHunt from "./AiHunt";
 
 type Tab = "unscored" | "boards";
@@ -70,6 +72,8 @@ export default function DiscoverView() {
   const jobBoards = useMemo(() => input?.jobBoards ?? [], [input]);
   const include = useMemo(() => input?.include ?? [], [input]);
   const exclude = useMemo(() => input?.exclude ?? [], [input]);
+  // The countries the scan judges country eligibility against — empty while that switch is off (Scan filters).
+  const countries = useMemo(() => input?.countries ?? [], [input]);
 
   const { data: candidates } = useLiveCollection<DiscoverCandidate>(uid, paths.discoverCandidates, "foundAt");
   // AI hunt's dedup (upstream assembleDedupContext): the pipeline's postings, companies and roles, and the scan's candidates.
@@ -81,7 +85,7 @@ export default function DiscoverView() {
   const filters = useMemo(() => scanFilterConfig(workbook), [workbook]);
   const rolesFrom = useCallback((result: DiscoverResult | null) => {
     const verdict = makeScanFilter(filters);
-    const hidden = { location: 0, age: 0 };
+    const hidden = { location: 0, eligibility: 0, age: 0 };
     const roles: ScanRole[] = [];
     for (const b of result?.boards ?? []) {
       if (b.status !== "ok") continue;
@@ -89,7 +93,7 @@ export default function DiscoverView() {
         if (dismissed[seenKey(j.url)]) continue;
         const v = verdict(j);
         if (v !== "pass") { hidden[v]++; continue; }
-        roles.push({ url: j.url, company: j.company || b.name, role: j.title, location: j.location, postedAt: j.postedAt, source: b.atsLabel ?? "a careers page" });
+        roles.push({ url: j.url, company: j.company || b.name, role: j.title, location: j.location, postedAt: j.postedAt, source: b.atsLabel ?? "a careers page", ...(j.restricted ? { restricted: j.restricted } : {}) });
       }
     }
     const kept = candidates.filter((c) => c.status !== "error");
@@ -102,6 +106,28 @@ export default function DiscoverView() {
     return { pending: fresh, hidden, duplicates: duplicate };
   }, [candidates, p.applications, dismissed, filters]);
   const { pending, hidden, duplicates } = useMemo(() => rolesFrom(result), [rolesFrom, result]);
+
+  // Location help (lib/discover/localBoards.ts): the filter only hides what the sources return, so when it hides most
+  // of a scan — or there's no location and the scan reads US-heavy sources — say so, and offer sources that cover the
+  // member's places: local job boards, and an AI hunt aimed there.
+  const places = useMemo(() => placesOf(filters), [filters]);
+  const localBoards = useMemo(() => placeBoards(places, jobBoards), [places, jobBoards]);
+  const [huntSeed, setHuntSeed] = useState<{ text: string; n: number } | null>(null);
+  const [addingBoards, setAddingBoards] = useState(false);
+  const [boardsAdded, setBoardsAdded] = useState<string[]>([]);
+  const readable = pending.length + duplicates;
+  const mostlyElsewhere = !!result && places.length > 0 && hidden.location > 0 && hidden.location >= 2 * readable;
+  const noPlace = !!result && places.length === 0;
+  async function addLocalBoards() {
+    if (!uid || !localBoards.length) return;
+    setAddingBoards(true); setError(null);
+    try {
+      await mergeDoc(paths.workbook(uid), { [JOB_BOARDS_SECTION]: { boards: [...jobBoards, ...localBoards].join("\n") } });
+      setBoardsAdded(localBoards);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not add those job boards."); }
+    finally { setAddingBoards(false); }
+  }
+  const huntHere = () => setHuntSeed((s) => ({ text: [include.slice(0, 3).join(" or ") || "Roles that fit my profile", places.length ? `in ${places.join(", ")}` : ""].filter(Boolean).join(" "), n: (s?.n ?? 0) + 1 }));
 
   const review = useMemo(() => candidates.filter((c) => c.status === "decide" || c.status === "error").length, [candidates]);
   const sent = useMemo(() => candidates.filter((c) => c.status === "inbox").length, [candidates]);
@@ -137,7 +163,7 @@ export default function DiscoverView() {
     setScanning(true); setError(null); setEngine("server"); setBrowserScan(null); setTouched(true);
     try {
       const token = await user.getIdToken();
-      const res = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards, jobBoards, include, exclude }) });
+      const res = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards, jobBoards, include, exclude, countries }) });
       if (!res.ok) throw new Error((await res.text()) || `The scan answered ${res.status}.`);
       const r = (await res.json()) as DiscoverResult;
       setResult(r);
@@ -146,7 +172,7 @@ export default function DiscoverView() {
       if (uid) void mergeDoc(paths.discoverLast(uid), compactScan(r, "server") as unknown as Record<string, unknown>).catch(() => { /* shown anyway */ });
     } catch (e) { setError(e instanceof Error ? e.message : "The scan didn't complete."); }
     finally { setScanning(false); }
-  }, [user, uid, boards, jobBoards, include, exclude, scoreScan]);
+  }, [user, uid, boards, jobBoards, include, exclude, countries, scoreScan]);
 
   // With the extension: its browser reads the careers pages; the server reads the job boards at the same time. The
   // scan is scored once both are in (see the poll below), and only once.
@@ -155,13 +181,13 @@ export default function DiscoverView() {
   const scanInBrowser = useCallback(async () => {
     if (!ext || boards.length === 0) return;
     setError(null); setEngine("browser"); setResult(null); setBoardsLive(null); setTouched(true);
-    boardsRead.current = jobBoards.length && user ? user.getIdToken().then((token) => fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards: [], jobBoards, include, exclude }) }))
+    boardsRead.current = jobBoards.length && user ? user.getIdToken().then((token) => fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards: [], jobBoards, include, exclude, countries }) }))
       .then(async (res) => { if (!res.ok) throw new Error((await res.text()) || `The job boards answered ${res.status}.`); const r = (await res.json()) as DiscoverResult; setBoardsLive(r); return r; })
       .catch((e) => { setError(e instanceof Error ? e.message : "The job boards didn't answer."); return null; }) : Promise.resolve(null);
     const r = await startScan({ boards: boards.map((b) => ({ name: b.name || hostOf(b.url), url: b.url })), include, exclude });
     if (!r.ok) { setError(r.error); setEngine(null); return; }
     setBrowserScan(r.value); setResult(discoverResultFromScan(r.value));
-  }, [ext, user, boards, jobBoards, include, exclude]);
+  }, [ext, user, boards, jobBoards, include, exclude, countries]);
   // One scan, one button: the extension reads the boards when it's here (it sees everything the server sees, and
   // script-drawn and signed-in pages besides); without it, the server reads the public feeds.
   const scan = ext ? scanInBrowser : scanOnServer;
@@ -201,7 +227,7 @@ export default function DiscoverView() {
           <button type="button" onClick={scan} disabled={inProgress || (boards.length === 0 && jobBoards.length === 0)} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
         } />
 
-      <AiHunt user={user ?? null} workbook={workbook ?? null} today={p.today} known={huntKnown} />
+      <AiHunt user={user ?? null} workbook={workbook ?? null} today={p.today} known={huntKnown} places={places} seed={huntSeed} />
 
       {tracked.starter && (
         <p className="text-sm text-jh-mute" role="note">Scanning the <span className="text-jh-ink">starter list</span>: {lines(tracked.text).length} companies from career-ops&rsquo; defaults, mostly AI and tech. Make it yours under <Link href="/portals?section=tracked" className="link text-sm">Tracked companies</Link>: keep what fits, delete the rest, add your own.</p>
@@ -215,8 +241,37 @@ export default function DiscoverView() {
             {include.length > 0 ? <> · title filter: <span className="text-jh-ink">{include.join(" · ")}</span></> : <> · <Link href="/portals?section=title-filter" className="link text-sm">no title filter</Link> — your archetypes decide</>}
             {exclude.length > 0 && <> · negative: {exclude.join(" · ")}</>}
             {" · "}<Link href="/portals?section=scan-filters" className="link text-sm">{filters.location_filter?.allow?.length ? `roles in ${filters.location_filter.allow.join(" · ")}` : "roles from anywhere"}</Link>{filters.max_posting_age_days > 0 ? `, posted in the last ${filters.max_posting_age_days} days` : ""}
-            {(hidden.location > 0 || hidden.age > 0) && <> · hidden: {[hidden.location ? `${hidden.location} elsewhere` : "", hidden.age ? `${hidden.age} older` : ""].filter(Boolean).join(", ")}</>}
+            {(hidden.location > 0 || hidden.eligibility > 0 || hidden.age > 0) && <> · hidden: {[hidden.location ? `${hidden.location} elsewhere` : "", hidden.eligibility ? `${hidden.eligibility} restricted to other countries` : "", hidden.age ? `${hidden.age} older` : ""].filter(Boolean).join(", ")}</>}
           </p>
+
+          {(mostlyElsewhere || noPlace) && !inProgress && (
+            <section className="card p-4" aria-label="Location">
+              <div className="flex items-start gap-3">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-jh-mute" strokeWidth={1.5} aria-hidden />
+                <div className="min-w-0 space-y-3">
+                  <div className="space-y-1">
+                    <p className="font-display text-[15px] font-semibold text-jh-ink">{mostlyElsewhere ? `Most roles from your portals are outside ${places.join(" · ")}` : "No location set — you're seeing roles from anywhere"}</p>
+                    <p className="max-w-prose text-sm leading-relaxed text-jh-mute">
+                      {mostlyElsewhere
+                        ? <><Mono className="text-jh-ink">{hidden.location}</Mono> of <Mono>{hidden.location + readable}</Mono> roles were hidden as elsewhere. The location filter can only hide what your sources return, and {tracked.starter ? "the starter list is mostly US tech companies" : "your tracked companies mostly hire in other places"}. Add sources that hire where you are.</>
+                        : <>{tracked.starter ? "The starter list is mostly US tech companies, so most roles will be US-based." : "Every location passes."} Set the countries or cities you can work in and Explore keeps only those.</>}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {noPlace && <Link href="/portals?section=scan-filters" className="btn-primary btn-sm"><MapPin className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Set your location</Link>}
+                    {mostlyElsewhere && localBoards.length > 0 && boardsAdded.length === 0 && (
+                      <button type="button" onClick={() => void addLocalBoards()} disabled={addingBoards || !uid} className="btn-primary btn-sm" title={localBoards.join(", ")}>{addingBoards ? "Adding…" : `Add ${localBoards.length} local job board${localBoards.length === 1 ? "" : "s"}`}</button>
+                    )}
+                    {mostlyElsewhere && <button type="button" onClick={huntHere} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Hunt in {places[0]}{places.length > 1 ? ` +${places.length - 1}` : ""}</button>}
+                    <Link href="/portals?section=tracked" className="btn-secondary btn-sm">Edit tracked companies</Link>
+                  </div>
+                  {mostlyElsewhere && localBoards.length > 0 && boardsAdded.length === 0 && <p className="text-xs text-jh-mute">Boards for your area: {localBoards.join(" · ")}.</p>}
+                  {boardsAdded.length > 0 && <p className="text-xs text-jh-body" role="status">Added {boardsAdded.join(" · ")} to your <Link href="/portals?section=job-boards" className="link text-xs">job boards</Link>. Scan again to read them.</p>}
+                  {mostlyElsewhere && localBoards.length === 0 && boardsAdded.length === 0 && <p className="text-xs text-jh-mute">No built-in job board covers {places.join(" · ")} yet — the AI hunt searches there, or add local companies&rsquo; careers pages under Tracked companies.</p>}
+                </div>
+              </div>
+            </section>
+          )}
 
           {progress && (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-jh-mute" role="status">
@@ -238,7 +293,7 @@ export default function DiscoverView() {
           )}
 
           {tab === "unscored" && pending.length === 0 && (
-            <div className="card p-5"><EmptyState title={!result ? "Not scanned yet" : scoring ? "Triage running…" : "No fresh matches — yet."} body={!result ? (ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it. New roles get career-ops' triage and land in your Pipeline inbox." : "Scan now reads every portal on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday, and your job boards. New roles get career-ops' triage and land in your Pipeline inbox.") : `Every new role from the last scan is triaged and in your Pipeline inbox.${hidden.location + hidden.age > 0 ? ` Your scan filters hid ${hidden.location + hidden.age}.` : ""}`} action={result ? (hidden.location + hidden.age > 0 ? <><Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link><Link href="/portals?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link></> : <Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>) : undefined} /></div>
+            <div className="card p-5"><EmptyState title={!result ? "Not scanned yet" : scoring ? "Triage running…" : "No fresh matches — yet."} body={!result ? (ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it. New roles get career-ops' triage and land in your Pipeline inbox." : "Scan now reads every portal on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday, and your job boards. New roles get career-ops' triage and land in your Pipeline inbox.") : `Every new role from the last scan is triaged and in your Pipeline inbox.${hidden.location + hidden.eligibility + hidden.age > 0 ? ` Your scan filters hid ${hidden.location + hidden.eligibility + hidden.age}.` : ""}`} action={result ? (hidden.location + hidden.eligibility + hidden.age > 0 ? <><Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link><Link href="/portals?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link></> : <Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>) : undefined} /></div>
           )}
           {tab === "unscored" && pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">

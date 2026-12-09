@@ -15,9 +15,9 @@ export async function POST(req: Request) {
   let auth: ReturnType<typeof adminAuth>;
   try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
   try { await auth.verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
-  const body = await req.json().catch(() => null) as { boards?: { name?: string; url?: string }[]; jobBoards?: string[]; include?: string[]; exclude?: string[] } | null;
+  const body = await req.json().catch(() => null) as { boards?: { name?: string; url?: string }[]; jobBoards?: string[]; include?: string[]; exclude?: string[]; countries?: string[] } | null;
   const boards = body?.boards ?? [], jobBoards = body?.jobBoards ?? [];
   if (!boards.some((b) => typeof b?.url === "string" && b.url.trim()) && !jobBoards.length) return new Response("No careers pages or job boards to scan. Add them under Portals.", { status: 400 });
-  const out = await runScan({ boards, jobBoards, include: body?.include ?? [], exclude: body?.exclude ?? [] });
+  const out = await runScan({ boards, jobBoards, include: body?.include ?? [], exclude: body?.exclude ?? [], countries: Array.isArray(body?.countries) ? body.countries : [] });
   return Response.json(out, { headers: { "cache-control": "no-store" } });
 }
