@@ -1,5 +1,6 @@
 import type { OutcomeEntry } from "./calibrate";
 import type { StudioEdits } from "./cvStudio";
+import type { TouchMail } from "../mail/types";
 import type { ApplicationState, ContactType, DiscardReason, ReplyType, TriageVerdict } from "./stages";
 
 // Everything the Pipeline stores, under users/{uid}. Dates are ISO `YYYY-MM-DD` strings
@@ -187,6 +188,8 @@ export interface Touch {
   /** A follow-up logged by hand (career-ops' data/follow-ups.md row): the channel and who it went to. contactId is "" when the person isn't a saved contact. */
   channel?: "Email" | "LinkedIn" | "Phone" | "Other";
   contactName?: string;
+  /** Sent from, or picked up in, a linked mailbox (lib/mail/types.ts). A picked-up reply arrives with replyType null — unclassified. */
+  mail?: TouchMail | null;
   createdAt?: number;
 }
 

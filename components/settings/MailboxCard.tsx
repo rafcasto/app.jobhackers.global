@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Check, Mail } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
+import { paths, useLiveDoc } from "@/lib/firestore/db";
+import { OAUTH_PROVIDERS, PROVIDER_LABEL, connectedAccounts, type MailProvider, type MailboxSettings } from "@/lib/mail/types";
+import { connectImap, connectMailbox, disconnectMailbox, setDefaultMailbox } from "@/lib/mail/client";
+import { IMAP_PRESETS, presetFor, type ServerSettings } from "@/lib/mail/presets";
+
+const fmt = (ms: number | null | undefined) => (ms ? new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
+
+// Config › Email: link Gmail or Outlook so Follow-ups can send from your own address and pick up replies on its own.
+// Nothing is ever sent without a click in the composer; replies arrive unclassified and wait for you.
+export default function MailboxCard() {
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const { data } = useLiveDoc<MailboxSettings>(uid ? paths.mailbox(uid) : null);
+  const [busy, setBusy] = useState<MailProvider | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const linked = connectedAccounts(data);
+
+  // Back from the provider: ?mail=connected|error — say so once, then clean the URL.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const m = q.get("mail");
+    if (!m) return;
+    const provider = q.get("provider") as MailProvider | null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (m === "connected") setNotice(`${provider ? PROVIDER_LABEL[provider] : "Mailbox"} connected.`); else setError(q.get("reason") || "Couldn't connect.");
+    for (const k of ["mail", "provider", "reason"]) q.delete(k);
+    window.history.replaceState(null, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
+  }, []);
+
+  async function run(p: MailProvider, fn: () => Promise<unknown>) {
+    setBusy(p); setError(null); setNotice(null);
+    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong."); }
+    finally { setBusy(null); }
+  }
+
+  return (
+    <section className="space-y-3" aria-labelledby="s-mail">
+      <h2 id="s-mail" className="text-lg">Email</h2>
+      <p className="max-w-prose text-sm text-jh-mute">Link your mailbox and Follow-ups can send from your own address and track mail with your contacts by itself — even threads you started outside the app. Nothing goes out unless you press Send; a reply arrives unclassified and waits for you.</p>
+      <div className="card divide-y divide-jh-line px-5">
+        {OAUTH_PROVIDERS.map((p) => {
+          const a = data?.accounts?.[p];
+          const isDefault = linked.length > 1 && data?.defaultProvider === p;
+          return (
+            <div key={p} className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink">
+                  <Mail className={`h-4 w-4 ${a?.email && !a.needsReconnect ? "text-rb-green-dark" : "text-jh-mute"}`} strokeWidth={1.5} aria-hidden />
+                  {PROVIDER_LABEL[p]}{isDefault && <span className="pill-neutral">sends</span>}
+                </p>
+                <p className="truncate text-sm text-jh-mute">
+                  {a?.email ? <>{a.email}{a.needsReconnect ? <span className="text-jh-red"> · needs reconnecting</span> : a.lastSyncAt ? <> · replies checked {fmt(a.lastSyncAt)}{a.lastSyncResult ? ` — ${a.lastSyncResult}` : ""}</> : " · connected"}</> : p === "gmail" ? "Google Workspace or @gmail.com" : "Outlook.com, Hotmail, Microsoft 365"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {a?.email && linked.length > 1 && !isDefault && <button type="button" className="quiet text-sm" disabled={!!busy} onClick={() => user && run(p, () => setDefaultMailbox(user, p))}>Send from this</button>}
+                {a?.email && !a.needsReconnect
+                  ? <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => user && run(p, () => disconnectMailbox(user, p))}>{busy === p ? "Disconnecting…" : "Disconnect"}</button>
+                  : <button type="button" className="btn-primary btn-sm" disabled={!!busy} onClick={() => user && run(p, () => connectMailbox(user, p))}>{busy === p ? "Opening…" : a?.email ? "Reconnect" : "Connect"}</button>}
+              </div>
+            </div>
+          );
+        })}
+        <ImapRow data={data} linkedCount={linked.length} busy={busy} run={run} />
+      </div>
+      {notice && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {notice}</p>}
+      {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
+      <p className="text-xs text-jh-mute">Gmail and Outlook sign in with Google or Microsoft; other mailboxes connect with IMAP/SMTP and an app password (never your normal password), stored encrypted on our server. We send mail only when you press Send, and read it. About once an hour we look only at threads you started here and at mail to or from the email addresses on your contacts — nothing else is stored. Mail you send to a contact from your own mailbox counts as a follow-up. Disconnect revokes access.</p>
+    </section>
+  );
+}
+
+const EMPTY = { email: "", user: "", pass: "", preset: "custom", imap: { host: "", port: 993, secure: true } as ServerSettings, smtp: { host: "", port: 465, secure: true } as ServerSettings };
+
+/** Any other mailbox — Yahoo, iCloud, Zoho, Fastmail, a custom domain — over IMAP (read) and SMTP (send). */
+function ImapRow({ data, linkedCount, busy, run }: { data: MailboxSettings | null; linkedCount: number; busy: MailProvider | null; run: (p: MailProvider, fn: () => Promise<unknown>) => Promise<void> }) {
+  const { user } = useAuth();
+  const a = data?.accounts?.imap;
+  const isDefault = linkedCount > 1 && data?.defaultProvider === "imap";
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState(EMPTY);
+  const preset = IMAP_PRESETS.find((p) => p.id === f.preset) ?? IMAP_PRESETS[IMAP_PRESETS.length - 1];
+  const pick = (id: string) => { const p = IMAP_PRESETS.find((x) => x.id === id)!; setF({ ...f, preset: id, imap: { ...p.imap }, smtp: { ...p.smtp } }); };
+  const onEmail = (email: string) => {
+    // Typing the address picks the matching provider's settings, until the member picks one themselves.
+    const p = presetFor(email);
+    setF((cur) => ({ ...cur, email, ...(cur.preset === "custom" && !cur.imap.host && p.id !== "custom" ? { preset: p.id, imap: { ...p.imap }, smtp: { ...p.smtp } } : {}) }));
+  };
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    await run("imap", async () => { await connectImap(user, { email: f.email, user: f.user || undefined, pass: f.pass, imap: f.imap, smtp: f.smtp }); setOpen(false); setF(EMPTY); });
+  }
+  const srv = (k: "imap" | "smtp", label: string) => (
+    <fieldset className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2">
+      <legend className="label">{label}</legend>
+      <input className="field h-11 py-0 font-mono text-sm" value={f[k].host} onChange={(e) => setF({ ...f, [k]: { ...f[k], host: e.target.value.trim() } })} placeholder={k === "imap" ? "imap.example.com" : "smtp.example.com"} aria-label={`${label} host`} required />
+      <select className="field h-11 py-0 font-mono text-sm" value={f[k].port} aria-label={`${label} port`} onChange={(e) => { const port = Number(e.target.value); setF({ ...f, [k]: { ...f[k], port, secure: port === 993 || port === 465 } }); }}>
+        {(k === "imap" ? [993, 143] : [465, 587, 2525, 25]).map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+    </fieldset>
+  );
+  return (
+    <div className="space-y-4 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink">
+            <Mail className={`h-4 w-4 ${a?.email && !a.needsReconnect ? "text-rb-green-dark" : "text-jh-mute"}`} strokeWidth={1.5} aria-hidden />
+            Other mailbox (IMAP/SMTP){isDefault && <span className="pill-neutral">sends</span>}
+          </p>
+          <p className="truncate text-sm text-jh-mute">
+            {a?.email ? <>{a.email} · {a.imapHost}{a.needsReconnect ? <span className="text-jh-red"> · password refused — reconnect</span> : a.lastSyncAt ? <> · checked {fmt(a.lastSyncAt)}{a.lastSyncResult ? ` — ${a.lastSyncResult}` : ""}</> : ""}</> : "Yahoo, iCloud, Zoho, Fastmail, AOL, your own domain…"}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {a?.email && linkedCount > 1 && !isDefault && <button type="button" className="quiet text-sm" disabled={!!busy} onClick={() => user && run("imap", () => setDefaultMailbox(user, "imap"))}>Send from this</button>}
+          {a?.email && <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => user && run("imap", () => disconnectMailbox(user, "imap"))}>{busy === "imap" && !open ? "Disconnecting…" : "Disconnect"}</button>}
+          {(!a?.email || a.needsReconnect) && <button type="button" className={open ? "btn-secondary btn-sm" : "btn-primary btn-sm"} aria-expanded={open} onClick={() => { setOpen(!open); if (a?.email && !f.email) onEmail(a.email); }}>{open ? "Cancel" : a?.email ? "Reconnect" : "Connect"}</button>}
+        </div>
+      </div>
+      {open && (
+        <form onSubmit={submit} className="space-y-4 rounded-sm border border-jh-line p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div><label className="label" htmlFor="im-email">Email address</label><input id="im-email" type="email" className="field h-11 py-0" value={f.email} onChange={(e) => onEmail(e.target.value.trim())} required autoComplete="email" /></div>
+            <div>
+              <label className="label" htmlFor="im-preset">Provider</label>
+              <select id="im-preset" className="field h-11 py-0" value={f.preset} onChange={(e) => pick(e.target.value)}>{IMAP_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
+            </div>
+            <div><label className="label" htmlFor="im-pass">App password</label><input id="im-pass" type="password" className="field h-11 py-0 font-mono" value={f.pass} onChange={(e) => setF({ ...f, pass: e.target.value })} required autoComplete="off" /></div>
+            <div><label className="label" htmlFor="im-user">Username <span className="font-normal text-jh-mute">(if not the address)</span></label><input id="im-user" className="field h-11 py-0" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} placeholder={f.email} autoComplete="username" /></div>
+          </div>
+          <p className="text-xs text-jh-mute">{preset.help}{preset.helpUrl && <> <a href={preset.helpUrl} target="_blank" rel="noopener noreferrer" className="link text-xs">Make one</a>.</>} Use an app password, not your normal password.</p>
+          <div className="grid gap-4 sm:grid-cols-2">{srv("imap", "Incoming (IMAP)")}{srv("smtp", "Outgoing (SMTP)")}</div>
+          <div className="flex items-center gap-3">
+            <button type="submit" className="btn-primary" disabled={!!busy}>{busy === "imap" ? "Checking both servers…" : "Connect"}</button>
+            <span className="text-xs text-jh-mute">We log in to both servers before saving anything.</span>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

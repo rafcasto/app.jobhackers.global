@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BellOff, CalendarClock, ChevronDown, ChevronRight, Inbox, Plus, X } from "lucide-react";
+import { BellOff, CalendarClock, ChevronDown, ChevronRight, Inbox, Mail, Plus, RefreshCw, X } from "lucide-react";
 import InvitePaste from "./InvitePaste";
 import WarmIntros from "./WarmIntros";
 import PageHeader from "@/components/shell/PageHeader";
@@ -10,13 +10,16 @@ import Segmented from "@/components/shell/Segmented";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import { URGENCY_LABEL, isDue, type FollowupEntry } from "@/lib/pipeline/followups";
 import { appHref } from "@/lib/pipeline/routes";
-import { patchDoc, paths, removeDoc } from "@/lib/firestore/db";
+import { patchDoc, paths, removeDoc, useLiveDoc } from "@/lib/firestore/db";
+import { PROVIDER_LABEL, connectedAccounts, type MailboxSettings } from "@/lib/mail/types";
+import { syncMailReplies } from "@/lib/mail/client";
 import type { Thread } from "@/lib/pipeline/cadence";
 import { CONTACT_TYPE_LABEL, STATE_LABEL } from "@/lib/pipeline/stages";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ContactSheet from "./ContactSheet";
 import ReplySheet from "./ReplySheet";
+import MailSuggestions from "./MailSuggestions";
 import { LogFollowupSheet, PinNextDateSheet, RetireFollowupSheet } from "./FollowupSheets";
 
 type Tab = "followups" | "replied" | "contacts";
@@ -38,6 +41,21 @@ export default function MessagingView() {
   const [pinning, setPinning] = useState<FollowupEntry | null>(null);
   const [retiring, setRetiring] = useState<FollowupEntry | null>(null);
   const [showRetired, setShowRetired] = useState(false);
+  const { data: mailbox } = useLiveDoc<MailboxSettings>(p.uid ? paths.mailbox(p.uid) : null);
+  const linked = connectedAccounts(mailbox);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
+  async function checkReplies() {
+    if (!p.user) return;
+    setSyncing(true); setSyncNote(null);
+    try {
+      const r = await syncMailReplies(p.user);
+      const parts = [r.found && `${r.found} new repl${r.found === 1 ? "y" : "ies"} — classify ${r.found === 1 ? "it" : "them"} under Replies`, r.logged && `${r.logged} email${r.logged === 1 ? "" : "s"} you sent outside the app logged as follow-ups`, r.suggested && `${r.suggested} new ${r.suggested === 1 ? "person" : "people"} from your pipeline companies to add`].filter(Boolean);
+      setSyncNote(r.errors.length ? r.errors.join(" · ") : parts.length ? `${parts.join(" · ")}.` : p.contacts.some((c) => c.email) ? "Nothing new." : "Add an email address to your contacts — mail with them is tracked, wherever the thread started.");
+      if (r.found) setTab("replied");
+    } catch (e) { setSyncNote(e instanceof Error ? e.message : "Couldn't check."); }
+    finally { setSyncing(false); }
+  }
   const revive = (e: FollowupEntry) => { if (p.uid) void patchDoc(paths.application(p.uid, e.application.id), { followupRetired: null }); };
 
   const lists = useMemo(() => ({
@@ -63,11 +81,24 @@ export default function MessagingView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="JobHacking" title="Follow-ups" intro="Keep your applications alive — a nudge beats silence. Drafts only — you press send."
+      <PageHeader eyebrow="JobHacking" title="Follow-ups" intro={linked.length ? "Keep your applications alive — a nudge beats silence. Nothing sends until you press Send; mail with your contacts is picked up by itself, wherever it started." : "Keep your applications alive — a nudge beats silence. Drafts only — you press send."}
         actions={<>
+          {linked.length > 0 && <button type="button" onClick={checkReplies} disabled={syncing} className="btn-secondary btn-sm" title={`Look for replies in ${linked.map((a) => a.account.email).join(", ")}`}><RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} strokeWidth={1.5} aria-hidden /> {syncing ? "Checking…" : "Check replies"}</button>}
           <button type="button" onClick={() => setReply(lists.replied[0] ?? p.threads[0] ?? null)} disabled={p.threads.length === 0} className="btn-secondary btn-sm"><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Paste a reply</button>
           <button type="button" onClick={() => setAdding(true)} className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add contact</button>
         </>} />
+
+      {syncNote && <p role="status" className="text-sm text-jh-mute">{syncNote}</p>}
+      {linked.length === 0 ? (
+        <Link href="/settings#s-mail" className="card flex min-h-[44px] items-center gap-3 px-4 py-3 text-sm transition-colors duration-200 ease-out hover:bg-jh-mist">
+          <Mail className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden />
+          <span><span className="font-semibold text-jh-ink">Link Gmail or Outlook</span> <span className="text-jh-mute">— send follow-ups from your own address and have replies picked up for you.</span></span>
+        </Link>
+      ) : linked.some((a) => a.account.needsReconnect) && (
+        <Link href="/settings#s-mail" className="card flex items-center gap-3 px-4 py-3 text-sm text-jh-red hover:bg-jh-mist"><Mail className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {linked.filter((a) => a.account.needsReconnect).map((a) => PROVIDER_LABEL[a.provider]).join(", ")} needs reconnecting — replies aren&rsquo;t being picked up.</Link>
+      )}
+
+      {linked.length > 0 && <MailSuggestions pipeline={p} />}
 
       <InvitePaste pipeline={p} />
       <WarmIntros pipeline={p} />
@@ -103,7 +134,7 @@ export default function MessagingView() {
               <p className="text-xs text-jh-mute">career-ops&rsquo; cadence: first follow-up {p.cadence.applied_first} days after applying, then every {p.cadence.applied_subsequent}, cold after {p.cadence.applied_max_followups}; a company response every {p.cadence.responded_subsequent} days; a thank-you {p.cadence.interview_thankyou} day after an interview. <Link href="/settings" className="link text-xs">Change the cadence</Link></p>
             </section>
           ))}
-          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.replyType && <> · <span className="pill-neutral">{t.lastIn.replyType}</span></>}</>} action="Answer" onAct={setCompose} onOpen={setReply} />}
+          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: linked.length ? "Mail from your contacts shows up by itself — threads you started here or in your own mailbox. Someone not saved as a contact? Paste it with Paste a reply." : "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.mail && <> · {PROVIDER_LABEL[t.lastIn.mail.provider]}</>}{t.lastIn?.replyType ? <> · <span className="pill-neutral">{t.lastIn.replyType}</span></> : t.lastIn?.mail ? <> · <span className="text-jh-red">to classify</span></> : null}{t.lastIn?.body && <span className="block truncate">{t.lastIn.body}</span>}</>} action={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? "Classify" : "Answer")} onAct={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? setReply(t) : setCompose(t))} onOpen={setReply} />}
           {tab === "contacts" && (p.contacts.length === 0 ? (
             <div className="card p-5"><EmptyState title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
           ) : (

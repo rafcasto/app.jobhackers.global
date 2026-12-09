@@ -6,8 +6,11 @@ import { createDoc, paths } from "@/lib/firestore/db";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import { CONTACT_TYPES, CONTACT_TYPE_LABEL, isExit, type ContactType } from "@/lib/pipeline/stages";
 
-export default function ContactSheet({ pipeline, onClose }: { pipeline: Pipeline; onClose: () => void }) {
-  const [f, setF] = useState({ name: "", company: "", type: "hiring-manager" as ContactType, title: "", linkedin: "", email: "", applicationId: "" });
+type ContactForm = { name: string; company: string; type: ContactType; title: string; linkedin: string; email: string; applicationId: string };
+
+/** `initial` prefills (a suggestion from the mail sync); `onSaved` gets the new contact's id before the sheet closes. */
+export default function ContactSheet({ pipeline, onClose, initial, onSaved }: { pipeline: Pipeline; onClose: () => void; initial?: Partial<ContactForm>; onSaved?: (contactId: string, applicationId: string | null) => Promise<void> | void }) {
+  const [f, setF] = useState<ContactForm>({ name: "", company: "", type: "hiring-manager", title: "", linkedin: "", email: "", applicationId: "", ...initial });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const apps = pipeline.applications.filter((a) => !isExit(a.state)).sort((a, b) => a.company.localeCompare(b.company));
@@ -18,7 +21,8 @@ export default function ContactSheet({ pipeline, onClose }: { pipeline: Pipeline
     setBusy(true); setError(null);
     try {
       const app = apps.find((a) => a.id === f.applicationId);
-      await createDoc(paths.contacts(pipeline.uid), { name: f.name.trim(), company: (f.company || app?.company || "").trim(), type: f.type, title: f.title.trim(), linkedin: f.linkedin.trim(), email: f.email.trim(), applicationId: f.applicationId || null, notes: "" });
+      const ref = await createDoc(paths.contacts(pipeline.uid), { name: f.name.trim(), company: (f.company || app?.company || "").trim(), type: f.type, title: f.title.trim(), linkedin: f.linkedin.trim(), email: f.email.trim(), applicationId: f.applicationId || null, notes: "" });
+      await onSaved?.(ref.id, f.applicationId || null);
       onClose();
     } catch (err) { setError(err instanceof Error ? err.message : "Couldn't save."); setBusy(false); }
   }

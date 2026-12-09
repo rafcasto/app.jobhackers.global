@@ -13,6 +13,11 @@ export const paths = {
   /** profile + CV + story bank sections: { [sectionKey]: { [field]: string } } */
   workbook: (uid: string) => doc(db, "users", uid, "workbook", "sections"),
   cadence: (uid: string) => doc(db, "users", uid, "settings", "cadence"),
+  /** Linked mailboxes (Gmail, Outlook): addresses and sync status only — the tokens never leave the server (lib/mail/types.ts). */
+  mailbox: (uid: string) => doc(db, "users", uid, "settings", "mailbox"),
+  /** People at pipeline companies who wrote in and aren't contacts yet — written by the mail sync (lib/server/mail/store.ts). */
+  mailSuggestions: (uid: string) => collection(db, "users", uid, "mailSuggestions"),
+  mailSuggestion: (uid: string, id: string) => doc(db, "users", uid, "mailSuggestions", id),
   /** The Preparation page's ticks and "My prep tasks" (career-ops' data/prep-progress.json) — never written into the drafts themselves. */
   /** The CV as it was before the last upload replaced it (career-ops: "Save updates cv.md and backs up the previous version"). */
   cvBackup: (uid: string) => doc(db, "users", uid, "settings", "cvBackup"),
