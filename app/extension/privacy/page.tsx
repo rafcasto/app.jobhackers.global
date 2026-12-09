@@ -35,6 +35,8 @@ export default function ExtensionPrivacyPage() {
       <h2 className="mt-8 mb-2 text-lg">Turning it off</h2>
       <p className="mb-4"><em>Disconnect</em> in the extension signs it out. <em>Disconnect</em> under <Link href="/settings" className="link">Settings</Link> in JobHackers cuts the extension off from your account even if you no longer have the browser. Removing the extension from your browser deletes everything it stored.</p>
 
+      <p className="mb-4 text-sm text-jh-mute">For everything else in JobHackers, see the <Link href="/privacy" className="link">Privacy Policy</Link> and <Link href="/terms" className="link">Terms of Service</Link>.</p>
+
       <h2 className="mt-8 mb-2 text-lg">Questions</h2>
       <p className="mb-4">Ask in the JobHackers Global community, or write to the team through the site. The extension&rsquo;s source is part of the JobHackers portal codebase.</p>
     </main>

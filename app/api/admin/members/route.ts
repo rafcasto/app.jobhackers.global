@@ -1,4 +1,6 @@
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { isMailProvider } from "@/lib/mail/types";
+import { removeConnection } from "@/lib/server/mail/store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -106,7 +108,7 @@ export async function POST(req: Request) {
 }
 
 // Remove a member: every document under users/{uid} (the profile, the tracker, contacts, messages,
-// settings, intake records), the profile document, then the Auth account. The
+// settings, intake records), the profile document, their mailbox credentials and AI usage records, then the Auth account. The
 // member is signed out everywhere because their account no longer exists. There is no undo.
 export async function DELETE(req: Request) {
   const gate = await requireAdmin(req);
@@ -118,7 +120,20 @@ export async function DELETE(req: Request) {
   try {
     const target = await auth.getUser(body.uid);
     if (target.customClaims?.admin === true) return new Response("Revoke admin first, then remove.", { status: 400 });
-    // recursiveDelete takes the profile document and every subcollection beneath it in one pass.
+    // Outside users/{uid}: linked-mailbox credentials (revoked at Google first) and the member's AI usage records —
+    // the Privacy Policy promises both go with the account.
+    for (const t of (await db.collection("mailTokens").where("uid", "==", body.uid).get()).docs) {
+      const provider = t.get("provider");
+      if (isMailProvider(provider)) await removeConnection(body.uid, provider).catch(() => t.ref.delete());
+      else await t.ref.delete();
+    }
+    const usage = await db.collection("usage").where("uid", "==", body.uid).select().get();
+    for (let i = 0; i < usage.docs.length; i += 400) {
+      const batch = db.batch();
+      for (const d of usage.docs.slice(i, i + 400)) batch.delete(d.ref);
+      await batch.commit();
+    }
+    // recursiveDelete takes the profile document and every subcollection beneath it in one pass. Last, so nothing above re-creates a document under the member (removeConnection updates their mailbox settings).
     await db.recursiveDelete(db.doc(`users/${body.uid}`));
     await auth.deleteUser(body.uid);
     return Response.json({ ok: true, removed: body.uid, collections: COLLECTIONS });

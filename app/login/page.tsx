@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { createUserWithEmailAndPassword, getRedirectResult, GoogleAuthProvider, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, type UserCredential } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
@@ -102,6 +103,10 @@ export default function LoginPage() {
             </> : <button type="button" className="quiet" onClick={() => { setMode("signin"); setErr(null); setSent(false); }}>← Back to sign in</button>}
           </div>
         </form>
+        <p className="mt-6 text-center text-xs text-jh-mute">
+          {mode === "signup" ? <>By creating an account you agree to the <Link href="/terms" className="link text-xs">Terms of Service</Link> and <Link href="/privacy" className="link text-xs">Privacy Policy</Link>.</>
+            : <><Link href="/privacy" className="link text-xs">Privacy</Link> · <Link href="/terms" className="link text-xs">Terms</Link></>}
+        </p>
       </div>
     </div>
   );

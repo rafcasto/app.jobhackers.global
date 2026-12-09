@@ -37,7 +37,9 @@ from you beyond step 0: each member fills in their own IMAP/SMTP settings.
 2. **APIs & Services → Library** → search **Gmail API** → **Enable**.
 3. **APIs & Services → OAuth consent screen** (now "Google Auth Platform"):
    - User type: **External**.
-   - App name `JobHackers`, support email, logo, app domain `app.jobhackers.global`, privacy policy URL, terms URL.
+   - App name `JobHackers`, support email, logo, app domain `app.jobhackers.global`.
+   - Privacy policy: `https://app.jobhackers.global/privacy` · Terms: `https://app.jobhackers.global/terms`
+     (set the operator name, contact email and governing law in `lib/legal.ts` or the `NEXT_PUBLIC_LEGAL_*` env vars first).
    - Authorized domain: `jobhackers.global`.
    - **Data access / Scopes → Add**: `openid`, `.../auth/userinfo.email`, `.../auth/gmail.send`, `.../auth/gmail.readonly`.
    - **Audience → Test users**: add your own Gmail and any testers (max 100 while unverified).
@@ -62,7 +64,8 @@ from you beyond step 0: each member fills in their own IMAP/SMTP settings.
 ## B — Outlook / Microsoft 365 (Microsoft Graph OAuth)
 
 1. Go to **entra.microsoft.com** → **Identity → Applications → App registrations → New registration**.
-   - Name `JobHackers`.
+   - Name `JobHackers`. Later, under **Branding & properties**: privacy statement `https://app.jobhackers.global/privacy`,
+     terms of service `https://app.jobhackers.global/terms`.
    - Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**.
    - Redirect URI: platform **Web**, `https://app.jobhackers.global/api/mail/callback`. Register.
    - Then **Authentication → Add URI**: `http://localhost:3000/api/mail/callback`. Save.
