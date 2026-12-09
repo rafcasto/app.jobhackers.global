@@ -53,7 +53,9 @@ const MODES: Record<string, { instructions: string; maxTokens: number; contextCh
   // career-ops' email plus _writing.md, verbatim behind a preface; the sheet picks the type.
   email: { maxTokens: 4000, contextChars: 120_000, effort: "low", instructions: EMAIL_INSTRUCTIONS },
   // career-ops' deep: with web search the portal runs the six-axis prompt itself; without, it writes the prompt, as upstream does.
-  research: { maxTokens: 4000, contextChars: 120_000, effort: "medium", webSearch: true, instructions: WEB_SEARCH_ON ? researchRunInstructions(WEB_SEARCH_MAX_USES) : RESEARCH_PROMPT_INSTRUCTIONS },
+  // 16K, not 4K: thinking before and after each of up to 5 searches, the search tool's filtering, then six sourced sections and
+  // a Sources list all share the cap — at 4K runs stopped mid-report (stop_reason max_tokens). A ceiling; tokens bill as used.
+  research: { maxTokens: 16_000, contextChars: 120_000, effort: "medium", webSearch: true, instructions: WEB_SEARCH_ON ? researchRunInstructions(WEB_SEARCH_MAX_USES) : RESEARCH_PROMPT_INSTRUCTIONS },
   // career-ops' interview-prep plus recruiter-side.md, verbatim behind a preface.
   "interview-prep": { maxTokens: 7000, contextChars: 160_000, effort: "medium", instructions: INTERVIEW_PREP_INSTRUCTIONS },
   // career-ops' interview/plan, verbatim behind a preface; its ## Calendar JSON becomes an .ics in the browser (plan-ics.mjs).
