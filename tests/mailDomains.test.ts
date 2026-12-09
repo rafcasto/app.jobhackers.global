@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { companyDomains, isFreemail, registrableDomain } from "../lib/mail/domains";
-import { matchTargets } from "../lib/mail/match";
 import { presetFor } from "../lib/mail/presets";
 import type { Application, Contact } from "../lib/pipeline/types";
 
@@ -33,17 +32,6 @@ test("companyDomains: from contacts and company-hosted postings; never freemail,
     { domain: "delta.io", company: "Delta", applicationId: "a4" },
   ]);
   assert.ok(isFreemail("Gmail.com"));
-});
-
-test("matchTargets: contacts both ways, domains inbound only, robots never", () => {
-  const t = { addresses: new Set(["jane@acme.com"]), domains: new Set(["acme.com"]) };
-  const me = "me@x.com";
-  assert.deepEqual(matchTargets("in", "jane@acme.com", [], t, me), { counterpart: ["jane@acme.com"] });
-  assert.deepEqual(matchTargets("in", "tom@eu.acme.com", [], t, me), { counterpart: ["tom@eu.acme.com"], byDomain: "acme.com" });
-  assert.equal(matchTargets("in", "no-reply@acme.com", [], t, me), null);
-  assert.equal(matchTargets("in", "tom@notacme.com", [], t, me), null);
-  assert.deepEqual(matchTargets("out", me, ["jane@acme.com", "tom@acme.com"], t, me), { counterpart: ["jane@acme.com"] });
-  assert.equal(matchTargets("out", me, ["tom@acme.com"], t, me), null);
 });
 
 test("presetFor guesses the provider from the address", () => {

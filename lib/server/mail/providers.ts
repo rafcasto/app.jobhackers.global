@@ -1,9 +1,9 @@
 import "server-only";
 import type { MailProvider } from "@/lib/mail/types";
 import { imap } from "./imap";
-import { MailAuthError, matchTargets, type InboundMessage, type ProviderApi, type ScannedMessage, type SentMessage, type TokenSet } from "./base";
+import { MailAuthError, type InboundMessage, type ProviderApi, type ScannedMessage, type SentMessage, type TokenSet } from "./base";
 export * from "./base";
-import { addressOf, addressesIn, buildRawMessage, decodeB64Url, htmlToText, replySubject, stripQuoted } from "@/lib/mail/mime";
+import { addressOf, addressesIn, buildRawMessage, displayName, decodeB64Url, htmlToText, replySubject, stripQuoted } from "@/lib/mail/mime";
 
 // The two mailbox APIs behind one shape: OAuth (authorize URL, code exchange, refresh), who the mailbox belongs to,
 // send a message (optionally inside an existing thread), and list the messages in a thread that someone else wrote.
@@ -82,37 +82,40 @@ const gmail: ProviderApi = {
     }
     return out;
   },
-  async scan(at, me, targets, sinceMs, cap) {
-    const ids = new Set<string>();
+  async scan(at, me, query, { sinceMs, cap, match, known }) {
     const after = Math.floor(sinceMs / 1000);
-    // Gmail search, a few terms per query to keep it short: contacts from or to, company domains from.
-    const queries: string[] = [];
-    for (let i = 0; i < targets.addresses.length; i += 15) { const g = targets.addresses.slice(i, i + 15).join(" OR "); queries.push(`{from:(${g}) to:(${g}) cc:(${g})}`); }
-    for (let i = 0; i < targets.domains.length; i += 15) queries.push(`from:(${targets.domains.slice(i, i + 15).join(" OR ")})`);
-    for (const term of queries) {
-      if (ids.size >= cap) break;
-      const q = `after:${after} ${term} -in:drafts -in:chats`;
+    // Gmail search, a few terms per query: contacts from/to, company domains from, company names in From or Subject.
+    const q = (v: string) => (/\s/.test(v) ? `"${v.replace(/"/g, "")}"` : v);
+    const terms: string[] = [];
+    for (let i = 0; i < query.addresses.length; i += 15) { const g = query.addresses.slice(i, i + 15).join(" OR "); terms.push(`{from:(${g}) to:(${g}) cc:(${g})}`); }
+    for (let i = 0; i < query.domains.length; i += 15) terms.push(`from:(${query.domains.slice(i, i + 15).join(" OR ")})`);
+    for (let i = 0; i < query.phrases.length; i += 10) { const g = query.phrases.slice(i, i + 10).map(q).join(" OR "); terms.push(`{from:(${g}) subject:(${g})}`); }
+    const ids = new Set<string>();
+    const listCap = cap * 4; // candidates: headers are cheap, bodies are fetched only for matches
+    for (const term of terms) {
+      if (ids.size >= listCap) break;
       let pageToken: string | undefined;
       do {
-        const u = new URLSearchParams({ q, maxResults: "100" });
+        const u = new URLSearchParams({ q: `after:${after} ${term} -in:drafts -in:chats -in:spam -in:trash`, maxResults: "100" });
         if (pageToken) u.set("pageToken", pageToken);
         const d = await json<{ messages?: { id: string }[]; nextPageToken?: string }>(await fetch(`${GMAIL}/messages?${u}`, { headers: { authorization: `Bearer ${at}` } }), "Gmail search");
-        for (const m of d.messages ?? []) { if (ids.size >= cap) break; ids.add(m.id); }
-        pageToken = ids.size < cap ? d.nextPageToken : undefined;
+        for (const m of d.messages ?? []) { if (ids.size >= listCap) break; if (!known.has(m.id)) ids.add(m.id); }
+        pageToken = ids.size < listCap ? d.nextPageToken : undefined;
       } while (pageToken);
     }
-    const t = { addresses: new Set(targets.addresses), domains: new Set(targets.domains) };
     const out: ScannedMessage[] = [];
     for (const id of ids) {
-      const m = await json<GMessage>(await fetch(`${GMAIL}/messages/${id}?format=full`, { headers: { authorization: `Bearer ${at}` } }), "Gmail read");
-      const receivedAt = Number(m.internalDate);
+      if (out.length >= cap) break;
+      const head = await json<GMessage>(await fetch(`${GMAIL}/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject`, { headers: { authorization: `Bearer ${at}` } }), "Gmail read");
+      const receivedAt = Number(head.internalDate);
       if (receivedAt <= sinceMs) continue;
-      const from = gHeader(m, "From");
-      const outbound = m.labelIds?.includes("SENT") || addressOf(from) === me;
-      const hit = matchTargets(outbound ? "out" : "in", addressOf(from), addressesIn(`${gHeader(m, "To")},${gHeader(m, "Cc")}`), t, me);
+      const fromH = gHeader(head, "From");
+      const outbound = !!head.labelIds?.includes("SENT") || addressOf(fromH) === me;
+      const hit = match({ direction: outbound ? "out" : "in", from: addressOf(fromH), fromName: displayName(fromH), recipients: addressesIn(`${gHeader(head, "To")},${gHeader(head, "Cc")}`), subject: gHeader(head, "Subject"), snippet: head.snippet ?? "", receivedAt });
       if (!hit) continue;
+      const m = await json<GMessage>(await fetch(`${GMAIL}/messages/${id}?format=full`, { headers: { authorization: `Bearer ${at}` } }), "Gmail read");
       const { plain, html } = gText(m.payload);
-      out.push({ direction: outbound ? "out" : "in", ...hit, messageId: m.id, threadId: m.threadId, from, subject: gHeader(m, "Subject"), receivedAt, body: stripQuoted(plain || htmlToText(html) || m.snippet || ""), rfcId: gHeader(m, "Message-ID") || null });
+      out.push({ direction: outbound ? "out" : "in", hit, messageId: m.id, threadId: m.threadId, from: fromH, subject: gHeader(m, "Subject"), receivedAt, body: stripQuoted(plain || htmlToText(html) || m.snippet || ""), rfcId: gHeader(m, "Message-ID") || null });
     }
     return out.sort((a, b) => b.receivedAt - a.receivedAt);
   },
@@ -174,25 +177,25 @@ const outlook: ProviderApi = {
     }
     return out;
   },
-  async scan(at, me, targets, sinceMs, cap) {
-    // Every message since the time, all folders (inbox, sent, rules-filed), newest first; matched against the addresses
-    // here — Graph's OR-chains on from/to are refused as inefficient on large mailboxes.
-    const t = { addresses: new Set(targets.addresses), domains: new Set(targets.domains) };
+  async scan(at, me, _query, { sinceMs, cap, match, known }) {
+    // Every message since the time, all folders (inbox, sent, rules-filed), newest first, matched here — Graph's
+    // OR-chains on from/to are refused as inefficient on large mailboxes. Bodies come along in the same page.
     const out: ScannedMessage[] = [];
     const since = new Date(sinceMs).toISOString();
     let url: string | undefined = `${GRAPH}/messages?${new URLSearchParams({ $filter: `receivedDateTime ge ${since}`, $orderby: "receivedDateTime desc", $select: "id,conversationId,internetMessageId,subject,receivedDateTime,from,toRecipients,ccRecipients,body,bodyPreview,isDraft", $top: "100" })}`;
     let pages = 0;
-    while (url && pages < 20 && out.length < cap) {
+    while (url && pages < 30 && out.length < cap) {
       pages++;
       const d: { value?: MMessage[]; "@odata.nextLink"?: string } = await json(await fetch(url, { headers: msHeaders(at) }), "Outlook messages");
       for (const m of d.value ?? []) {
-        if (m.isDraft) continue;
+        if (m.isDraft || known.has(m.id)) continue;
         const from = (m.from?.emailAddress?.address ?? "").toLowerCase();
         const outbound = from === me;
-        const hit = matchTargets(outbound ? "out" : "in", from, [...(m.toRecipients ?? []), ...(m.ccRecipients ?? [])].map((r) => (r.emailAddress?.address ?? "").toLowerCase()), t, me);
+        const receivedAt = Date.parse(m.receivedDateTime);
+        const hit = match({ direction: outbound ? "out" : "in", from, fromName: m.from?.emailAddress?.name ?? "", recipients: [...(m.toRecipients ?? []), ...(m.ccRecipients ?? [])].map((r) => (r.emailAddress?.address ?? "").toLowerCase()), subject: m.subject ?? "", snippet: m.bodyPreview ?? "", receivedAt });
         if (!hit) continue;
         const text = m.body?.contentType?.toLowerCase() === "html" ? htmlToText(m.body.content ?? "") : m.body?.content ?? m.bodyPreview ?? "";
-        out.push({ direction: outbound ? "out" : "in", ...hit, messageId: m.id, threadId: m.conversationId, from: m.from?.emailAddress?.name ? `${m.from.emailAddress.name} <${from}>` : from, subject: m.subject ?? "", receivedAt: Date.parse(m.receivedDateTime), body: stripQuoted(text), rfcId: m.internetMessageId ?? null });
+        out.push({ direction: outbound ? "out" : "in", hit, messageId: m.id, threadId: m.conversationId, from: m.from?.emailAddress?.name ? `${m.from.emailAddress.name} <${from}>` : from, subject: m.subject ?? "", receivedAt, body: stripQuoted(text), rfcId: m.internetMessageId ?? null });
         if (out.length >= cap) break;
       }
       url = d["@odata.nextLink"];

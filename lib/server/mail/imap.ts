@@ -8,7 +8,7 @@ import { simpleParser, type AddressObject } from "mailparser";
 import { ALLOWED_PORTS, type ServerSettings } from "@/lib/mail/presets";
 import { htmlToText, replySubject, stripQuoted } from "@/lib/mail/mime";
 import { isPrivateAddress } from "@/lib/server/safeFetch";
-import { MailAuthError, matchTargets, type InboundMessage, type ProviderApi, type ScannedMessage } from "./base";
+import { MailAuthError, type InboundMessage, type ProviderApi, type ScannedMessage } from "./base";
 
 // Any mailbox, over IMAP (read) and SMTP (send) with an app password — Yahoo, iCloud, Zoho, Fastmail, a custom domain.
 // The "access token" the store hands these functions is the decrypted credentials, as JSON, held in memory only.
@@ -154,9 +154,8 @@ export const imap: ProviderApi = {
     });
   },
 
-  async scan(auth, me, targets, sinceMs, cap) {
+  async scan(auth, me, query, { sinceMs, cap, match }) {
     const c = creds(auth);
-    const t = { addresses: new Set(targets.addresses), domains: new Set(targets.domains) };
     return withImap(c, async (client) => {
       const out: ScannedMessage[] = [];
       const run = async (folder: string, direction: "in" | "out", terms: SearchObject[]) => {
@@ -167,17 +166,25 @@ export const imap: ProviderApi = {
           for (let i = 0; i < terms.length; i += 20) {
             for (const u of (await client.search({ since: since(sinceMs), ...anyOf(terms.slice(i, i + 20)) }, { uid: true })) || []) uids.add(u);
           }
-          for (const { parsed, internalDate } of await fetchParsed(client, [...uids], cap - out.length)) {
+          // IMAP has no cheap header-only pass here worth the round trips; the source is capped and parsed once.
+          for (const { parsed, internalDate } of await fetchParsed(client, [...uids], cap * 3)) {
+            if (out.length >= cap) break;
             if (internalDate <= sinceMs) continue;
-            const hit = matchTargets(direction, addrs(parsed.from)[0] ?? "", [...addrs(parsed.to), ...addrs(parsed.cc)], t, me);
+            const fromV = parsed.from?.value[0];
+            const hit = match({ direction, from: (fromV?.address ?? "").toLowerCase(), fromName: fromV?.name ?? "", recipients: [...addrs(parsed.to), ...addrs(parsed.cc)], subject: parsed.subject ?? "", snippet: (parsed.text ?? "").slice(0, 300), receivedAt: internalDate });
             const msg = hit && toMessage(parsed, internalDate);
-            if (msg) out.push({ ...msg, direction, ...hit });
+            if (msg && hit) out.push({ ...msg, direction, hit });
           }
         } finally { lock.release(); }
       };
-      await run("INBOX", "in", [...targets.addresses.map((a) => ({ from: a })), ...targets.domains.map((d) => ({ from: `@${d}` }))]);
+      // IMAP FROM/SUBJECT are substring searches over the header, display names included.
+      await run("INBOX", "in", [
+        ...query.addresses.map((a) => ({ from: a })),
+        ...query.domains.map((d) => ({ from: `@${d}` })),
+        ...query.phrases.flatMap((p) => [{ from: p }, { subject: p }]),
+      ]);
       const sent = await sentFolder(client);
-      if (sent) await run(sent, "out", targets.addresses.flatMap((a) => [{ to: a }, { cc: a }]));
+      if (sent) await run(sent, "out", query.addresses.flatMap((a) => [{ to: a }, { cc: a }]));
       return out;
     });
   },
