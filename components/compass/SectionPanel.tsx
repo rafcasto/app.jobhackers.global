@@ -34,7 +34,7 @@ export default function SectionPanel({ def, values, onSave, under }: { def: Sect
       {def.fields.map((f) => (
         <div key={f.key}>
           {/* A single-field section uses the h2 as its label — don't repeat the word. */}
-          {!single && <label htmlFor={`${def.key}-${f.key}`} className="label">{f.label}</label>}
+          {!single && f.kind !== "switch" && <label htmlFor={`${def.key}-${f.key}`} className="label">{f.label}</label>}
           <Field id={`${def.key}-${f.key}`} def={f} value={draft[f.key] ?? ""} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))} ariaLabel={single ? f.label : undefined} />
           <Under def={f} value={draft[f.key] ?? ""} />
           {under?.(f, draft[f.key] ?? "")}
@@ -54,6 +54,18 @@ function fromValues(def: SectionDef, values: SectionValues | undefined): Section
 }
 
 function Field({ id, def, value, onChange, ariaLabel }: { id: string; def: FieldDef; value: string; onChange: (v: string) => void; ariaLabel?: string }) {
+  if (def.kind === "switch") {
+    const on = value !== "off";
+    return (
+      <div className="flex items-center gap-3">
+        <button id={id} type="button" role="switch" aria-checked={on} aria-label={ariaLabel} onClick={() => onChange(on ? "off" : "on")}
+          className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jh-ink ${on ? "bg-jh-ink" : "bg-jh-line"}`}>
+          <span aria-hidden className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out ${on ? "translate-x-[18px]" : "translate-x-0.5"}`} />
+        </button>
+        {!ariaLabel && <label htmlFor={id} className="cursor-pointer text-[15px] text-jh-ink">{def.label}</label>}
+      </div>
+    );
+  }
   const invalid = !!def.limit && value.length > def.limit;
   if (def.kind === "text") return <input id={id} className="field h-11 py-0" value={value} onChange={(e) => onChange(e.target.value)} placeholder={def.placeholder} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
   return <textarea id={id} className="field resize-none text-[15px]" rows={def.rows ?? (def.kind === "list" ? 5 : 4)} value={value} onChange={(e) => onChange(e.target.value)} placeholder={def.placeholder ?? (def.kind === "list" ? "One per line" : undefined)} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;

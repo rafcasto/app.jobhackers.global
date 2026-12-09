@@ -37,7 +37,8 @@ export interface DiscoverCandidate {
 }
 
 /** One role as a scan returns it, plus the board it came from. */
-export interface ScanRole { url: string; company: string; role: string; location: string; postedAt: string | null; source: string }
+/** restricted: the scan's country-eligibility phrase (BoardJob.restricted), when it found one. */
+export interface ScanRole { url: string; company: string; role: string; location: string; postedAt: string | null; source: string; restricted?: string }
 
 /** scan.mjs's URL identity, simplified to what the tracker compares on: no trailing slash, no case. */
 export const urlKey = (url: string) => url.trim().replace(/#.*$/, "").replace(/\/+$/, "").toLowerCase();

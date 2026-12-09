@@ -6,6 +6,7 @@ import { metaRefreshTarget } from "@/lib/posting/html";
 import { SCAN_MAX_BOARDS } from "@/lib/discover/starter";
 import { readerFor, readWith, boardEntry, type Reader } from "@/lib/server/careerops/readers";
 import { resolveJobBoards } from "@/lib/discover/jobBoards";
+import { makeEligibilityJudge } from "@/lib/discover/eligibility";
 import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, ATS_LABEL, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
 
@@ -85,7 +86,8 @@ async function resolveBoard(name: string, url: string): Promise<{ board: Board; 
   return null;
 }
 
-export interface ScanInput { boards: { name?: string; url?: string }[]; jobBoards: string[]; include: string[]; exclude: string[] }
+/** countries: the member's scan-filter countries — roles whose description restricts them elsewhere get `restricted` (lib/discover/eligibility.ts). */
+export interface ScanInput { boards: { name?: string; url?: string }[]; jobBoards: string[]; include: string[]; exclude: string[]; countries?: string[] }
 
 /** One scan: every careers page and job board read (career-ops' providers first, the app's readers as fallback), titles filtered. */
 export async function runScan(input: ScanInput): Promise<DiscoverResult> {
@@ -93,6 +95,7 @@ export async function runScan(input: ScanInput): Promise<DiscoverResult> {
   const jobBoards = resolveJobBoards(input.jobBoards.filter((n): n is string => typeof n === "string")).entries;
   const include = input.include.map((s) => String(s).trim()).filter(Boolean);
   const exclude = input.exclude.map((s) => String(s).trim()).filter(Boolean);
+  const judge = makeEligibilityJudge((input.countries ?? []).filter((c): c is string => typeof c === "string").slice(0, 50));
   const results: DiscoverBoard[] = new Array(entries.length + jobBoards.length);
   const keep = (all: BoardJob[]) => all.filter((j) => titlePasses(j.title, include, exclude)).sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? "")).slice(0, MAX_JOBS_PER_BOARD);
   let next = 0;
@@ -106,7 +109,7 @@ export async function runScan(input: ScanInput): Promise<DiscoverResult> {
         const base = { name: b.name, url: b.careers_url ?? "", kind: "board" as const, ats: null };
         if (!reader || "error" in reader) { results[i] = { ...base, atsLabel: null, status: "unsupported", error: reader ? reader.error : "no career-ops provider reads this board", total: 0, matched: 0, jobs: [] }; continue; }
         try {
-          const all = await readWith(reader, boardEntry(b), PROVIDER_TIMEOUT);
+          const all = await readWith(reader, boardEntry(b), PROVIDER_TIMEOUT, judge);
           const kept = keep(all);
           results[i] = { ...base, provider: reader.id, atsLabel: reader.label, status: "ok", total: all.length, matched: kept.length, jobs: kept };
         } catch (err) {
@@ -121,7 +124,7 @@ export async function runScan(input: ScanInput): Promise<DiscoverResult> {
       let upstreamError: string | null = null;
       if (reader && !("error" in reader)) {
         try {
-          const all = await readWith(reader as Reader, { name, careers_url: /^https?:\/\//i.test(url) ? url : `https://${url}` }, PROVIDER_TIMEOUT);
+          const all = await readWith(reader as Reader, { name, careers_url: /^https?:\/\//i.test(url) ? url : `https://${url}` }, PROVIDER_TIMEOUT, judge);
           const kept = keep(all);
           results[i] = { name, url, ats: null, atsLabel: reader.label, provider: reader.id, status: "ok", total: all.length, matched: kept.length, jobs: kept };
           continue;

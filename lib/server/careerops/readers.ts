@@ -25,12 +25,12 @@ export function readerFor(entry: ReaderEntry): Reader | { error: string } | null
 }
 
 /** Read one entry with its provider; rejects after `timeoutMs` (the provider's own requests are left to finish). */
-export async function readWith(reader: Reader, entry: ReaderEntry, timeoutMs: number): Promise<BoardJob[]> {
+export async function readWith(reader: Reader, entry: ReaderEntry, timeoutMs: number, judge?: (j: UpstreamJob) => string): Promise<BoardJob[]> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`${reader.label} didn't answer within ${Math.round(timeoutMs / 1000)}s`)), timeoutMs); });
   try {
     const jobs = await Promise.race([reader.provider.fetch(entry, makeHttpCtx()), timeout]);
-    return (Array.isArray(jobs) ? jobs : []).map(toBoardJob).filter((j): j is BoardJob => !!j);
+    return (Array.isArray(jobs) ? jobs : []).map((j) => toBoardJob(j, judge)).filter((j): j is BoardJob => !!j);
   } finally { clearTimeout(timer); }
 }
 

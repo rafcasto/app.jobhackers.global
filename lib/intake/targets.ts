@@ -22,7 +22,8 @@ export interface IntakeTarget { section: string; field: string; page: string; pa
 /** Every field intake may propose for — the registry, flattened, with the page it lives on. */
 export const INTAKE_TARGETS: IntakeTarget[] = SECTIONS.filter((s) => !s.storedIn && !s.noIntake).flatMap((s) => {
   const page = findPage(s.page)!;
-  return s.fields.map((f) => ({ section: s.key, field: f.key, page: s.page, pageLabel: page.label, sectionLabel: s.label, label: f.label, kind: f.kind, help: f.help, href: sectionHref(page, s.key) }));
+  // A switch is the member's own choice, never proposed from documents.
+  return s.fields.filter((f) => f.kind !== "switch").map((f) => ({ section: s.key, field: f.key, page: s.page, pageLabel: page.label, sectionLabel: s.label, label: f.label, kind: f.kind, help: f.help, href: sectionHref(page, s.key) }));
 });
 export const findTarget = (section: string, field: string) => INTAKE_TARGETS.find((t) => t.section === section && t.field === field);
 
@@ -30,7 +31,7 @@ export const findTarget = (section: string, field: string) => INTAKE_TARGETS.fin
 export function targetsForPrompt(): string {
   return SECTIONS.filter((s) => !s.storedIn && !s.noIntake).map((s) => {
     const page = findPage(s.page)!;
-    const fields = s.fields.map((f) => `  - ${s.key}.${f.key} — ${f.label} (${f.kind === "list" ? "list: one item per line" : f.kind === "textarea" ? "multi-line text" : "one line"})${f.help ? ` — ${f.help}` : ""}${f.limit ? ` — at most ${f.limit} characters` : ""}`).join("\n");
+    const fields = s.fields.filter((f) => f.kind !== "switch").map((f) => `  - ${s.key}.${f.key} — ${f.label} (${f.kind === "list" ? "list: one item per line" : f.kind === "textarea" ? "multi-line text" : "one line"})${f.help ? ` — ${f.help}` : ""}${f.limit ? ` — at most ${f.limit} characters` : ""}`).join("\n");
     return `${page.group === "search" ? "Search" : "Profile"} › ${page.label} › ${s.label}: ${s.ask}\n${fields}`;
   }).join("\n\n");
 }

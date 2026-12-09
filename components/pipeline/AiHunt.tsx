@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, ExternalLink, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ExternalLink, MapPin, Sparkles } from "lucide-react";
 import { runMode } from "@/lib/modes/client";
 import { canon, makeAiStreamParser, type AiTraceChunk } from "@/lib/discover/careerops/web/explore-ai";
 import { dedupLines, huntTail } from "@/lib/discover/careerops/web/ai-hunt.mjs";
 import { SCORE_BATCH } from "@/lib/discover/candidates";
+import { placeLine } from "@/lib/discover/localBoards";
 import type { ScoreResult } from "@/app/api/discover/score/route";
 import type { Workbook } from "@/lib/pipeline/types";
 import CompanyLogo from "@/components/shell/CompanyLogo";
@@ -30,9 +31,24 @@ function sentencesOf(trace: AiTraceChunk[]): string[] {
 // <<offer:…>> line, read by upstream's own parser (explore-ai.ts, vendored), already-known postings dropped. Every
 // candidate is unverified: Add sends it through the step every new role takes here (liveness, triage) — 3.5 or more
 // lands in the inbox, the rest under Needs review. Nothing is added unless you add it. Costs tokens; the Scan is free.
-export default function AiHunt({ user, workbook, today, known }: { user: User | null; workbook: Workbook | null; today: string; known: { urls: string[]; companies: string[]; roles: string[] } }) {
+// places: the location filter's countries and cities. While "only there" is on, the hunt is told to search there and
+// skip roles restricted elsewhere — left to itself it reads the US-heavy open web. seed: Explore asking for a hunt
+// (its "Hunt in …" button), opening the panel with that text.
+export default function AiHunt({ user, workbook, today, known, places = [], seed }: { user: User | null; workbook: Workbook | null; today: string; known: { urls: string[]; companies: string[]; roles: string[] }; places?: string[]; seed?: { text: string; n: number } | null }) {
   const [open, setOpen] = useState(false);
   const [intent, setIntent] = useState("");
+  const [local, setLocal] = useState(true);
+  const panel = useRef<HTMLElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  // A new seed opens the panel with its text (set while rendering, React's pattern for state that follows a prop);
+  // the scroll and focus wait for the panel to be drawn.
+  const [seedSeen, setSeedSeen] = useState(seed?.n ?? 0);
+  if (seed && seed.n !== seedSeen) { setSeedSeen(seed.n); setOpen(true); setIntent(seed.text); setLocal(true); }
+  useEffect(() => {
+    if (!seed) return;
+    panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }); field.current?.focus();
+  }, [seed]);
+  const placed = local && places.length > 0;
   const [trace, setTrace] = useState<AiTraceChunk[]>([]);
   const [hunting, setHunting] = useState(false);
   const [done, setDone] = useState(false);
@@ -59,7 +75,7 @@ export default function AiHunt({ user, workbook, today, known }: { user: User | 
     try {
       const token = await user.getIdToken();
       const lines: string[] = dedupLines(known.companies, known.roles, knownUrls.size);
-      await runMode({ token, mode: "hunt", messages: [{ role: "user", content: huntTail({ memory: "", lines, query }).trim() }], context: workbook ?? {} }, (c) => take(parser.feed(c)));
+      await runMode({ token, mode: "hunt", messages: [{ role: "user", content: huntTail({ memory: "", lines, query: placed ? `${query}\n\n${placeLine(places)}` : query }).trim() }], context: workbook ?? {} }, (c) => take(parser.feed(c)));
       take(parser.flush());
       if (mine === run.current) setDone(true);
     } catch (e) {
@@ -88,7 +104,7 @@ export default function AiHunt({ user, workbook, today, known }: { user: User | 
   const notAdded = offers.filter((o) => !added[o.url]);
 
   return (
-    <section className="card p-4" aria-label="AI hunt">
+    <section ref={panel} className="card scroll-mt-6 p-4" aria-label="AI hunt">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
         <span><span className="flex items-center gap-1.5 font-display text-[15px] font-semibold text-jh-ink"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> AI hunt</span><span className="block text-sm text-jh-mute">Describe the role — an AI hunts the open web for it.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
@@ -96,7 +112,7 @@ export default function AiHunt({ user, workbook, today, known }: { user: User | 
       {open && (
         <div className="mt-3 space-y-4">
           <div className="rounded-sm border border-jh-line p-3 focus-within:border-jh-ink">
-            <textarea rows={2} value={intent} onChange={(e) => setIntent(e.target.value)} aria-label="Describe the role"
+            <textarea ref={field} rows={2} value={intent} onChange={(e) => setIntent(e.target.value)} aria-label="Describe the role"
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void hunt(); } }}
               placeholder="“AI infra at climate startups, remote EU, not staff-level” — plain language, your words"
               className="w-full resize-none bg-transparent text-base leading-relaxed text-jh-body outline-none placeholder:text-jh-mute" />
@@ -104,6 +120,20 @@ export default function AiHunt({ user, workbook, today, known }: { user: User | 
               <span className="text-xs text-jh-mute">Reads the public web — it spends tokens. The Scan above is free.</span>
               <button type="button" disabled={!intent.trim() || hunting || !user} onClick={() => void hunt()} className="btn-primary btn-sm">{hunting ? "Hunting…" : "Search the open web"} <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <MapPin className="h-4 w-4 shrink-0 text-jh-mute" strokeWidth={1.5} aria-hidden />
+            {places.length > 0 ? (
+              <>
+                <label className="flex items-center gap-2 text-jh-body">
+                  <input type="checkbox" checked={local} onChange={(e) => setLocal(e.target.checked)} />
+                  <span>Only roles in <span className="font-medium text-jh-ink">{places.join(" · ")}</span> or remote from there</span>
+                </label>
+                <Link href="/portals?section=scan-filters" className="link text-xs">Change</Link>
+              </>
+            ) : (
+              <span className="text-jh-mute">No location set — the hunt leans US unless you name a place. <Link href="/portals?section=scan-filters" className="link text-sm">Set your location</Link></span>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {EXAMPLES.map((ex) => <button key={ex} type="button" onClick={() => setIntent(ex)} className="rounded-full border border-jh-line px-3 py-1 text-xs text-jh-mute hover:border-jh-ink hover:text-jh-ink">{ex}</button>)}

@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as { roles?: unknown; today?: unknown; explicit?: unknown } | null;
   const roles: ScanRole[] = (Array.isArray(body?.roles) ? body.roles : []).slice(0, SCORE_BATCH).map((r) => {
     const o = (r ?? {}) as Record<string, unknown>;
-    return { url: str(o.url, 2000), company: str(o.company, 200), role: str(o.role, 300), location: str(o.location, 300), postedAt: /^\d{4}-\d{2}-\d{2}/.test(str(o.postedAt, 30)) ? str(o.postedAt, 10) : null, source: str(o.source, 120) };
+    return { url: str(o.url, 2000), company: str(o.company, 200), role: str(o.role, 300), location: str(o.location, 300), postedAt: /^\d{4}-\d{2}-\d{2}/.test(str(o.postedAt, 30)) ? str(o.postedAt, 10) : null, source: str(o.source, 120), ...(str(o.restricted, 200) ? { restricted: str(o.restricted, 200) } : {}) };
   }).filter((r) => /^https?:\/\//i.test(r.url) && r.role);
   if (!roles.length) return new Response("Which roles? Send { roles: [{ url, company, role, … }] }.", { status: 400 });
   const today = typeof body?.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
