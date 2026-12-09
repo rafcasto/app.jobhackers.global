@@ -34,11 +34,13 @@ const RULES = ENGINE_RULES;
 /** The modes that load `_shared.md` upstream, and so every declared market's `_shared.md` too (modes/_markets.md). */
 const MARKET_MODES = new Set(["evaluate", "cover", "answers"]);
 
+// maxTokens is a ceiling, not a length target: thinking is always on for every 5.5 model and counts against it, so a
+// short reply still needs headroom (a 600 cap stopped an outreach email at "Hi Dawson, thanks"). Length comes from the instructions.
 const MODES: Record<string, { instructions: string; maxTokens: number; contextChars: number; effort: Effort; webSearch?: boolean }> = {
   // career-ops' contacto, verbatim behind a preface (lib/modes/vendored.ts).
-  outreach: { maxTokens: 600, contextChars: 20_000, effort: "low", instructions: OUTREACH_INSTRUCTIONS },
+  outreach: { maxTokens: 4000, contextChars: 20_000, effort: "low", instructions: OUTREACH_INSTRUCTIONS },
   // career-ops' reply-watch classification, verbatim behind a preface.
-  "classify-reply": { maxTokens: 256, contextChars: 4_000, effort: "low", instructions: CLASSIFY_REPLY_INSTRUCTIONS },
+  "classify-reply": { maxTokens: 2000, contextChars: 4_000, effort: "low", instructions: CLASSIFY_REPLY_INSTRUCTIONS },
   // career-ops' full A–H evaluation — the instructions live in lib/modes/evaluatePrompt.ts; the report's post-processing in lib/pipeline/evaluation.ts.
   // Full effort (the model's default; career-ops' CLI runs at it): at medium the tables flatten into prose and sections merge.
   evaluate: { maxTokens: EVALUATE_MAX_TOKENS, contextChars: 160_000, effort: "high", webSearch: true, instructions: EVALUATE_INSTRUCTIONS },
@@ -49,7 +51,7 @@ const MODES: Record<string, { instructions: string; maxTokens: number; contextCh
   // career-ops' apply, answer-drafting steps only (4b, 5b, 6, 7) plus _writing.md and recruiter-side.md; the live form filler stays out.
   answers: { maxTokens: 5000, contextChars: 160_000, effort: "medium", instructions: ANSWERS_INSTRUCTIONS },
   // career-ops' email plus _writing.md, verbatim behind a preface; the sheet picks the type.
-  email: { maxTokens: 1500, contextChars: 120_000, effort: "low", instructions: EMAIL_INSTRUCTIONS },
+  email: { maxTokens: 4000, contextChars: 120_000, effort: "low", instructions: EMAIL_INSTRUCTIONS },
   // career-ops' deep: with web search the portal runs the six-axis prompt itself; without, it writes the prompt, as upstream does.
   research: { maxTokens: 4000, contextChars: 120_000, effort: "medium", webSearch: true, instructions: WEB_SEARCH_ON ? researchRunInstructions(WEB_SEARCH_MAX_USES) : RESEARCH_PROMPT_INSTRUCTIONS },
   // career-ops' interview-prep plus recruiter-side.md, verbatim behind a preface.
@@ -57,7 +59,7 @@ const MODES: Record<string, { instructions: string; maxTokens: number; contextCh
   // career-ops' interview/plan, verbatim behind a preface; its ## Calendar JSON becomes an .ics in the browser (plan-ics.mjs).
   "interview-plan": { maxTokens: 7000, contextChars: 160_000, effort: "medium", instructions: INTERVIEW_PLAN_INSTRUCTIONS },
   // career-ops' interview/practice, verbatim behind a preface; multi-turn.
-  practice: { maxTokens: 1500, contextChars: 160_000, effort: "low", instructions: PRACTICE_INSTRUCTIONS },
+  practice: { maxTokens: 4000, contextChars: 160_000, effort: "low", instructions: PRACTICE_INSTRUCTIONS },
   // career-ops' interview/debrief, verbatim behind a preface.
   debrief: { maxTokens: 6000, contextChars: 160_000, effort: "medium", instructions: DEBRIEF_INSTRUCTIONS },
   // career-ops' interview-redflag, verbatim behind a preface.
@@ -65,7 +67,7 @@ const MODES: Record<string, { instructions: string; maxTokens: number; contextCh
   // career-ops' offer-prep, verbatim behind a preface.
   "offer-prep": { maxTokens: 9000, contextChars: 160_000, effort: "medium", instructions: OFFER_PREP_INSTRUCTIONS },
   negotiation: {
-    maxTokens: 1500, contextChars: 120_000, effort: "low",
+    maxTokens: 4000, contextChars: 120_000, effort: "low",
     instructions: `Draft the member's salary-negotiation talking points — career-ops' negotiation-roi and the Comp dimension of oferta. Inputs: the numbers they gave (desired range and floor from the profile, the posting's advertised figure, the offer's actual figure, currency), and their cv.md and proof points. Safety gate, absolute: a figure appears in a talking point ONLY if that same number, with its unit, is in cv.md or proof points verbatim — otherwise leave the achievement unquantified or leave it out. Never guess a wage basis, a market rate or a frequency; never present a market figure you don't have.
 
 Output, in Markdown:
