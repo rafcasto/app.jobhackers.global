@@ -8,7 +8,7 @@ export interface LegalSection { id: string; title: string; body: React.ReactNode
 export default function LegalPage({ title, intro, sections, other }: { title: string; intro: React.ReactNode; sections: LegalSection[]; other: { href: string; label: string } }) {
   return (
     <main className="mx-auto max-w-2xl px-5 py-12 text-jh-body">
-      <Link href="/login" className="mb-8 flex items-center gap-3">
+      <Link href="/" className="mb-8 flex items-center gap-3">
         <Image src="/logo-hand.png" alt="" width={32} height={32} aria-hidden />
         <span className="font-display text-lg font-semibold text-jh-ink">{LEGAL.product}</span>
       </Link>
