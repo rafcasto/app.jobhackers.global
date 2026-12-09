@@ -9,7 +9,7 @@ import { tidyReport } from "@/lib/pipeline/reportMarkdown";
 
 /** The score, mono, one decimal; ink at or above the apply line, mute below. Never red — a low score is information. */
 export function ScoreMark({ score }: { score: number | null | undefined }) {
-  if (typeof score !== "number") return <span className="font-mono text-xs text-jh-mute-2 tabular-nums" aria-label="Not scored">—</span>;
+  if (typeof score !== "number") return <span className="font-mono text-xs text-jh-mute tabular-nums" aria-label="Not scored">—</span>;
   const band = bandForScore(score);
   return (
     <span className={`font-mono text-sm tabular-nums ${isBestFit(score) ? "text-jh-ink font-semibold" : "text-jh-mute"}`} title={band ?? undefined}>
@@ -23,10 +23,10 @@ export function TriageMark({ app }: { app: Pick<Application, "triage" | "triageS
   if (app.triage) {
     const t = app.triage;
     const strong = t.verdict === "PASS";
-    return <span className={`font-mono text-sm tabular-nums ${strong ? "text-jh-ink font-semibold" : "text-jh-mute"}`} title={`Triage: ${TRIAGE_LABEL[t.verdict]}${t.override === "priority" ? " (priority company)" : ""}`} aria-label={`Triage ${TRIAGE_LABEL[t.verdict]}, ${t.score ?? "no score"} of 5`}>{t.verdict === "SKIP" ? "skip" : (t.score ?? 0).toFixed(1)}<span className="text-[10px] text-jh-mute-2">t</span></span>;
+    return <span className={`font-mono text-sm tabular-nums ${strong ? "text-jh-ink font-semibold" : "text-jh-mute"}`} title={`Triage: ${TRIAGE_LABEL[t.verdict]}${t.override === "priority" ? " (priority company)" : ""}`} aria-label={`Triage ${TRIAGE_LABEL[t.verdict]}, ${t.score ?? "no score"} of 5`}>{t.verdict === "SKIP" ? "skip" : (t.score ?? 0).toFixed(1)}<span className="text-xs text-jh-mute">t</span></span>;
   }
   if (app.triageStatus === "pending") return <span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-label="Triage running" />;
-  return <span className="font-mono text-xs text-jh-mute-2 tabular-nums" aria-label="Not scored">—</span>;
+  return <span className="font-mono text-xs text-jh-mute tabular-nums" aria-label="Not scored">—</span>;
 }
 
 export function StatePill({ state }: { state: ApplicationState }) {

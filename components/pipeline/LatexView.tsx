@@ -32,7 +32,7 @@ export default function LatexView({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab>("latex");
 
   if (p.loading) return <p className="text-jh-mute animate-pulse">Loading…</p>;
-  if (!app) return <div className="card p-5"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
+  if (!app) return <div className="card p-6"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
   const stem = cvFileStem(workbook?.contact?.name ?? "", app.company, p.today);
 
   return (
@@ -77,7 +77,7 @@ function Output({ tex, stem, cjk, warnings, facts, workbook, uid, app }: { tex: 
         </form>
         <span className="text-xs text-jh-mute">Open in Overleaf sends this .tex to overleaf.com{cjk ? " and sets the XeLaTeX compiler (the CJK template needs it)" : ""}.</span>
       </div>}
-      <pre className="max-h-96 overflow-auto rounded-sm border border-jh-line bg-jh-mist p-3 font-mono text-[11px] leading-relaxed text-jh-body">{tex}</pre>
+      <pre className="max-h-96 overflow-auto rounded-sm border border-jh-line bg-jh-mist p-3 font-mono text-xs leading-relaxed text-jh-body">{tex}</pre>
     </div>
   );
 }

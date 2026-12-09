@@ -26,7 +26,7 @@ function ItemList({ title, hint, items, dot, tag }: { title: string; hint: strin
           <li key={t} className="flex items-start gap-2 text-sm text-jh-body">
             <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden />
             <span className="min-w-0 flex-1">{t}</span>
-            {tag && <span className="shrink-0 text-[11px] uppercase tracking-wide text-jh-mute-2">{tag}</span>}
+            {tag && <span className="shrink-0 text-xs uppercase tracking-wide text-jh-mute">{tag}</span>}
           </li>
         ))}
       </ul>
@@ -46,7 +46,7 @@ export function ScoreLevers({ report }: { report: string }) {
       <p className="section-label">{copy.sectionTitle}</p>
       <div className="mt-3 grid gap-5 sm:grid-cols-2">
         <ItemList title={copy.holdingTitle} hint={copy.holdingHint} items={holding.map((l) => l.text)} dot="bg-jh-red" tag="blocker" />
-        <ItemList title={copy.closeTitle} hint={copy.closeHint} items={close.map((l) => l.text)} dot="bg-amber-500" />
+        <ItemList title={copy.closeTitle} hint={copy.closeHint} items={close.map((l) => l.text)} dot="bg-jh-warn-dot" />
         <ItemList title={copy.strengthsTitle} hint={copy.strengthsHint} items={strengths} dot="bg-rb-green-dark" />
         <ItemList title={copy.verifyTitle} hint={copy.verifyHint} items={verify} dot="bg-sky-500" />
       </div>
@@ -56,7 +56,7 @@ export function ScoreLevers({ report }: { report: string }) {
 
 const MATCH_LABEL: Record<string, { text: string; className: string }> = {
   strong: { text: "prove it", className: "text-rb-green-dark" },
-  partial: { text: "show depth", className: "text-amber-800" },
+  partial: { text: "show depth", className: "text-jh-warn" },
   missing: { text: "gap plan", className: "text-jh-red" },
 };
 
@@ -103,7 +103,7 @@ export function CompanyEvidence({ uid, company, applications, touches, today }: 
   const lines = model.facts.slice(0, 5).map((f) => factLine(f) as string | null).filter((l): l is string => typeof l === "string");
   return (
     <section className="card p-4" aria-label="Company evidence">
-      <div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-jh-ink" strokeWidth={1.5} aria-hidden /><h2 className="font-display text-[15px] font-semibold text-jh-ink">What you already know about {model.company ?? company}</h2></div>
+      <div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-jh-ink" strokeWidth={1.5} aria-hidden /><h2 className="font-display text-ui font-semibold text-jh-ink">What you already know about {model.company ?? company}</h2></div>
       <div className="mt-3 grid gap-2.5">
         {[model.responsiveness, model.churn].filter((v): v is Verdict => !!v).map((v) => {
           const Icon = ICON[v.kind] ?? CircleHelp;

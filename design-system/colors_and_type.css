@@ -63,6 +63,7 @@
   --rb-yellow:      #f5d000;
   --rb-green-light: #6bbf6b;
   --rb-green-dark:  #2f7a3a;
+  --rb-green-soft:  #e6f2e8;
   --rb-blue:        #0033cc;
   --rb-violet:      #7a1ec2;
 
@@ -73,7 +74,9 @@
   --jh-line:     #e6e8ef;     /* dividers / 1px borders */
   --jh-line-2:   #d4d8e2;     /* stronger border */
   --jh-mute-1:   #6b7280;     /* secondary text */
-  --jh-mute-2:   #9aa0ad;     /* tertiary text */
+  --jh-mute-2:   #9aa0ad;     /* decoration only — 2.6:1 on white, fails AA for text */
+  --jh-warn:     #92400e;     /* caution text (7:1 on white) */
+  --jh-warn-dot: #d97706;     /* caution marker */
 
   /* ---------- Semantic foreground ---------- */
   --fg-1: var(--jh-ink);        /* headings & primary body */

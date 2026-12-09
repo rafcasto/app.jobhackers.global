@@ -79,7 +79,7 @@ export default function ApplicationPage({ id, view }: { id: string; view: string
       <div className="space-y-6">
         <Crumbs />
         {pipeline.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : (
-          <div className="card p-5"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>
+          <div className="card p-6"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>
         )}
       </div>
     );
@@ -321,7 +321,7 @@ function StatusPanel({ app, pipeline, onEdit }: { app: Application; pipeline: Pi
               <li key={e.id} className="row grid-cols-[5.5rem_minmax(0,1fr)]">
                 <Mono className="pt-1">{fmtDate(e.at)}</Mono>
                 <div className="min-w-0">
-                  <p className="text-[15px] text-jh-ink"><span className="text-jh-mute">{e.from ? STATE_LABEL[e.from] : "—"} →</span> <span className="font-display font-semibold">{STATE_LABEL[e.to]}</span></p>
+                  <p className="text-ui text-jh-ink"><span className="text-jh-mute">{e.from ? STATE_LABEL[e.from] : "—"} →</span> <span className="font-display font-semibold">{STATE_LABEL[e.to]}</span></p>
                   {e.note && <p className="text-sm text-jh-mute">{e.note}</p>}
                 </div>
               </li>
@@ -333,7 +333,7 @@ function StatusPanel({ app, pipeline, onEdit }: { app: Application; pipeline: Pi
       {contacts.length > 0 && (
         <section className="space-y-3" aria-label="Contacts">
           <SectionHeading count={contacts.length}>People</SectionHeading>
-          <ul className="rows">{contacts.map((c) => <li key={c.id} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{c.name}</span><span className="block truncate text-sm text-jh-mute">{c.title}</span></span><span className="pill-neutral">{c.type}</span></li>)}</ul>
+          <ul className="rows">{contacts.map((c) => <li key={c.id} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="min-w-0"><span className="block truncate font-display text-ui font-semibold text-jh-ink">{c.name}</span><span className="block truncate text-sm text-jh-mute">{c.title}</span></span><span className="pill-neutral">{c.type}</span></li>)}</ul>
         </section>
       )}
 
@@ -375,7 +375,7 @@ function EditPanel({ app, pipeline, onDone, onDeleted }: { app: Application; pip
             <div><label className="label" htmlFor="e-score">Score (1–5)</label><input id="e-score" className="field h-11 py-0 font-mono" inputMode="decimal" value={edit.score} onChange={(e) => setEdit({ ...edit, score: e.target.value })} placeholder="4.2" /></div>
             <div><label className="label" htmlFor="e-url">Posting URL</label><input id="e-url" className="field h-11 py-0" value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })} /></div>
           </div>
-          <div><label className="label" htmlFor="e-notes">Notes</label><textarea id="e-notes" className="field resize-none text-[15px]" rows={4} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></div>
+          <div><label className="label" htmlFor="e-notes">Notes</label><textarea id="e-notes" className="field resize-none text-ui" rows={4} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></div>
         </form>
       </div>
     </Sheet>
@@ -437,7 +437,7 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
             <li key={k.key}>
               <button type="button" onClick={() => onOpen(k.slug)} className="row w-full grid-cols-[minmax(0,1fr)_auto] text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
                 <span className="min-w-0">
-                  <span className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink">{k.label}{isDone && <Check className="h-4 w-4 text-rb-green-dark" strokeWidth={2} aria-label="drafted" />}</span>
+                  <span className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink">{k.label}{isDone && <Check className="h-4 w-4 text-rb-green-dark" strokeWidth={2} aria-label="drafted" />}</span>
                   <span className="block truncate text-sm text-jh-mute">{isDone ? "Drafted and saved on this row." : k.body}</span>
                 </span>
                 {isDone ? <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden /> : <span className="btn-secondary btn-sm">Draft</span>}

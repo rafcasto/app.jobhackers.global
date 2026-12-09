@@ -22,7 +22,7 @@ export default function CompanyLogo({ name, size = 20, className = "" }: { name:
   const radius = Math.max(4, Math.round(size * 0.28));
   const showImg = on && !!name?.trim() && !failed;
   return (
-    <span className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden ring-1 ring-black/5 ${className}`} style={{ width: size, height: size, borderRadius: radius }} aria-hidden="true">
+    <span className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden ring-1 ring-jh-ink/5 ${className}`} style={{ width: size, height: size, borderRadius: radius }} aria-hidden="true">
       <span className="absolute inset-0 flex items-center justify-center font-semibold leading-none text-white"
         style={{ background: `linear-gradient(135deg, hsl(${hue} 55% 48%), hsl(${(hue + 28) % 360} 52% 38%))`, fontSize: Math.round(size * 0.42), letterSpacing: "-0.02em" }}>
         {companyInitials(name)}

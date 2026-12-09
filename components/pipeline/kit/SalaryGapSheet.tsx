@@ -50,7 +50,7 @@ export default function SalaryGapSheet({ app, pipeline, onClose }: { app: Applic
       ready={!!actual.trim() || !!advertised.trim()} notReady="Enter the offer, or at least the advertised figure."
       prelude={g.rows.length > 0 ? (
         <section className="space-y-2" aria-label="Gaps">
-          <ol className="rows">{g.rows.map((r) => <li key={r.label} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="min-w-0"><span className="block font-display text-[15px] font-semibold text-jh-ink">{r.label}</span><span className={`block text-sm ${r.note.startsWith("UNDER") ? "text-jh-red font-semibold" : "text-jh-mute"}`}>{r.note}</span></span><Mono className="text-jh-ink">{r.value}</Mono></li>)}</ol>
+          <ol className="rows">{g.rows.map((r) => <li key={r.label} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="min-w-0"><span className="block font-display text-ui font-semibold text-jh-ink">{r.label}</span><span className={`block text-sm ${r.note.startsWith("UNDER") ? "text-jh-red font-semibold" : "text-jh-mute"}`}>{r.note}</span></span><Mono className="text-jh-ink">{r.value}</Mono></li>)}</ol>
           {g.underFloor && <p role="alert" className="text-sm text-jh-red">Under your floor. Your profile calls that a walk-away; the talking points will say so and use your script.</p>}
         </section>
       ) : undefined}

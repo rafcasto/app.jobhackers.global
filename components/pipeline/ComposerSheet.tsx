@@ -118,7 +118,7 @@ export default function ComposerSheet({ thread, pipeline, onClose }: { thread: T
               </div>
             </div>
           )}
-          <textarea className="field resize-none text-[15px]" rows={7} value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Hi ${contact.name.split(" ")[0]} —`} aria-label="Message" aria-invalid={over || undefined} />
+          <textarea className="field resize-none text-ui" rows={7} value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Hi ${contact.name.split(" ")[0]} —`} aria-label="Message" aria-invalid={over || undefined} />
           <div className="flex items-baseline justify-between gap-3">
             <p className="text-xs text-jh-mute">{viaEmail ? <>Going on LinkedIn instead? Connection requests cap at {LIMIT} characters.</> : <>LinkedIn connection requests cap at {LIMIT} characters. <a href="/settings#s-mail" className="link text-xs">Link Gmail or Outlook</a> to send email from here.</>}</p>
             <span className={`font-mono text-xs tabular-nums ${over ? "text-jh-red" : "text-jh-mute"}`} role={over ? "alert" : undefined}>{body.length} / {LIMIT}</span>

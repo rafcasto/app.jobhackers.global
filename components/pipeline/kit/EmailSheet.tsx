@@ -48,7 +48,7 @@ export default function EmailSheet({ app, pipeline, onClose }: { app: Applicatio
         </div>
         <div>
           <label className="label" htmlFor="em-notes">{needsNotes ? "What happened" : "Anything the email should know (optional)"}</label>
-          <textarea id="em-notes" className="field resize-none text-[15px]" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)}
+          <textarea id="em-notes" className="field resize-none text-ui" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)}
             placeholder={variant === "process_stuck" ? "The Workday form reloads on Submit with no error — tried Chrome and Safari, 3 Dec 21:10 and 21:40 NZDT. Assessment window closes Friday." : variant === "confirmed_time_noshow" ? "Sam confirmed Thursday 2pm NZDT by email on Monday; no call came." : variant === "referral_request" ? "Priya and I worked together at Xero in 2022." : "Application reference, who sent you the role, anything they said."} />
         </div>
       </>}

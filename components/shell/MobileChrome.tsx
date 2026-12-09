@@ -48,7 +48,7 @@ export function BottomTabBar({ items }: { items: TabItem[] }) {
         const Icon = item.icon;
         return (
           <Link key={item.key} href={item.href} aria-current={item.active ? "page" : undefined}
-            className={`flex-1 flex flex-col items-center justify-center gap-1 min-h-[44px] py-2 text-[11px] font-display font-semibold transition-colors duration-200 ease-out ${item.active ? "text-jh-red" : "text-jh-mute hover:text-jh-ink"}`}>
+            className={`flex-1 flex flex-col items-center justify-center gap-1 min-h-[44px] py-2 text-xs font-display font-semibold transition-colors duration-200 ease-out ${item.active ? "text-jh-red" : "text-jh-mute hover:text-jh-ink"}`}>
             <Icon className="h-5 w-5" strokeWidth={1.5} aria-hidden /> {item.label}
           </Link>
         );

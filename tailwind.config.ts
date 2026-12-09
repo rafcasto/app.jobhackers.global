@@ -17,15 +17,20 @@ const config: Config = {
           line: "#e6e8ef",
           "line-2": "#d4d8e2",
           mute: "#6b7280",
-          "mute-2": "#9aa0ad",
+          "mute-2": "#9aa0ad", // decoration only (chevrons, separators): 2.6:1 on white — never text
+          // Caution: the "close, not yet" state. Text passes 7:1 on white; the dot is a marker, never text.
+          warn: "#92400e",
+          "warn-dot": "#d97706",
         },
         // The one brand signpost colour the portal uses for UI state: done · saved · met.
-        rb: { "green-dark": "#2f7a3a" },
+        rb: { "green-dark": "#2f7a3a", "green-soft": "#e6f2e8" },
       },
       fontFamily: {
         display: ["Poppins", "Helvetica Neue", "Arial", "sans-serif"],
         body: ["Roboto", "Helvetica Neue", "Arial", "sans-serif"],
       },
+      // Two named steps the brand uses between Tailwind's 12/14/16: labels (13px) and buttons/fields (15px).
+      fontSize: { label: "13px", ui: "15px" },
       borderRadius: {
         xs: "4px", sm: "8px", md: "12px", lg: "16px", xl: "24px", pill: "999px",
       },

@@ -131,13 +131,13 @@ export default function TrackerView() {
             const n = counts[t] ?? 0;
             return (
               <button key={t} type="button" aria-pressed={tab === t} title={tabMeaning(t) as string} onClick={() => { setChosen(t); setSelected(new Set()); }}
-                className={`-mb-px inline-flex shrink-0 items-center gap-1 border-b-2 px-3 py-2 text-xs font-medium transition-colors max-sm:min-h-[44px] ${tab === t ? "border-jh-ink text-jh-ink" : n === 0 ? "border-transparent text-jh-mute-2 hover:text-jh-ink" : "border-transparent text-jh-mute hover:text-jh-ink"}`}>
-                {t} <span className="tabular-nums text-jh-mute-2">{n}</span>
+                className={`-mb-px inline-flex shrink-0 items-center gap-1 border-b-2 px-3 py-2 text-xs font-medium transition-colors max-sm:min-h-[44px] ${tab === t ? "border-jh-ink text-jh-ink" : n === 0 ? "border-transparent text-jh-mute hover:text-jh-ink" : "border-transparent text-jh-mute hover:text-jh-ink"}`}>
+                {t} <span className="tabular-nums text-jh-mute">{n}</span>
               </button>
             );
           })}
           {folded.length > 0 && (
-            <button type="button" aria-expanded={showEmpty} onClick={() => setShowEmpty(!showEmpty)} className="-mb-px inline-flex shrink-0 items-center border-b-2 border-transparent px-3 py-2 text-xs text-jh-mute-2 transition-colors hover:text-jh-ink max-sm:min-h-[44px]">
+            <button type="button" aria-expanded={showEmpty} onClick={() => setShowEmpty(!showEmpty)} className="-mb-px inline-flex shrink-0 items-center border-b-2 border-transparent px-3 py-2 text-xs text-jh-mute transition-colors hover:text-jh-ink max-sm:min-h-[44px]">
               {showEmpty ? "Hide empty stages" : `+ ${folded.length} empty ${folded.length === 1 ? "stage" : "stages"}`}
             </button>
           )}
@@ -150,7 +150,7 @@ export default function TrackerView() {
         )}
 
         {/* What the open tab means, in the reader's words, with the full key one tap away. */}
-        <details className="group text-[13px] text-jh-mute">
+        <details className="group text-label text-jh-mute">
           <summary className="flex cursor-pointer list-none items-baseline gap-2 py-1">
             <span className="min-w-0 flex-1"><span className="font-medium text-jh-ink">{tab}:</span> {tabMeaning(tab) as string}</span>
             <span className="shrink-0 text-xs text-jh-ink underline-offset-2 group-open:hidden hover:underline">What do these mean?</span>
@@ -193,7 +193,7 @@ export default function TrackerView() {
       </div>
 
       {selectedRows.length > 0 && (
-        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-sm" role="region" aria-label="Status for selected applications">
+        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-jh-2" role="region" aria-label="Status for selected applications">
           <span className="text-jh-ink"><Mono>{selectedRows.length}</Mono> selected</span>
           <select className="field h-8 w-auto py-0 text-sm" defaultValue="" disabled={bulkBusy} onChange={(e) => { if (e.target.value) void setStatusFor(e.target.value as ApplicationState); e.target.value = ""; }} aria-label="Set status…">
             <option value="" disabled>{bulkBusy ? "Saving…" : "Set status…"}</option>
@@ -205,11 +205,11 @@ export default function TrackerView() {
       {bulkNote && <p className="text-sm text-jh-mute" role="status">{bulkNote}</p>}
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : tracked.length === 0 ? (
-        <div className="card p-5">
+        <div className="card p-6">
           <EmptyState title="No tracked applications yet" body="Evaluate a posting from your inbox, or paste the one you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<Link href="/pipeline/new" className="btn-secondary btn-sm">Evaluate a posting</Link>} />
         </div>
       ) : rows.length === 0 ? (
-        <div className="card p-5"><EmptyState title="Nothing here" body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : "No application matches this filter."} /></div>
+        <div className="card p-6"><EmptyState title="Nothing here" body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : "No application matches this filter."} /></div>
       ) : (
         <div className="space-y-8">
           <p className="text-xs text-jh-mute"><Mono>{rows.length}</Mono> of <Mono>{tabTotal}</Mono> shown · <button type="button" className="link text-xs" onClick={() => setSelected(new Set(rows.map((a) => a.id)))}>Select all shown applications</button></p>

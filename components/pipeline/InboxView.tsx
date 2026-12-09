@@ -169,7 +169,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
 
   if (p.loading) return <p className="text-jh-mute animate-pulse">Loading inbox…</p>;
   if (passedAll.length === 0 && review.length === 0) {
-    return <div className="card p-5"><EmptyState title="Your inbox is empty." body="Find roles that match your profile — free, no tokens spent. Every new role gets career-ops' triage; those that pass land here." action={<Link href="/explore" className="btn-secondary btn-sm">Find roles</Link>} /></div>;
+    return <div className="card p-6"><EmptyState title="Your inbox is empty." body="Find roles that match your profile — free, no tokens spent. Every new role gets career-ops' triage; those that pass land here." action={<Link href="/explore" className="btn-secondary btn-sm">Find roles</Link>} /></div>;
   }
   const chip = (on: boolean) => `rounded-pill px-3 py-1 text-sm transition-colors ${on ? "bg-jh-ink text-white" : "bg-jh-mist text-jh-ink hover:bg-jh-line"}`;
   return (
@@ -202,7 +202,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
       {shortRows.length > 0 && (
-        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-sm" role="region" aria-label="Shortlist">
+        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-jh-2" role="region" aria-label="Shortlist">
           <span className="text-jh-ink">Shortlist · <Mono>{shortRows.length}</Mono></span>
           <button type="button" onClick={() => runBatch(shortRows.slice(0, BATCH_MAX))} disabled={running} className="btn-primary btn-sm"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Score {Math.min(shortRows.length, BATCH_MAX)}</button>
           <button type="button" onClick={() => shortRows.forEach((a) => void skipRow(a))} className="btn-secondary btn-sm">Skip selected</button>
@@ -234,7 +234,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
             {reviewShown.map((c) => (
               <li key={c.id} className={`row grid-cols-[minmax(0,1fr)_auto] ${focusedId?.kind === "candidate" && focusedId.c.id === c.id ? "bg-jh-mist" : ""}`}>
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                  <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{c.role}</span>
+                  <span className="block truncate font-display text-ui font-semibold text-jh-ink">{c.role}</span>
                   <span className="block truncate text-sm text-jh-mute">{[c.company, c.location, c.postedAt ? `posted ${fmtDate(c.postedAt)}` : ""].filter(Boolean).join(" · ")}</span>
                   <span className="block truncate text-sm">{c.status === "error" ? <span className="text-jh-red">Triage didn&rsquo;t complete: {c.error}</span> : <><Mono className="text-jh-ink">{c.triage?.score ?? "–"}/5</Mono> <span className="text-jh-mute">{c.triage?.verdict}{c.triage?.reason ? ` — ${c.triage.reason}` : ""}</span></>}</span>
                 </a>

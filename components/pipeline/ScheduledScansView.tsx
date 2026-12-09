@@ -37,7 +37,7 @@ export default function ScheduledScansView() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Search" title="Scheduled scans" intro="A daily scan of your portals on the server — no browser needs to be open. Off by default." />
-      <section className="card space-y-4 p-5" aria-label="Daily scan">
+      <section className="card space-y-4 p-6" aria-label="Daily scan">
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-1" checked={cur.enabled} onChange={(e) => { setDraft({ ...cur, enabled: e.target.checked }); setSaved(false); }} />
           <span><span className="font-semibold text-jh-ink">Scan my portals every day</span><span className="block text-xs text-jh-mute">Your tracked companies and job boards, read the way Explore reads them. The result opens in Explore.</span></span>

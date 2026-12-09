@@ -40,7 +40,7 @@ export default function MailSuggestions({ pipeline }: { pipeline: Pipeline }) {
         {pending.map((s) => (
           <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3">
             <div className="min-w-0">
-              <p className="truncate font-display text-[15px] font-semibold text-jh-ink">{s.name} <span className="font-body text-sm font-normal text-jh-mute">· {s.email}</span></p>
+              <p className="truncate font-display text-ui font-semibold text-jh-ink">{s.name} <span className="font-body text-sm font-normal text-jh-mute">· {s.email}</span></p>
               <p className="truncate text-sm text-jh-mute">{s.company}{s.last.subject ? <> · &ldquo;{s.last.subject}&rdquo;</> : null} · <Mono>{fmtDate(s.last.at)}</Mono>{s.count > 1 ? <> · <Mono>{s.count}</Mono> emails</> : null}</p>
               {s.last.body && <p className="truncate text-sm text-jh-body">{s.last.body}</p>}
             </div>

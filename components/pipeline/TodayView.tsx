@@ -64,7 +64,7 @@ export default function TodayView() {
       {!workbookLoading && <OnboardingBanner workbook={workbook} />}
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : nothing ? (
-        <div className="card p-5">
+        <div className="card p-6">
           <EmptyState title={p.applications.length === 0 ? "A clean slate" : "You're all caught up."} body={p.applications.length === 0 ? "Bring in your CV and LinkedIn so your profile fills itself, then paste the first posting you're about to apply to." : "Every follow-up is sent or not yet owed, every reply answered, no fresh matches waiting, every evaluated role at 4.0 or more applied to."}
             action={p.applications.length === 0 ? <><Link href="/intake" className="btn-primary btn-sm">Start with intake</Link><Link href="/profile/narrative" className="btn-secondary btn-sm">Open your profile</Link></> : <Link href="/pipeline" className="btn-secondary btn-sm">Open pipeline</Link>} />
         </div>
@@ -76,7 +76,7 @@ export default function TodayView() {
               <ol className="rows">{due.map((e) => (
                 <li key={e.application.id} className="row grid-cols-[minmax(0,1fr)_auto]">
                   <Link href={appHref(e.application.id)} className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                    <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{e.application.company} <span className="font-body text-sm font-normal text-jh-mute">— {e.application.role}</span></span>
+                    <span className="block truncate font-display text-ui font-semibold text-jh-ink">{e.application.company} <span className="font-body text-sm font-normal text-jh-mute">— {e.application.role}</span></span>
                     <span className="block truncate text-sm text-jh-mute"><span className="font-semibold text-jh-red">{URGENCY_LABEL[e.urgency]}</span> · {STATE_LABEL[e.application.state]} · {e.followupCount === 0 ? `applied ${e.daysSinceApplication} d ago, no follow-ups yet` : `${e.followupCount} follow-up${e.followupCount === 1 ? "" : "s"}, last ${e.daysSinceLastFollowup} d ago`}</span>
                   </Link>
                   <span className="flex items-center gap-1">
@@ -94,7 +94,7 @@ export default function TodayView() {
               <ol className="rows">{takeHomes.map((t) => (
                 <li key={`${t.app.id}:${t.subject}`}>
                   <Link href={appHref(t.app.id, "interview")} className="row grid-cols-[minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                    <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{t.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {t.subject}</span></span><span className="block truncate text-sm text-jh-mute">{t.platform}{t.deliverable ? ` · ${t.deliverable}` : ""}{t.deadlineLocal ? ` · due ${t.deadlineLocal}` : " · no deadline recorded"}</span></span>
+                    <span className="min-w-0"><span className="block truncate font-display text-ui font-semibold text-jh-ink">{t.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {t.subject}</span></span><span className="block truncate text-sm text-jh-mute">{t.platform}{t.deliverable ? ` · ${t.deliverable}` : ""}{t.deadlineLocal ? ` · due ${t.deadlineLocal}` : " · no deadline recorded"}</span></span>
                     <Mono className={t.overdue || t.warn ? "self-center font-semibold text-jh-red" : "self-center"}>{t.hoursLeft === null ? "—" : t.overdue ? "overdue" : t.hoursLeft < 24 ? `${Math.max(1, Math.round(t.hoursLeft))} h` : `${Math.round(t.hoursLeft / 24)} d`}</Mono>
                   </Link>
                 </li>
@@ -110,7 +110,7 @@ export default function TodayView() {
                 {closing.closingSoon.map((r) => (
                   <li key={r.app.id}>
                     <Link href={appHref(r.app.id)} className="row grid-cols-[minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                      <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{r.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {r.app.role}</span></span><span className="block truncate text-sm text-jh-mute">{r.marker} {fmtDate(r.closes)} · from the {r.source === "notes" ? "notes" : "posting"}{r.allDates ? ` · also ${r.allDates.slice(1).map(fmtDate).join(", ")}` : ""}</span></span>
+                      <span className="min-w-0"><span className="block truncate font-display text-ui font-semibold text-jh-ink">{r.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {r.app.role}</span></span><span className="block truncate text-sm text-jh-mute">{r.marker} {fmtDate(r.closes)} · from the {r.source === "notes" ? "notes" : "posting"}{r.allDates ? ` · also ${r.allDates.slice(1).map(fmtDate).join(", ")}` : ""}</span></span>
                       <Mono className={r.daysLeft <= 2 ? "self-center font-semibold text-jh-red" : "self-center"}>{r.daysLeft === 0 ? "today" : r.daysLeft === 1 ? "tomorrow" : `${r.daysLeft} days`}</Mono>
                     </Link>
                   </li>
@@ -118,7 +118,7 @@ export default function TodayView() {
                 {closing.overdue.map((r) => (
                   <li key={r.app.id}>
                     <Link href={appHref(r.app.id)} className="row grid-cols-[minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                      <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{r.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {r.app.role}</span></span><span className="block truncate text-sm text-jh-mute">{r.marker} {fmtDate(r.closes)} — passed. Still open? Check, or discard it.</span></span>
+                      <span className="min-w-0"><span className="block truncate font-display text-ui font-semibold text-jh-ink">{r.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {r.app.role}</span></span><span className="block truncate text-sm text-jh-mute">{r.marker} {fmtDate(r.closes)} — passed. Still open? Check, or discard it.</span></span>
                       <Mono className="self-center text-jh-mute">{r.daysOverdue} d ago</Mono>
                     </Link>
                   </li>
@@ -135,7 +135,7 @@ export default function TodayView() {
               <ol className="rows">{replied.map((t) => (
                 <li key={t.contact.id} className="row grid-cols-[minmax(0,1fr)_auto]">
                   <button type="button" onClick={() => setReply(t)} className="min-w-0 text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                    <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{t.contact.name} <span className="font-body text-sm font-normal text-jh-mute">· {t.contact.company}</span></span>
+                    <span className="block truncate font-display text-ui font-semibold text-jh-ink">{t.contact.name} <span className="font-body text-sm font-normal text-jh-mute">· {t.contact.company}</span></span>
                     <span className="block truncate text-sm text-jh-mute">replied {fmtDate(t.lastIn!.at)}{t.lastIn?.replyType ? ` · ${t.lastIn.replyType}` : ""}</span>
                   </button>
                   <button type="button" onClick={() => setCompose(t)} className="btn-secondary btn-sm">Answer</button>
@@ -158,7 +158,7 @@ export default function TodayView() {
                 <li key={a.id}>
                   <Link href={appHref(a.id)} className="row grid-cols-[2.5rem_minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
                     <span className="pt-0.5 text-right"><ScoreMark score={a.score} /></span>
-                    <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{a.company} <span className="font-body text-sm font-normal text-jh-mute">— {a.role}</span></span><span className="block truncate text-sm text-jh-mute">evaluated {fmtDate(a.stateAt)}</span></span>
+                    <span className="min-w-0"><span className="block truncate font-display text-ui font-semibold text-jh-ink">{a.company} <span className="font-body text-sm font-normal text-jh-mute">— {a.role}</span></span><span className="block truncate text-sm text-jh-mute">evaluated {fmtDate(a.stateAt)}</span></span>
                     <ChevronRight className="h-4 w-4 self-center text-jh-mute-2" aria-hidden />
                   </Link>
                 </li>
@@ -173,7 +173,7 @@ export default function TodayView() {
                 <li key={c.app.id}>
                   <Link href={appHref(c.app.id)} className="row grid-cols-[2.5rem_minmax(0,1fr)_auto] -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
                     <span className="pt-0.5 text-right"><ScoreMark score={c.app.score} /></span>
-                    <span className="min-w-0"><span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{c.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {c.app.role}</span></span><span className="block truncate text-sm text-jh-mute">evaluated {fmtDate(c.evaluated)} · since then: {c.changedSince.map((x) => `${SOURCE_LABEL[x.source] ?? x.source} (${fmtDate(x.changed)})`).join(", ")}</span></span>
+                    <span className="min-w-0"><span className="block truncate font-display text-ui font-semibold text-jh-ink">{c.app.company} <span className="font-body text-sm font-normal text-jh-mute">— {c.app.role}</span></span><span className="block truncate text-sm text-jh-mute">evaluated {fmtDate(c.evaluated)} · since then: {c.changedSince.map((x) => `${SOURCE_LABEL[x.source] ?? x.source} (${fmtDate(x.changed)})`).join(", ")}</span></span>
                     <ChevronRight className="h-4 w-4 self-center text-jh-mute-2" aria-hidden />
                   </Link>
                 </li>

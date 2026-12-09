@@ -88,17 +88,17 @@ export default function CaptureView() {
       </form>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
-      {result?.kind === "none" && <div className="card p-5"><EmptyState title={result.title || "This page"} body={result.listingUrl ? `Nothing to keep on this page — its job list is behind “${result.listingLabel || "its search page"}”.` : `Nothing to keep here — ${result.reason}. If the page draws its roles with script or asks you to prove you're human, the browser extension can read it where the server can't.`} action={result.listingUrl ? <button type="button" className="btn-secondary btn-sm" onClick={() => { setUrl(result.listingUrl!); void read(result.listingUrl!); }}>Read {result.listingLabel || "the job list"}</button> : undefined} /></div>}
+      {result?.kind === "none" && <div className="card p-6"><EmptyState title={result.title || "This page"} body={result.listingUrl ? `Nothing to keep on this page — its job list is behind “${result.listingLabel || "its search page"}”.` : `Nothing to keep here — ${result.reason}. If the page draws its roles with script or asks you to prove you're human, the browser extension can read it where the server can't.`} action={result.listingUrl ? <button type="button" className="btn-secondary btn-sm" onClick={() => { setUrl(result.listingUrl!); void read(result.listingUrl!); }}>Read {result.listingLabel || "the job list"}</button> : undefined} /></div>}
 
       {result?.kind === "posting" && (() => {
         const r = result, po = r.posting, have = onTracker(po.finalUrl || r.url);
         const facts = [po.company, po.location, po.postedAt ? `posted ${fmtDate(po.postedAt)}` : "", po.closesAt ? `closes ${fmtDate(po.closesAt)}` : ""].filter(Boolean).join(" · ");
         const live = po.liveness.result;
         return (
-          <section className="card space-y-3 p-5" aria-label="Posting">
+          <section className="card space-y-3 p-6" aria-label="Posting">
             <h2 className="font-display text-lg font-semibold text-jh-ink">{po.title || "Untitled posting"}</h2>
             {facts && <p className="text-sm text-jh-mute">{facts}</p>}
-            <p className="text-sm"><span className={`rounded-full border px-2 py-0.5 text-xs ${live === "active" ? "border-green-200 bg-green-50 text-rb-green-dark" : live === "closed" ? "border-jh-red/30 bg-jh-red-soft text-jh-red" : "border-jh-line bg-jh-mist text-jh-mute"}`}>{live === "active" ? "Open" : live === "closed" ? "Closed" : "Unsure"}</span> <span className="text-jh-mute">{po.liveness.evidence}</span></p>
+            <p className="text-sm"><span className={`rounded-full border px-2 py-0.5 text-xs ${live === "active" ? "border-rb-green-dark/30 bg-rb-green-soft text-rb-green-dark" : live === "closed" ? "border-jh-red/30 bg-jh-red-soft text-jh-red" : "border-jh-line bg-jh-mist text-jh-mute"}`}>{live === "active" ? "Open" : live === "closed" ? "Closed" : "Unsure"}</span> <span className="text-jh-mute">{po.liveness.evidence}</span></p>
             {r.confidence !== "high" && <p className="text-xs text-jh-mute">{r.confidence === "medium" ? "Looks like a posting from its address; check the title before you keep it." : "This may not be a job posting — keep it only if it is."}</p>}
             <div className="flex flex-wrap items-center gap-3">
               {have ? <Link href={appHref(have)} className="btn-primary btn-sm">Already on your tracker — open the row</Link> : <>
@@ -117,7 +117,7 @@ export default function CaptureView() {
         const fresh = r.jobs.filter((j) => j.matches && !onTracker(j.url));
         return (
           <section className="space-y-3" aria-label="Roles on the page">
-            <div className="card space-y-2 p-5">
+            <div className="card space-y-2 p-6">
               <h2 className="font-display text-lg font-semibold text-jh-ink">{r.title || "Open roles"}</h2>
               <p className="text-sm text-jh-mute">{r.total} role{r.total === 1 ? "" : "s"} on this page{r.next ? " · there's a next page" : ""}{include.length || exclude.length ? ` · ${r.matched} match your titles` : ""}.</p>
               <div className="flex flex-wrap items-center gap-3">
@@ -130,7 +130,7 @@ export default function CaptureView() {
               {r.jobs.map((j, i) => { const have = onTracker(j.url); const key = `job-${i}`; return (
                 <li key={j.url} className={`row grid-cols-[minmax(0,1fr)_auto] ${j.matches ? "" : "opacity-60"}`}>
                   <a href={j.url} target="_blank" rel="noopener noreferrer" className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                    <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{j.title}</span>
+                    <span className="block truncate font-display text-ui font-semibold text-jh-ink">{j.title}</span>
                     <span className="block truncate text-sm text-jh-mute">{[j.location, j.postedAt ? `posted ${fmtDate(j.postedAt)}` : "", notes[key]].filter(Boolean).join(" · ")}</span>
                   </a>
                   {have || notes[key]?.startsWith("1 ") ? <Link href={have ? appHref(have) : "/pipeline"} className="quiet text-sm">On tracker</Link>

@@ -1,0 +1,37 @@
+Refactoring-UI audit before  — 122 files, 10824 lines
+Overall: 8/10  (weighted points 196.3)
+
+  Typography      4.4/10  (112.5 pts)
+  Spacing         8.2/10  (35.8 pts)
+  Color           8.4/10  (31 pts)
+  Depth           9.8/10  (5 pts)
+  Accessibility   9.4/10  (12 pts)
+
+Checks:
+    93  ×1  arbitrary-text       Off-scale font size (text-[Npx])
+     4  ×1  arbitrary-space      Off-scale spacing (p-[..], gap-[..])
+   127  ×0.25  odd-space            Spacing outside 4/8/16/24/32/48/64 rhythm (½-steps, 5, 7…)
+     1  ×0.5  arbitrary-leading    Arbitrary line-height
+     4  ×0.25  arbitrary-tracking   Arbitrary letter-spacing
+     0  ×2  hex-color            Hard-coded hex colour outside palette
+    11  ×1  off-palette          Tailwind default colour, not brand token
+    18  ×1  tiny-text            Text below 12px
+     0  ×0.5  opacity-text         Text colour via opacity (unpredictable contrast)
+     0  ×0.5  arbitrary-radius     Off-scale border radius
+     5  ×1  arbitrary-shadow     Shadow outside jh-1/2/3 elevation scale
+     3  ×2  no-focus-outline     Focus outline removed without ring
+    10  ×2  low-contrast-text    Text in mute-2 (#9aa0ad ≈ 2.6:1 on white — fails WCAG AA)
+     0  ×3  icon-btn-no-label    Icon button without aria-label
+     3  ×2  clickable-div        onClick on div/span without role
+
+Worst files:
+    16  components/pipeline/ReportPanels.tsx
+    16  components/shell/FirstScoreView.tsx
+    11  components/pipeline/ApplicationPage.tsx
+    10  components/pipeline/CvStudioParts.tsx
+    10  components/pipeline/TodayView.tsx
+     9  components/intake/IntakeView.tsx
+     9  components/pipeline/shared.tsx
+     9  components/shell/CommandPalette.tsx
+     8  app/page.tsx
+     8  components/pipeline/MessagingView.tsx

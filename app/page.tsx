@@ -49,8 +49,8 @@ export default function Home() {
           <h2 id="h-features" className="sr-only">What {LEGAL.product} does</h2>
           <ul className="grid gap-4 sm:grid-cols-2">
             {FEATURES.map((f) => (
-              <li key={f.title} className="card p-5">
-                <h3 className="font-display text-[17px] font-semibold text-jh-ink">{f.title}</h3>
+              <li key={f.title} className="card p-6">
+                <h3 className="font-display text-lg font-semibold text-jh-ink">{f.title}</h3>
                 <p className="mt-2 text-sm text-jh-body">{f.body}</p>
               </li>
             ))}

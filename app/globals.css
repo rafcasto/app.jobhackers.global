@@ -18,7 +18,8 @@
   --jh-red-soft: #f6e0e3;
   --jh-paper: #fafafa; --jh-mist: #f3f5fa; --jh-line: #e6e8ef; --jh-line-2: #d4d8e2;
   --jh-mute: #6b7280; --jh-mute-2: #9aa0ad;
-  --rb-green-dark:#2f7a3a;
+  --jh-warn: #92400e; --jh-warn-dot: #d97706;
+  --rb-green-dark:#2f7a3a; --rb-green-soft:#e6f2e8;
   /* The one custom curve the portal uses — the funnel count-settle. */
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -36,7 +37,7 @@
 
 @layer components {
   /* ---- Buttons: ONE system. 8px radius, Poppins 600, 15px, colour transitions only (no transform). ---- */
-  .btn { @apply inline-flex items-center justify-center gap-2 font-display font-semibold rounded-sm px-4 py-3 text-[15px] leading-none border border-transparent transition-colors duration-200 ease-out disabled:opacity-60 disabled:cursor-not-allowed; }
+  .btn { @apply inline-flex items-center justify-center gap-2 font-display font-semibold rounded-sm px-4 py-3 text-ui leading-none border border-transparent transition-colors duration-200 ease-out disabled:opacity-60 disabled:cursor-not-allowed; }
   .btn-sm { @apply px-3 py-2 text-sm; }
   .btn-primary { @apply btn bg-jh-red text-white hover:bg-jh-red-hover; }
   .btn-secondary { @apply btn bg-white text-jh-ink border-jh-ink hover:bg-jh-ink hover:text-white; }
@@ -57,11 +58,11 @@
   .fact { @apply rounded-sm border border-jh-line bg-jh-mist/40 p-3 text-sm text-jh-body; }
 
   /* ---- Forms: ONE system. Labels recede (Roboto 500 13px mute), values lead. ---- */
-  .field { @apply w-full rounded-sm border border-jh-line bg-white px-4 py-3 text-jh-ink font-body text-[15px] leading-[1.4] outline-none placeholder:text-jh-mute hover:border-jh-line-2 focus:border-jh-red focus:ring-2 focus:ring-jh-red/15 transition-colors duration-200 ease-out; }
-  .label { @apply block font-body font-medium text-[13px] text-jh-mute mb-1.5; }
+  .field { @apply w-full rounded-sm border border-jh-line bg-white px-4 py-3 text-jh-ink font-body text-ui leading-[1.4] outline-none placeholder:text-jh-mute hover:border-jh-line-2 focus:border-jh-red focus:ring-2 focus:ring-jh-red/15 transition-colors duration-200 ease-out; }
+  .label { @apply block font-body font-medium text-label text-jh-mute mb-1.5; }
 
   /* Eyebrow: muted, not red — red is for the primary action, the active nav item and genuine negative states. */
-  .eyebrow { @apply font-display font-semibold text-[13px] tracking-[0.08em] uppercase text-jh-mute; }
+  .eyebrow { @apply font-display font-semibold text-label tracking-[0.08em] uppercase text-jh-mute; }
   .section-label { @apply block font-display font-semibold text-xs tracking-[0.08em] uppercase text-jh-mute; }
 
   .pill { @apply inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-semibold; }

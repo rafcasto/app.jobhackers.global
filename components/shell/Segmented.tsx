@@ -33,7 +33,7 @@ export default function Segmented<K extends string>({ items, value, onChange, fi
             {Icon && <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden />}
             {text}
             {badge && (
-              <span className={`ml-0.5 min-w-[18px] rounded-pill px-1.5 text-center text-[11px] leading-[18px]
+              <span className={`ml-0.5 min-w-5 rounded-pill px-1.5 text-center text-xs leading-5
                 ${badge.tone === "alert" ? "bg-jh-red text-white" : "bg-jh-line text-jh-mute"}`}>
                 {badge.n}
               </span>

@@ -26,7 +26,7 @@ export default function ApplyChecklistView({ id }: { id: string }) {
   const [marking, setMarking] = useState(false);
 
   if (p.loading) return <p className="text-jh-mute animate-pulse">Loading the checklist…</p>;
-  if (!app) return <div className="card p-5"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
+  if (!app) return <div className="card p-6"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
 
   const master = workbook?.["master-cv"]?.cv?.trim() || null;
   const tailoredHtml = tailoredHtmlOf(app.cvPayload, app.cvStudioEdits ?? null, master ?? "", app.cvPdfFormat ?? "a4");

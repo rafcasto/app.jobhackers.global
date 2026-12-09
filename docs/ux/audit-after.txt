@@ -1,0 +1,37 @@
+Refactoring-UI audit after  — 122 files, 10824 lines
+Overall: 9.6/10  (weighted points 44.8)
+
+  Typography       10/10  (0.8 pts)
+  Spacing         8.8/10  (25 pts)
+  Color           9.7/10  (7 pts)
+  Depth            10/10  (0 pts)
+  Accessibility   9.4/10  (12 pts)
+
+Checks:
+     0  ×1  arbitrary-text       Off-scale font size (text-[Npx])
+     4  ×1  arbitrary-space      Off-scale spacing (p-[..], gap-[..])
+    84  ×0.25  odd-space            Spacing outside 4/8/16/24/32/48/64 rhythm (½-steps, 5, 7…)
+     0  ×0.5  arbitrary-leading    Arbitrary line-height
+     3  ×0.25  arbitrary-tracking   Arbitrary letter-spacing
+     0  ×2  hex-color            Hard-coded hex colour outside palette
+     1  ×1  off-palette          Tailwind default colour, not brand token
+     0  ×1  tiny-text            Text below 12px
+     0  ×0.5  opacity-text         Text colour via opacity (unpredictable contrast)
+     0  ×0.5  arbitrary-radius     Off-scale border radius
+     0  ×1  arbitrary-shadow     Shadow outside jh-1/2/3 elevation scale
+     3  ×2  no-focus-outline     Focus outline removed without ring
+     3  ×2  low-contrast-text    Text in mute-2 (#9aa0ad ≈ 2.6:1 on white — fails WCAG AA)
+     0  ×3  icon-btn-no-label    Icon button without aria-label
+     3  ×2  clickable-div        onClick on div/span without role
+
+Worst files:
+    10  components/pipeline/ReportPanels.tsx
+     7  components/tracker/Sheet.tsx
+     6  app/page.tsx
+     6  components/pipeline/ApplicationPage.tsx
+     6  components/shell/FirstScoreView.tsx
+     5  components/compass/CvLead.tsx
+     4  components/AppShell.tsx
+     4  components/pipeline/PreparationView.tsx
+     4  components/pipeline/shared.tsx
+     3  components/legal/LegalPage.tsx

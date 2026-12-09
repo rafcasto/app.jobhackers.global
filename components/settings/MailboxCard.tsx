@@ -50,7 +50,7 @@ export default function MailboxCard() {
           return (
             <div key={p} className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div className="min-w-0">
-                <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink">
+                <p className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink">
                   <Mail className={`h-4 w-4 ${a?.email && !a.needsReconnect ? "text-rb-green-dark" : "text-jh-mute"}`} strokeWidth={1.5} aria-hidden />
                   {PROVIDER_LABEL[p]}{isDefault && <span className="pill-neutral">sends</span>}
                 </p>
@@ -110,7 +110,7 @@ function ImapRow({ data, linkedCount, busy, run }: { data: MailboxSettings | nul
     <div className="space-y-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-jh-ink">
+          <p className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink">
             <Mail className={`h-4 w-4 ${a?.email && !a.needsReconnect ? "text-rb-green-dark" : "text-jh-mute"}`} strokeWidth={1.5} aria-hidden />
             Other mailbox (IMAP/SMTP){isDefault && <span className="pill-neutral">sends</span>}
           </p>

@@ -15,17 +15,17 @@ export function CoverageMeter({ coverage }: { coverage: StudioCoverage }) {
   const total = coverage.present.length + coverage.missing.length;
   if (!total) return <p className="fact">This report has no extracted keywords, so coverage is not measured.</p>;
   const band = coverageBand(coverage.pct) as "high" | "mid" | "low" | "unknown";
-  const bar = { high: "bg-rb-green-dark", mid: "bg-amber-500", low: "bg-jh-red", unknown: "bg-jh-mute-2" }[band];
+  const bar = { high: "bg-rb-green-dark", mid: "bg-jh-warn-dot", low: "bg-jh-red", unknown: "bg-jh-mute-2" }[band];
   return (
     <section aria-label="Keyword coverage" className="card space-y-2 p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-[15px] font-semibold text-jh-ink">Job keyword coverage</h2>
+        <h2 className="font-display text-ui font-semibold text-jh-ink">Job keyword coverage</h2>
         <p className="font-mono text-sm text-jh-ink">{coverage.present.length}/{total} · {coverage.pct}%</p>
       </div>
       <div className="h-2 overflow-hidden rounded-pill bg-jh-mist" role="meter" aria-label="Job keyword coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={coverage.pct ?? 0}>
         <div className={`h-full rounded-pill transition-[width] duration-300 ${bar}`} style={{ width: `${coverage.pct ?? 0}%` }} />
       </div>
-      {coverage.dropped.length > 0 && <p role="status" className="text-xs text-amber-800">Your edits removed {coverage.dropped.join(", ")}, which the tailored CV covered.</p>}
+      {coverage.dropped.length > 0 && <p role="status" className="text-xs text-jh-warn">Your edits removed {coverage.dropped.join(", ")}, which the tailored CV covered.</p>}
       {coverage.missing.length > 0 && <p className="text-xs text-jh-mute">Missing: {coverage.missing.join(", ")}. Add one only if it is true for you.</p>}
     </section>
   );
@@ -62,7 +62,7 @@ export function RewritePanel({ bullet, current, keywords, user, workbook, onUse 
         <button type="submit" disabled={proposal.kind === "running" || !instruction.trim() || !user} className="btn-primary btn-sm"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Rewrite</button>
       </form>
       <div className="flex flex-wrap gap-1">
-        {QUICK.map((q) => <button key={q} type="button" disabled={proposal.kind === "running" || !user} onClick={() => { setInstruction(q); void run(q); }} className="rounded-pill border border-jh-line bg-white px-2 py-0.5 text-[11px] text-jh-mute hover:text-jh-ink disabled:opacity-50">{q}</button>)}
+        {QUICK.map((q) => <button key={q} type="button" disabled={proposal.kind === "running" || !user} onClick={() => { setInstruction(q); void run(q); }} className="rounded-pill border border-jh-line bg-white px-2 py-0.5 text-xs text-jh-mute hover:text-jh-ink disabled:opacity-50">{q}</button>)}
       </div>
       {proposal.kind === "running" && <p className="text-xs text-jh-mute animate-pulse">Drafting a rewrite — one small AI call.</p>}
       {proposal.kind === "failed" && <p role="alert" className="text-xs text-jh-red">{proposal.error}</p>}
@@ -70,7 +70,7 @@ export function RewritePanel({ bullet, current, keywords, user, workbook, onUse 
         <div className="space-y-1.5 rounded-sm border border-jh-line bg-white p-2 text-sm">
           <p className="text-jh-body" aria-label="Suggested rewrite">{proposal.text}</p>
           {proposal.warning && <p className="text-xs text-jh-mute">A long dash in new wording — a common AI tell; the PDF keeps it as written.</p>}
-          {proposal.keywords.length > 0 && <p className="flex flex-wrap gap-1">{proposal.keywords.map((k) => <span key={k} className="rounded-pill bg-jh-mist px-2 py-0.5 text-[11px] text-jh-ink" title="Job keyword this rewrite added">{k}</span>)}</p>}
+          {proposal.keywords.length > 0 && <p className="flex flex-wrap gap-1">{proposal.keywords.map((k) => <span key={k} className="rounded-pill bg-jh-mist px-2 py-0.5 text-xs text-jh-ink" title="Job keyword this rewrite added">{k}</span>)}</p>}
           <div className="flex gap-2">
             <button type="button" onClick={() => onUse(proposal.text)} className="btn-primary btn-sm">Accept</button>
             <button type="button" onClick={() => setProposal({ kind: "idle" })} className="quiet text-sm">Reject</button>

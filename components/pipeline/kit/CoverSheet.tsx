@@ -36,7 +36,7 @@ export default function CoverSheet({ app, pipeline, onClose }: { app: Applicatio
     `Today's date: ${pipeline.today}.`,
   ].join("\n");
 
-  const field = "field resize-none text-[15px]";
+  const field = "field resize-none text-ui";
   return (
     <DraftSheet app={app} pipeline={pipeline} onClose={onClose} mode="cover" saveKey="coverLetter" fileStem="cover"
       title={`Cover letter — ${app.company}`} eyebrow={`Tracker · ${app.role}`} runLabel="Write the letter"
