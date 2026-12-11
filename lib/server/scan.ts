@@ -7,6 +7,7 @@ import { SCAN_MAX_BOARDS } from "@/lib/discover/starter";
 import { readerFor, readWith, boardEntry, type Reader } from "@/lib/server/careerops/readers";
 import { resolveJobBoards } from "@/lib/discover/jobBoards";
 import { makeEligibilityJudge } from "@/lib/discover/eligibility";
+import { makeTitleWidener, type TitleOverride } from "@/lib/discover/titleOverrides";
 import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, ATS_LABEL, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
 
@@ -87,7 +88,7 @@ async function resolveBoard(name: string, url: string): Promise<{ board: Board; 
 }
 
 /** countries: the member's scan-filter countries — roles whose description restricts them elsewhere get `restricted` (lib/discover/eligibility.ts). */
-export interface ScanInput { boards: { name?: string; url?: string }[]; jobBoards: string[]; include: string[]; exclude: string[]; countries?: string[] }
+export interface ScanInput { boards: { name?: string; url?: string }[]; jobBoards: string[]; include: string[]; exclude: string[]; countries?: string[]; /** portals.yml title_filter_overrides (lib/discover/titleOverrides.ts). */ titleOverrides?: TitleOverride[] }
 
 /** One scan: every careers page and job board read (career-ops' providers first, the app's readers as fallback), titles filtered. */
 export async function runScan(input: ScanInput): Promise<DiscoverResult> {
@@ -97,7 +98,9 @@ export async function runScan(input: ScanInput): Promise<DiscoverResult> {
   const exclude = input.exclude.map((s) => String(s).trim()).filter(Boolean);
   const judge = makeEligibilityJudge((input.countries ?? []).filter((c): c is string => typeof c === "string").slice(0, 50));
   const results: DiscoverBoard[] = new Array(entries.length + jobBoards.length);
-  const keep = (all: BoardJob[]) => all.filter((j) => titlePasses(j.title, include, exclude)).sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? "")).slice(0, MAX_JOBS_PER_BOARD);
+  const widen = makeTitleWidener(input.titleOverrides ?? [], exclude);
+  // The title filter, widened for the companies an override names (the posting's own employer on a job board, else the board's name).
+  const keep = (all: BoardJob[], name?: string) => all.filter((j) => titlePasses(j.title, include, exclude) || !!widen?.(j.title, j.company, name)).sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? "")).slice(0, MAX_JOBS_PER_BOARD);
   let next = 0;
   async function worker() {
     for (;;) {
@@ -110,7 +113,7 @@ export async function runScan(input: ScanInput): Promise<DiscoverResult> {
         if (!reader || "error" in reader) { results[i] = { ...base, atsLabel: null, status: "unsupported", error: reader ? reader.error : "no career-ops provider reads this board", total: 0, matched: 0, jobs: [] }; continue; }
         try {
           const all = await readWith(reader, boardEntry(b), PROVIDER_TIMEOUT, judge);
-          const kept = keep(all);
+          const kept = keep(all) /* a job board: only the employer each posting names */;
           results[i] = { ...base, provider: reader.id, atsLabel: reader.label, status: "ok", total: all.length, matched: kept.length, jobs: kept };
         } catch (err) {
           results[i] = { ...base, provider: reader.id, atsLabel: reader.label, status: "error", error: err instanceof Error ? err.message : "couldn't read the board", total: 0, matched: 0, jobs: [] };
@@ -125,7 +128,7 @@ export async function runScan(input: ScanInput): Promise<DiscoverResult> {
       if (reader && !("error" in reader)) {
         try {
           const all = await readWith(reader as Reader, { name, careers_url: /^https?:\/\//i.test(url) ? url : `https://${url}` }, PROVIDER_TIMEOUT, judge);
-          const kept = keep(all);
+          const kept = keep(all, name);
           results[i] = { name, url, ats: null, atsLabel: reader.label, provider: reader.id, status: "ok", total: all.length, matched: kept.length, jobs: kept };
           continue;
         } catch (err) { upstreamError = `${reader.label}: ${err instanceof Error ? err.message : "couldn't read the board"}`; }
@@ -142,7 +145,7 @@ export async function runScan(input: ScanInput): Promise<DiscoverResult> {
       }
       try {
         const all = await readBoard(board);
-        const kept = keep(all);
+        const kept = keep(all, name);
         results[i] = { name, url, ats: board.ats, atsLabel: ATS_LABEL[board.ats], status: "ok", note, total: all.length, matched: kept.length, jobs: kept };
       } catch (err) {
         results[i] = { name, url, ats: board.ats, atsLabel: ATS_LABEL[board.ats], status: "error", note, error: err instanceof FetchRefused ? err.message : err instanceof Error ? err.message : "couldn't read the board", total: 0, matched: 0, jobs: [] };

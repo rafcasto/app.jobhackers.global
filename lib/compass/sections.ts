@@ -128,7 +128,7 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "redFlags", label: "Red flags in a JD", kind: "list", help: "Wording that costs a posting points. One per line." },
       { key: "blacklist", label: "Blacklist", kind: "list", help: "One per line: Company — reason." },
     ] },
-  // ---- Portals — career-ops' portals.yml: tracked_companies, job_boards, seek_site + seek_searches, title_filter, location_filter, max_posting_age_days, salary_filter, workplace_filter, employment_type_filter, skip_tiers, content_filter, visa_filter, experience_filter ----
+  // ---- Portals — career-ops' portals.yml: tracked_companies, job_boards, seek_site + seek_searches, title_filter, title_filter_overrides, location_filter, max_posting_age_days, salary_filter, workplace_filter, employment_type_filter, skip_tiers, content_filter, visa_filter, experience_filter ----
   { key: "tracked", page: "companies", label: "Tracked companies", title: "Tracked companies", icon: Building2, summaryField: "companies",
     ask: "career-ops' tracked_companies — the companies you'd take a call from, best first, each with its careers page so Explore can scan it. A bare careers page or board URL works too. Until you save this list it holds the starter list, 40 companies from career-ops' defaults that Explore can read, mostly AI and tech: keep what fits, delete the rest, add your own.",
     fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional), or just the URL." }] },
@@ -147,6 +147,11 @@ export const SECTIONS: readonly SectionDef[] = [
     fields: [
       { key: "keywords", label: "Positive", kind: "list", help: "One per line. e.g. “ML Platform”, “AI Infrastructure”" },
       { key: "exclude", label: "Negative", kind: "list", help: "One per line. e.g. “Sales”, “Intern”" },
+    ] },
+  { key: "title-overrides", page: "companies", label: "Title filter overrides", title: "Title filter overrides", icon: Filter, summaryField: "overrides", noIntake: true,
+    ask: "career-ops' title_filter_overrides: for the companies you name, extra title words that also make a posting a match — a wider net there, without loosening the Title filter for everyone else. Your Negative words still rule a title out.",
+    fields: [
+      { key: "overrides", label: "Overrides", kind: "list", placeholder: "University of Auckland, AUT: Administrator, Coordinator", help: "One per line: companies, a colon, then the extra title words, each list comma-separated. A company is the name on its Tracked companies line, or the employer a job board names — case and punctuation aside." },
     ] },
   { key: "scan-filters", page: "companies", label: "Location filter & posting age", title: "Location filter & posting age", icon: MapPin, summaryField: "countries",
     ask: "Where Explore keeps roles from, and how old a posting may be. career-ops' location filter and posting-age limit: roles in your countries always pass, roles in your cities pass, roles in a blocked place are dropped, and a role with no location passes. Until you save this, your Authorized in countries and a 45-day limit are used.",
