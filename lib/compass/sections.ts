@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
-import { Archive, Award, BookOpen, Building2, Contact, Factory, FileText, Filter, IdCard, Languages, Layers, MapPin, Newspaper, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { Archive, Award, BookOpen, Building2, Contact, Factory, FileText, Filter, IdCard, Languages, Layers, MapPin, Newspaper, Navigation, Quote, Search, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
 import { JOB_BOARD_CATALOG } from "../discover/jobBoards";
+import { SEEK_PAGES, SEEK_SEARCHES_MAX } from "../discover/seekSearches";
 import { MARKET_LABELS } from "../modes/careerops/market-labels.generated";
 import type { SectionValues, Workbook } from "@/lib/pipeline/types";
 
@@ -40,7 +41,7 @@ export const PAGES: readonly PageDef[] = [
   { key: "true-north", group: "profile", label: "Targets", title: "Targets", href: "/profile/targets", icon: Navigation,
     intro: "What you're aiming at — career-ops' target roles, compensation, location and dealbreakers. The evaluation scores every posting against these." },
   { key: "companies", group: "search", label: "Portals", title: "Portals", href: "/portals", icon: Building2,
-    intro: "Where the scan looks — career-ops' portals.yml: tracked companies with their careers pages, job boards, and the title, location and age filters." },
+    intro: "Where the scan looks — career-ops' portals.yml: tracked companies with their careers pages, job boards, SEEK searches, and the title, location and age filters." },
   { key: "story-bank", group: "materials", label: "Story bank", title: "Story bank", href: "/story-bank", icon: BookOpen,
     intro: "The STAR+R stories behind every answer — five to ten master stories you adapt to the behavioural questions you get." },
   { key: "master-cv", group: "materials", label: "CV", title: "CV", href: "/cv", icon: FileText,
@@ -127,13 +128,20 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "redFlags", label: "Red flags in a JD", kind: "list", help: "Wording that costs a posting points. One per line." },
       { key: "blacklist", label: "Blacklist", kind: "list", help: "One per line: Company — reason." },
     ] },
-  // ---- Portals — career-ops' portals.yml: tracked_companies, job_boards, title_filter, location_filter, max_posting_age_days ----
+  // ---- Portals — career-ops' portals.yml: tracked_companies, job_boards, seek_site + seek_searches, title_filter, location_filter, max_posting_age_days ----
   { key: "tracked", page: "companies", label: "Tracked companies", title: "Tracked companies", icon: Building2, summaryField: "companies",
     ask: "career-ops' tracked_companies — the companies you'd take a call from, best first, each with its careers page so Explore can scan it. A bare careers page or board URL works too. Until you save this list it holds the starter list, 40 companies from career-ops' defaults that Explore can read, mostly AI and tech: keep what fits, delete the rest, add your own.",
     fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional), or just the URL." }] },
   { key: "job-boards", page: "companies", label: "Job boards", title: "Job boards", icon: Newspaper, summaryField: "boards",
     ask: "Boards that list many employers' roles — career-ops' job_boards, read by the same providers as your tracked companies. Explore reads up to 10 of them each scan; their roles go through the same filters, scoring and inbox rule. Until you save this, career-ops' default is used.",
     fields: [{ key: "boards", label: "Boards", kind: "list", help: `One per line, by name: ${JOB_BOARD_CATALOG.map((b) => b.name).join(" · ")}` }] },
+  { key: "seek", page: "companies", label: "SEEK searches", title: "SEEK searches", icon: Search, summaryField: "searches", noIntake: true,
+    ask: `Keyword searches on SEEK New Zealand or Australia — career-ops' seek_searches — for local employers and recruiters with no public careers board. Explore runs up to ${SEEK_SEARCHES_MAX} each scan and reads the first ${SEEK_PAGES} result pages of each; the roles go through the same filters, scoring and inbox rule.`,
+    fields: [
+      { key: "searches", label: "Searches", kind: "list", help: "One per line: keyword — location (optional). e.g. “data analyst — Wellington”, “product manager — Sydney”. Locations are SEEK's regions and main cities; leave it off for the whole country." },
+      { key: "site", label: "Site", kind: "text", placeholder: "NZ", help: "NZ (nz.seek.com) or AU (au.seek.com). Empty means NZ." },
+      { key: "days", label: "Listed in the last (days)", kind: "text", placeholder: "Any time", help: "Only ads listed in the last N days. Empty means no limit (the posting-age filter still applies)." },
+    ] },
   { key: "title-filter", page: "companies", label: "Title filter", title: "Title filter", icon: Filter, summaryField: "keywords",
     ask: "career-ops' title_filter, on top of what the AI read from your archetypes (Targets › Target roles). Positive: title words that make a posting a match. Negative: title words that rule it out whatever the archetypes say — negatives always win. Both optional.",
     storedIn: { section: "roles", fields: { keywords: "keywords", exclude: "exclude" } },
