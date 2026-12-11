@@ -171,7 +171,11 @@ export interface BoardJob {
   id: string; title: string; url: string; location: string; postedAt: string | null; company?: string;
   /** The phrase that restricts it away from the member's countries (lib/discover/eligibility.ts), when the scan found one. */
   restricted?: string;
+  /** What the source says, in career-ops' Job fields — read by the salary, workplace and employment-type filters. Absent: unknown. */
+  salary?: JobSalary; workplaceType?: string; employmentType?: string;
 }
+/** An annual figure or range (career-ops' Job.salary). */
+export interface JobSalary { min?: number; max?: number; currency?: string }
 
 type Rec = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");

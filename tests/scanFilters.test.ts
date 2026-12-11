@@ -22,7 +22,7 @@ test("Remote and Hybrid are not places: left out, and reported", () => {
 test("never saved → Work rights countries and onboarding's 45 days; saved → the member's values", () => {
   const wb: Workbook = { "work-rights": { authorizedIn: "New Zealand\nAustralia" } };
   assert.equal(scanFilterValues(wb).defaults, true);
-  assert.deepEqual(scanFilterConfig(wb), { location_filter: { always_allow: ["New Zealand", "Australia"], allow: ["New Zealand", "Australia"] }, max_posting_age_days: DEFAULT_MAX_AGE_DAYS, eligibility: true, notPlaces: [], defaults: true });
+  assert.deepEqual(scanFilterConfig(wb), { location_filter: { always_allow: ["New Zealand", "Australia"], allow: ["New Zealand", "Australia"] }, max_posting_age_days: DEFAULT_MAX_AGE_DAYS, eligibility: true, notPlaces: [], defaults: true, salary_filter: null, workplace_filter: null, employment_type_filter: null });
   assert.equal(DEFAULT_MAX_AGE_DAYS, 45);
   assert.equal(scanFilterConfig({}).location_filter, null);
   assert.equal(scanFilterConfig({ "work-rights": { authorizedIn: "Germany" }, "scan-filters": { countries: "", cities: "", block: "", maxAgeDays: "0" } }).location_filter, null);

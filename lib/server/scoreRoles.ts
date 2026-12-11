@@ -35,7 +35,7 @@ export async function scoreRoles(uid: string, email: string | null, roles: ScanR
   const verdict = makeScanFilter(scanFilterConfig(member.workbook));
 
   const results: ScoreResult[] = roles.map((r) => ({ url: r.url, id: candidateId(r.url), status: freshUrls.has(urlKey(r.url)) ? "decide" : "duplicate" }));
-  const queue = opts.explicit ? fresh : fresh.filter((r) => verdict({ title: r.role, url: r.url, location: r.location, postedAt: r.postedAt, restricted: r.restricted }) === "pass");
+  const queue = opts.explicit ? fresh : fresh.filter((r) => verdict({ title: r.role, url: r.url, location: r.location, postedAt: r.postedAt, restricted: r.restricted, salary: r.salary, workplaceType: r.workplaceType, employmentType: r.employmentType }) === "pass");
   for (const r of fresh) if (!queue.includes(r)) results.find((x) => x.url === r.url)!.status = "filtered";
 
   let next = 0;

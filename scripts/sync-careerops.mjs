@@ -251,6 +251,18 @@ for (const rel of vendored) {
   writeFileSync(path.join(SCAN_DIR, "location-filter.mjs"), scanHeader("scan.mjs (Location filter, Posting-age filter)") + imports + block);
 }
 {
+  // scan.mjs's Employment-type, Salary and Workplace filter sections, verbatim — portals.yml employment_type_filter,
+  // salary_filter and workplace_filter — with the provider helpers they call (already in upstream/providers/).
+  const scan = read("scan.mjs");
+  const from = scan.indexOf("// ── Employment-type filter "), to = scan.indexOf("// CJK/Korean corporate-form markers");
+  check(from !== -1 && to > from, "scan.mjs: the Employment-type filter banner / corporate-form markers moved");
+  const block = noTsCheck(scan.slice(from, to)).replace(/\n+$/, "\n");
+  for (const f of ["export function buildEmploymentTypeFilter(", "export function buildSalaryFilter(", "export function buildWorkplaceFilter("]) check(block.includes(f), `scan.mjs lost ${f}`);
+  check(!block.includes("// ── ") || block.indexOf("// ── Workplace filter") > block.indexOf("// ── Salary filter"), "scan.mjs: the job-field filter sections changed order");
+  const imports = "import { normalizeEmploymentType, parseEmploymentTypeFilterConfig } from './upstream/providers/_employment-type.mjs';\nimport { normalizeWorkplaceType } from './upstream/providers/_workplace-type.mjs';\n\n";
+  writeFileSync(path.join(SCAN_DIR, "job-filters.mjs"), scanHeader("scan.mjs (Employment-type filter, Salary filter, Workplace filter)") + imports + block);
+}
+{
   // onboard-write.mjs: what onboarding writes when a member answers the portals questions.
   const ow = read("onboard-write.mjs");
   const age = ow.match(/^const DEFAULT_MAX_AGE_DAYS = (\d+);$/m), notPlace = ow.match(/^const NOT_A_PLACE = (\/.+\/[a-z]*);$/m);

@@ -16,6 +16,9 @@ import type { Workbook } from "../pipeline/types";
 import { scanFilterValues } from "./scanFilters";
 import type { BoardJob } from "../posting/ats";
 import { hostOf, isSeekSearchUrl } from "./seekUrls";
+import { normalizeWorkplaceType } from "./careerops/upstream/providers/_workplace-type.mjs";
+import { normalizeEmploymentType } from "./careerops/upstream/providers/_employment-type.mjs";
+import { parseAnnualCompensation } from "./careerops/upstream/providers/_salary-text.mjs";
 export { isSeekPostingUrl, isSeekSearchUrl, seekFetchUrl } from "./seekUrls";
 
 export const SEEK_SECTION = "seek";
@@ -140,10 +143,14 @@ export function seekSearchUrl(s: SeekSearch): string {
 
 
 /** One results-page offer as the BoardJob Discover shows; SEEK's work arrangement rides on the location, as the board shows it. */
-function boardJob(o: SeekOffer): BoardJob | null {
+function boardJob(o: SeekOffer, currency: string): BoardJob | null {
   if (!o.title || !/^https?:\/\//.test(o.url)) return null;
+  // SEEK writes a bare "$" for its own currency; an explicit code wins. Hourly and monthly figures aren't annual: no salary.
+  const pay = o.salary ? (parseAnnualCompensation(o.salary) as { min: number; max: number } | null) : null;
+  const code = /\b(NZD|AUD|USD|EUR|GBP)\b/i.exec(o.salary ?? "")?.[1]?.toUpperCase() ?? currency;
+  const fields = { ...(pay ? { salary: { min: pay.min, max: pay.max, currency: code } } : {}), ...(normalizeWorkplaceType(o.workArrangement) ? { workplaceType: normalizeWorkplaceType(o.workArrangement) as string } : {}), ...(normalizeEmploymentType(o.workTypes) ? { employmentType: normalizeEmploymentType(o.workTypes) as string } : {}) };
   const location = o.workArrangement && !o.location.toLowerCase().includes(o.workArrangement.toLowerCase()) ? `${o.location}${o.location ? " " : ""}(${o.workArrangement})` : o.location;
-  return { id: o.url, title: o.title, url: o.url, location, postedAt: o.postedAt || null, company: o.company };
+  return { id: o.url, title: o.title, url: o.url, location, postedAt: o.postedAt || null, company: o.company, ...fields };
 }
 
 /**
@@ -156,7 +163,7 @@ export function seekListing(url: string, html: string): { jobs: BoardJob[]; next
   const site = hostOf(url).startsWith("au.") ? SEEK_SITES.au : SEEK_SITES.nz;
   let offers: SeekOffer[];
   try { offers = parseSeekPage(html, site); } catch { return null; }
-  const jobs = offers.map(boardJob).filter((j): j is BoardJob => !!j);
+  const jobs = offers.map((o) => boardJob(o, site === SEEK_SITES.au ? "AUD" : "NZD")).filter((j): j is BoardJob => !!j);
   const u = new URL(url);
   const page = Math.max(1, Number(u.searchParams.get("page")) || 1);
   let next: string | null = null;
