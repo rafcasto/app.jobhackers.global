@@ -7,6 +7,7 @@ import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveCollection, useLiveDoc } from "@/lib/firestore/db";
+import type { SearchProfile } from "@/lib/search/expand";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import type { Profile, Workbook } from "@/lib/pipeline/types";
 import type { DiscoverResult } from "@/app/api/discover/route";
@@ -67,7 +68,10 @@ export default function DiscoverView() {
   // watchlist: a pre-Portals list, read until the Portals page folds it into Tracked companies.
   // What the scan reads (lib/discover/scanInput.ts — the same builder the scheduled scan uses). Nothing until the
   // workbook has loaded, so a member with their own list never sees the starter list flash by.
-  const input = useMemo(() => (workbookLoading ? null : scanInputFor(workbook)), [workbook, workbookLoading]);
+  // The main-target archetype names, as the AI read them — SEEK's keywords fall back on them when there's no title filter.
+  const { data: searchProfile } = useLiveDoc<SearchProfile>(uid ? paths.searchProfile(uid) : null);
+  const primaryArchetypes = useMemo(() => (searchProfile?.archetypes ?? []).filter((a) => a.fit === "primary").map((a) => a.name), [searchProfile]);
+  const input = useMemo(() => (workbookLoading ? null : scanInputFor(workbook, primaryArchetypes)), [workbook, workbookLoading, primaryArchetypes]);
   const tracked = input?.tracked ?? { text: "", starter: false };
   const boards = useMemo(() => input?.boards ?? [], [input]);
   const companiesWithoutUrl = input?.companiesWithoutUrl ?? 0;
@@ -75,7 +79,7 @@ export default function DiscoverView() {
   // Portals › SEEK searches (career-ops' seek_searches): SEEK challenges our servers, so only the extension reads them —
   // each search is one more board for its scan (lib/discover/seekSearches.ts).
   const seek = useMemo(() => input?.seek ?? null, [input]);
-  const seekBoards = useMemo(() => (seek ? seek.searches.map((s) => ({ name: seekSearchName(seek.site, s), url: seekSearchUrl(seek.site, s) })) : []), [seek]);
+  const seekBoards = useMemo(() => (seek ? seek.searches.map((s) => ({ name: seekSearchName(s), url: seekSearchUrl(s) })) : []), [seek]);
   // The extension can read SEEK ads for triage (read-postings) from this version on.
   const readsAds = !!ext && versionAtLeast(ext.version, READ_POSTINGS_SINCE);
   const include = useMemo(() => input?.include ?? [], [input]);
@@ -376,7 +380,7 @@ export default function DiscoverView() {
                 <SectionHeading count={seek.searches.length}>SEEK searches</SectionHeading>
                 <ol className="rows">
                   {seek.searches.map((s) => {
-                    const name = seekSearchName(seek.site, s);
+                    const name = seekSearchName(s);
                     const r = result?.boards.find((x) => x.kind !== "board" && x.name === name);
                     return (
                       <li key={name} className="row grid-cols-[minmax(0,1fr)_auto]">
@@ -384,7 +388,7 @@ export default function DiscoverView() {
                           <span className="block truncate font-display text-ui font-semibold text-jh-ink">{name}</span>
                           <span className="block truncate text-sm text-jh-mute">{!ext ? "runs in your browser — SEEK blocks requests from our servers, so install the JobHackers extension to search it" : !r ? (inProgress ? "scanning…" : "not scanned yet") : r.status === "ok" ? <><Mono className="text-jh-ink">{r.total}</Mono> found · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles{r.note ? ` (${r.note})` : ""}</> : <span className="text-jh-red">{r.error}</span>}</span>
                         </span>
-                        <a href={seekSearchUrl(seek.site, s)} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={`Open ${name}`}><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a>
+                        <a href={seekSearchUrl(s)} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={`Open ${name}`}><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a>
                       </li>
                     );
                   })}
