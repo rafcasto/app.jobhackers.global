@@ -21,6 +21,7 @@ import ArchetypePreview from "./ArchetypePreview";
 import CvLead from "./CvLead";
 import CoverageCheck from "./CoverageCheck";
 import TitleFilterAudit from "./TitleFilterAudit";
+import { SEEK_SEARCHES_MAX, SEEK_SECTION, seekSearches } from "@/lib/discover/seekSearches";
 import { VOICE_DNA_TEMPLATE } from "@/lib/modes/careerops/voice-dna-template.generated";
 import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 
@@ -132,11 +133,25 @@ export default function CompassPage({ page }: { page: PageKey }) {
         const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null)
           // career-ops' onboarding copies voice-dna.template.md into place; here it is one click, only while the box is empty.
           : key === "title-filter" ? (f: { key: string }, draft: string) => (f.key === "keywords" ? <TitleFilterAudit uid={uid} draft={draft} /> : null)
+          // scan-seek.mjs's pre-flight check, as the member types: a line it would refuse is named here, and left out of scans.
+          : key === SEEK_SECTION ? (f: { key: string }, draft: string) => (f.key === "searches" ? <SeekCheck draft={draft} site={workbook?.[SEEK_SECTION]?.site} /> : null)
           : key === "voice-dna" ? (_f: { key: string }, draft: string) => (!draft.trim() ? <button type="button" onClick={() => void save("voice-dna", { dna: VOICE_DNA_TEMPLATE })} className="btn-secondary btn-sm mt-2">Start from career-ops&rsquo; template</button> : null)
           : undefined;
         return <SectionPanel def={s} values={valuesFor(key)} onSave={(v) => save(key, v)} under={under} />;
       }}
     />
+  );
+}
+
+/** The SEEK lines a scan would skip (an unknown location), and how many past the per-scan limit. */
+function SeekCheck({ draft, site }: { draft: string; site?: string }) {
+  const { invalid, dropped } = seekSearches({ [SEEK_SECTION]: { searches: draft, site: site ?? "" } });
+  if (!invalid.length && !dropped) return null;
+  return (
+    <div className="mt-2 space-y-1 text-sm">
+      {invalid.map((x) => <p key={x.line} className="text-jh-red">“{x.line}” won&rsquo;t run: {x.error}</p>)}
+      {dropped > 0 && <p className="text-jh-mute">Only the first {SEEK_SEARCHES_MAX} run each scan; {dropped} more {dropped === 1 ? "waits" : "wait"}.</p>}
+    </div>
   );
 }
 

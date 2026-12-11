@@ -2,11 +2,12 @@ import type { Workbook } from "@/lib/pipeline/types";
 import { trackedCompaniesText } from "./starter";
 import { jobBoardNames } from "./jobBoards";
 import { scanFilterConfig } from "./scanFilters";
+import { seekSearches } from "./seekSearches";
 import type { DiscoverResult } from "@/lib/server/scan";
 import type { ScanRole } from "./candidates";
 
 // What one member's scan reads, from their profile: Portals' tracked companies (or the starter list) with a careers
-// URL, any unfolded Watchlist URL, the job boards, and the title filter. Explore and the scheduled scan build the
+// URL, any unfolded Watchlist URL, the job boards, the SEEK searches, and the title filter. Explore and the scheduled scan build the
 // scan from here, so the two never read different lists.
 
 /** A URL, or a bare host like careers.acme.com — the thing on a company line that isn't the name. */
@@ -24,10 +25,18 @@ export function scanInputFor(workbook: Workbook | null | undefined) {
     tracked, boards,
     companiesWithoutUrl: lines(tracked.text).filter((l) => !parts(l).some((x) => URL_RE.test(x))).length,
     jobBoards: jobBoardNames(workbook).names as string[],
+    /** Portals › SEEK searches: null when there are none to run. */
+    seek: seekInput(workbook),
     include: lines(workbook?.roles?.keywords), exclude: lines(workbook?.roles?.exclude),
     /** For the country-eligibility flag; empty while the switch is off, so nothing is flagged. */
     countries: eligibilityCountries(workbook),
   };
+}
+
+/** The SEEK searches a scan runs, or null when there are none (unknown locations are left out, and shown on Portals). */
+function seekInput(workbook: Workbook | null | undefined) {
+  const { site, searches } = seekSearches(workbook);
+  return searches.length ? { site, searches } : null;
 }
 
 /** The countries a scan judges eligibility against: the scan filters' countries, while the switch is on. */

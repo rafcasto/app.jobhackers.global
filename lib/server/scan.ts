@@ -6,6 +6,8 @@ import { metaRefreshTarget } from "@/lib/posting/html";
 import { SCAN_MAX_BOARDS } from "@/lib/discover/starter";
 import { readerFor, readWith, boardEntry, type Reader } from "@/lib/server/careerops/readers";
 import { resolveJobBoards } from "@/lib/discover/jobBoards";
+import { runSeekSearches, sanitizeSeekInput } from "@/lib/server/seek";
+import type { SeekInput } from "@/lib/discover/seekSearches";
 import { makeEligibilityJudge } from "@/lib/discover/eligibility";
 import { boardCandidates, boardFromPage, detectBoard, parseBoardJobs, titlePasses, ATS_LABEL, type Ats, type Board, type BoardJob } from "@/lib/posting/ats";
 
@@ -87,9 +89,10 @@ async function resolveBoard(name: string, url: string): Promise<{ board: Board; 
 }
 
 /** countries: the member's scan-filter countries — roles whose description restricts them elsewhere get `restricted` (lib/discover/eligibility.ts). */
-export interface ScanInput { boards: { name?: string; url?: string }[]; jobBoards: string[]; include: string[]; exclude: string[]; countries?: string[] }
+/** seek: Portals › SEEK searches (portals.yml seek_site + seek_searches), run after one another beside the boards. */
+export interface ScanInput { boards: { name?: string; url?: string }[]; jobBoards: string[]; include: string[]; exclude: string[]; countries?: string[]; seek?: SeekInput | null }
 
-/** One scan: every careers page and job board read (career-ops' providers first, the app's readers as fallback), titles filtered. */
+/** One scan: every careers page and job board read (career-ops' providers first, the app's readers as fallback), and the SEEK searches; titles filtered. */
 export async function runScan(input: ScanInput): Promise<DiscoverResult> {
   const entries = input.boards.filter((b) => typeof b?.url === "string" && b.url.trim()).slice(0, SCAN_MAX_BOARDS);
   const jobBoards = resolveJobBoards(input.jobBoards.filter((n): n is string => typeof n === "string")).entries;
@@ -149,8 +152,12 @@ export async function runScan(input: ScanInput): Promise<DiscoverResult> {
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, results.length) }, worker));
-  return { boards: results, scannedAt: new Date().toISOString() };
+  const seek = sanitizeSeekInput(input.seek);
+  const [, seekResults] = await Promise.all([
+    Promise.all(Array.from({ length: Math.min(PARALLEL, results.length) }, worker)),
+    seek ? runSeekSearches(seek, keep, judge) : Promise.resolve([] as DiscoverBoard[]),
+  ]);
+  return { boards: [...results, ...seekResults], scannedAt: new Date().toISOString() };
 }
 
 function hostOf(url: string): string {
