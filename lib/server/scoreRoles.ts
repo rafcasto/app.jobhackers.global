@@ -44,7 +44,9 @@ export async function scoreRoles(uid: string, email: string | null, roles: ScanR
       const r = queue[next++]; if (!r) return;
       const id = candidateId(r.url);
       const out = results.find((x) => x.url === r.url)!;
-      const t = await triagePosting(uid, email, { company: r.company, role: r.role, url: r.url }, member);
+      const t = await triagePosting(uid, email, { company: r.company, role: r.role, url: r.url, ...(r.jd ? { jd: r.jd } : {}) }, member);
+      // Text the browser read is kept like text the server fetched, so "Inbox" and the evaluation never need to fetch it.
+      if (!t.jd && r.jd) t.jd = r.jd;
       const now = Date.now();
       const candidate: Omit<DiscoverCandidate, "id"> = {
         url: r.url, company: r.company, role: r.role, location: r.location, postedAt: r.postedAt, source: r.source,

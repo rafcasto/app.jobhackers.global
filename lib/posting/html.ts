@@ -44,7 +44,8 @@ export function trimPageHtml(html: string, max: number): string {
   if (html.length <= max) return html;
   let s = html.replace(/<!--[\s\S]*?-->/g, "");
   s = s.replace(/<(style|svg|template)\b[\s\S]*?<\/\1>/gi, "");
-  s = s.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (m, attrs: string) => (/type\s*=\s*["']application\/ld\+json["']/i.test(attrs) ? m : `<script${attrs}></script>`));
+  // Script bodies go, except the two the server reads: JSON-LD, and SEEK's results data (lib/discover/seekSearches.ts).
+  s = s.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (m, attrs: string, body: string) => (/type\s*=\s*["']application\/ld\+json["']/i.test(attrs) || body.includes("window.SEEK_REDUX_DATA") ? m : `<script${attrs}></script>`));
   s = s.replace(/\s+style\s*=\s*("[^"]*"|'[^']*')/gi, "");
   s = s.replace(/=\s*(["'])data:[^"']*\1/gi, '=$1data:,$1');
   const cap = Math.floor(max * 0.85);

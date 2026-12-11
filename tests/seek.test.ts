@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SEEK_SEARCHES_MAX, SEEK_SECTION, SEEK_SITES, parseSeekPage, sanitizeSeekInput, seekFetchUrl, seekSearchName, seekSearchUrl, seekSearches } from "../lib/discover/seekSearches";
+import { SEEK_PAGES, SEEK_SEARCHES_MAX, SEEK_SECTION, SEEK_SITES, isSeekPostingUrl, isSeekSearchUrl, parseSeekPage, seekFetchUrl, seekListing, seekSearchName, seekSearchUrl, seekSearches } from "../lib/discover/seekSearches";
+import { captureFromHtml } from "../lib/posting/capture";
+import { trimPageHtml } from "../lib/posting/html";
+import { discoverResultFromScan } from "../lib/extension/discoverMap";
+import { readPostings, type ReadDeps } from "../extension/src/background/readPostings";
+import type { CaptureResult, ScanProgress } from "../lib/extension/contract";
 import { scanInputFor } from "../lib/discover/scanInput";
 
 const wb = (searches: string, site = "", days = "") => ({ [SEEK_SECTION]: { searches, site, days } });
@@ -47,18 +52,6 @@ test("names and URLs: upstream's SEO path, page 1", () => {
   assert.equal(seekSearchUrl("au", { keyword: "pm", location: "Sydney" }), "https://au.seek.com/pm-jobs/in-Sydney-NSW");
 });
 
-test("the server only runs well-formed searches from a request body", () => {
-  assert.equal(sanitizeSeekInput(null), null);
-  assert.equal(sanitizeSeekInput({ site: "au", searches: [] }), null);
-  assert.equal(sanitizeSeekInput({ searches: [{ keyword: "  " }, { keyword: 3 }] }), null);
-  const many = Array.from({ length: 9 }, (_, i) => ({ keyword: `k${i}`, location: "Auckland", daterange: 14 }));
-  const r = sanitizeSeekInput({ site: "evil.com/au", searches: many })!;
-  assert.equal(r.site, "nz");
-  assert.equal(r.searches.length, SEEK_SEARCHES_MAX);
-  assert.deepEqual(r.searches[0], { keyword: "k0", location: "Auckland", daterange: 14 });
-  assert.equal(sanitizeSeekInput({ site: "au", searches: [{ keyword: "x", daterange: -1 }] })!.searches[0].daterange, undefined);
-});
-
 test("a SEEK AU ad is fetched from au.seek.com; every other URL is left alone", () => {
   assert.equal(seekFetchUrl("https://www.seek.com.au/job/96368388"), "https://au.seek.com/job/96368388");
   assert.equal(seekFetchUrl("https://seek.com.au/job/96368388?ref=x"), "https://au.seek.com/job/96368388");
@@ -78,4 +71,65 @@ test("the vendored parser reads jobs out of window.SEEK_REDUX_DATA", () => {
     { url: "https://nz.seek.com/job/1", title: "Data & Insights Analyst", company: "Basketball New Zealand", location: "Wellington Central, Wellington, New Zealand", postedAt: "2026-12-08", workArrangement: "Hybrid" });
   assert.equal(parseSeekPage(html, SEEK_SITES.au)[0].url, "https://www.seek.com.au/job/1");
   assert.throws(() => parseSeekPage("<html>blocked</html>"), /SEEK_REDUX_DATA not found/);
+});
+
+// A results page as SEEK serves it: the jobs inline in window.SEEK_REDUX_DATA.
+const redux = (jobs: object[]) => `<html><head><title>Data Analyst Jobs in Wellington - SEEK</title></head><body><a href="/job/9">x</a><script>window.SEEK_REDUX_DATA = ${JSON.stringify({ results: { results: { jobs } } })};</script></body></html>`;
+const seekJob = (id: number, title: string) => ({ id, title, advertiser: { description: `Employer ${id}` }, locations: [{ label: "Wellington", countryCode: "NZ" }], listingDate: "2026-12-09T00:00:00Z" });
+
+test("SEEK URLs: search pages and ads, on both sites, and nothing else", () => {
+  assert.ok(isSeekSearchUrl("https://nz.seek.com/data-analyst-jobs/in-All-Wellington?page=2"));
+  assert.ok(isSeekSearchUrl("https://au.seek.com/pm-jobs"));
+  assert.ok(!isSeekSearchUrl("https://nz.seek.com/job/123"));
+  assert.ok(!isSeekSearchUrl("https://evil.example/data-analyst-jobs"));
+  assert.ok(isSeekPostingUrl("https://nz.seek.com/job/96365755"));
+  assert.ok(isSeekPostingUrl("https://www.seek.com.au/job/96368388"));
+  assert.ok(!isSeekPostingUrl("https://nz.seek.com/data-analyst-jobs"));
+  assert.ok(!isSeekPostingUrl("https://seek.com.au.evil.example/job/1"));
+});
+
+test("capture reads a rendered SEEK results page with upstream's parser, employers included, and pages to SEEK_PAGES", () => {
+  const url = "https://nz.seek.com/data-analyst-jobs/in-All-Wellington";
+  const r = captureFromHtml({ url, html: redux([seekJob(1, "Data Analyst"), seekJob(2, "Sales Lead")]), include: ["analyst"] });
+  assert.equal(r.kind, "listing");
+  if (r.kind !== "listing") return;
+  assert.deepEqual(r.jobs.map((j) => [j.url, j.company, j.matches]), [["https://nz.seek.com/job/1", "Employer 1", true], ["https://nz.seek.com/job/2", "Employer 2", false]]);
+  assert.equal(r.next, `${url}?page=2`);
+  const last = seekListing(`${url}?page=${SEEK_PAGES}`, redux([seekJob(3, "x")]))!;
+  assert.equal(last.next, null);
+  assert.equal(seekListing(`${url}?page=2`, redux([]))!.next, null);
+  // A challenge page, or a changed layout: not read as SEEK, so the usual reading applies.
+  assert.equal(seekListing(url, "<html>Just a moment…</html>"), null);
+});
+
+test("trimming a page too large to send keeps SEEK's data script", () => {
+  const html = redux([seekJob(1, "Data Analyst")]) + `<script>var big = "${"x".repeat(5000)}";</script>`;
+  const out = trimPageHtml(html, 3000);
+  assert.ok(out.includes("window.SEEK_REDUX_DATA"));
+  assert.ok(!out.includes("xxxxxxxx"));
+});
+
+test("a scan's SEEK board keeps each job's employer and says where it was read", () => {
+  const p: ScanProgress = { id: "s", startedAt: "2026-12-11T00:00:00Z", finishedAt: "2026-12-11T00:01:00Z", needsPermission: [], boards: [
+    { name: "SEEK NZ · data analyst — Wellington", url: "https://nz.seek.com/data-analyst-jobs/in-All-Wellington", status: "ok", pages: 1, finalUrl: null, board: null, total: 1, matched: 1, jobs: [{ id: "u", title: "Data Analyst", url: "https://nz.seek.com/job/1", location: "Wellington", postedAt: null, company: "Employer 1", matches: true }] },
+  ] };
+  const [b] = discoverResultFromScan(p).boards;
+  assert.equal(b.atsLabel, "SEEK, read in your browser");
+  assert.equal(b.jobs[0].company, "Employer 1");
+});
+
+test("read-postings: reads allowed ads in the browser, AU from au.seek.com, and reports every failure per URL", async () => {
+  const text = "About the role. ".repeat(30);
+  const fetched: string[] = [];
+  const deps: ReadDeps = {
+    hasPermission: async (o) => o !== "https://nz.seek.com",
+    fetchHtml: async (u) => { fetched.push(u); if (u.endsWith("/500")) throw new Error("the site answered 403"); return "<html></html>"; },
+    capture: async (req): Promise<CaptureResult> => ({ v: 1, url: req.url, capturedAt: "", kind: "posting", confidence: "medium", posting: { url: req.url, finalUrl: req.url, method: "html", title: "PM", company: "Tinybeans", location: "Sydney NSW", postedAt: null, closesAt: null, text: req.url.endsWith("/2") ? "short" : text, liveness: { result: "uncertain", code: "no_apply_control", evidence: "" } } as never }),
+  };
+  const out = await readPostings(["https://www.seek.com.au/job/1", "https://au.seek.com/job/2", "https://nz.seek.com/job/3", "https://au.seek.com/job/500", "http://au.seek.com/job/4"], deps);
+  assert.deepEqual(fetched, ["https://au.seek.com/job/1", "https://au.seek.com/job/2", "https://au.seek.com/job/500"]);
+  assert.equal(out[0].ok, true);
+  assert.ok(out[0].ok && out[0].text.startsWith("PM — Tinybeans\nLocation: Sydney NSW\n\nAbout the role."));
+  assert.equal(out[0].url, "https://www.seek.com.au/job/1");
+  assert.deepEqual(out.slice(1).map((x) => x.ok ? "ok" : x.error), ["the ad gave no description to read", "needs your OK to read nz.seek.com", "the site answered 403", "not an https address"]);
 });

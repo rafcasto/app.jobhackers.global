@@ -25,7 +25,7 @@ export function scanInputFor(workbook: Workbook | null | undefined) {
     tracked, boards,
     companiesWithoutUrl: lines(tracked.text).filter((l) => !parts(l).some((x) => URL_RE.test(x))).length,
     jobBoards: jobBoardNames(workbook).names as string[],
-    /** Portals › SEEK searches: null when there are none to run. */
+    /** Portals › SEEK searches: null when there are none. Run by the extension only — SEEK challenges our servers. */
     seek: seekInput(workbook),
     include: lines(workbook?.roles?.keywords), exclude: lines(workbook?.roles?.exclude),
     /** For the country-eligibility flag; empty while the switch is off, so nothing is flagged. */

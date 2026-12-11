@@ -35,7 +35,7 @@ export async function GET(req: Request) {
     try {
       const [{ workbook }, seen] = await Promise.all([readMember(uid), db.doc(`users/${uid}/discover/seen`).get()]);
       const input = scanInputFor(workbook);
-      if (!input.boards.length && !input.jobBoards.length && !input.seek) summary = "Nothing to scan — add tracked companies, job boards or SEEK searches under Portals.";
+      if (!input.boards.length && !input.jobBoards.length) summary = "Nothing to scan — add tracked companies or job boards under Portals.";
       else {
         const result = await runScan(input);
         await db.doc(`users/${uid}/discover/lastScan`).set(compactScan(result, "server") as unknown as Record<string, unknown>);

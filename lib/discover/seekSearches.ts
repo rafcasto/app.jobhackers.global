@@ -1,13 +1,20 @@
 // career-ops' `seek_site` + `seek_searches` (portals.yml, read by scan-seek.mjs): keyword searches on SEEK NZ or AU,
 // for employers and recruiters with no public ATS board. Portals › SEEK searches holds them, one "keyword — location"
-// line each; the server runs them beside the job boards (lib/server/seek.ts) with upstream's own URL builder and parser
-// (./careerops/seek.mjs, vendored by scripts/sync-careerops.mjs).
+// line each, with upstream's own URL builder and parser (./careerops/seek.mjs, vendored by scripts/sync-careerops.mjs).
 //
-// Hosted limits, tighter than the CLI's: SEEK_SEARCHES_MAX searches a scan, SEEK_PAGES pages each (upstream's default
-// is 5) so a scan stays inside the route's time budget.
+// SEEK sits behind Cloudflare, which challenges requests from datacenter addresses — our server's — and not a member's
+// browser. So the searches run in the browser, through the extension: each search is a board its scan opens in a tab
+// (/api/extension/read-boards answers "skip" for it), /api/capture reads the rendered page here (seekListing), and the
+// ads themselves are read by the extension too before triage (the bridge's read-postings), so the server never fetches
+// from SEEK. No bot wall is worked around: the member's own browser reads what it can read.
+//
+// Limits: SEEK_SEARCHES_MAX searches a scan, SEEK_PAGES result pages each (upstream's default is 5).
 
 import * as vendored from "./careerops/seek.mjs";
 import type { Workbook } from "../pipeline/types";
+import type { BoardJob } from "../posting/ats";
+import { hostOf, isSeekSearchUrl } from "./seekUrls";
+export { isSeekPostingUrl, isSeekSearchUrl, seekFetchUrl } from "./seekUrls";
 
 export const SEEK_SECTION = "seek";
 /** Searches one scan runs. */
@@ -72,21 +79,6 @@ export function seekSearches(workbook: Workbook | null | undefined): SeekInput &
   return { site, searches: searches.slice(0, SEEK_SEARCHES_MAX), invalid, dropped: Math.max(0, searches.length - SEEK_SEARCHES_MAX) };
 }
 
-/** The searches a scan request may run (the server never trusts the body): well-formed entries only, capped. */
-export function sanitizeSeekInput(raw: unknown): SeekInput | null {
-  const r = raw as { site?: unknown; searches?: unknown } | null;
-  if (!r || !Array.isArray(r.searches)) return null;
-  const searches: SeekSearch[] = [];
-  for (const s of r.searches as Record<string, unknown>[]) {
-    if (!s || typeof s.keyword !== "string" || !s.keyword.trim() || s.keyword.length > 100) continue;
-    const location = typeof s.location === "string" ? s.location.trim().slice(0, 60) : "";
-    const daterange = typeof s.daterange === "number" && Number.isInteger(s.daterange) && s.daterange > 0 && s.daterange < 1000 ? s.daterange : undefined;
-    searches.push({ keyword: s.keyword.trim(), location, ...(daterange ? { daterange } : {}) });
-    if (searches.length >= SEEK_SEARCHES_MAX) break;
-  }
-  return searches.length ? { site: seekSiteKey(typeof r.site === "string" ? r.site : undefined), searches } : null;
-}
-
 /** The scan's name for one search, shown on its row: "SEEK NZ · data analyst — Wellington". */
 export function seekSearchName(site: SeekSiteKey, s: SeekSearch): string {
   return `SEEK ${seekSite(site).label} · ${s.keyword}${s.location ? ` — ${s.location}` : ""}`;
@@ -97,11 +89,28 @@ export function seekSearchUrl(site: SeekSiteKey, s: SeekSearch): string {
   return buildSeekUrl(s, { site: seekSite(site), page: 1 });
 }
 
+
+/** One results-page offer as the BoardJob Discover shows; SEEK's work arrangement rides on the location, as the board shows it. */
+function boardJob(o: SeekOffer): BoardJob | null {
+  if (!o.title || !/^https?:\/\//.test(o.url)) return null;
+  const location = o.workArrangement && !o.location.toLowerCase().includes(o.workArrangement.toLowerCase()) ? `${o.location}${o.location ? " " : ""}(${o.workArrangement})` : o.location;
+  return { id: o.url, title: o.title, url: o.url, location, postedAt: o.postedAt || null, company: o.company };
+}
+
 /**
- * The URL to fetch a SEEK AU posting from. scan-seek.mjs records AU postings under www.seek.com.au (so they dedup with
- * jobstreet's), which answers 403 to a plain fetch; au.seek.com serves the same ad. The row keeps the recorded URL.
+ * A rendered SEEK results page, read with upstream's parser: its jobs and the next page to read, up to SEEK_PAGES and
+ * only while the page had jobs (upstream's pager stops on an empty page too). Null when it isn't one, or the data the
+ * parser reads isn't on the page (a challenge page, a changed layout) — the caller then reads it as any other page.
  */
-export function seekFetchUrl(url: string): string {
-  const m = /^https?:\/\/(?:www\.)?seek\.com\.au(\/job\/\d+)(?:[/?#].*)?$/i.exec(url.trim());
-  return m ? `${SEEK_SITES.au.base}${m[1]}` : url;
+export function seekListing(url: string, html: string): { jobs: BoardJob[]; next: string | null } | null {
+  if (!isSeekSearchUrl(url) || !html.includes("window.SEEK_REDUX_DATA")) return null;
+  const site = hostOf(url).startsWith("au.") ? SEEK_SITES.au : SEEK_SITES.nz;
+  let offers: SeekOffer[];
+  try { offers = parseSeekPage(html, site); } catch { return null; }
+  const jobs = offers.map(boardJob).filter((j): j is BoardJob => !!j);
+  const u = new URL(url);
+  const page = Math.max(1, Number(u.searchParams.get("page")) || 1);
+  let next: string | null = null;
+  if (jobs.length && page < SEEK_PAGES) { u.searchParams.set("page", String(page + 1)); next = u.href; }
+  return { jobs, next };
 }

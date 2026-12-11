@@ -11,7 +11,8 @@ import { usePipeline } from "@/lib/pipeline/usePipeline";
 import type { Profile, Workbook } from "@/lib/pipeline/types";
 import type { DiscoverResult } from "@/app/api/discover/route";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
-import { cancelScan, scanStatus, startScan, useExtensionBridge } from "@/lib/extension/bridge";
+import { cancelScan, readPostings, scanStatus, startScan, useExtensionBridge } from "@/lib/extension/bridge";
+import { READ_POSTINGS_SINCE, versionAtLeast } from "@/lib/extension/contract";
 import { compactScan, discoverResultFromScan, scanSummary, type ScanEngine, type StoredScan } from "@/lib/extension/discoverMap";
 import type { ScanProgress } from "@/lib/extension/contract";
 import { hostOf, scanInputFor, seenKey } from "@/lib/discover/scanInput";
@@ -19,7 +20,7 @@ import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
 import { SCORE_BATCH, SCORE_PER_SCAN, companyRoleKey, newRoles, type DiscoverCandidate, type ScanRole } from "@/lib/discover/candidates";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
 import { JOB_BOARDS_SECTION } from "@/lib/discover/jobBoards";
-import { seekSearchName, seekSearchUrl } from "@/lib/discover/seekSearches";
+import { isSeekPostingUrl, seekSearchName, seekSearchUrl } from "@/lib/discover/seekSearches";
 import { placeBoards, placesOf } from "@/lib/discover/localBoards";
 import AiHunt from "./AiHunt";
 
@@ -71,8 +72,12 @@ export default function DiscoverView() {
   const boards = useMemo(() => input?.boards ?? [], [input]);
   const companiesWithoutUrl = input?.companiesWithoutUrl ?? 0;
   const jobBoards = useMemo(() => input?.jobBoards ?? [], [input]);
-  // Portals › SEEK searches (career-ops' seek_searches): run on the server beside the job boards, with either engine.
+  // Portals › SEEK searches (career-ops' seek_searches): SEEK challenges our servers, so only the extension reads them —
+  // each search is one more board for its scan (lib/discover/seekSearches.ts).
   const seek = useMemo(() => input?.seek ?? null, [input]);
+  const seekBoards = useMemo(() => (seek ? seek.searches.map((s) => ({ name: seekSearchName(seek.site, s), url: seekSearchUrl(seek.site, s) })) : []), [seek]);
+  // The extension can read SEEK ads for triage (read-postings) from this version on.
+  const readsAds = !!ext && versionAtLeast(ext.version, READ_POSTINGS_SINCE);
   const include = useMemo(() => input?.include ?? [], [input]);
   const exclude = useMemo(() => input?.exclude ?? [], [input]);
   // The countries the scan judges country eligibility against — empty while that switch is off (Scan filters).
@@ -143,14 +148,23 @@ export default function DiscoverView() {
     setScoring({ done: 0, total: roles.length }); setError(null);
     try {
       for (let i = 0; i < roles.length; i += SCORE_BATCH) {
+        let batch = roles.slice(i, i + SCORE_BATCH);
+        // SEEK ads can't be fetched by our server: the extension reads them first and the text rides along as `jd`.
+        // Without it (or on a read that fails) the role still goes, and triage marks it as unreadable.
+        const ads = readsAds ? batch.filter((r) => !r.jd && isSeekPostingUrl(r.url)).map((r) => r.url) : [];
+        if (ads.length) {
+          const read = await readPostings(ads);
+          const text = new Map(read.ok ? read.value.filter((x) => x.ok).map((x) => [x.url, (x as { text: string }).text] as const) : []);
+          batch = batch.map((r) => (text.has(r.url) ? { ...r, jd: text.get(r.url) } : r));
+        }
         const token = await user.getIdToken();
-        const res = await fetch("/api/discover/score", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ roles: roles.slice(i, i + SCORE_BATCH), today: p.today }) });
+        const res = await fetch("/api/discover/score", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ roles: batch, today: p.today }) });
         if (!res.ok) throw new Error((await res.text()) || `Scoring answered ${res.status}.`);
         setScoring({ done: Math.min(i + SCORE_BATCH, roles.length), total: roles.length });
       }
     } catch (e) { setError(e instanceof Error ? e.message : "Scoring didn't complete."); }
     finally { setScoring(null); }
-  }, [user, p.today]);
+  }, [user, p.today, readsAds]);
   // A scan run on this visit is scored the moment it finishes (below, in each engine's completion); a kept scan — the
   // extension's daily one — waits for the button under Unscored.
   const scoreScan = useCallback((r: DiscoverResult) => {
@@ -162,11 +176,11 @@ export default function DiscoverView() {
 
   // The server's read of the public ATS feeds — the fallback when the extension isn't installed in this browser.
   const scanOnServer = useCallback(async () => {
-    if (!user || (boards.length === 0 && jobBoards.length === 0 && !seek)) return;
+    if (!user || (boards.length === 0 && jobBoards.length === 0)) return;
     setScanning(true); setError(null); setEngine("server"); setBrowserScan(null); setTouched(true);
     try {
       const token = await user.getIdToken();
-      const res = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards, jobBoards, include, exclude, countries, seek }) });
+      const res = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards, jobBoards, include, exclude, countries }) });
       if (!res.ok) throw new Error((await res.text()) || `The scan answered ${res.status}.`);
       const r = (await res.json()) as DiscoverResult;
       setResult(r);
@@ -175,26 +189,26 @@ export default function DiscoverView() {
       if (uid) void mergeDoc(paths.discoverLast(uid), compactScan(r, "server") as unknown as Record<string, unknown>).catch(() => { /* shown anyway */ });
     } catch (e) { setError(e instanceof Error ? e.message : "The scan didn't complete."); }
     finally { setScanning(false); }
-  }, [user, uid, boards, jobBoards, include, exclude, countries, seek, scoreScan]);
+  }, [user, uid, boards, jobBoards, include, exclude, countries, scoreScan]);
 
   // With the extension: its browser reads the careers pages; the server reads the job boards at the same time. The
   // scan is scored once both are in (see the poll below), and only once.
   const boardsRead = useRef<Promise<DiscoverResult | null> | null>(null);
   const scored = useRef<string | null>(null);
   const scanInBrowser = useCallback(async () => {
-    if (!ext || boards.length === 0) return;
+    if (!ext || (boards.length === 0 && seekBoards.length === 0)) return;
     setError(null); setEngine("browser"); setResult(null); setBoardsLive(null); setTouched(true);
-    boardsRead.current = (jobBoards.length || seek) && user ? user.getIdToken().then((token) => fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards: [], jobBoards, include, exclude, countries, seek }) }))
+    boardsRead.current = jobBoards.length && user ? user.getIdToken().then((token) => fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards: [], jobBoards, include, exclude, countries }) }))
       .then(async (res) => { if (!res.ok) throw new Error((await res.text()) || `The job boards answered ${res.status}.`); const r = (await res.json()) as DiscoverResult; setBoardsLive(r); return r; })
       .catch((e) => { setError(e instanceof Error ? e.message : "The job boards didn't answer."); return null; }) : Promise.resolve(null);
-    const r = await startScan({ boards: boards.map((b) => ({ name: b.name || hostOf(b.url), url: b.url })), include, exclude });
+    const r = await startScan({ boards: [...boards.map((b) => ({ name: b.name || hostOf(b.url), url: b.url })), ...seekBoards], include, exclude });
     if (!r.ok) { setError(r.error); setEngine(null); return; }
     setBrowserScan(r.value); setResult(discoverResultFromScan(r.value));
-  }, [ext, user, boards, jobBoards, include, exclude, countries, seek]);
+  }, [ext, user, boards, jobBoards, include, exclude, countries, seekBoards]);
   // One scan, one button: the extension reads the boards when it's here (it sees everything the server sees, and
   // script-drawn and signed-in pages besides); without it, the server reads the public feeds.
-  // With no careers pages to read, there is nothing for the browser: the server reads the job boards and SEEK searches.
-  const scan = ext && boards.length > 0 ? scanInBrowser : scanOnServer;
+  // With no careers pages or SEEK searches to read, there is nothing for the browser: the server reads the job boards.
+  const scan = ext && (boards.length > 0 || seekBoards.length > 0) ? scanInBrowser : scanOnServer;
   // While the extension scans, follow along: its progress becomes the result the tabs below already know how to show.
   const browserBusy = engine === "browser" && !!browserScan && !browserScan.finishedAt;
   const inProgress = scanning || browserBusy;
@@ -228,7 +242,7 @@ export default function DiscoverView() {
     <div className="space-y-6">
       <PageHeader eyebrow="JobHacking" title="Explore" intro="Find roles that match your profile — free, no tokens spent. The scan reads your portals' careers pages and job boards; what you keep lands in the Pipeline inbox, what you skip never comes back."
         actions={
-          <button type="button" onClick={scan} disabled={inProgress || (boards.length === 0 && jobBoards.length === 0 && !seek)} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
+          <button type="button" onClick={scan} disabled={inProgress || (boards.length === 0 && jobBoards.length === 0 && !(seek && ext))} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
         } />
 
       <AiHunt user={user ?? null} workbook={workbook ?? null} today={p.today} known={huntKnown} places={places} seed={huntSeed} />
@@ -363,12 +377,12 @@ export default function DiscoverView() {
                 <ol className="rows">
                   {seek.searches.map((s) => {
                     const name = seekSearchName(seek.site, s);
-                    const r = result?.boards.find((x) => x.kind === "board" && x.provider === "seek" && x.name === name);
+                    const r = result?.boards.find((x) => x.kind !== "board" && x.name === name);
                     return (
                       <li key={name} className="row grid-cols-[minmax(0,1fr)_auto]">
                         <span className="min-w-0">
                           <span className="block truncate font-display text-ui font-semibold text-jh-ink">{name}</span>
-                          <span className="block truncate text-sm text-jh-mute">{!r ? (inProgress ? "scanning…" : "not scanned yet") : r.status === "ok" ? <><Mono className="text-jh-ink">{r.total}</Mono> found · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles{r.note ? ` (${r.note})` : ""}</> : <span className="text-jh-red">{r.error}</span>}</span>
+                          <span className="block truncate text-sm text-jh-mute">{!ext ? "runs in your browser — SEEK blocks requests from our servers, so install the JobHackers extension to search it" : !r ? (inProgress ? "scanning…" : "not scanned yet") : r.status === "ok" ? <><Mono className="text-jh-ink">{r.total}</Mono> found · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles{r.note ? ` (${r.note})` : ""}</> : <span className="text-jh-red">{r.error}</span>}</span>
                         </span>
                         <a href={seekSearchUrl(seek.site, s)} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={`Open ${name}`}><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a>
                       </li>

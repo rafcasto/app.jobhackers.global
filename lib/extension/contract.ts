@@ -200,7 +200,18 @@ export const BRIDGE_HELLO = "jobhackers:extension:hello";
 export const BRIDGE_REQUEST = "jobhackers:extension:request";
 export const BRIDGE_REPLY = "jobhackers:extension:reply";
 
-export type BridgeRequest = { type: "ping" } | { type: "scan"; request: ScanRequest } | { type: "scan-status" } | { type: "scan-cancel" };
+export type BridgeRequest = { type: "ping" } | { type: "scan"; request: ScanRequest } | { type: "scan-status" } | { type: "scan-cancel" } | { type: "read-postings"; urls: string[] };
+
+// ---- Postings the server can't fetch, read by the browser before triage ----
+// Some sites challenge requests from our servers (SEEK, behind Cloudflare) but not a member's browser. Before Discover
+// sends such roles to triage, it asks the extension to read each ad — a plain fetch from the background, only on an
+// origin the member already allowed — and hand it to /api/capture; the posting's text then rides to triage as its `jd`.
+// A failure is reported per URL; nothing is retried around a wall.
+/** Ads one read-postings request may ask for. */
+export const READ_POSTINGS_MAX = 10;
+/** The first extension version that answers read-postings. */
+export const READ_POSTINGS_SINCE = "0.2.0";
+export type ReadPostingResult = { url: string; ok: true; text: string } | { url: string; ok: false; error: string };
 export interface BridgePing { version: string; signedIn: boolean; email: string | null }
 export type BridgeReply<T = unknown> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -208,7 +219,7 @@ export interface BridgeHello { type: typeof BRIDGE_HELLO; v: typeof CONTRACT_VER
 export interface BridgeRequestEnvelope { type: typeof BRIDGE_REQUEST; v: typeof CONTRACT_VERSION; id: string; request: BridgeRequest }
 export interface BridgeReplyEnvelope { type: typeof BRIDGE_REPLY; v: typeof CONTRACT_VERSION; id: string; reply: BridgeReply }
 
-const BRIDGE_TYPES = new Set<BridgeRequest["type"]>(["ping", "scan", "scan-status", "scan-cancel"]);
+const BRIDGE_TYPES = new Set<BridgeRequest["type"]>(["ping", "scan", "scan-status", "scan-cancel", "read-postings"]);
 export function isBridgeRequest(v: unknown): v is BridgeRequestEnvelope {
   const m = v as Partial<BridgeRequestEnvelope> | null;
   return !!m && typeof m === "object" && m.type === BRIDGE_REQUEST && m.v === CONTRACT_VERSION && typeof m.id === "string" && !!m.id && !!m.request && typeof m.request === "object" && BRIDGE_TYPES.has((m.request as BridgeRequest).type);

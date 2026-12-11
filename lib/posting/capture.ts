@@ -10,6 +10,7 @@ import { extractListing, listingLinkFrom, looksLikePostingUrl } from "./listing"
 import { bareTitle, postingFromPage } from "./posting";
 import type { CaptureBoard, CaptureResult } from "../extension/contract";
 import { CONTRACT_VERSION } from "../extension/contract";
+import { seekListing } from "../discover/seekSearches";
 
 /** Fewer posting links than this and a page is not a listing — two is a list, one is a "related roles" box. */
 const LISTING_MIN = 2;
@@ -35,6 +36,14 @@ export function captureFromHtml({ url: raw, html, title: docTitle = "", include 
   const base = { v: CONTRACT_VERSION, url, capturedAt: now.toISOString() } as const;
   const page = pageBodyText(html);
   const title = bareTitle(page.title || docTitle);
+
+  // A SEEK results page (Portals › SEEK searches, read in the extension's tab): career-ops' scan-seek.mjs parser reads the
+  // jobs out of the page's own data, with each employer, and says which page comes next.
+  const seek = seekListing(url, html);
+  if (seek) {
+    const jobs = seek.jobs.map((j) => { const m = matchTitle(j.title, include, exclude, archetypes); return { ...j, matches: m.matches, ...(m.archetype ? { archetype: m.archetype, fit: m.fit } : {}) }; });
+    return { ...base, kind: "listing", board: null, jobs, total: jobs.length, matched: jobs.filter((j) => j.matches).length, next: seek.next, title };
+  }
 
   // One posting, said by the data: an ATS posting URL, or a schema.org JobPosting in the page.
   const ref = detectPosting(url);
