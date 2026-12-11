@@ -19,6 +19,7 @@ import type { ScanProgress } from "@/lib/extension/contract";
 import { hostOf, scanInputFor, seenKey } from "@/lib/discover/scanInput";
 import { hiddenLine, hiddenTotal, makeScanFilter, noneHidden, scanFilterConfig } from "@/lib/discover/scanFilters";
 import { DESCRIPTION_LABELS } from "@/lib/discover/descriptionFilters";
+import { makeTitleWidener } from "@/lib/discover/titleOverrides";
 import { jobFields } from "@/lib/discover/boardJob";
 import { SCORE_BATCH, SCORE_PER_SCAN, companyRoleKey, newRoles, type DiscoverCandidate, type ScanRole } from "@/lib/discover/candidates";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
@@ -86,6 +87,9 @@ export default function DiscoverView() {
   const readsAds = !!ext && versionAtLeast(ext.version, READ_POSTINGS_SINCE);
   const include = useMemo(() => input?.include ?? [], [input]);
   const exclude = useMemo(() => input?.exclude ?? [], [input]);
+  // Portals › Title filter overrides: extra title keywords for named companies (lib/discover/titleOverrides.ts).
+  const titleOverrides = useMemo(() => input?.titleOverrides ?? [], [input]);
+  const widen = useMemo(() => makeTitleWidener(titleOverrides, exclude), [titleOverrides, exclude]);
   // The countries the scan judges country eligibility against — empty while that switch is off (Scan filters).
   const countries = useMemo(() => input?.countries ?? [], [input]);
 
@@ -192,7 +196,7 @@ export default function DiscoverView() {
     setScanning(true); setError(null); setEngine("server"); setBrowserScan(null); setTouched(true);
     try {
       const token = await user.getIdToken();
-      const res = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards, jobBoards, include, exclude, countries }) });
+      const res = await fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards, jobBoards, include, exclude, countries, titleOverrides }) });
       if (!res.ok) throw new Error((await res.text()) || `The scan answered ${res.status}.`);
       const r = (await res.json()) as DiscoverResult;
       setResult(r);
@@ -201,7 +205,7 @@ export default function DiscoverView() {
       if (uid) void mergeDoc(paths.discoverLast(uid), compactScan(r, "server") as unknown as Record<string, unknown>).catch(() => { /* shown anyway */ });
     } catch (e) { setError(e instanceof Error ? e.message : "The scan didn't complete."); }
     finally { setScanning(false); }
-  }, [user, uid, boards, jobBoards, include, exclude, countries, scoreScan]);
+  }, [user, uid, boards, jobBoards, include, exclude, countries, titleOverrides, scoreScan]);
 
   // With the extension: its browser reads the careers pages; the server reads the job boards at the same time. The
   // scan is scored once both are in (see the poll below), and only once.
@@ -210,13 +214,13 @@ export default function DiscoverView() {
   const scanInBrowser = useCallback(async () => {
     if (!ext || (boards.length === 0 && seekBoards.length === 0)) return;
     setError(null); setEngine("browser"); setResult(null); setBoardsLive(null); setTouched(true);
-    boardsRead.current = jobBoards.length && user ? user.getIdToken().then((token) => fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards: [], jobBoards, include, exclude, countries }) }))
+    boardsRead.current = jobBoards.length && user ? user.getIdToken().then((token) => fetch("/api/discover", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ boards: [], jobBoards, include, exclude, countries, titleOverrides }) }))
       .then(async (res) => { if (!res.ok) throw new Error((await res.text()) || `The job boards answered ${res.status}.`); const r = (await res.json()) as DiscoverResult; setBoardsLive(r); return r; })
       .catch((e) => { setError(e instanceof Error ? e.message : "The job boards didn't answer."); return null; }) : Promise.resolve(null);
     const r = await startScan({ boards: [...boards.map((b) => ({ name: b.name || hostOf(b.url), url: b.url })), ...seekBoards], include, exclude });
     if (!r.ok) { setError(r.error); setEngine(null); return; }
-    setBrowserScan(r.value); setResult(discoverResultFromScan(r.value));
-  }, [ext, user, boards, jobBoards, include, exclude, countries, seekBoards]);
+    setBrowserScan(r.value); setResult(discoverResultFromScan(r.value, widen));
+  }, [ext, user, boards, jobBoards, include, exclude, countries, titleOverrides, widen, seekBoards]);
   // One scan, one button: the extension reads the boards when it's here (it sees everything the server sees, and
   // script-drawn and signed-in pages besides); without it, the server reads the public feeds.
   // With no careers pages or SEEK searches to read, there is nothing for the browser: the server reads the job boards.
@@ -229,7 +233,7 @@ export default function DiscoverView() {
     const t = setInterval(async () => {
       const r = await scanStatus();
       if (!r.ok || !r.value) return;
-      const res = discoverResultFromScan(r.value);
+      const res = discoverResultFromScan(r.value, widen);
       setBrowserScan(r.value); setResult(res);
       if (r.value.finishedAt && scored.current !== res.scannedAt) {
         scored.current = res.scannedAt;
@@ -237,7 +241,7 @@ export default function DiscoverView() {
       }
     }, 800);
     return () => clearInterval(t);
-  }, [browserBusy, scoreScan]);
+  }, [browserBusy, scoreScan, widen]);
   const progress = browserBusy && browserScan ? scanSummary(browserScan) : null;
 
   async function dismissRole(r: ScanRole) {

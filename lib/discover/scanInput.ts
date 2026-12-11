@@ -1,4 +1,5 @@
 import type { Workbook } from "@/lib/pipeline/types";
+import { titleOverridesFrom } from "./titleOverrides";
 import { trackedCompaniesText } from "./starter";
 import { jobBoardNames } from "./jobBoards";
 import { scanFilterConfig } from "./scanFilters";
@@ -30,6 +31,8 @@ export function scanInputFor(workbook: Workbook | null | undefined, primaryArche
     /** Portals › SEEK searches: null when there are none. Run by the extension only — SEEK challenges our servers. */
     seek: seekInput(workbook, primaryArchetypes),
     include: lines(workbook?.roles?.keywords), exclude: lines(workbook?.roles?.exclude),
+    /** Portals › Title filter overrides (title_filter_overrides). */
+    titleOverrides: titleOverridesFrom(workbook),
     /** For the country-eligibility flag; empty while the switch is off, so nothing is flagged. */
     countries: eligibilityCountries(workbook),
   };
