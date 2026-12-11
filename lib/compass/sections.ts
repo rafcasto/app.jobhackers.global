@@ -128,7 +128,7 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "redFlags", label: "Red flags in a JD", kind: "list", help: "Wording that costs a posting points. One per line." },
       { key: "blacklist", label: "Blacklist", kind: "list", help: "One per line: Company — reason." },
     ] },
-  // ---- Portals — career-ops' portals.yml: tracked_companies, job_boards, seek_site + seek_searches, title_filter, location_filter, max_posting_age_days, salary_filter, workplace_filter, employment_type_filter ----
+  // ---- Portals — career-ops' portals.yml: tracked_companies, job_boards, seek_site + seek_searches, title_filter, location_filter, max_posting_age_days, salary_filter, workplace_filter, employment_type_filter, skip_tiers, content_filter, visa_filter, experience_filter ----
   { key: "tracked", page: "companies", label: "Tracked companies", title: "Tracked companies", icon: Building2, summaryField: "companies",
     ask: "career-ops' tracked_companies — the companies you'd take a call from, best first, each with its careers page so Explore can scan it. A bare careers page or board URL works too. Until you save this list it holds the starter list, 40 companies from career-ops' defaults that Explore can read, mostly AI and tech: keep what fits, delete the rest, add your own.",
     fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional), or just the URL." }] },
@@ -159,11 +159,23 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "eligibility", label: "Hide roles restricted to other countries", kind: "switch", help: "Reads each description for lines like “US-based candidates only” and hides the role when it rules out every country above. Turn off to explore roles you'd need work rights or a visa for. Applies from the next scan." },
     ] },
   { key: "job-filters", page: "companies", label: "Salary, workplace & job type", title: "Salary, workplace & job type", icon: Wallet, summaryField: "workplace", noIntake: true,
-    ask: "career-ops' salary_filter, workplace_filter and employment_type_filter. A role whose posting doesn't say passes each one — only roles that say otherwise are hidden, and Explore counts them. Until you set a minimum here, your Compensation minimum (Targets) is used.",
+    ask: "career-ops' salary_filter, workplace_filter, employment_type_filter and skip_tiers. A role whose posting doesn't say passes each one — only roles that say otherwise are hidden, and Explore counts them. Until you set a minimum here, your Compensation minimum (Targets) is used.",
     fields: [
       { key: "salaryMin", label: "Minimum salary (annual)", kind: "text", placeholder: "Your Compensation minimum", help: "Roles whose posted pay tops out below this are hidden; no pay, or hourly pay, passes. Empty: your Compensation minimum and currency. 0 turns it off." },
       { key: "workplace", label: "Workplace", kind: "list", help: "One per line: Remote, Hybrid, On-site. Empty keeps every workplace." },
       { key: "employment", label: "Job type", kind: "list", help: "One per line: Full time, Part time, Contract, Temporary, Internship. Empty keeps every type." },
+      { key: "skipTiers", label: "Skip levels — skip_tiers", kind: "list", help: "One per line: Intern, Entry (or Junior, Graduate), Mid, Senior. Read from the title; a title with no level word counts as Mid, so skipping Mid skips most roles." },
+    ] },
+  { key: "description-filters", page: "companies", label: "Description filters", title: "Description filters", icon: FileText, summaryField: "contentPositive", noIntake: true,
+    ask: "career-ops' content_filter, visa_filter and experience_filter: they read each new role's description, once it's been read for triage and before the model scores it, so a role they hide costs nothing. Off until you set them. Roles you add to the inbox yourself are never filtered.",
+    fields: [
+      { key: "contentPositive", label: "Description must mention — content_filter.positive", kind: "list", help: "One per line; a role is kept only if its description mentions at least one. Matching is by substring (“java” also matches “JavaScript”) — write word:java to match the whole word only. Empty: no requirement." },
+      { key: "contentNegative", label: "Description must not mention — content_filter.negative", kind: "list", help: "One per line; a role whose description mentions any is hidden. Same matching as above." },
+      { key: "visaRefusals", label: "Show roles that say they won't sponsor a visa", kind: "switch", help: "Off: roles whose description says “unable to sponsor”, “no visa sponsorship” and the like are hidden — career-ops' visa_filter." },
+      { key: "visaUnstated", label: "Show roles that don't mention sponsorship", kind: "switch", help: "Off: only roles whose description offers sponsorship (H-1B, Skilled Worker, Blue Card, Employment Pass, “visa sponsorship”) are kept. Strict — most postings don't say." },
+      { key: "years", label: "Your years of experience — experience_filter", kind: "text", placeholder: "e.g. 6", help: "Set it and each new role is read for the years it asks for: the inbox note says “yrs: 3-5” or “yrs: 8+ above band”. Empty: off." },
+      { key: "stretchYears", label: "Stretch years", kind: "text", placeholder: "1", help: "How far above your years a role's minimum may go and still count as in band." },
+      { key: "aboveBand", label: "Show roles above your experience band", kind: "switch", help: "Off: roles that clearly ask for more than your years plus the stretch are hidden instead of marked. Roles that state no clear minimum are always kept." },
     ] },
   { key: "priority", page: "companies", label: "Priority companies", title: "Priority companies", icon: Sparkles, summaryField: "companies",
     ask: "Companies you want surfaced whatever triage says — a warm intro, a specific interest. The triage returns Pass for them regardless of score; the full evaluation still scores them honestly.",

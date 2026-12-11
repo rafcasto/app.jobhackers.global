@@ -263,6 +263,41 @@ for (const rel of vendored) {
   writeFileSync(path.join(SCAN_DIR, "job-filters.mjs"), scanHeader("scan.mjs (Employment-type filter, Salary filter, Workplace filter)") + imports + block);
 }
 {
+  // The filters that read a job's DESCRIPTION or its title's level — portals.yml content_filter, visa_filter,
+  // experience_filter and skip_tiers — verbatim. The app runs the first three on the text triage already reads (the
+  // fetched ad, or the browser's copy), before the model call; skip_tiers on the title, with the other scan filters.
+  //   title-keywords.mjs   whole (no imports): the keyword compiler content_filter shares with title_filter
+  //   jd-filters.mjs       scan.mjs's normalizeKeywordList + Content filter … Visa filter sections (Country-eligibility rides along: visaFilterText lives there)
+  //   jd-years.mjs         jd-years.mjs up to "JD fetch": parseYearsRequirement, classifyYears, resolveExperienceFilter
+  //   classify-tier.mjs    classifyTier (the title → intern/entry/mid/senior read skip_tiers uses)
+  const scan = read("scan.mjs");
+  writeFileSync(path.join(SCAN_DIR, "title-keywords.mjs"), scanHeader("title-keywords.mjs") + noTsCheck(read("title-keywords.mjs")));
+  check(!/^import /m.test(read("title-keywords.mjs")), "title-keywords.mjs gained an import");
+  const nk = scan.indexOf("function normalizeKeywordList(value) {"), nkEnd = scan.indexOf("\n}\n", nk) + 3;
+  const c0 = scan.indexOf("// ── Content filter "), c1 = scan.indexOf("// ── Country-eligibility filter ");
+  const v0 = scan.indexOf("// ── Visa / work-authorization filter "), v1 = scan.indexOf("// ── Employment-type filter ");
+  check(nk !== -1 && c0 !== -1 && c1 > c0 && v0 > c1 && v1 > v0, "scan.mjs: the Content / Country-eligibility / Visa / Employment-type banners moved");
+  const jd = noTsCheck(scan.slice(nk, nkEnd) + "\n" + scan.slice(c0, v1)).replace(/\n+$/, "\n");
+  for (const f of ["export function buildContentFilter(", "export function buildVisaFilter(", "export function visaFilterText("]) check(jd.includes(f), `scan.mjs lost ${f}`);
+  writeFileSync(path.join(SCAN_DIR, "jd-filters.mjs"), scanHeader("scan.mjs (normalizeKeywordList, Content filter through Visa / work-authorization filter)") +
+    "import { compileKeyword, compilePositiveKeyword, compileContentKeyword, buildTitleFilter, foldTitle, foldContentText, compileContentTraits } from './title-keywords.mjs';\n\n" + jd);
+  const yrs = read("jd-years.mjs");
+  const y0 = yrs.indexOf("\n", yrs.indexOf("from './providers/_http.mjs';")) + 1, y1 = yrs.indexOf("// ── JD fetch ");
+  check(y0 > 0 && y1 > y0, "jd-years.mjs: the imports / JD fetch banner moved");
+  const yBody = noTsCheck(yrs.slice(y0, y1)).replace(/\n+$/, "\n");
+  for (const f of ["export function parseYearsRequirement(", "export function classifyYears(", "export function resolveExperienceFilter("]) check(yBody.includes(f), `jd-years.mjs lost ${f}`);
+  check(!/\b(fetchJdViaKnownApi|resolveJdApi|fetchJsonWithRetry|makeHttpCtx|throttleProviderRequest)\b/.test(yBody), "jd-years.mjs: the pure part now fetches");
+  writeFileSync(path.join(SCAN_DIR, "jd-years.mjs"), scanHeader("jd-years.mjs (years requirement parser and band, up to JD fetch)") +
+    "// browser-extract.mjs's jdHtmlToText stays behind with the browser; providers/_html-to-text.mjs is upstream's same reading, uncapped here.\nimport { htmlToText } from './upstream/providers/_html-to-text.mjs';\nconst jdHtmlToText = (html) => htmlToText(html, { cap: 60_000 });\n\n" + yBody);
+  const ct = read("classify-tier.mjs");
+  const t0 = ct.indexOf("/**\n * Classifies a job title"), t1 = ct.indexOf("export default classifyTier;");
+  check(t0 !== -1 && t1 > t0, "classify-tier.mjs: classifyTier moved");
+  const tBody = ct.slice(t0, t1).replace(/\n+$/, "\n");
+  check(tBody.includes("export function classifyTier(") && !/\b(process|validateFlags|isMainModule)\b/.test(tBody), "classify-tier.mjs: classifyTier changed shape");
+  const tPre = ct.slice(ct.indexOf("\n", ct.indexOf("from './lib/is-main-module.mjs';")) + 1, t0);
+  writeFileSync(path.join(SCAN_DIR, "classify-tier.mjs"), scanHeader("classify-tier.mjs (classifyTier)") + noTsCheck(tPre) + tBody);
+}
+{
   // onboard-write.mjs: what onboarding writes when a member answers the portals questions.
   const ow = read("onboard-write.mjs");
   const age = ow.match(/^const DEFAULT_MAX_AGE_DAYS = (\d+);$/m), notPlace = ow.match(/^const NOT_A_PLACE = (\/.+\/[a-z]*);$/m);

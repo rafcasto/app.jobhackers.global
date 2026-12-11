@@ -2,6 +2,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { readMember, triagePosting } from "@/lib/server/triage";
 import { CANDIDATES_COLLECTION, candidateId, companyRoleKey, goesToInbox, newRoles, urlKey, type CandidateStatus, type DiscoverCandidate, type ScanRole } from "@/lib/discover/candidates";
 import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
+import { descriptionFilterConfig, makeDescriptionFilter } from "@/lib/discover/descriptionFilters";
 
 // career-ops' pipeline step on what a scan found: each new role gets the triage (fetched, liveness-checked, scored
 // against the brief — lib/server/triage.ts) and is routed by its score. 3.5 or more → the inbox, already scored
@@ -10,7 +11,7 @@ import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
 
 const PARALLEL = 3;
 
-export interface ScoreResult { url: string; id: string; status: CandidateStatus | "duplicate" | "filtered"; score?: number | null; error?: string }
+export interface ScoreResult { url: string; id: string; status: CandidateStatus | "duplicate" | "filtered"; score?: number | null; error?: string; filtered?: DiscoverCandidate["filtered"] }
 
 /** `explicit`: roles the member picked one by one (a pasted LinkedIn alert) — dedup still applies, the scan's title and
  *  location filters do not (career-ops' linkedin-import.mjs adds every new posting in the paste). */
@@ -33,6 +34,8 @@ export async function scoreRoles(uid: string, email: string | null, roles: ScanR
   const { fresh } = newRoles(roles, known);
   const freshUrls = new Set(fresh.map((r) => urlKey(r.url)));
   const verdict = makeScanFilter(scanFilterConfig(member.workbook));
+  // The description filters run inside the triage, once the text is read and before the model call.
+  const gate = opts.explicit ? undefined : makeDescriptionFilter(descriptionFilterConfig(member.workbook));
 
   const results: ScoreResult[] = roles.map((r) => ({ url: r.url, id: candidateId(r.url), status: freshUrls.has(urlKey(r.url)) ? "decide" : "duplicate" }));
   const queue = opts.explicit ? fresh : fresh.filter((r) => verdict({ title: r.role, url: r.url, location: r.location, postedAt: r.postedAt, restricted: r.restricted, salary: r.salary, workplaceType: r.workplaceType, employmentType: r.employmentType }) === "pass");
@@ -44,21 +47,22 @@ export async function scoreRoles(uid: string, email: string | null, roles: ScanR
       const r = queue[next++]; if (!r) return;
       const id = candidateId(r.url);
       const out = results.find((x) => x.url === r.url)!;
-      const t = await triagePosting(uid, email, { company: r.company, role: r.role, url: r.url, ...(r.jd ? { jd: r.jd } : {}) }, member);
+      const t = await triagePosting(uid, email, { company: r.company, role: r.role, url: r.url, ...(r.jd ? { jd: r.jd } : {}) }, member, gate);
       // Text the browser read is kept like text the server fetched, so "Inbox" and the evaluation never need to fetch it.
       if (!t.jd && r.jd) t.jd = r.jd;
       const now = Date.now();
       const candidate: Omit<DiscoverCandidate, "id"> = {
         url: r.url, company: r.company, role: r.role, location: r.location, postedAt: r.postedAt, source: r.source,
-        status: t.liveness?.result === "closed" ? "closed" : t.triage ? (goesToInbox(t.triage) ? "inbox" : "decide") : "error",
+        status: t.liveness?.result === "closed" ? "closed" : t.filtered ? "dismissed" : t.triage ? (goesToInbox(t.triage) ? "inbox" : "decide") : "error",
         triage: t.triage ?? null, error: t.error ?? null, jd: t.jd ?? null, liveness: t.liveness ?? null,
         applicationId: null, foundAt: now, updatedAt: now,
+        ...(t.filtered ? { filtered: t.filtered } : {}), ...(t.years ? { years: t.years } : {}),
       };
       const ref = db.doc(`${base}/${CANDIDATES_COLLECTION}/${id}`);
       // Written in a transaction that first checks no other request kept this role meanwhile (two overlapping
       // requests for one scan), so a role is never sent to the inbox twice.
       const app = db.collection(`${base}/applications`).doc();
-      const note = r.location ? `Location: ${r.location}` : "";
+      const note = [r.location ? `Location: ${r.location}` : "", t.years ?? ""].filter(Boolean).join("\n");
       const wrote = await db.runTransaction(async (tx) => {
         const cur = await tx.get(ref);
         if (cur.exists && (cur.data() as DiscoverCandidate).status !== "error") return false;
@@ -71,7 +75,7 @@ export async function scoreRoles(uid: string, email: string | null, roles: ScanR
           return true;
         }
       });
-      Object.assign(out, wrote ? { status: candidate.status, score: t.triage?.score ?? null, ...(t.error ? { error: t.error } : {}) } : { status: "duplicate" });
+      Object.assign(out, wrote ? (t.filtered ? { status: "filtered", filtered: t.filtered } : { status: candidate.status, score: t.triage?.score ?? null, ...(t.error ? { error: t.error } : {}) }) : { status: "duplicate" });
     }
   }
   await Promise.all(Array.from({ length: Math.min(PARALLEL, queue.length) }, worker));

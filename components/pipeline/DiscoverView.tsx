@@ -18,6 +18,7 @@ import { compactScan, discoverResultFromScan, scanSummary, type ScanEngine, type
 import type { ScanProgress } from "@/lib/extension/contract";
 import { hostOf, scanInputFor, seenKey } from "@/lib/discover/scanInput";
 import { hiddenLine, hiddenTotal, makeScanFilter, noneHidden, scanFilterConfig } from "@/lib/discover/scanFilters";
+import { DESCRIPTION_LABELS } from "@/lib/discover/descriptionFilters";
 import { jobFields } from "@/lib/discover/boardJob";
 import { SCORE_BATCH, SCORE_PER_SCAN, companyRoleKey, newRoles, type DiscoverCandidate, type ScanRole } from "@/lib/discover/candidates";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
@@ -145,6 +146,12 @@ export default function DiscoverView() {
   const review = useMemo(() => candidates.filter((c) => c.status === "decide" || c.status === "error").length, [candidates]);
   const sent = useMemo(() => candidates.filter((c) => c.status === "inbox").length, [candidates]);
   const closed = useMemo(() => candidates.filter((c) => c.status === "closed").length, [candidates]);
+  // Roles a description filter hid after reading the ad (stored dismissed, so they're never read twice).
+  const byDescription = useMemo(() => {
+    const n: Partial<Record<keyof typeof DESCRIPTION_LABELS, number>> = {};
+    for (const c of candidates) if (c.filtered) n[c.filtered] = (n[c.filtered] ?? 0) + 1;
+    return (Object.keys(DESCRIPTION_LABELS) as (keyof typeof DESCRIPTION_LABELS)[]).filter((k) => n[k]).map((k) => `${n[k]} ${DESCRIPTION_LABELS[k]}`).join(", ");
+  }, [candidates]);
 
   // Scoring: career-ops' pipeline step on the new roles, a few per request, a capped number per scan.
   const [scoring, setScoring] = useState<{ done: number; total: number } | null>(null);
@@ -265,6 +272,7 @@ export default function DiscoverView() {
             {exclude.length > 0 && <> · negative: {exclude.join(" · ")}</>}
             {" · "}<Link href="/portals?section=scan-filters" className="link text-sm">{filters.location_filter?.allow?.length ? `roles in ${filters.location_filter.allow.join(" · ")}` : "roles from anywhere"}</Link>{filters.max_posting_age_days > 0 ? `, posted in the last ${filters.max_posting_age_days} days` : ""}
             {hiddenTotal(hidden) > 0 && <> · hidden: {hiddenLine(hidden)}</>}
+            {byDescription && <> · <Link href="/portals?section=description-filters" className="link text-sm">description filters</Link> hid {byDescription}</>}
           </p>
 
           {(mostlyElsewhere || noPlace) && !inProgress && (

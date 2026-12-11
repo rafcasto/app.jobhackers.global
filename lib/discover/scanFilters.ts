@@ -1,5 +1,5 @@
 // Discover's scan filters: career-ops' `location_filter`, `max_posting_age_days`, `salary_filter`, `workplace_filter` and
-// `employment_type_filter` (portals.yml), applied with
+// `employment_type_filter` and `skip_tiers` (portals.yml), applied with
 // career-ops' own code (./careerops/, vendored by scripts/sync-careerops.mjs). Only the config is built here, the way
 // onboard-write.mjs builds it from the onboarding answers: countries go under both `always_allow` and `allow`, cities
 // under `allow` only, and a work arrangement ("Remote", "Hybrid") is not a place, so it never goes in. `block` is the
@@ -13,6 +13,7 @@ import { buildEmploymentTypeFilter, buildSalaryFilter, buildWorkplaceFilter } fr
 import { normalizeWorkplaceType } from "./careerops/upstream/providers/_workplace-type.mjs";
 import { normalizeEmploymentType } from "./careerops/upstream/providers/_employment-type.mjs";
 import { parseAnnualCompensation } from "./careerops/upstream/providers/_salary-text.mjs";
+import { classifyTier } from "./careerops/classify-tier.mjs";
 import type { JobSalary } from "../posting/ats";
 import { DEFAULT_MAX_AGE_DAYS, NOT_A_PLACE } from "./careerops/onboard.mjs";
 import type { SectionValues, Workbook } from "../pipeline/types";
@@ -46,7 +47,15 @@ export interface ScanFilterConfig {
   salary_filter: (SalaryFilterConfig & { fromCompensation: boolean }) | null;
   workplace_filter: AllowFilterConfig | null;
   employment_type_filter: AllowFilterConfig | null;
+  /** portals.yml skip_tiers: the title levels to drop ([] off). */
+  skip_tiers: Tier[];
 }
+
+/** classify-tier.mjs's tiers. A plain title ("Data Analyst") reads as mid, so skipping mid skips most roles. */
+export const TIERS = ["intern", "entry", "mid", "senior"] as const;
+export type Tier = (typeof TIERS)[number];
+/** Words members write for a tier ("Junior", "Graduate") as well as upstream's names. */
+const TIER_WORDS: Record<string, Tier> = { intern: "intern", internship: "intern", entry: "entry", "entry level": "entry", "entry-level": "entry", junior: "entry", graduate: "entry", mid: "mid", "mid level": "mid", "mid-level": "mid", senior: "senior" };
 
 const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -72,6 +81,7 @@ export function scanFilterConfig(workbook: Workbook | null | undefined): ScanFil
   return {
     location_filter: Object.keys(lf).length ? lf : null, max_posting_age_days: Number.isInteger(age) && age >= 0 ? age : DEFAULT_MAX_AGE_DAYS, eligibility: values.eligibility !== ELIGIBILITY_OFF, notPlaces, defaults,
     salary_filter: salaryConfig(jobs.salaryMin, workbook), workplace_filter: allowConfig(jobs.workplace, normalizeWorkplaceType), employment_type_filter: allowConfig(jobs.employment, normalizeEmploymentType),
+    skip_tiers: [...new Set(lines(jobs.skipTiers).map((l) => TIER_WORDS[l.toLowerCase()]).filter((t): t is Tier => !!t))],
   };
 }
 
@@ -104,19 +114,19 @@ function allowConfig(v: string | undefined, normalize: (x: unknown) => string | 
   return allow.length ? { allow } : null;
 }
 
-export type ScanVerdict = "pass" | "location" | "eligibility" | "workplace" | "employment" | "salary" | "age";
+export type ScanVerdict = "pass" | "location" | "eligibility" | "level" | "workplace" | "employment" | "salary" | "age";
 export interface ScanJob { title: string; url: string; location: string; postedAt: string | null; restricted?: string; salary?: JobSalary; workplaceType?: string; employmentType?: string }
 
 /** What each filter hid, as the member reads it. */
-export const HIDDEN_LABELS: Record<Exclude<ScanVerdict, "pass">, string> = { location: "elsewhere", eligibility: "restricted to other countries", workplace: "not your workplace type", employment: "not your job type", salary: "below your pay floor", age: "older" };
+export const HIDDEN_LABELS: Record<Exclude<ScanVerdict, "pass">, string> = { location: "elsewhere", eligibility: "restricted to other countries", level: "at a level you skip", workplace: "not your workplace type", employment: "not your job type", salary: "below your pay floor", age: "older" };
 export type HiddenCounts = Record<Exclude<ScanVerdict, "pass">, number>;
-export const noneHidden = (): HiddenCounts => ({ location: 0, eligibility: 0, workplace: 0, employment: 0, salary: 0, age: 0 });
+export const noneHidden = (): HiddenCounts => ({ location: 0, eligibility: 0, level: 0, workplace: 0, employment: 0, salary: 0, age: 0 });
 export const hiddenTotal = (h: HiddenCounts) => Object.values(h).reduce((a, b) => a + b, 0);
 /** "3 elsewhere, 2 below your pay floor" — the non-zero counts. */
 export const hiddenLine = (h: HiddenCounts) => (Object.keys(HIDDEN_LABELS) as (keyof HiddenCounts)[]).filter((k) => h[k] > 0).map((k) => `${h[k]} ${HIDDEN_LABELS[k]}`).join(", ");
 
 /**
- * One verdict per job: the location filter, the country-eligibility flag, then the job-field filters (workplace,
+ * One verdict per job: the location filter, the country-eligibility flag, skip_tiers on the title, then the job-field filters (workplace,
  * employment type, salary — career-ops' own predicates; a job whose source says nothing passes each), then the posting age.
  */
 export function makeScanFilter(config: ScanFilterConfig, now = Date.now()): (job: ScanJob) => ScanVerdict {
@@ -125,9 +135,11 @@ export function makeScanFilter(config: ScanFilterConfig, now = Date.now()): (job
   const workplace = buildWorkplaceFilter(config.workplace_filter);
   const employment = buildEmploymentTypeFilter(config.employment_type_filter);
   const salary = buildSalaryFilter(config.salary_filter ? { min: config.salary_filter.min, currency: config.salary_filter.currency } : null);
+  const skip = new Set<string>(config.skip_tiers ?? []);
   return (job) => {
     if (!location(job.location ?? "", job.url ?? "", job.title ?? "", undefined)) return "location";
     if (config.eligibility && job.restricted) return "eligibility";
+    if (skip.size && skip.has(classifyTier(job.title ?? ""))) return "level";
     if (!workplace(job.workplaceType)) return "workplace";
     if (!employment(job.employmentType)) return "employment";
     if (!salary(job.salary ?? null)) return "salary";

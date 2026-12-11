@@ -21,6 +21,6 @@ test("local boards: places match as whole words, minus boards already read, capp
 test("local boards: the hunt's location line and the filter's places", () => {
   assert.equal(placeLine([]), "");
   assert.match(placeLine(["Spain", "Madrid"]), /^Location: Spain, Madrid\..*Skip roles restricted to the US/);
-  assert.deepEqual(placesOf({ location_filter: { always_allow: ["Spain"], allow: ["Spain", "Madrid"] }, max_posting_age_days: 45, eligibility: true, notPlaces: [], defaults: false, salary_filter: null, workplace_filter: null, employment_type_filter: null }), ["Spain", "Madrid"]);
-  assert.deepEqual(placesOf({ location_filter: null, max_posting_age_days: 45, eligibility: true, notPlaces: [], defaults: true, salary_filter: null, workplace_filter: null, employment_type_filter: null }), []);
+  assert.deepEqual(placesOf({ location_filter: { always_allow: ["Spain"], allow: ["Spain", "Madrid"] }, max_posting_age_days: 45, eligibility: true, notPlaces: [], defaults: false, salary_filter: null, workplace_filter: null, employment_type_filter: null, skip_tiers: [] }), ["Spain", "Madrid"]);
+  assert.deepEqual(placesOf({ location_filter: null, max_posting_age_days: 45, eligibility: true, notPlaces: [], defaults: true, salary_filter: null, workplace_filter: null, employment_type_filter: null, skip_tiers: [] }), []);
 });

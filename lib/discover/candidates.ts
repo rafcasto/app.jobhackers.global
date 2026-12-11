@@ -35,6 +35,10 @@ export interface DiscoverCandidate {
   /** Set once it is on the tracker — automatically (score ≥ 3.5) or by the member. */
   applicationId?: string | null;
   foundAt: number; updatedAt: number;
+  /** Set when a description filter hid it (stored dismissed, so the next scan doesn't read it again). */
+  filtered?: "content" | "visa" | "years";
+  /** experience_filter's `yrs:` segment ("yrs: 5+ above band"), when that filter is on. */
+  years?: string;
 }
 
 /** One role as a scan returns it, plus the board it came from. */
