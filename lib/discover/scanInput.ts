@@ -16,7 +16,8 @@ const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim
 const parts = (l: string) => l.split(/\s+[—–|]\s+|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
 export const hostOf = (url: string) => { try { return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return url; } };
 
-export function scanInputFor(workbook: Workbook | null | undefined) {
+/** primaryArchetypes: the AI-read main-target archetype names, when the caller has them — SEEK's keywords fall back on them. */
+export function scanInputFor(workbook: Workbook | null | undefined, primaryArchetypes: string[] = []) {
   const tracked = trackedCompaniesText(workbook?.tracked?.companies, { reserve: lines(workbook?.watchlist?.urls).length });
   const boards: { name: string; url: string }[] = [];
   for (const l of lines(tracked.text)) { const ps = parts(l); const url = ps.find((x) => URL_RE.test(x)); if (url) boards.push({ name: ps.find((x) => x !== url) ?? hostOf(url), url }); }
@@ -26,17 +27,17 @@ export function scanInputFor(workbook: Workbook | null | undefined) {
     companiesWithoutUrl: lines(tracked.text).filter((l) => !parts(l).some((x) => URL_RE.test(x))).length,
     jobBoards: jobBoardNames(workbook).names as string[],
     /** Portals › SEEK searches: null when there are none. Run by the extension only — SEEK challenges our servers. */
-    seek: seekInput(workbook),
+    seek: seekInput(workbook, primaryArchetypes),
     include: lines(workbook?.roles?.keywords), exclude: lines(workbook?.roles?.exclude),
     /** For the country-eligibility flag; empty while the switch is off, so nothing is flagged. */
     countries: eligibilityCountries(workbook),
   };
 }
 
-/** The SEEK searches a scan runs, or null when there are none (unknown locations are left out, and shown on Portals). */
-function seekInput(workbook: Workbook | null | undefined) {
-  const { site, searches } = seekSearches(workbook);
-  return searches.length ? { site, searches } : null;
+/** The SEEK searches a scan runs — from the member's roles and Location filter — or null when there are none. */
+function seekInput(workbook: Workbook | null | undefined, primaryArchetypes: string[]) {
+  const { searches } = seekSearches(workbook, primaryArchetypes);
+  return searches.length ? { searches } : null;
 }
 
 /** The countries a scan judges eligibility against: the scan filters' countries, while the switch is on. */

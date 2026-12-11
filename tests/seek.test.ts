@@ -8,48 +8,63 @@ import { readPostings, type ReadDeps } from "../extension/src/background/readPos
 import type { CaptureResult, ScanProgress } from "../lib/extension/contract";
 import { scanInputFor } from "../lib/discover/scanInput";
 
-const wb = (searches: string, site = "", days = "") => ({ [SEEK_SECTION]: { searches, site, days } });
+// A member's workbook: roles (title filter, primary role), the Location filter, and the SEEK section.
+const wb = ({ keywords = "", role = "", countries = "", cities = "", age = "", seek = {} as Record<string, string> } = {}) =>
+  ({ roles: { keywords, role }, "scan-filters": { countries, cities, block: "", maxAgeDays: age, eligibility: "on" }, [SEEK_SECTION]: seek });
 
-test("a SEEK line is keyword — location; the location is optional", () => {
-  const r = seekSearches(wb("data analyst — Wellington\nproduct manager"));
-  assert.equal(r.site, "nz");
-  assert.deepEqual(r.searches, [{ keyword: "data analyst", location: "Wellington" }, { keyword: "product manager", location: "" }]);
-  assert.deepEqual(r.invalid, []);
+test("no SEEK set-up: roles from the title filter, places from the Location filter, age from the posting-age limit", () => {
+  const r = seekSearches(wb({ keywords: "Data Analyst\nBI Developer", countries: "New Zealand", cities: "Wellington\nAuckland", age: "14" }));
+  assert.equal(r.origin, "derived");
+  assert.deepEqual(r.searches.map(seekSearchName), ["SEEK NZ · Data Analyst — Wellington", "SEEK NZ · Data Analyst — Auckland", "SEEK NZ · BI Developer — Wellington", "SEEK NZ · BI Developer — Auckland"]);
+  assert.ok(r.searches.every((s) => s.daterange === 14));
+  assert.equal(r.basis.keywordsFrom, "title filter");
 });
 
-test("the site is NZ unless the member picks AU, and the days become upstream's daterange", () => {
-  const r = seekSearches(wb("product manager — Sydney", "AU", "7"));
-  assert.equal(r.site, "au");
-  assert.deepEqual(r.searches, [{ keyword: "product manager", location: "Sydney", daterange: 7 }]);
-  assert.equal(seekSearches(wb("x", "nonsense")).site, "nz");
-  assert.equal(seekSearches(wb("x", "", "soon")).searches[0].daterange, undefined);
+test("a country with no city SEEK knows searches the whole country; Australia picks the AU site; both sites can run", () => {
+  assert.deepEqual(seekSearches(wb({ keywords: "PM", countries: "New Zealand" })).searches, [{ site: "nz", keyword: "PM", location: "" }]);
+  assert.deepEqual(seekSearches(wb({ keywords: "PM", countries: "Australia", cities: "Sydney" })).searches.map(seekSearchName), ["SEEK AU · PM — Sydney"]);
+  assert.deepEqual(seekSearches(wb({ keywords: "PM", countries: "New Zealand\nAustralia" })).searches.map((s) => s.site), ["nz", "au"]);
+  // A city alone is enough: Wellington is in New Zealand.
+  assert.deepEqual(seekSearches(wb({ keywords: "PM", cities: "Wellington" })).searches.map(seekSearchName), ["SEEK NZ · PM — Wellington"]);
 });
 
-test("a location SEEK doesn't know is refused with upstream's message, never guessed", () => {
-  const r = seekSearches(wb("data analyst — Atlantis\nengineer — Auckland"));
-  assert.deepEqual(r.searches.map((s) => s.keyword), ["engineer"]);
+test("nothing runs for a member outside SEEK's countries, or with SEEK switched off", () => {
+  assert.equal(seekSearches(wb({ keywords: "PM", countries: "Germany", cities: "Berlin" })).searches.length, 0);
+  const off = seekSearches(wb({ keywords: "PM", countries: "New Zealand", seek: { enabled: "off" } }));
+  assert.equal(off.off, true);
+  assert.equal(off.searches.length, 0);
+});
+
+test("without a title filter, the primary role and the main-target archetypes are the keywords", () => {
+  const r = seekSearches(wb({ role: "Head of Data", countries: "New Zealand" }), ["Analytics Lead", "head of data"]);
+  assert.deepEqual(r.searches.map((s) => s.keyword), ["Head of Data", "Analytics Lead"]);
+  assert.equal(r.basis.keywordsFrom, "target roles");
+});
+
+test("custom lines replace the derived searches, run on the site that knows their place, and a bad one is refused", () => {
+  const r = seekSearches(wb({ keywords: "PM", countries: "New Zealand", seek: { searches: "data analyst — Sydney\nengineer\nx — Atlantis" } }));
+  assert.equal(r.origin, "custom");
+  assert.deepEqual(r.searches.map(seekSearchName), ["SEEK AU · data analyst — Sydney", "SEEK NZ · engineer"]);
   assert.equal(r.invalid.length, 1);
   assert.match(r.invalid[0].error, /Unknown SEEK NZ location "Atlantis"/);
-  // Sydney is an AU place: on the NZ site it is unknown.
-  assert.equal(seekSearches(wb("pm — Sydney")).invalid.length, 1);
 });
 
 test("a scan runs at most SEEK_SEARCHES_MAX searches and says how many wait", () => {
-  const r = seekSearches(wb(Array.from({ length: SEEK_SEARCHES_MAX + 2 }, (_, i) => `role ${i}`).join("\n")));
+  const r = seekSearches(wb({ keywords: "a\nb\nc", countries: "New Zealand", cities: "Wellington\nAuckland" }));
   assert.equal(r.searches.length, SEEK_SEARCHES_MAX);
-  assert.equal(r.dropped, 2);
+  assert.equal(r.dropped, 6 - SEEK_SEARCHES_MAX);
 });
 
 test("the scan input carries the searches, or null when there are none", () => {
   assert.equal(scanInputFor({}).seek, null);
-  assert.deepEqual(scanInputFor(wb("data analyst — Wellington")).seek, { site: "nz", searches: [{ keyword: "data analyst", location: "Wellington" }] });
+  assert.deepEqual(scanInputFor(wb({ keywords: "data analyst", cities: "Wellington" })).seek, { searches: [{ site: "nz", keyword: "data analyst", location: "Wellington" }] });
 });
 
 test("names and URLs: upstream's SEO path, page 1", () => {
-  const s = { keyword: "Data Analyst", location: "Wellington", daterange: 7 };
-  assert.equal(seekSearchName("nz", s), "SEEK NZ · Data Analyst — Wellington");
-  assert.equal(seekSearchUrl("nz", s), "https://nz.seek.com/data-analyst-jobs/in-All-Wellington?daterange=7");
-  assert.equal(seekSearchUrl("au", { keyword: "pm", location: "Sydney" }), "https://au.seek.com/pm-jobs/in-Sydney-NSW");
+  const s = { site: "nz" as const, keyword: "Data Analyst", location: "Wellington", daterange: 7 };
+  assert.equal(seekSearchName(s), "SEEK NZ · Data Analyst — Wellington");
+  assert.equal(seekSearchUrl(s), "https://nz.seek.com/data-analyst-jobs/in-All-Wellington?daterange=7");
+  assert.equal(seekSearchUrl({ site: "au", keyword: "pm", location: "Sydney" }), "https://au.seek.com/pm-jobs/in-Sydney-NSW");
 });
 
 test("a SEEK AU ad is fetched from au.seek.com; every other URL is left alone", () => {

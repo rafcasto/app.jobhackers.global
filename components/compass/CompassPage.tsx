@@ -7,6 +7,7 @@ import SectionsPage from "@/components/profile/SectionsPage";
 import type { SectionItem, SectionRow } from "@/components/profile/SectionList";
 import Identity from "@/components/profile/Identity";
 import { deleteField } from "firebase/firestore";
+import Link from "next/link";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
 import { ARTEFACTS_ICON, PAGES, findPage, listCount, sectionHref, sectionState, sectionSummary, sectionsFor, type PageKey } from "@/lib/compass/sections";
 import type { Profile, SectionValues, Workbook } from "@/lib/pipeline/types";
@@ -21,7 +22,8 @@ import ArchetypePreview from "./ArchetypePreview";
 import CvLead from "./CvLead";
 import CoverageCheck from "./CoverageCheck";
 import TitleFilterAudit from "./TitleFilterAudit";
-import { SEEK_SEARCHES_MAX, SEEK_SECTION, seekSearches } from "@/lib/discover/seekSearches";
+import { SEEK_SEARCHES_MAX, SEEK_SECTION, seekSearchName, seekSearches } from "@/lib/discover/seekSearches";
+import type { SearchProfile } from "@/lib/search/expand";
 import { VOICE_DNA_TEMPLATE } from "@/lib/modes/careerops/voice-dna-template.generated";
 import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 
@@ -134,7 +136,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
           // career-ops' onboarding copies voice-dna.template.md into place; here it is one click, only while the box is empty.
           : key === "title-filter" ? (f: { key: string }, draft: string) => (f.key === "keywords" ? <TitleFilterAudit uid={uid} draft={draft} /> : null)
           // scan-seek.mjs's pre-flight check, as the member types: a line it would refuse is named here, and left out of scans.
-          : key === SEEK_SECTION ? (f: { key: string }, draft: string) => (f.key === "searches" ? <SeekCheck draft={draft} site={workbook?.[SEEK_SECTION]?.site} /> : null)
+          : key === SEEK_SECTION ? (f: { key: string }, draft: string) => <SeekPreview uid={uid ?? null} workbook={workbook ?? null} field={f.key} draft={draft} />
           : key === "voice-dna" ? (_f: { key: string }, draft: string) => (!draft.trim() ? <button type="button" onClick={() => void save("voice-dna", { dna: VOICE_DNA_TEMPLATE })} className="btn-secondary btn-sm mt-2">Start from career-ops&rsquo; template</button> : null)
           : undefined;
         return <SectionPanel def={s} values={valuesFor(key)} onSave={(v) => save(key, v)} under={under} />;
@@ -143,14 +145,30 @@ export default function CompassPage({ page }: { page: PageKey }) {
   );
 }
 
-/** The SEEK lines a scan would skip (an unknown location), and how many past the per-scan limit. */
-function SeekCheck({ draft, site }: { draft: string; site?: string }) {
-  const { invalid, dropped } = seekSearches({ [SEEK_SECTION]: { searches: draft, site: site ?? "" } });
-  if (!invalid.length && !dropped) return null;
+/**
+ * Under SEEK's fields, as the member edits: what Explore will search and which of their settings it came from (under the
+ * switch), and the custom lines scan-seek.mjs's pre-flight check would refuse (under Custom searches).
+ */
+function SeekPreview({ uid, workbook, field, draft }: { uid: string | null; workbook: Workbook | null; field: string; draft: string }) {
+  const { data: sp } = useLiveDoc<SearchProfile>(uid ? paths.searchProfile(uid) : null);
+  const primary = (sp?.archetypes ?? []).filter((a) => a.fit === "primary").map((a) => a.name);
+  const seek = workbook?.[SEEK_SECTION] ?? {};
+  const r = seekSearches({ ...workbook, [SEEK_SECTION]: { ...seek, [field]: draft } }, primary);
+  if (field === "searches") {
+    if (!r.invalid.length) return null;
+    return <div className="mt-2 space-y-1 text-sm">{r.invalid.map((x) => <p key={x.line} className="text-jh-red">“{x.line}” won&rsquo;t run: {x.error}</p>)}</div>;
+  }
+  if (field !== "enabled") return null;
+  if (r.off) return <p className="mt-2 text-sm text-jh-mute">Off — Explore won&rsquo;t search SEEK.</p>;
+  const { basis } = r;
+  if (r.origin === "derived" && !basis.sites.length) return <p className="mt-2 text-sm text-jh-mute">Nothing to search yet: add New Zealand or Australia (or a city there) to your <Link href="/portals?section=scan-filters" className="link text-sm">Location filter</Link>.</p>;
+  if (r.origin === "derived" && !basis.keywords.length) return <p className="mt-2 text-sm text-jh-mute">Nothing to search yet: add your roles to the <Link href="/portals?section=title-filter" className="link text-sm">Title filter</Link> or <Link href="/profile/targets?section=roles" className="link text-sm">Target roles</Link>.</p>;
   return (
-    <div className="mt-2 space-y-1 text-sm">
-      {invalid.map((x) => <p key={x.line} className="text-jh-red">“{x.line}” won&rsquo;t run: {x.error}</p>)}
-      {dropped > 0 && <p className="text-jh-mute">Only the first {SEEK_SEARCHES_MAX} run each scan; {dropped} more {dropped === 1 ? "waits" : "wait"}.</p>}
+    <div className="mt-2 space-y-1 text-sm text-jh-mute">
+      <p>{r.origin === "custom" ? "Your custom searches:" : <>From your {basis.keywordsFrom} and Location filter{basis.daterange ? `, listed in the last ${basis.daterange} days` : ""}:</>}</p>
+      <ul className="list-disc pl-5 text-jh-ink">{r.searches.map((x) => <li key={seekSearchName(x)}>{seekSearchName(x)}</li>)}</ul>
+      {r.dropped > 0 && <p>Only the first {SEEK_SEARCHES_MAX} run each scan; {r.dropped} more {r.dropped === 1 ? "waits" : "wait"}.</p>}
+      <p>Runs in your browser through the JobHackers extension.</p>
     </div>
   );
 }
