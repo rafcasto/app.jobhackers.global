@@ -11,6 +11,7 @@ import { fetchPosting, fetchFailure } from "./postingFetch";
 import { modelFor } from "./modelConfig";
 import { recordUsage } from "./usage";
 import { TRIAGE_PASS_MIN } from "../pipeline/stages";
+import type { DescriptionVerdict } from "../discover/descriptionFilters";
 
 // The triage on an inbox row — career-ops' triage, run by the server the moment a role enters the inbox (Discover's
 // Inbox, the extension, the share sheet). The row's posting text is read if it has one, else fetched once (and archived on
@@ -41,7 +42,13 @@ export interface PostingTriage {
   /** The posting's text with a title/location header, when it was fetched for this pass. */
   jd?: string; postedAt?: string | null;
   liveness?: NonNullable<Application["liveness"]>;
+  /** A description filter hid it: no model call was made. */
+  filtered?: Exclude<DescriptionVerdict, "pass">;
+  /** experience_filter's `yrs:` segment, when the gate gave one. */
+  years?: string;
 }
+/** A scan's description filters (lib/discover/descriptionFilters.ts), run on the text once it is read. */
+export type DescriptionGate = (text: string) => { verdict: DescriptionVerdict; years?: string };
 type Member = Awaited<ReturnType<typeof readMember>>;
 
 /** The posting's text: what the input carries, else one fetch. A reason instead when it can't be read (closed, no description). */
@@ -67,7 +74,7 @@ async function postingText(input: PostingInput): Promise<{ text: string; postedA
  * Writes nothing: an inbox row keeps the result on itself (triageRow), a Discover candidate on its own document.
  * Records the model call in the usage ledger.
  */
-export async function triagePosting(uid: string, email: string | null, input: PostingInput, member?: Member): Promise<PostingTriage> {
+export async function triagePosting(uid: string, email: string | null, input: PostingInput, member?: Member, gate?: DescriptionGate): Promise<PostingTriage> {
   const finish = (r: TriageResult & { override?: "priority" }, model?: string): Triage => ({ verdict: r.verdict, score: r.score, reason: r.reason, line: r.line, at: new Date().toISOString(), company: r.company, role: r.role, ...(model ? { model } : {}), ...(r.override ? { override: r.override } : {}) });
   try {
     const { workbook, archetypes } = member ?? await readMember(uid);
@@ -76,7 +83,9 @@ export async function triagePosting(uid: string, email: string | null, input: Po
     const posting = await postingText(input);
     const priority = (workbook.priority?.companies ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
     if ("skip" in posting) return { triage: finish(applyPriorityOverride(inaccessibleLine(input.company, input.role, posting.skip), input.company, priority)), liveness: posting.liveness };
-    const kept = { postedAt: posting.postedAt, ...(posting.fetched ? { jd: posting.fetched.jd, liveness: posting.fetched.liveness } : {}) };
+    const g = gate?.(posting.text);
+    const kept = { postedAt: posting.postedAt, ...(posting.fetched ? { jd: posting.fetched.jd, liveness: posting.fetched.liveness } : {}), ...(g?.years ? { years: g.years } : {}) };
+    if (g && g.verdict !== "pass") return { ...kept, filtered: g.verdict };
     if (!anthropicConfigured()) return { ...kept, error: "The engine isn't configured yet (ANTHROPIC_API_KEY)." };
 
     const model = await modelFor("triage");
