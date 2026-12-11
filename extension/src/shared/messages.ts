@@ -1,7 +1,7 @@
 // Messages between the popup, the connect content script and the background. One place, fully typed; the background
 // is the only thing that holds a session or talks to the API.
 
-import type { CaptureResult, ConnectMessage, InboxItem, InboxResponse, MeResponse, ScanProgress, ScanRequest, TrackCompanyResponse } from "../../../lib/extension/contract";
+import type { CaptureResult, ConnectMessage, InboxItem, InboxResponse, MeResponse, ReadPostingResult, ScanProgress, ScanRequest, TrackCompanyResponse } from "../../../lib/extension/contract";
 import type { ScheduleSettings } from "../background/schedule";
 
 export interface ScheduleState { settings: ScheduleSettings; /** ISO, when the next daily scan fires — null when off. */ nextRunAt: string | null }
@@ -23,6 +23,8 @@ export type Request =
   | { type: "scan"; request: ScanRequest; gesture: boolean }
   | { type: "scan-status" }
   | { type: "scan-cancel" }
+  /** Read these ads from the browser for triage (sites that challenge the server). */
+  | { type: "read-postings"; urls: string[] }
   | { type: "capture-me" }
   | { type: "schedule-get" }
   | { type: "schedule-set"; settings: ScheduleSettings };
@@ -42,6 +44,7 @@ export type ReplyFor<R extends Request> =
   : R extends { type: "scan" } ? Reply<ScanProgress>
   : R extends { type: "scan-status" } ? Reply<ScanProgress | null>
   : R extends { type: "scan-cancel" } ? Reply<null>
+  : R extends { type: "read-postings" } ? Reply<ReadPostingResult[]>
   : R extends { type: "capture-me" } ? Reply<MeResponse>
   : R extends { type: "schedule-get" | "schedule-set" } ? Reply<ScheduleState>
   : never;

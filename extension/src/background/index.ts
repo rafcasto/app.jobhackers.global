@@ -10,6 +10,7 @@ import { freshJobs, runScan } from "./scan";
 import { SCHEDULE_ALARM, badgeText, boardsFromMe, nextRunAt, normalizeSchedule, shouldCatchUp, type ScheduleSettings } from "./schedule";
 import type { ScheduleState } from "../shared/messages";
 import { browserDriver } from "./scanDriver";
+import { readPostings, fetchPage } from "./readPostings";
 import type { ScanProgress, ScanRequest } from "../../../lib/extension/contract";
 
 const PENDING_KEY = "connect.pending";
@@ -156,6 +157,7 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       case "scan": return ok(await startScan(req.request, req.gesture));
       case "scan-status": { const p = await scanStatus(); if (p?.finishedAt) void setBadge(0); return ok(p); } // the member is looking — the badge has done its job
       case "scan-cancel": scanning?.abort.abort(); return ok(null);
+      case "read-postings": return ok(await readPostings(req.urls, { hasPermission: (o) => ext.permissions.contains({ origins: [`${o}/*`] }), fetchHtml: fetchPage, capture }));
       case "capture-me": return ok(await me());
       case "schedule-get": return ok(await scheduleState());
       case "schedule-set": return ok(await applySchedule(normalizeSchedule(req.settings)));

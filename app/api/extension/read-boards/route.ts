@@ -1,5 +1,6 @@
 import { requireUser, isResponse } from "@/lib/server/auth";
 import { findFeed, readBoard, PROVIDER_TIMEOUT } from "@/lib/server/boardRead";
+import { isSeekSearchUrl } from "@/lib/discover/seekSearches";
 import { readerFor, readWith, type Reader } from "@/lib/server/careerops/readers";
 import { FetchRefused } from "@/lib/server/safeFetch";
 import { boardFromListUrl, detectBoard, ATS_LABEL, type Board, type BoardJob } from "@/lib/posting/ats";
@@ -83,7 +84,8 @@ export async function POST(req: Request) {
     for (;;) {
       const i = next++; if (i >= boards.length) return;
       const b = boards[i];
-      results[i] = !b.url && !b.board ? { status: "skip" } : await readOne(b, include, exclude, archetypes);
+      // A SEEK search has no feed, and SEEK challenges our servers: straight to the tab, nothing fetched here.
+      results[i] = (!b.url && !b.board) || (!b.board && isSeekSearchUrl(full(b.url))) ? { status: "skip" } : await readOne(b, include, exclude, archetypes);
     }
   }
   await Promise.all(Array.from({ length: Math.min(PARALLEL, boards.length) }, worker));

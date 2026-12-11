@@ -15,6 +15,7 @@ function toRequest(b: BridgeRequest): Request {
     case "scan": return { type: "scan", request: b.request, gesture: false };
     case "scan-status": return { type: "scan-status" };
     case "scan-cancel": return { type: "scan-cancel" };
+    case "read-postings": return { type: "read-postings", urls: b.urls };
   }
 }
 

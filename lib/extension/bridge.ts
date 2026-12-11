@@ -5,7 +5,7 @@
 // API — the same code in Chrome and Firefox.
 
 import { useEffect, useState } from "react";
-import { BRIDGE_HELLO, BRIDGE_REPLY, BRIDGE_REQUEST, CONTRACT_VERSION, isBridgeHello, isBridgeReply, type BridgePing, type BridgeReply, type BridgeRequest, type BridgeRequestEnvelope, type ScanProgress, type ScanRequest } from "./contract";
+import { BRIDGE_HELLO, BRIDGE_REPLY, BRIDGE_REQUEST, CONTRACT_VERSION, isBridgeHello, isBridgeReply, type BridgePing, type BridgeReply, type BridgeRequest, type BridgeRequestEnvelope, type ReadPostingResult, type ScanProgress, type ScanRequest } from "./contract";
 
 const DEFAULT_TIMEOUT = 2_000;
 
@@ -28,6 +28,8 @@ export const ping = (timeoutMs = 500) => request<BridgePing>({ type: "ping" }, t
 export const startScan = (req: ScanRequest) => request<ScanProgress>({ type: "scan", request: req });
 export const scanStatus = () => request<ScanProgress | null>({ type: "scan-status" });
 export const cancelScan = () => request<null>({ type: "scan-cancel" });
+/** Ads read by the browser for triage (contract: read-postings) — a few seconds each at most, so the wait scales with the list. */
+export const readPostings = (urls: string[]) => request<ReadPostingResult[]>({ type: "read-postings", urls }, 5_000 + urls.length * 8_000);
 
 export interface ExtensionPresence { version: string; signedIn: boolean; email: string | null }
 
