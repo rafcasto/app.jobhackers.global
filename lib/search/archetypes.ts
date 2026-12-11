@@ -62,7 +62,8 @@ export function tokens(s: string): string[] {
 
 /** Every word of `phrase` appears in `title`, as a whole word, in any order. A phrase with no words matches nothing. */
 export function phraseIn(phrase: string, titleTokens: Set<string>): boolean {
-  const ps = tokens(phrase);
+  // career-ops' `word:` / `stem:` prefixes (title_filter): matching here is already word by word, so the prefix only goes.
+  const ps = tokens(phrase.replace(/^\s*(word|stem):\s*/i, ""));
   return ps.length > 0 && ps.every((p) => titleTokens.has(p));
 }
 

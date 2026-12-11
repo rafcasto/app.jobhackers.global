@@ -128,7 +128,7 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "redFlags", label: "Red flags in a JD", kind: "list", help: "Wording that costs a posting points. One per line." },
       { key: "blacklist", label: "Blacklist", kind: "list", help: "One per line: Company — reason." },
     ] },
-  // ---- Portals — career-ops' portals.yml: tracked_companies, job_boards, seek_site + seek_searches, title_filter, location_filter, max_posting_age_days ----
+  // ---- Portals — career-ops' portals.yml: tracked_companies, job_boards, seek_site + seek_searches, title_filter, location_filter, max_posting_age_days, salary_filter, workplace_filter, employment_type_filter ----
   { key: "tracked", page: "companies", label: "Tracked companies", title: "Tracked companies", icon: Building2, summaryField: "companies",
     ask: "career-ops' tracked_companies — the companies you'd take a call from, best first, each with its careers page so Explore can scan it. A bare careers page or board URL works too. Until you save this list it holds the starter list, 40 companies from career-ops' defaults that Explore can read, mostly AI and tech: keep what fits, delete the rest, add your own.",
     fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional), or just the URL." }] },
@@ -154,8 +154,16 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "countries", label: "Countries — always allow", kind: "list", help: "One per line. A role naming one of these passes even if it also names a blocked place. Remote and Hybrid aren't places, so they're left out." },
       { key: "cities", label: "Cities — allow", kind: "list", help: "One per line, for roles that name only a city. Leave countries and cities empty to keep roles from anywhere." },
       { key: "block", label: "Blocked places — block", kind: "list", help: "One per line. Roles that name only these places are dropped." },
+      { key: "blockHard", label: "Never — block_hard", kind: "list", help: "One per line. Roles naming one of these are dropped even when they also name one of your countries, e.g. a role listed as “New Zealand / Auckland” when you never want Auckland." },
       { key: "maxAgeDays", label: "Max posting age (days)", kind: "text", placeholder: "45", help: "Older postings are hidden; a posting with no date is kept. 0 turns this off." },
       { key: "eligibility", label: "Hide roles restricted to other countries", kind: "switch", help: "Reads each description for lines like “US-based candidates only” and hides the role when it rules out every country above. Turn off to explore roles you'd need work rights or a visa for. Applies from the next scan." },
+    ] },
+  { key: "job-filters", page: "companies", label: "Salary, workplace & job type", title: "Salary, workplace & job type", icon: Wallet, summaryField: "workplace", noIntake: true,
+    ask: "career-ops' salary_filter, workplace_filter and employment_type_filter. A role whose posting doesn't say passes each one — only roles that say otherwise are hidden, and Explore counts them. Until you set a minimum here, your Compensation minimum (Targets) is used.",
+    fields: [
+      { key: "salaryMin", label: "Minimum salary (annual)", kind: "text", placeholder: "Your Compensation minimum", help: "Roles whose posted pay tops out below this are hidden; no pay, or hourly pay, passes. Empty: your Compensation minimum and currency. 0 turns it off." },
+      { key: "workplace", label: "Workplace", kind: "list", help: "One per line: Remote, Hybrid, On-site. Empty keeps every workplace." },
+      { key: "employment", label: "Job type", kind: "list", help: "One per line: Full time, Part time, Contract, Temporary, Internship. Empty keeps every type." },
     ] },
   { key: "priority", page: "companies", label: "Priority companies", title: "Priority companies", icon: Sparkles, summaryField: "companies",
     ask: "Companies you want surfaced whatever triage says — a warm intro, a specific interest. The triage returns Pass for them regardless of score; the full evaluation still scores them honestly.",

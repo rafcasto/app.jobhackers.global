@@ -10,6 +10,7 @@
 import { companyStemForDedup, defaultCompanyNormalizer, normalizeRoleForDedup } from "./careerops/dedup.mjs";
 import { TRIAGE_PASS_MIN } from "../pipeline/stages";
 import type { Application, Triage } from "../pipeline/types";
+import type { JobSalary } from "../posting/ats";
 
 export const CANDIDATES_COLLECTION = "discoverCandidates";
 /** Roles scored per request to /api/discover/score — small enough to finish well inside the route's time limit. */
@@ -39,7 +40,7 @@ export interface DiscoverCandidate {
 /** One role as a scan returns it, plus the board it came from. */
 /** restricted: the scan's country-eligibility phrase (BoardJob.restricted), when it found one. jd: the ad's text when the
  *  browser already read it (a site that challenges the server — read-postings), so triage doesn't fetch it. */
-export interface ScanRole { url: string; company: string; role: string; location: string; postedAt: string | null; source: string; restricted?: string; jd?: string }
+export interface ScanRole { url: string; company: string; role: string; location: string; postedAt: string | null; source: string; restricted?: string; jd?: string; salary?: JobSalary; workplaceType?: string; employmentType?: string }
 /** The longest ad text a role may carry to triage. */
 export const ROLE_JD_MAX = 60_000;
 

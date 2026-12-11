@@ -3,6 +3,7 @@ import { trackedCompaniesText } from "./starter";
 import { jobBoardNames } from "./jobBoards";
 import { scanFilterConfig } from "./scanFilters";
 import { seekSearches } from "./seekSearches";
+import { jobFields } from "./boardJob";
 import type { DiscoverResult } from "@/lib/server/scan";
 import type { ScanRole } from "./candidates";
 
@@ -56,6 +57,6 @@ export function seenKey(s: string): string {
 /** Every role a scan returned, minus the ones the member skipped — what the triage step receives. */
 export function scanRoles(result: DiscoverResult, dismissed: Record<string, unknown> = {}): ScanRole[] {
   const out: ScanRole[] = [];
-  for (const b of result.boards) if (b.status === "ok") for (const j of b.jobs) if (!dismissed[seenKey(j.url)]) out.push({ url: j.url, company: j.company || b.name, role: j.title, location: j.location, postedAt: j.postedAt, source: b.atsLabel ?? "a careers page", ...(j.restricted ? { restricted: j.restricted } : {}) });
+  for (const b of result.boards) if (b.status === "ok") for (const j of b.jobs) if (!dismissed[seenKey(j.url)]) out.push({ url: j.url, company: j.company || b.name, role: j.title, location: j.location, postedAt: j.postedAt, source: b.atsLabel ?? "a careers page", ...(j.restricted ? { restricted: j.restricted } : {}), ...jobFields(j) });
   return out;
 }

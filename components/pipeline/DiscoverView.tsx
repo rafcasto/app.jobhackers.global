@@ -17,7 +17,8 @@ import { READ_POSTINGS_SINCE, versionAtLeast } from "@/lib/extension/contract";
 import { compactScan, discoverResultFromScan, scanSummary, type ScanEngine, type StoredScan } from "@/lib/extension/discoverMap";
 import type { ScanProgress } from "@/lib/extension/contract";
 import { hostOf, scanInputFor, seenKey } from "@/lib/discover/scanInput";
-import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
+import { hiddenLine, hiddenTotal, makeScanFilter, noneHidden, scanFilterConfig } from "@/lib/discover/scanFilters";
+import { jobFields } from "@/lib/discover/boardJob";
 import { SCORE_BATCH, SCORE_PER_SCAN, companyRoleKey, newRoles, type DiscoverCandidate, type ScanRole } from "@/lib/discover/candidates";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
 import { JOB_BOARDS_SECTION } from "@/lib/discover/jobBoards";
@@ -97,7 +98,7 @@ export default function DiscoverView() {
   const filters = useMemo(() => scanFilterConfig(workbook), [workbook]);
   const rolesFrom = useCallback((result: DiscoverResult | null) => {
     const verdict = makeScanFilter(filters);
-    const hidden = { location: 0, eligibility: 0, age: 0 };
+    const hidden = noneHidden();
     const roles: ScanRole[] = [];
     for (const b of result?.boards ?? []) {
       if (b.status !== "ok") continue;
@@ -105,7 +106,7 @@ export default function DiscoverView() {
         if (dismissed[seenKey(j.url)]) continue;
         const v = verdict(j);
         if (v !== "pass") { hidden[v]++; continue; }
-        roles.push({ url: j.url, company: j.company || b.name, role: j.title, location: j.location, postedAt: j.postedAt, source: b.atsLabel ?? "a careers page", ...(j.restricted ? { restricted: j.restricted } : {}) });
+        roles.push({ url: j.url, company: j.company || b.name, role: j.title, location: j.location, postedAt: j.postedAt, source: b.atsLabel ?? "a careers page", ...(j.restricted ? { restricted: j.restricted } : {}), ...jobFields(j) });
       }
     }
     const kept = candidates.filter((c) => c.status !== "error");
@@ -263,7 +264,7 @@ export default function DiscoverView() {
             {include.length > 0 ? <> · title filter: <span className="text-jh-ink">{include.join(" · ")}</span></> : <> · <Link href="/portals?section=title-filter" className="link text-sm">no title filter</Link> — your archetypes decide</>}
             {exclude.length > 0 && <> · negative: {exclude.join(" · ")}</>}
             {" · "}<Link href="/portals?section=scan-filters" className="link text-sm">{filters.location_filter?.allow?.length ? `roles in ${filters.location_filter.allow.join(" · ")}` : "roles from anywhere"}</Link>{filters.max_posting_age_days > 0 ? `, posted in the last ${filters.max_posting_age_days} days` : ""}
-            {(hidden.location > 0 || hidden.eligibility > 0 || hidden.age > 0) && <> · hidden: {[hidden.location ? `${hidden.location} elsewhere` : "", hidden.eligibility ? `${hidden.eligibility} restricted to other countries` : "", hidden.age ? `${hidden.age} older` : ""].filter(Boolean).join(", ")}</>}
+            {hiddenTotal(hidden) > 0 && <> · hidden: {hiddenLine(hidden)}</>}
           </p>
 
           {(mostlyElsewhere || noPlace) && !inProgress && (
@@ -315,7 +316,7 @@ export default function DiscoverView() {
           )}
 
           {tab === "unscored" && pending.length === 0 && (
-            <div className="card p-6"><EmptyState title={!result ? "Not scanned yet" : scoring ? "Triage running…" : "No fresh matches — yet."} body={!result ? (ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it. New roles get career-ops' triage and land in your Pipeline inbox." : "Scan now reads every portal on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday, and your job boards. New roles get career-ops' triage and land in your Pipeline inbox.") : `Every new role from the last scan is triaged and in your Pipeline inbox.${hidden.location + hidden.eligibility + hidden.age > 0 ? ` Your scan filters hid ${hidden.location + hidden.eligibility + hidden.age}.` : ""}`} action={result ? (hidden.location + hidden.eligibility + hidden.age > 0 ? <><Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link><Link href="/portals?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link></> : <Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>) : undefined} /></div>
+            <div className="card p-6"><EmptyState title={!result ? "Not scanned yet" : scoring ? "Triage running…" : "No fresh matches — yet."} body={!result ? (ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it. New roles get career-ops' triage and land in your Pipeline inbox." : "Scan now reads every portal on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday, and your job boards. New roles get career-ops' triage and land in your Pipeline inbox.") : `Every new role from the last scan is triaged and in your Pipeline inbox.${hiddenTotal(hidden) > 0 ? ` Your scan filters hid ${hiddenTotal(hidden)}.` : ""}`} action={result ? (hiddenTotal(hidden) > 0 ? <><Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link><Link href="/portals?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link></> : <Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>) : undefined} /></div>
           )}
           {tab === "unscored" && pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">
