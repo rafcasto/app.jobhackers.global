@@ -23,6 +23,7 @@ import OfferPrepSheet from "./kit/OfferPrepSheet";
 import SalaryGapSheet from "./kit/SalaryGapSheet";
 import { postingContext, type DraftKey } from "./kit/DraftSheet";
 import ToolRunner from "./ToolRunner";
+import JdUpload from "./JdUpload";
 import { TOOLS } from "@/lib/modes/tools";
 import { ConfirmBand, Sheet, SheetFooter, SheetInline } from "@/components/tracker/Sheet";
 import Segmented from "@/components/shell/Segmented";
@@ -237,7 +238,18 @@ function Panel({ title, description, actions, children }: { title: string; descr
 
 function FirstPass({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
   const [triaging, setTriaging] = useState(false);
-  if (!app.triage && !app.triageStatus) return null;
+  // A row added by hand never had a first pass: offer it once the row has something to read (the posting, or a URL).
+  const readable = (app.jd ?? "").trim().length >= 200 || !!app.url?.trim();
+  if (!app.triage && !app.triageStatus) {
+    if (!readable || !["discovered", "evaluated"].includes(app.state) || app.report) return null;
+    return (
+      <p className="fact flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-semibold text-jh-ink">Triage</span>
+        <span className="text-jh-mute">{triaging ? "running against your profile…" : "not run yet — a quick first pass against your profile before the full evaluation."}</span>
+        <button type="button" onClick={rerunTriage} disabled={triaging} className="quiet">{triaging ? "Running…" : "Run triage"}</button>
+      </p>
+    );
+  }
   /** career-ops' triage, again — after the posting text changed, or because it never ran. */
   async function rerunTriage() {
     if (!pipeline.user || !pipeline.uid) return;
@@ -254,7 +266,7 @@ function FirstPass({ app, pipeline }: { app: Application; pipeline: Pipeline }) 
       <span className="font-semibold text-jh-ink">Triage{app.triage ? `: ${TRIAGE_LABEL[app.triage.verdict]}${app.triage.score !== null ? ` · ${app.triage.score.toFixed(1)} / 5` : ""}` : ""}</span>
       {app.triage ? <span>{app.triage.reason}{app.triage.override === "priority" ? " (priority company — surfaced regardless of score)" : ""}</span> : app.triageStatus === "pending" || triaging ? <span className="text-jh-mute">running against your profile…</span> : <span className="text-jh-red">{app.triageError ?? "didn't run"}</span>}
       {app.triage && <Mono>{new Date(app.triage.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</Mono>}
-      {app.state === "discovered" && app.triageStatus !== "pending" && <button type="button" onClick={rerunTriage} disabled={triaging} className="quiet">{triaging ? "Running…" : "Run again"}</button>}
+      {(app.state === "discovered" || app.state === "evaluated") && app.triageStatus !== "pending" && <button type="button" onClick={rerunTriage} disabled={triaging} className="quiet">{triaging ? "Running…" : "Run again"}</button>}
     </p>
   );
 }
@@ -347,14 +359,18 @@ function StatusPanel({ app, pipeline, onEdit }: { app: Application; pipeline: Pi
 // The row's facts. Uses the inline sheet for its sticky Save / Cancel / Delete footer; the destructive confirm is a band, not a modal.
 function EditPanel({ app, pipeline, onDone, onDeleted }: { app: Application; pipeline: Pipeline; onDone: () => void; onDeleted: () => void }) {
   const uid = pipeline.uid!;
-  const [edit, setEdit] = useState({ company: app.company, role: app.role, url: app.url ?? "", industry: app.industry ?? "", source: app.source ?? "", score: app.score?.toString() ?? "", notes: app.notes ?? "" });
+  const [edit, setEdit] = useState({ company: app.company, role: app.role, url: app.url ?? "", industry: app.industry ?? "", source: app.source ?? "", score: app.score?.toString() ?? "", notes: app.notes ?? "", jd: app.jd ?? "" });
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   async function saveEdit() {
     setBusy(true);
     try {
       const score = edit.score.trim() === "" ? null : Math.max(0, Math.min(5, Number(edit.score)));
-      await patchDoc(paths.application(uid, app.id), { company: edit.company.trim(), role: edit.role.trim(), url: edit.url.trim(), industry: edit.industry.trim(), source: edit.source.trim(), score: Number.isFinite(score as number) ? score : null, notes: edit.notes });
+      const jd = edit.jd.trim();
+      // A new posting text means the first pass read the old one (or none): run it again on what is there now.
+      const retriage = jd !== (app.jd ?? "").trim() && jd.length >= 200 && !app.report;
+      await patchDoc(paths.application(uid, app.id), { company: edit.company.trim(), role: edit.role.trim(), url: edit.url.trim(), industry: edit.industry.trim(), source: edit.source.trim(), score: Number.isFinite(score as number) ? score : null, notes: edit.notes, jd, ...(retriage ? { triageStatus: "pending", triageError: null } : {}) });
+      if (retriage && pipeline.user) void pipeline.user.getIdToken().then((token) => fetch("/api/triage", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ ids: [app.id], force: true }) })).catch(() => { /* shown on the row */ });
       onDone();
     } finally { setBusy(false); }
   }
@@ -374,6 +390,11 @@ function EditPanel({ app, pipeline, onDone, onDeleted }: { app: Application; pip
             <div><label className="label" htmlFor="e-source">Source</label><input id="e-source" className="field h-11 py-0" value={edit.source} onChange={(e) => setEdit({ ...edit, source: e.target.value })} placeholder="Seek · LinkedIn · referral" /></div>
             <div><label className="label" htmlFor="e-score">Score (1–5)</label><input id="e-score" className="field h-11 py-0 font-mono" inputMode="decimal" value={edit.score} onChange={(e) => setEdit({ ...edit, score: e.target.value })} placeholder="4.2" /></div>
             <div><label className="label" htmlFor="e-url">Posting URL</label><input id="e-url" className="field h-11 py-0" value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })} /></div>
+          </div>
+          <div>
+            <label className="label" htmlFor="e-jd">The posting</label>
+            <div className="mb-2"><JdUpload user={pipeline.user} onText={(text) => setEdit((cur) => ({ ...cur, jd: text }))} disabled={busy} /></div>
+            <textarea id="e-jd" className="field resize-none text-ui" rows={8} value={edit.jd} onChange={(e) => setEdit({ ...edit, jd: e.target.value })} placeholder="No URL? Upload the job description, or paste it here. Triage and Evaluate read it." />
           </div>
           <div><label className="label" htmlFor="e-notes">Notes</label><textarea id="e-notes" className="field resize-none text-ui" rows={4} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></div>
         </form>

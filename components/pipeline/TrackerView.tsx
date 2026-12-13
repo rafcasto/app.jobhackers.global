@@ -226,7 +226,7 @@ export default function TrackerView() {
       {!p.loading && rows.length > 0 && <SponsorSweep pipeline={p} apps={rows} />}
       </>}
 
-      {adding && <AddApplicationSheet uid={p.uid!} today={p.today} onClose={() => setAdding(false)} />}
+      {adding && <AddApplicationSheet uid={p.uid!} user={p.user} today={p.today} onClose={() => setAdding(false)} onAdded={(id) => router.push(appHref(id))} />}
     </div>
   );
 }
