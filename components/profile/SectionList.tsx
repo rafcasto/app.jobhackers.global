@@ -64,7 +64,7 @@ export default function SectionList<K extends string>({ items, rows, active, var
   rows: readonly SectionRow<K>[];
   /** Highlighted in the rail; ignored by rows. */
   active?: K | null;
-  variant: "rail" | "rows";
+  variant: "rail" | "rows" | "cards";
   /** Accessible name of the whole list. */
   label: string;
   /** Called beside the navigation when a row is tapped. */
@@ -105,6 +105,40 @@ export default function SectionList<K extends string>({ items, rows, active, var
     );
   }
 
+  if (variant === "cards") {
+    // The overview as a grid of cards (Profile, CV & stories): state mark, name, what's there, one tap to open.
+    return (
+      <div className="space-y-6" role="navigation" aria-label={label}>
+        {groups.map(({ group, items: list }, gi) => (
+          <section key={group?.key ?? gi} aria-label={group?.label} className="space-y-2">
+            {group && <p className="section-label">{group.label}</p>}
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {list.map((s) => {
+                const row = rowOf(s.key);
+                return (
+                  <li key={s.key}>
+                    <Link href={s.href} onClick={onSelect ? () => onSelect(s.key) : undefined} className="card flex h-full min-h-[44px] items-start gap-3 p-4 transition-colors duration-200 ease-out hover:bg-jh-mist/60 focus-visible:bg-jh-mist/60">
+                      <StateMark state={row.state} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline gap-2">
+                          <span className="font-display text-ui font-semibold text-jh-ink">{s.label}</span>
+                          {row.count && <span className="font-mono text-xs text-jh-mute">{row.count}</span>}
+                        </span>
+                        <span className="line-clamp-2 text-sm text-jh-mute">{row.summary}</span>
+                        <span className="sr-only"> — {STATE_TEXT[row.state]}</span>
+                      </span>
+                      <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-jh-mute-2" aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6" role="navigation" aria-label={label}>
       {groups.map(({ group, items: list }, gi) => (
@@ -135,5 +169,14 @@ export default function SectionList<K extends string>({ items, rows, active, var
         </section>
       ))}
     </div>
+  );
+}
+
+/** ✓ done · ◐ started · ○ not set, as a filled / half / empty circle. */
+function StateMark({ state }: { state: StepState }) {
+  return (
+    <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-pill border ${state === "done" ? "border-rb-green-dark bg-rb-green-dark text-white" : state === "partial" ? "border-rb-green-dark bg-[linear-gradient(90deg,#2f7a3a_50%,#fff_50%)]" : "border-jh-line-2 bg-white"}`}>
+      {state === "done" && <Check className="h-3 w-3" strokeWidth={3} />}
+    </span>
   );
 }

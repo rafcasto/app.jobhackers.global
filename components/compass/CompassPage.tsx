@@ -120,6 +120,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
     <SectionsPage
       id={page}
       backHref={def.href}
+      layout={def.group === "search" ? "rail" : "cards"}
       eyebrow={GROUP_EYEBROW[def.group]}
       title={def.title}
       intro={def.intro}
