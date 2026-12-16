@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Gauge, Inbox, MapPin, Radar, Sparkles, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
-import Segmented from "@/components/shell/Segmented";
 import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveCollection, useLiveDoc } from "@/lib/firestore/db";
 import type { SearchProfile } from "@/lib/search/expand";
@@ -28,7 +27,6 @@ import { isSeekPostingUrl, seekSearchName, seekSearchUrl } from "@/lib/discover/
 import { placeBoards, placesOf } from "@/lib/discover/localBoards";
 import AiHunt from "./AiHunt";
 
-type Tab = "unscored" | "boards";
 interface Seen { dismissed?: Record<string, string> }
 
 // career-ops' Explore (web /explore, scan.mjs): the scan reads your portals — tracked companies' careers feeds and
@@ -48,7 +46,6 @@ export default function DiscoverView() {
   const { data: profile } = useLiveDoc<Profile>(uid ? paths.profile(uid) : null);
   const manual = profile?.triageMode === "manual";
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [tab, setTab] = useState<Tab>("unscored");
   // This visit's scan, when there is one; until then the kept scan is the page's result — whichever engine read the boards, here or in the extension.
   const [live, setResult] = useState<DiscoverResult | null>(null);
   const [touched, setTouched] = useState(false);
@@ -186,7 +183,6 @@ export default function DiscoverView() {
   const scoreScan = useCallback((r: DiscoverResult) => {
     const roles = rolesFrom(r).pending.slice(0, SCORE_PER_SCAN);
     if (!roles.length) return;
-    setTab("unscored");
     if (!manual) void scoreRoles(roles);
   }, [rolesFrom, scoreRoles, manual]);
 
@@ -249,68 +245,54 @@ export default function DiscoverView() {
     await mergeDoc(paths.discoverSeen(uid), { dismissed: { [seenKey(r.url)]: p.today } });
   }
 
-  const tabs = [
-    { key: "unscored" as Tab, label: "Unscored", badge: pending.length ? { n: pending.length } : undefined },
-    { key: "boards" as Tab, label: "Companies & boards", badge: boards.length + jobBoards.length + (seek?.searches.length ?? 0) ? { n: boards.length + jobBoards.length + (seek?.searches.length ?? 0) } : undefined },
-  ];
+
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Find jobs" title="Matches" intro="Find roles that match your profile. Free, no tokens spent."
+      <PageHeader eyebrow="JobHacking" title="Find jobs" intro="Scan the companies and boards you follow. Matches go to your Pipeline inbox."
         actions={
           <button type="button" onClick={scan} disabled={inProgress || (boards.length === 0 && jobBoards.length === 0 && !(seek && ext))} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
         } />
 
       <details className="group -mt-3 text-sm text-jh-mute">
         <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">How scanning works</summary>
-        <p className="mt-1 max-w-prose leading-relaxed">The scan reads your portals&rsquo; careers pages and job boards; what you keep lands in the Pipeline inbox, what you skip never comes back.</p>
+        <div className="mt-1 max-w-prose space-y-2 leading-relaxed">
+          <p>We read the careers pages of the companies you follow (Greenhouse, Ashby, Lever, Workable, SmartRecruiters, Workday) and your job boards. It&rsquo;s free: no tokens are spent. With the browser extension installed, it scans in hidden tabs. What you keep lands in the Pipeline inbox; what you skip never comes back.</p>
+          {!workbookLoading && (boards.length > 0 || jobBoards.length > 0 || !!seek) && (
+          <p>
+              <Mono className="text-jh-ink">{boards.length}</Mono> careers page{boards.length === 1 ? "" : "s"}{companiesWithoutUrl > 0 && <> · <Mono>{companiesWithoutUrl}</Mono> tracked compan{companiesWithoutUrl === 1 ? "y" : "ies"} without a URL (not scanned)</>}
+              {include.length > 0 ? <> · title filter: <span className="text-jh-ink">{include.join(" · ")}</span></> : <> · <Link href="/portals?section=title-filter" className="link text-sm">no title filter</Link> — your archetypes decide</>}
+              {exclude.length > 0 && <> · negative: {exclude.join(" · ")}</>}
+              {" · "}<Link href="/portals?section=scan-filters" className="link text-sm">{filters.location_filter?.allow?.length ? `roles in ${filters.location_filter.allow.join(" · ")}` : "roles from anywhere"}</Link>{filters.max_posting_age_days > 0 ? `, posted in the last ${filters.max_posting_age_days} days` : ""}
+              {hiddenTotal(hidden) > 0 && <> · hidden: {hiddenLine(hidden)}</>}
+              {byDescription && <> · <Link href="/portals?section=description-filters" className="link text-sm">description filters</Link> hid {byDescription}</>}
+            </p>
+          )}
+          {tracked.starter && (
+            <p role="note">Scanning the <span className="text-jh-ink">starter list</span>: {lines(tracked.text).length} companies from career-ops&rsquo; defaults, mostly AI and tech. Make it yours under <Link href="/portals?section=tracked" className="link text-sm">Tracked companies</Link>: keep what fits, delete the rest, add your own.</p>
+          )}
+        </div>
       </details>
 
       <AiHunt user={user ?? null} workbook={workbook ?? null} today={p.today} known={huntKnown} places={places} seed={huntSeed} />
 
-      {tracked.starter && (
-        <p className="text-sm text-jh-mute" role="note">Scanning the <span className="text-jh-ink">starter list</span>: {lines(tracked.text).length} companies from career-ops&rsquo; defaults, mostly AI and tech. Make it yours under <Link href="/portals?section=tracked" className="link text-sm">Tracked companies</Link>: keep what fits, delete the rest, add your own.</p>
-      )}
       {workbookLoading ? null : boards.length === 0 && jobBoards.length === 0 && !seek ? (
         <div className="card p-6"><EmptyState title="Nothing to scan yet" body="Add your tracked companies with their careers page URLs, and the archetypes or title filter that say which postings are yours." action={<><Link href="/portals?section=tracked" className="btn-secondary btn-sm">Tracked companies</Link><Link href="/portals?section=title-filter" className="btn-secondary btn-sm">Title filter</Link></>} /></div>
       ) : (
         <>
-          <p className="text-sm text-jh-mute">
-            <Mono className="text-jh-ink">{boards.length}</Mono> careers page{boards.length === 1 ? "" : "s"}{companiesWithoutUrl > 0 && <> · <Mono>{companiesWithoutUrl}</Mono> tracked compan{companiesWithoutUrl === 1 ? "y" : "ies"} without a URL (not scanned)</>}
-            {include.length > 0 ? <> · title filter: <span className="text-jh-ink">{include.join(" · ")}</span></> : <> · <Link href="/portals?section=title-filter" className="link text-sm">no title filter</Link> — your archetypes decide</>}
-            {exclude.length > 0 && <> · negative: {exclude.join(" · ")}</>}
-            {" · "}<Link href="/portals?section=scan-filters" className="link text-sm">{filters.location_filter?.allow?.length ? `roles in ${filters.location_filter.allow.join(" · ")}` : "roles from anywhere"}</Link>{filters.max_posting_age_days > 0 ? `, posted in the last ${filters.max_posting_age_days} days` : ""}
-            {hiddenTotal(hidden) > 0 && <> · hidden: {hiddenLine(hidden)}</>}
-            {byDescription && <> · <Link href="/portals?section=description-filters" className="link text-sm">description filters</Link> hid {byDescription}</>}
-          </p>
 
           {(mostlyElsewhere || noPlace) && !inProgress && (
-            <section className="card p-4" aria-label="Location">
-              <div className="flex items-start gap-3">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-jh-mute" strokeWidth={1.5} aria-hidden />
-                <div className="min-w-0 space-y-3">
-                  <div className="space-y-1">
-                    <p className="font-display text-ui font-semibold text-jh-ink">{mostlyElsewhere ? `Most roles from your portals are outside ${places.join(" · ")}` : "No location set — you're seeing roles from anywhere"}</p>
-                    <p className="max-w-prose text-sm leading-relaxed text-jh-mute">
-                      {mostlyElsewhere
-                        ? <><Mono className="text-jh-ink">{hidden.location}</Mono> of <Mono>{hidden.location + readable}</Mono> roles were hidden as elsewhere. The location filter can only hide what your sources return, and {tracked.starter ? "the starter list is mostly US tech companies" : "your tracked companies mostly hire in other places"}. Add sources that hire where you are.</>
-                        : <>{tracked.starter ? "The starter list is mostly US tech companies, so most roles will be US-based." : "Every location passes."} Set the countries or cities you can work in and the scan keeps only those.</>}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {noPlace && <Link href="/portals?section=scan-filters" className="btn-secondary btn-sm"><MapPin className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Set your location</Link>}
-                    {mostlyElsewhere && localBoards.length > 0 && boardsAdded.length === 0 && (
-                      <button type="button" onClick={() => void addLocalBoards()} disabled={addingBoards || !uid} className="btn-secondary btn-sm" title={localBoards.join(", ")}>{addingBoards ? "Adding…" : `Add ${localBoards.length} local job board${localBoards.length === 1 ? "" : "s"}`}</button>
-                    )}
-                    {mostlyElsewhere && <button type="button" onClick={huntHere} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Hunt in {places[0]}{places.length > 1 ? ` +${places.length - 1}` : ""}</button>}
-                    <Link href="/portals?section=tracked" className="btn-secondary btn-sm">Edit tracked companies</Link>
-                  </div>
-                  {mostlyElsewhere && localBoards.length > 0 && boardsAdded.length === 0 && <p className="text-xs text-jh-mute">Boards for your area: {localBoards.join(" · ")}.</p>}
-                  {boardsAdded.length > 0 && <p className="text-xs text-jh-body" role="status">Added {boardsAdded.join(" · ")} to your <Link href="/portals?section=job-boards" className="link text-xs">job boards</Link>. Scan again to read them.</p>}
-                  {mostlyElsewhere && localBoards.length === 0 && boardsAdded.length === 0 && <p className="text-xs text-jh-mute">No built-in job board covers {places.join(" · ")} yet — the AI hunt searches there, or add local companies&rsquo; careers pages under Tracked companies.</p>}
-                </div>
-              </div>
-            </section>
+            <div className="space-y-1" aria-label="Location">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-jh-mute">
+                <MapPin className="h-4 w-4 shrink-0 self-center text-jh-mute" strokeWidth={1.5} aria-hidden />
+                <span>{mostlyElsewhere ? <><Mono className="text-jh-ink">{hidden.location}</Mono> of <Mono>{hidden.location + readable}</Mono> roles were outside {places.join(" · ")}.</> : "No location set, so you're seeing roles from anywhere."}</span>
+                {noPlace && <Link href="/portals?section=scan-filters" className="link text-sm">Set your location</Link>}
+                {mostlyElsewhere && localBoards.length > 0 && boardsAdded.length === 0 && <button type="button" onClick={() => void addLocalBoards()} disabled={addingBoards || !uid} className="link text-sm" title={localBoards.join(", ")}>{addingBoards ? "Adding…" : `Add ${localBoards.length} local job board${localBoards.length === 1 ? "" : "s"}`}</button>}
+                {mostlyElsewhere && <button type="button" onClick={huntHere} className="link text-sm">Hunt in {places[0]}{places.length > 1 ? ` +${places.length - 1}` : ""}</button>}
+                {mostlyElsewhere && <Link href="/portals?section=tracked" className="link text-sm">Edit companies</Link>}
+              </p>
+              {boardsAdded.length > 0 && <p className="text-xs text-jh-body" role="status">Added {boardsAdded.join(" · ")} to your <Link href="/portals?section=job-boards" className="link text-xs">job boards</Link>. Scan again to read them.</p>}
+            </div>
           )}
 
           {progress && (
@@ -322,7 +304,6 @@ export default function DiscoverView() {
           {engine === "browser" && browserScan?.finishedAt && browserScan.needsPermission.length > 0 && (
             <p className="text-sm text-jh-mute" role="status"><Mono className="text-jh-ink">{browserScan.needsPermission.length}</Mono> site{browserScan.needsPermission.length === 1 ? " wasn't" : "s weren't"} read: the extension needs your OK first. Click its icon → <span className="text-jh-ink">My portals</span> → <span className="text-jh-ink">Allow</span>, then scan again.</p>
           )}
-          <Segmented items={tabs} value={tab} onChange={setTab} fill label="Matches views" />
           {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
           {scoring && (
@@ -332,17 +313,17 @@ export default function DiscoverView() {
             <p className="text-sm text-jh-mute" role="status"><Inbox className="inline h-4 w-4 align-[-3px]" strokeWidth={1.5} aria-hidden /> <Link href="/pipeline?tab=inbox" className="link text-sm">Pipeline inbox</Link>: <Mono className="text-jh-ink">{sent}</Mono> passed the quick score · <Mono className="text-jh-ink">{review}</Mono> need{review === 1 ? "s" : ""} review{closed ? <> · <Mono>{closed}</Mono> closed and dropped</> : null}.</p>
           )}
 
-          {tab === "unscored" && pending.length === 0 && (
+          {pending.length === 0 && (
             <div className="card p-6"><EmptyState title={!result ? "Not scanned yet" : scoring ? "Quick score running…" : "No fresh matches — yet."} body={!result ? (ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it. New roles get a quick score and land in your Pipeline inbox." : "Scan now reads every portal on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday, and your job boards. New roles get a quick score and land in your Pipeline inbox.") : `Every new role from the last scan has a quick score and is in your Pipeline inbox.${hiddenTotal(hidden) > 0 ? ` Your scan filters hid ${hiddenTotal(hidden)}.` : ""}`} action={result ? (hiddenTotal(hidden) > 0 ? <><Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link><Link href="/portals?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link></> : <Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>) : undefined} /></div>
           )}
-          {tab === "unscored" && pending.length > 0 && (
+          {pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">
               {manual && <p className="text-sm text-jh-mute">Quick score is manual (<Link href="/scheduled-scans" className="link text-sm">Schedule</Link>): tick the roles worth a look, then Quick score — only those spend.</p>}
               <details className="group text-sm text-jh-mute">
                 <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">What&rsquo;s a quick score?</summary>
                 <p className="mt-1 max-w-prose leading-relaxed">A fast first read of each new role against your targets: a small AI call that says keep or skip, and why. The ones worth a look land in your Pipeline inbox for a full evaluation. It is not the full score; that comes when you evaluate.</p>
               </details>
-              <SectionHeading count={pending.length} right={(() => { const sel = pending.filter((r) => picked.has(r.url)); const go = sel.length ? sel : pending; return <button type="button" onClick={() => { void scoreRoles(go.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Quick score {sel.length ? `${Math.min(sel.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>; })()}>Keyword match — not yet scored</SectionHeading>
+              <SectionHeading count={pending.length} right={(() => { const sel = pending.filter((r) => picked.has(r.url)); const go = sel.length ? sel : pending; return <button type="button" onClick={() => { void scoreRoles(go.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Quick score {sel.length ? `${Math.min(sel.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>; })()}>Not yet scored</SectionHeading>
               <ol className="rows">
                 {pending.slice(0, 200).map((r) => (
                   <li key={r.url} className="row grid-cols-[1.75rem_minmax(0,1fr)_auto]">
@@ -362,8 +343,10 @@ export default function DiscoverView() {
             </section>
           )}
 
-          {tab === "boards" && (
-            <section className="space-y-3" aria-label="Boards">
+          {(boards.length > 0 || jobBoards.length > 0 || !!seek) && (
+            <details className="group space-y-3" aria-label="Last scan, source by source">
+              <summary className="cursor-pointer list-none text-sm text-jh-ink underline-offset-2 hover:underline">Last scan, source by source <Mono>{boards.length + jobBoards.length + (seek?.searches.length ?? 0)}</Mono></summary>
+              <div className="mt-3 space-y-3">
               <SectionHeading count={boards.length}>Tracked companies</SectionHeading>
               <ol className="rows">
                 {boards.map((b) => {
@@ -417,7 +400,8 @@ export default function DiscoverView() {
                 </ol>
               </>)}
               <p className="text-xs text-jh-mute">Readable feeds: Greenhouse, Ashby, Lever, Workable, SmartRecruiters and Workday — the public job-board APIs. Any other careers page is read the way career-ops&rsquo; scan reads it: the board it embeds, else the page itself as a listing (its posting links and the next few pages), else the vendors tried with the company&rsquo;s name. A page that draws its list with script, or puts up a bot wall, stays a link you open yourself. Edit the list under <Link href="/portals?section=tracked" className="link text-xs">Tracked companies</Link>.</p>
-            </section>
+              </div>
+            </details>
           )}
         </>
       )}
