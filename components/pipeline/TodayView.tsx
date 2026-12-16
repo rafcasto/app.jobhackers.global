@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
 import { paths, useLiveDoc } from "@/lib/firestore/db";
+import { connectedAccounts, type MailboxSettings } from "@/lib/mail/types";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { STATE_LABEL, isBestFit } from "@/lib/pipeline/stages";
 import { URGENCY_LABEL, isDue, type FollowupEntry } from "@/lib/pipeline/followups";
@@ -31,6 +32,7 @@ export default function TodayView() {
   const { user } = useAuth();
   const { data: profile } = useLiveDoc<Profile>(user ? paths.profile(user.uid) : null);
   const { data: workbook, loading: workbookLoading } = useLiveDoc<Workbook>(user ? paths.workbook(user.uid) : null);
+  const { data: mailbox } = useLiveDoc<MailboxSettings>(user ? paths.mailbox(user.uid) : null);
   const [compose, setCompose] = useState<Thread | null>(null);
   const [reply, setReply] = useState<Thread | null>(null);
 
@@ -94,19 +96,19 @@ export default function TodayView() {
     <div className="space-y-8">
       <PageHeader eyebrow="JobHacking" title={name ? `${greet}, ${name}` : greet} intro={summary} />
 
-      {!workbookLoading && <OnboardingBanner workbook={workbook} />}
+      {!workbookLoading && <OnboardingBanner workbook={workbook} mailOn={connectedAccounts(mailbox).length > 0} />}
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : nothing ? (
         <div className="card p-6">
           <EmptyState title={p.applications.length === 0 ? "A clean slate" : "You're all caught up."} body={p.applications.length === 0 ? "Bring in your CV and LinkedIn so your profile fills itself, then paste the first posting you're about to apply to." : "Every follow-up is sent or not yet owed, every reply answered, no fresh matches waiting, every evaluated role at 4.0 or more applied to."}
-            action={p.applications.length === 0 ? <><Link href="/intake" className="btn-primary btn-sm">Start with intake</Link><Link href="/profile/narrative" className="btn-secondary btn-sm">Open your profile</Link></> : <Link href="/pipeline" className="btn-secondary btn-sm">Open pipeline</Link>} />
+            action={p.applications.length === 0 ? <><Link href="/intake" className="btn-primary btn-sm">Import my CV &amp; LinkedIn</Link><Link href="/profile/narrative" className="btn-secondary btn-sm">Open your profile</Link></> : <Link href="/pipeline" className="btn-secondary btn-sm">Open pipeline</Link>} />
         </div>
       ) : (
         <>
           {queue.length > 0 && (
             <section className="space-y-3" aria-label="Your action queue">
               <SectionHeading count={queue.length} right={due.length ? <Link href="/followups" className="link text-sm">Open follow-ups →</Link> : undefined}>To do</SectionHeading>
-              <ol className="rows">{queue.map((q) => <QueueRow key={q.key} item={q} />)}</ol>
+              <ol className="rows card px-4">{queue.map((q) => <QueueRow key={q.key} item={q} />)}</ol>
               {takeHomes.length > 0 && <p className="text-xs text-jh-mute">Take-homes turn red inside {ASSESSMENT_WARN_HOURS} hours. Record the submission on the application once it&rsquo;s in.</p>}
               {closingCount > 0 && <p className="text-xs text-jh-mute">Closing dates come from an evaluated role&rsquo;s notes (&ldquo;closes Oct 22&rdquo;, &ldquo;deadline 2026-10-22&rdquo;) or its saved posting, within 7 days.</p>}
               {reeval.candidates.length > 0 && <p className="text-xs text-jh-mute">Re-score: the score was set against what your profile said then. Evaluate again where the change matters — nothing is re-scored for you.</p>}
