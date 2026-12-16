@@ -45,7 +45,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="JobHacking" title="Config" intro="Who you are, your follow-up cadence and the mailbox it sends from." />
+      <PageHeader eyebrow="JobHacking" title="Settings" intro="Who you are, your follow-up cadence and the mailbox it sends from." />
 
       {isAdmin && (
         <Link href={ADMIN_HREF} className="card flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors duration-200 ease-out hover:bg-jh-mist md:hidden">

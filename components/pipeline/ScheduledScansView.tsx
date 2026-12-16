@@ -50,7 +50,7 @@ export default function ScheduledScansView() {
           <span className="text-sm text-jh-mute">your time ({s?.tz ?? browserTz()})</span>
         </div>
         <p className="text-sm text-jh-mute">
-          Triage is <span className="text-jh-ink">{profile?.triageMode === "manual" ? "manual" : "automatic"}</span>: {profile?.triageMode === "manual" ? "new roles wait in Explore, unscored, until you pick some." : "new roles go through triage into your inbox — one small AI call each, up to 60 a day."} <Link href="/settings" className="link text-sm">Change in Config</Link>
+          Triage is <span className="text-jh-ink">{profile?.triageMode === "manual" ? "manual" : "automatic"}</span>: {profile?.triageMode === "manual" ? "new roles wait in Explore, unscored, until you pick some." : "new roles go through triage into your inbox — one small AI call each, up to 60 a day."} <Link href="/settings" className="link text-sm">Change in Settings</Link>
         </p>
         <div className="flex items-center gap-3">
           <button type="button" onClick={save} disabled={busy || !draft} className="btn-primary btn-sm">{busy ? "Saving…" : "Save"}</button>

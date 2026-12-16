@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     return Response.json(out);
   } catch (e) {
     if (e instanceof HostRefused) return new Response(e.message, { status: 400 });
-    if (e instanceof MailAuthError) return new Response(`${PROVIDER_LABEL[b.provider]} needs to be connected again (Config › Email).`, { status: 409 });
+    if (e instanceof MailAuthError) return new Response(`${PROVIDER_LABEL[b.provider]} needs to be connected again (Settings › Email).`, { status: 409 });
     return new Response(e instanceof Error ? e.message : "Couldn't send.", { status: 502 });
   }
 }
