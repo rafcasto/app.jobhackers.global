@@ -70,7 +70,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
   [review, levels, age, needle, sort, p.today]);
   const hiddenCount = passedAll.length + review.length - passed.length - reviewShown.length;
   // upstream's list header: the match count while a facet is on, else the slice the sort shows.
-  const passedTitle = facetOn ? `${passed.length} ${passed.length === 1 ? "match" : "matches"}` : sort === "newest" ? "Fresh — worth a look" : "Best fits";
+  const passedTitle = facetOn ? `${passed.length} ${passed.length === 1 ? "match" : "matches"}` : "Passed the quick score";
 
   // The shortlist (shortlist-tray.tsx): rows saved together, evaluated together.
   const [shortlist, setShortlist] = useState<Set<string>>(new Set());
@@ -175,14 +175,18 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
   return (
     <div className="space-y-6">
       <LinkedInPaste user={user ?? null} today={p.today} seenUrls={[...p.applications.map((a) => a.url ?? ""), ...review.map((c) => c.url)].filter(Boolean)} />
-      {/* Facets and sort */}
-      <div className="space-y-2">
+      {/* Search in view; level, age and sort one click away. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by company or role…" aria-label="Filter by company or role" />
+        {facetOn && <button type="button" className="quiet text-sm" onClick={() => { setLevels(new Set()); setAge(null); setText(""); }}>Clear</button>}
+      </div>
+      <details className="space-y-2 text-sm">
+        <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">Filter and sort{levels.size + (age ? 1 : 0) ? ` (${levels.size + (age ? 1 : 0)} on)` : ""}</summary>
+      <div className="mt-2 space-y-2">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter the inbox">
           {SENIORITY_ORDER.map((l) => <button key={l} type="button" aria-pressed={levels.has(l)} onClick={() => setLevels((s) => { const n = new Set(s); if (n.has(l)) n.delete(l); else n.add(l); return n; })} className={chip(levels.has(l))}>{SENIORITY_LABEL[l]}</button>)}
           <span className="text-jh-mute-2">·</span>
           {AGE_WINDOWS.map((w) => <button key={w.key} type="button" aria-pressed={age === w.key} onClick={() => setAge(age === w.key ? null : w.key)} className={chip(age === w.key)}>{w.label}</button>)}
-          <input type="search" className="field h-8 w-48 py-0 text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by company or role…" aria-label="Filter by company or role" />
-          {facetOn && <button type="button" className="quiet text-sm" onClick={() => { setLevels(new Set()); setAge(null); setText(""); }}>Clear</button>}
           <span className="flex-1" />
           <label className="text-sm text-jh-mute" htmlFor="inbox-sort">Sort inbox</label>
           <select id="inbox-sort" className="field h-8 w-auto py-0 text-sm" value={sort} onChange={(e) => setSort(parseInboxSort(e.target.value))}>
@@ -192,6 +196,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
         </div>
         <p className="text-xs text-jh-mute">Filtering is free — only scoring uses tokens. {hiddenCount > 0 && <>{hiddenCount} hidden by the filters. </>}<span className="hidden sm:inline">j and k move. s saves. x skips. Shift+X skips the checked rows.</span></p>
       </div>
+      </details>
 
       {skipped.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-jh-mute" role="status">
@@ -204,7 +209,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
       {shortRows.length > 0 && (
         <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-jh-2" role="region" aria-label="Shortlist">
           <span className="text-jh-ink">Shortlist · <Mono>{shortRows.length}</Mono></span>
-          <button type="button" onClick={() => runBatch(shortRows.slice(0, BATCH_MAX))} disabled={running} className="btn-primary btn-sm"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Score {Math.min(shortRows.length, BATCH_MAX)}</button>
+          <button type="button" onClick={() => runBatch(shortRows.slice(0, BATCH_MAX))} disabled={running} className="btn-secondary btn-sm"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(shortRows.length, BATCH_MAX)}</button>
           <button type="button" onClick={() => shortRows.forEach((a) => void skipRow(a))} className="btn-secondary btn-sm">Skip selected</button>
           <button type="button" onClick={() => setShortlist(new Set())} className="quiet text-sm">Clear</button>
           <span className="text-xs text-jh-mute">One full evaluation each — the only step that spends.</span>
@@ -213,7 +218,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
 
       {passedAll.length > 0 && (
         <section className="space-y-3" aria-label={passedTitle}>
-          <SectionHeading count={passed.length} right={running ? <button type="button" onClick={() => { stopRef.current = true; }} className="btn-secondary btn-sm">Stop after this one</button> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="btn-secondary btn-sm" title="career-ops' batch: one full A–H evaluation per row, one after another"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Score {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>{passedTitle}</SectionHeading>
+          <SectionHeading count={passed.length} right={running ? <button type="button" onClick={() => { stopRef.current = true; }} className="btn-secondary btn-sm">Stop after this one</button> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="btn-secondary btn-sm" title="career-ops' batch: one full A–H evaluation per row, one after another"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>{passedTitle}</SectionHeading>
           {batch && (
             <div className="space-y-1 text-sm" role="status">
               {running ? <p className="text-jh-mute">Scoring <Mono className="text-jh-ink">{batch.done + 1}</Mono> of <Mono>{batch.total}</Mono> — Score · {batch.current}. Each is a full evaluation; it takes a minute or two.</p> : <p className="text-jh-mute">Batch done: <Mono className="text-jh-ink">{batch.results.filter((r) => r.result.kind === "evaluated").length}</Mono> scored of <Mono>{batch.total}</Mono>. Scored rows moved to EVALUATED.</p>}
@@ -221,7 +226,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
             </div>
           )}
           {passed.length === 0 ? <p className="text-sm text-jh-mute">No matches. Loosen the filters to see more of your inbox.</p> : (
-            <ol className="rows">{passed.map((a) => (
+            <ol className="rows card px-4">{passed.map((a) => (
               <PipelineRow key={a.id} app={a} today={p.today} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id} />
             ))}</ol>
           )}
@@ -229,8 +234,8 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
       )}
       {review.length > 0 && (
         <section className="space-y-3" aria-label="Needs review">
-          <SectionHeading count={reviewShown.length}>Needs review — under {TRIAGE_PASS_MIN}</SectionHeading>
-          <ol className="rows">
+          <SectionHeading count={reviewShown.length}>Needs review: under {TRIAGE_PASS_MIN}</SectionHeading>
+          <ol className="rows card px-4">
             {reviewShown.map((c) => (
               <li key={c.id} className={`row grid-cols-[minmax(0,1fr)_auto] ${focusedId?.kind === "candidate" && focusedId.c.id === c.id ? "bg-jh-mist" : ""}`}>
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
