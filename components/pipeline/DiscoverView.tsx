@@ -256,10 +256,15 @@ export default function DiscoverView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="JobHacking" title="Explore" intro="Find roles that match your profile — free, no tokens spent. The scan reads your portals' careers pages and job boards; what you keep lands in the Pipeline inbox, what you skip never comes back."
+      <PageHeader eyebrow="Find jobs" title="Explore" intro="Find roles that match your profile. Free, no tokens spent."
         actions={
           <button type="button" onClick={scan} disabled={inProgress || (boards.length === 0 && jobBoards.length === 0 && !(seek && ext))} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
         } />
+
+      <details className="group -mt-3 text-sm text-jh-mute">
+        <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">How scanning works</summary>
+        <p className="mt-1 max-w-prose leading-relaxed">The scan reads your portals&rsquo; careers pages and job boards; what you keep lands in the Pipeline inbox, what you skip never comes back.</p>
+      </details>
 
       <AiHunt user={user ?? null} workbook={workbook ?? null} today={p.today} known={huntKnown} places={places} seed={huntSeed} />
 
@@ -293,9 +298,9 @@ export default function DiscoverView() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {noPlace && <Link href="/portals?section=scan-filters" className="btn-primary btn-sm"><MapPin className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Set your location</Link>}
+                    {noPlace && <Link href="/portals?section=scan-filters" className="btn-secondary btn-sm"><MapPin className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Set your location</Link>}
                     {mostlyElsewhere && localBoards.length > 0 && boardsAdded.length === 0 && (
-                      <button type="button" onClick={() => void addLocalBoards()} disabled={addingBoards || !uid} className="btn-primary btn-sm" title={localBoards.join(", ")}>{addingBoards ? "Adding…" : `Add ${localBoards.length} local job board${localBoards.length === 1 ? "" : "s"}`}</button>
+                      <button type="button" onClick={() => void addLocalBoards()} disabled={addingBoards || !uid} className="btn-secondary btn-sm" title={localBoards.join(", ")}>{addingBoards ? "Adding…" : `Add ${localBoards.length} local job board${localBoards.length === 1 ? "" : "s"}`}</button>
                     )}
                     {mostlyElsewhere && <button type="button" onClick={huntHere} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Hunt in {places[0]}{places.length > 1 ? ` +${places.length - 1}` : ""}</button>}
                     <Link href="/portals?section=tracked" className="btn-secondary btn-sm">Edit tracked companies</Link>
@@ -333,7 +338,7 @@ export default function DiscoverView() {
           {tab === "unscored" && pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">
               {manual && <p className="text-sm text-jh-mute">Triage is manual (Settings): tick the roles worth a look, then Triage — only those spend.</p>}
-              <SectionHeading count={pending.length} right={(() => { const sel = pending.filter((r) => picked.has(r.url)); const go = sel.length ? sel : pending; return <button type="button" onClick={() => { void scoreRoles(go.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-primary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Triage {sel.length ? `${Math.min(sel.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>; })()}>Keyword match — not yet scored</SectionHeading>
+              <SectionHeading count={pending.length} right={(() => { const sel = pending.filter((r) => picked.has(r.url)); const go = sel.length ? sel : pending; return <button type="button" onClick={() => { void scoreRoles(go.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Triage {sel.length ? `${Math.min(sel.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>; })()}>Keyword match — not yet scored</SectionHeading>
               <ol className="rows">
                 {pending.slice(0, 200).map((r) => (
                   <li key={r.url} className="row grid-cols-[1.75rem_minmax(0,1fr)_auto]">
