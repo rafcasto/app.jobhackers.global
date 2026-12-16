@@ -46,7 +46,7 @@ export const NAV: readonly NavSection[] = [
   { key: "analytics", label: "Analytics", href: ANALYTICS_HREF, icon: BarChart3, group: "Find & apply" },
   { key: "profile", label: "Profile", href: page("narrative").href, icon: UserRound, group: "You", tabs: [
     pageTab("narrative"), pageTab("true-north"),
-    { key: "intake", label: "Intake", href: INTAKE_HREF, icon: Inbox },
+    { key: "intake", label: "Import", href: INTAKE_HREF, icon: Inbox },
   ], also: ["/profile"] },
   { key: "cv", label: "CV & stories", href: page("master-cv").href, icon: page("master-cv").icon, group: "You", tabs: [
     pageTab("master-cv"), pageTab("story-bank"), pageTab("linkedin"),
@@ -75,7 +75,7 @@ export function sectionTabs(pathname: string): { section: NavSection; tabs: (Nav
 }
 
 /** Old page names, kept searchable in the palette after the plain-words rename. */
-const FORMERLY: Record<string, string> = { explore: "Explore", portals: "Portals", "scheduled-scans": "Scheduled scans" };
+const FORMERLY: Record<string, string> = { explore: "Explore", portals: "Portals", "scheduled-scans": "Scheduled scans", intake: "Intake" };
 
 /** Every destination, for the command palette: each section's pages by their own names, Add a job, Admin, Settings. */
 export function allPages(isAdmin = false): { href: string; label: string }[] {
