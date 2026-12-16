@@ -338,6 +338,10 @@ export default function DiscoverView() {
           {tab === "unscored" && pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">
               {manual && <p className="text-sm text-jh-mute">Quick score is manual (Settings): tick the roles worth a look, then Quick score — only those spend.</p>}
+              <details className="group text-sm text-jh-mute">
+                <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">What&rsquo;s a quick score?</summary>
+                <p className="mt-1 max-w-prose leading-relaxed">A fast first read of each new role against your targets: a small AI call that says keep or skip, and why. The ones worth a look land in your Pipeline inbox for a full evaluation. It is not the full score; that comes when you evaluate.</p>
+              </details>
               <SectionHeading count={pending.length} right={(() => { const sel = pending.filter((r) => picked.has(r.url)); const go = sel.length ? sel : pending; return <button type="button" onClick={() => { void scoreRoles(go.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Quick score {sel.length ? `${Math.min(sel.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>; })()}>Keyword match — not yet scored</SectionHeading>
               <ol className="rows">
                 {pending.slice(0, 200).map((r) => (
