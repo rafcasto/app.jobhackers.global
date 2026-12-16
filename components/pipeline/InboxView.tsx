@@ -5,8 +5,11 @@ import Link from "next/link";
 import { Inbox, Layers, RotateCw, X } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { createDoc, mergeDoc, patchDoc, paths, useLiveCollection, useLiveDoc } from "@/lib/firestore/db";
-import { evaluateRowHeadless, type BatchResult } from "@/lib/pipeline/evaluateRun";
-import { loadScope } from "@/lib/pipeline/evaluationScope";
+import type { BatchResult } from "@/lib/pipeline/evaluateRun";
+import { BATCH_DOC, BATCH_MAX, batchActive, batchStalled, batchTally, type EvaluationBatch } from "@/lib/pipeline/evaluationBatch";
+import { doc } from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
+import { isFull, loadScope } from "@/lib/pipeline/evaluationScope";
 import { daysBetween, todayISO } from "@/lib/pipeline/cadence";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import type { usePipeline } from "@/lib/pipeline/usePipeline";
@@ -24,8 +27,6 @@ import LinkedInPaste from "./LinkedInPaste";
 // filtering is free), the sort preference, a shortlist you evaluate together, keyboard (j / k move, s saves, x skips,
 // Shift+X skips the checked rows) and an undo for every skip. Nothing is evaluated or discarded on your behalf.
 
-/** At most this many evaluations per batch run — each one is a full A–H evaluation on the standard model. */
-const BATCH_MAX = 10;
 
 export function useInboxCandidates(uid: string | undefined) {
   const { data: candidates } = useLiveCollection<DiscoverCandidate>(uid, paths.discoverCandidates, "foundAt");
@@ -42,9 +43,10 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { data: workbook } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
-  // career-ops' batch: evaluate rows one after another, headless, with the unattended gate defaults.
-  const [batch, setBatch] = useState<{ done: number; total: number; current: string; results: { company: string; result: BatchResult }[] } | null>(null);
-  const stopRef = useRef(false);
+  // career-ops' batch: evaluate rows one after another, headless, with the unattended gate defaults — on the server
+  // (lib/server/evaluateBatch.ts), so the page can be closed. This follows its record.
+  const { data: batch } = useLiveDoc<EvaluationBatch>(uid ? doc(db, "users", uid, ...(BATCH_DOC.split("/") as [string, string])) : null);
+  const [batchClock, setBatchClock] = useState(() => Date.now());
 
   // Facets (facet-chips.tsx) and the sort preference (inbox-sort-pref.mjs).
   const [levels, setLevels] = useState<Set<Seniority>>(new Set());
@@ -130,22 +132,29 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
     finally { setBusy(null); }
   }
 
+  async function batchCall(body: Record<string, unknown>) {
+    if (!user) return;
+    setError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch("/api/evaluate/batch", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error((await res.text()) || `The batch answered ${res.status}.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "The batch didn't start."); }
+  }
   async function runBatch(rows: Application[]) {
-    if (!user || !uid || rows.length === 0) return;
-    stopRef.current = false;
-    const results: { company: string; result: BatchResult }[] = [];
-    setBatch({ done: 0, total: rows.length, current: rows[0]?.company ?? "", results });
-    for (let i = 0; i < rows.length && !stopRef.current; i++) {
-      setBatch({ done: i, total: rows.length, current: `${rows[i].company} — ${rows[i].role}`, results: [...results] });
-      let result: BatchResult;
-      try { result = await evaluateRowHeadless(rows[i], { user, uid, today: p.today, applications: p.applications, workbook: workbook ?? null, sections: loadScope() }); }
-      catch (e) { result = { kind: "error", message: e instanceof Error ? e.message : "The evaluation didn't complete." }; }
-      results.push({ company: `${rows[i].company} — ${rows[i].role}`, result });
-    }
-    setBatch({ done: results.length, total: rows.length, current: "", results: [...results] });
+    if (rows.length === 0) return;
+    const scope = loadScope();
+    await batchCall({ rows: rows.map((r) => ({ id: r.id, label: `${r.company} — ${r.role}` })), today: p.today, sections: isFull(scope) ? null : scope });
     setShortlist(new Set());
   }
-  const running = !!batch && !!batch.current;
+  const running = batchActive(batch);
+  const stalled = batchStalled(batch, batchClock);
+  // While a batch runs, a clock: a hand-off that never arrived shows as stalled, with Resume.
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setBatchClock(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, [running]);
 
   // Keyboard: j / k move, s saves to the shortlist (a needs-review role too), x skips, Shift+X skips the checked rows.
   const [focus, setFocus] = useState(0);
@@ -218,11 +227,13 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
 
       {passedAll.length > 0 && (
         <section className="space-y-3" aria-label={passedTitle}>
-          <SectionHeading count={passed.length} right={running ? <button type="button" onClick={() => { stopRef.current = true; }} className="btn-secondary btn-sm">Stop after this one</button> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="btn-secondary btn-sm" title="career-ops' batch: one full A–H evaluation per row, one after another"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>{passedTitle}</SectionHeading>
-          {batch && (
+          <SectionHeading count={passed.length} right={running ? <span className="flex gap-2">{stalled && <button type="button" onClick={() => void batchCall({ action: "resume" })} className="btn-secondary btn-sm">Resume</button>}<button type="button" onClick={() => void batchCall({ action: "stop" })} disabled={batch?.status === "stopping"} className="btn-secondary btn-sm">{batch?.status === "stopping" ? "Stopping after this one…" : "Stop after this one"}</button></span> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="btn-secondary btn-sm" title="career-ops' batch: one full A–H evaluation per row, one after another"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>{passedTitle}</SectionHeading>
+          {batch && (batch.results.length > 0 || running) && (
             <div className="space-y-1 text-sm" role="status">
-              {running ? <p className="text-jh-mute">Scoring <Mono className="text-jh-ink">{batch.done + 1}</Mono> of <Mono>{batch.total}</Mono> — Score · {batch.current}. Each is a full evaluation; it takes a minute or two.</p> : <p className="text-jh-mute">Batch done: <Mono className="text-jh-ink">{batch.results.filter((r) => r.result.kind === "evaluated").length}</Mono> scored of <Mono>{batch.total}</Mono>. Scored rows moved to EVALUATED.</p>}
-              {batch.results.length > 0 && <ul className="space-y-0.5">{batch.results.map((r, i) => <li key={i} className={r.result.kind === "error" ? "text-jh-red" : "text-jh-mute"}>{r.company}: {r.result.kind === "evaluated" ? `${r.result.score ?? "—"} / 5 · ${r.result.decision}` : r.result.kind === "skip" ? `Skip — ${r.result.note}` : r.result.kind === "closed" ? `posting closed — ${r.result.evidence}` : r.result.kind === "needs-answer" ? r.result.note : r.result.message}</li>)}</ul>}
+              {running
+                ? <p className="text-jh-mute">{stalled ? <span className="text-jh-red">The batch stopped moving — the hand-off to the next row didn&rsquo;t arrive. Resume picks it up where it was. </span> : null}Scoring <Mono className="text-jh-ink">{Math.min(batch.index + 1, batch.rows.length)}</Mono> of <Mono>{batch.rows.length}</Mono>{batch.current ? <> — {batch.current}</> : null}. Runs on our server — you can leave this page. Each is a full evaluation; it takes a minute or two.</p>
+                : <p className="text-jh-mute">Batch {batch.status === "stopped" ? "stopped" : "done"}: {batchTally(batch.results) || "nothing evaluated"} of <Mono>{batch.rows.length}</Mono>. Scored rows moved to EVALUATED.</p>}
+              {batch.results.length > 0 && <ul className="space-y-0.5">{batch.results.map((r, i) => <li key={i} className={r.result.kind === "error" ? "text-jh-red" : "text-jh-mute"}>{r.label}: {resultLine(r.result)}</li>)}</ul>}
             </div>
           )}
           {passed.length === 0 ? <p className="text-sm text-jh-mute">No matches. Loosen the filters to see more of your inbox.</p> : (
@@ -256,4 +267,15 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
       <p className="text-center text-xs text-jh-mute">Save roles worth a look, then score them together — one token spend.</p>
     </div>
   );
+}
+
+/** One batch row's result, as the list reads it. */
+function resultLine(r: BatchResult): string {
+  switch (r.kind) {
+    case "evaluated": return `${r.score ?? "—"} / 5 · ${r.decision}`;
+    case "skip": return `Skip — ${r.note}`;
+    case "closed": return `posting closed — ${r.evidence}`;
+    case "needs-answer": case "review": return r.note;
+    case "error": return r.message;
+  }
 }

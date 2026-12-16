@@ -52,3 +52,28 @@ test("a run past the time limit reads as cut off; badges say what is waiting", (
   assert.equal(runBadge({ ...fresh, status: "error", updatedAt: now - 2 * 86_400_000 }, now), null);
   assert.equal(runBadge(null, now), null);
 });
+
+test("batch: active while running or stopping; stalled when nothing moved past one row's limit; tally by kind", async () => {
+  const { batchActive, batchStalled, batchTally } = await import("../lib/pipeline/evaluationBatch");
+  const now = 50_000_000;
+  assert.equal(batchActive({ status: "running" }), true);
+  assert.equal(batchActive({ status: "stopping" }), true);
+  assert.equal(batchActive({ status: "done" }), false);
+  assert.equal(batchActive(null), false);
+  assert.equal(batchStalled({ status: "running", updatedAt: now - 60_000 }, now), false);
+  assert.equal(batchStalled({ status: "running", updatedAt: now - RUN_LIMIT_MS - 61_000 }, now), true);
+  assert.equal(batchStalled({ status: "done", updatedAt: 0 }, now), false);
+  assert.equal(batchTally([
+    { label: "a", result: { kind: "evaluated", score: 4, decision: "APPLY" } },
+    { label: "b", result: { kind: "evaluated", score: 3, decision: "SKIP" } },
+    { label: "c", result: { kind: "needs-answer", note: "agency" } },
+    { label: "d", result: { kind: "error", message: "x" } },
+  ]), "2 scored, 1 need your answer, 1 failed");
+});
+
+test("the message helpers are pure and shared: the server batch builds the same ask as the sheet", async () => {
+  const { evaluationAsk } = await import("../lib/pipeline/evaluationAsk");
+  const ask = evaluationAsk({ today: "2026-12-17", url: "https://x.io/j/1", jd: "The posting.", priors: [], history: [] });
+  assert.match(ask, /^Today: 2026-12-17\nPosting URL: https:\/\/x\.io\/j\/1/);
+  assert.ok(ask.endsWith("The posting."));
+});

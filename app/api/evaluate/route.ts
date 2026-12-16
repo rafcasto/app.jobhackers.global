@@ -2,8 +2,8 @@ import { after } from "next/server";
 import { anthropicConfigured } from "@/lib/anthropic/client";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, isResponse } from "@/lib/server/auth";
-import { executeEvaluation } from "@/lib/server/evaluate";
-import { isRunning, type EvaluationRun, type RowEvaluationRun } from "@/lib/pipeline/evaluationRunState";
+import { executeEvaluation, startRun } from "@/lib/server/evaluate";
+import { isRunning, type RowEvaluationRun } from "@/lib/pipeline/evaluationRunState";
 import { parseEvaluationOptions } from "@/lib/modes/evaluatePrompt";
 import type { Application } from "@/lib/pipeline/types";
 
@@ -58,11 +58,7 @@ export async function POST(req: Request) {
     await db.collection(`${base}/statusEvents`).add({ applicationId, from: null, to: "discovered", at: today, source: "mode", note: "Added for evaluation" });
   }
 
-  const run: EvaluationRun = { status: "running", applicationId, startedAt: now, updatedAt: now, text: "", input: { url, jd, sections, autoPipeline: body?.autoPipeline === true } };
-  const runRef = await db.collection(`${base}/evaluationRuns`).add(run);
-  const rowRun: RowEvaluationRun = { id: runRef.id, status: "running", startedAt: now, updatedAt: now };
-  await db.doc(`${base}/applications/${applicationId}`).set({ evaluationRun: rowRun }, { merge: true });
-
-  after(() => executeEvaluation(user.uid, user.email, runRef.id, applicationId, { message, url, jd, today, liveness, sections }));
-  return Response.json({ runId: runRef.id, applicationId });
+  const runId = await startRun(user.uid, applicationId, { url, jd, sections, autoPipeline: body?.autoPipeline === true });
+  after(() => executeEvaluation(user.uid, user.email, runId, applicationId, { message, url, jd, today, liveness, sections }).then(() => undefined));
+  return Response.json({ runId, applicationId });
 }

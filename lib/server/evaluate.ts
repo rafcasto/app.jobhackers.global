@@ -14,7 +14,8 @@ import { ENGINE_RULES } from "../modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS, focusedEvaluateInstructions } from "../modes/evaluatePrompt";
 import { STOP_NOTE_PREFIX } from "../pipeline/evaluation";
 import { evaluatedNote, evaluatedRow, evaluationOutcome } from "../pipeline/evaluationOutcome";
-import type { EvaluationRun, EvaluationRunStatus } from "../pipeline/evaluationRunState";
+import type { EvaluationRun, EvaluationRunStatus, RowEvaluationRun } from "../pipeline/evaluationRunState";
+import type { BatchResult } from "../pipeline/evaluateRun";
 import type { Application, Workbook } from "../pipeline/types";
 import { modelFor } from "./modelConfig";
 import { recordUsage } from "./usage";
@@ -37,8 +38,22 @@ export interface EvaluateInput {
 const runPath = (uid: string, id: string) => `users/${uid}/evaluationRuns/${id}`;
 const rowPath = (uid: string, id: string) => `users/${uid}/applications/${id}`;
 
-/** One evaluation, start to saved row. Never throws: whatever happens ends on the run document. */
-export async function executeEvaluation(uid: string, email: string | null, runId: string, applicationId: string, input: EvaluateInput): Promise<void> {
+/** The run's document and the row's pointer to it, before the work starts. */
+export async function startRun(uid: string, applicationId: string, input: Pick<EvaluateInput, "url" | "jd" | "sections"> & { autoPipeline: boolean }): Promise<string> {
+  const db = adminDb(), now = Date.now();
+  const run: EvaluationRun = { status: "running", applicationId, startedAt: now, updatedAt: now, text: "", input };
+  const ref = await db.collection(`users/${uid}/evaluationRuns`).add(run);
+  const rowRun: RowEvaluationRun = { id: ref.id, status: "running", startedAt: now, updatedAt: now };
+  await db.doc(rowPath(uid, applicationId)).set({ evaluationRun: rowRun }, { merge: true });
+  return ref.id;
+}
+
+/**
+ * One evaluation, start to saved row. Never throws: whatever happens ends on the run document, and comes back as a
+ * batch result. `headless` (a batch, nobody watching): a gate takes career-ops' unattended default — a closed posting
+ * is Discarded, a blacklist or dealbreaker hit is a Skip carrying the rule; only an agency question waits for the member.
+ */
+export async function executeEvaluation(uid: string, email: string | null, runId: string, applicationId: string, input: EvaluateInput, opts: { headless?: boolean } = {}): Promise<BatchResult> {
   const db = adminDb();
   const run = db.doc(runPath(uid, runId)), row = db.doc(rowPath(uid, applicationId));
   const mark = async (status: EvaluationRunStatus, fields: Partial<EvaluationRun>) => {
@@ -80,20 +95,38 @@ export async function executeEvaluation(uid: string, email: string | null, runId
     else if (!text.trim()) text += `${STOP_NOTE_PREFIX}no text — the model returned nothing${final.stop_reason ? ` (${final.stop_reason})` : ""}_`;
 
     const out = evaluationOutcome(text, { jd: input.jd, workbook });
-    if (out.kind === "gate") return void await mark("gate", { text: out.text, gate: out.gate });
-    if (out.kind === "error") return void await mark("error", { text: out.text, error: out.message });
-    if (out.kind === "review") return void await mark("review", { text: out.text, reasons: out.reasons });
+    const current = (await row.get()).data() as Application | undefined;
+    if (out.kind === "gate") {
+      const g = out.gate;
+      if (opts.headless && current && (g.gate === "posting_closed" || g.gate === "blacklist" || g.gate === "dealbreaker")) {
+        const closed = g.gate === "posting_closed";
+        const note = closed ? `Posting closed — ${g.detail}` : `${g.gate === "blacklist" ? "Blacklist" : "Dealbreaker"}: ${g.detail}`;
+        const to = closed ? "discarded" : "skip";
+        await db.collection(`users/${uid}/statusEvents`).add({ applicationId, from: current.state, to, at: input.today, source: "mode", note });
+        await row.set({ state: to, stateAt: input.today, liveness: input.liveness, jd: input.jd, updatedAt: Date.now(), ...(closed ? { discardReason: "posting_closed" } : { score: null, notes: note }) }, { merge: true });
+        await mark("done", { text: out.text, saved: false, to });
+        return closed ? { kind: "closed", evidence: g.detail } : { kind: "skip", note };
+      }
+      const note = `Needs your answer before it can be evaluated (${g.gate}): ${g.detail}`;
+      if (opts.headless && current) await row.set({ notes: note, liveness: input.liveness, jd: input.jd }, { merge: true });
+      await mark("gate", { text: out.text, gate: g });
+      return { kind: "needs-answer", note };
+    }
+    if (out.kind === "error") { await mark("error", { text: out.text, error: out.message }); return { kind: "error", message: out.message }; }
+    if (out.kind === "review") { await mark("review", { text: out.text, reasons: out.reasons }); return { kind: "review", note: `Report to review — ${out.reasons.join(", ")}` }; }
 
     // A clean report saves itself, as the sheet did: the row, a status event, the report number.
-    const current = (await row.get()).data() as Application | undefined;
-    if (!current) return void await mark("review", { text: out.text, reasons: ["the row was deleted while it ran"] });
+    if (!current) { await mark("review", { text: out.text, reasons: ["the row was deleted while it ran"] }); return { kind: "error", message: "The row was deleted while it ran." }; }
     const { patch, from, to } = evaluatedRow(out.summary, { row: current, report: out.text, url: input.url, jd: input.jd, liveness: input.liveness, sections: input.sections, today: input.today });
     await row.set(patch, { merge: true });
     await db.collection(`users/${uid}/statusEvents`).add({ applicationId, from, to, at: input.today, source: "mode", note: evaluatedNote(out.summary, from !== "discovered") });
     await ensureReportNumAdmin(uid, applicationId);
     await mark("done", { text: out.text, saved: true, score: out.summary.score, to });
+    return { kind: "evaluated", score: out.summary.score, decision: out.summary.final_decision };
   } catch (e) {
-    await mark("error", { text, error: `The evaluation didn't complete: ${anthropicErrorMessage(e)}` }).catch(() => {});
+    const message = `The evaluation didn't complete: ${anthropicErrorMessage(e)}`;
+    await mark("error", { text, error: message }).catch(() => {});
+    return { kind: "error", message };
   }
 }
 
