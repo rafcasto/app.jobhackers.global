@@ -115,7 +115,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
   }
 
   const isMaterial = def.group === "materials";
-  const GROUP_EYEBROW = { profile: "Profile", search: "Search", materials: "Profile" } as const;
+  const GROUP_EYEBROW = { profile: "Profile", search: "Find jobs", materials: "CV & stories" } as const;
   return (
     <SectionsPage
       id={page}

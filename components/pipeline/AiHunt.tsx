@@ -118,7 +118,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
               className="w-full resize-none bg-transparent text-base leading-relaxed text-jh-body outline-none placeholder:text-jh-mute" />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-jh-mute">Reads the public web — it spends tokens. The Scan above is free.</span>
-              <button type="button" disabled={!intent.trim() || hunting || !user} onClick={() => void hunt()} className="btn-primary btn-sm">{hunting ? "Hunting…" : "Search the open web"} <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
+              <button type="button" disabled={!intent.trim() || hunting || !user} onClick={() => void hunt()} className="btn-secondary btn-sm">{hunting ? "Hunting…" : "Search the open web"} <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
