@@ -79,7 +79,7 @@ export async function triagePosting(uid: string, email: string | null, input: Po
   try {
     const { workbook, archetypes } = member ?? await readMember(uid);
     const missing = briefMissing(workbook);
-    if (missing.length) return { error: `Fill in ${missing.join(", ")} first — triage scores against your target roles.` };
+    if (missing.length) return { error: `Fill in ${missing.join(", ")} first — the quick score checks against your target roles.` };
     const posting = await postingText(input);
     const priority = (workbook.priority?.companies ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
     if ("skip" in posting) return { triage: finish(applyPriorityOverride(inaccessibleLine(input.company, input.role, posting.skip), input.company, priority)), liveness: posting.liveness };
@@ -113,11 +113,11 @@ export async function triagePosting(uid: string, email: string | null, input: Po
     const parsed = parseTriageLine(text, TRIAGE_PASS_MIN);
     if (!parsed) {
       console.warn(JSON.stringify({ at: "triage.noline", uid, url: input.url, model, stopReason, chars: text.length, head: text.slice(0, 200) }));
-      return { ...kept, error: stopReason === "max_tokens" ? "Triage ran out of room before writing its line — run it again." : `Triage returned no TRIAGE line${text.trim() ? ` (it wrote: “${text.trim().slice(0, 120)}”)` : " (it wrote nothing)"} — run it again.` };
+      return { ...kept, error: stopReason === "max_tokens" ? "The quick score ran out of room before writing its line — run it again." : `The quick score returned no result line${text.trim() ? ` (it wrote: “${text.trim().slice(0, 120)}”)` : " (it wrote nothing)"} — run it again.` };
     }
     return { ...kept, triage: finish(applyPriorityOverride(parsed, input.company, priority), model), model };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Triage didn't complete." };
+    return { error: e instanceof Error ? e.message : "Quick score didn't complete." };
   }
 }
 
@@ -142,7 +142,7 @@ export async function triageRow(uid: string, email: string | null, id: string, o
   if (r.liveness) patch.liveness = r.liveness;
   if (r.jd) { patch.jd = r.jd; if (r.postedAt && !row.discoveredAt) patch.discoveredAt = r.postedAt; }
   if (r.triage) Object.assign(patch, { triage: r.triage, triageStatus: "done", triageError: null });
-  else Object.assign(patch, { triageStatus: "error", triageError: r.error ?? "Triage didn't complete." });
+  else Object.assign(patch, { triageStatus: "error", triageError: r.error ?? "Quick score didn't complete." });
   await ref.set(patch, { merge: true });
   return r.triage ? { id, triage: r.triage } : { id, error: r.error };
 }

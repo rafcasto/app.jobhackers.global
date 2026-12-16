@@ -37,9 +37,9 @@ const pageTab = (key: string): NavTab => { const p = page(key); return { key: p.
 export const NAV: readonly NavSection[] = [
   { key: "today", label: "Today", href: TODAY_HREF, icon: LayoutDashboard },
   { key: "find", label: "Find jobs", href: EXPLORE_HREF, icon: Search, group: "Find & apply", tabs: [
-    { key: "explore", label: "Explore", href: EXPLORE_HREF, icon: Compass },
+    { key: "explore", label: "Matches", href: EXPLORE_HREF, icon: Compass },
     { key: "portals", label: page("companies").label, href: page("companies").href, icon: page("companies").icon },
-    { key: "scheduled-scans", label: "Scheduled scans", href: "/scheduled-scans", icon: CalendarClock },
+    { key: "scheduled-scans", label: "Schedule", href: "/scheduled-scans", icon: CalendarClock },
   ] },
   { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, group: "Find & apply" },
   { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send, group: "Find & apply" },
@@ -74,11 +74,14 @@ export function sectionTabs(pathname: string): { section: NavSection; tabs: (Nav
   return { section, tabs: section.tabs.map((t) => ({ ...t, active: isActiveHref(t.href, pathname) })) };
 }
 
+/** Old page names, kept searchable in the palette after the plain-words rename. */
+const FORMERLY: Record<string, string> = { explore: "Explore", portals: "Portals", "scheduled-scans": "Scheduled scans" };
+
 /** Every destination, for the command palette: each section's pages by their own names, Add a job, Admin, Settings. */
 export function allPages(isAdmin = false): { href: string; label: string }[] {
   const out: { href: string; label: string }[] = [];
   for (const s of NAV) {
-    if (s.tabs) out.push(...s.tabs.map((t) => ({ href: t.href, label: t.label === s.label ? t.label : `${t.label} · ${s.label}` })));
+    if (s.tabs) out.push(...s.tabs.map((t) => ({ href: t.href, label: `${t.label === s.label ? t.label : `${t.label} · ${s.label}`}${FORMERLY[t.key] ? ` (${FORMERLY[t.key]})` : ""}` })));
     else out.push({ href: s.href, label: s.label });
   }
   out.push({ href: WORKSPACE_HREF, label: `${ADD_JOB_LABEL} · New application` });

@@ -35,13 +35,13 @@ export async function GET(req: Request) {
     try {
       const [{ workbook }, seen] = await Promise.all([readMember(uid), db.doc(`users/${uid}/discover/seen`).get()]);
       const input = scanInputFor(workbook);
-      if (!input.boards.length && !input.jobBoards.length) summary = "Nothing to scan — add tracked companies or job boards under Portals.";
+      if (!input.boards.length && !input.jobBoards.length) summary = "Nothing to scan — add tracked companies or job boards under Find jobs › Companies & boards.";
       else {
         const result = await runScan(input);
         await db.doc(`users/${uid}/discover/lastScan`).set(compactScan(result, "server") as unknown as Record<string, unknown>);
         const roles = scanRoles(result, (seen.data()?.dismissed ?? {}) as Record<string, unknown>);
         const read = result.boards.filter((b) => b.status === "ok").length;
-        if (profile.triageMode === "manual") summary = `Scanned ${read} of ${result.boards.length} portals: ${roles.length} matching roles wait in Explore, unscored.`;
+        if (profile.triageMode === "manual") summary = `Scanned ${read} of ${result.boards.length} portals: ${roles.length} matching roles wait in Find jobs, unscored.`;
         else {
           let inbox = 0, review = 0, scored = 0;
           for (let i = 0; i < roles.length && scored < SCORE_PER_SCAN && Date.now() - started < BUDGET_MS; i += SCORE_BATCH) {

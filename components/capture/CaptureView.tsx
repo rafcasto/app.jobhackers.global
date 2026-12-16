@@ -69,7 +69,7 @@ export default function CaptureView() {
     try {
       const name = r.board?.slug && !/\//.test(r.board.slug) ? r.board.slug : companyFromHost(r.url);
       const t = await api<TrackCompanyResponse>("/api/extension/track-company", { name, url: r.url });
-      setNotes((n) => ({ ...n, track: t.added ? `Tracked as “${t.line}” — Explore will scan it.` : "Already in your Portals." }));
+      setNotes((n) => ({ ...n, track: t.added ? `Tracked as “${t.line}” — the scan will cover it.` : "Already in Companies & boards." }));
     } catch (e) { setNotes((n) => ({ ...n, track: `✕ ${e instanceof Error ? e.message : "Couldn't track it."}` })); }
     finally { setBusy(null); }
   }

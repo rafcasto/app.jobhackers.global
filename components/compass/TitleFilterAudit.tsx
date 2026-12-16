@@ -28,7 +28,7 @@ export default function TitleFilterAudit({ uid, draft }: { uid?: string; draft: 
       {a.noisy.length > 0 && <p className="text-jh-body"><span className="font-semibold text-jh-ink">Noisy</span> (lets in a lot that scores badly): {a.noisy.map((n) => `${n.keyword} (${n.hits}, avg ${n.avgScore})`).join(", ")}.</p>}
       {a.duplicates.length > 0 && <p className="text-jh-body"><span className="font-semibold text-jh-ink">Duplicates</span> of a keyword above: {a.duplicates.join(", ")}.</p>}
       {a.unmatchedRows > 0 && <p className="text-jh-mute">{a.unmatchedRows} kept posting{a.unmatchedRows === 1 ? "" : "s"} match none of these — the filter changed since, or the AI read them from your archetypes.</p>}
-      <p className="text-jh-mute">Scores are each posting&rsquo;s triage score. Zero tokens.</p>
+      <p className="text-jh-mute">Scores are each posting&rsquo;s quick score. Zero tokens.</p>
     </div>
   );
 }

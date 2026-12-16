@@ -58,7 +58,7 @@ export const isModeName = (v: unknown): v is ModeName => typeof v === "string" &
 export const MODE_LABEL: Record<ModeName, string> = {
   evaluate: "Evaluate a posting (oferta)", triage: "First-pass triage", "tailor-cv": "Tailor my CV", pdf: "CV PDF payload (pdf)", cover: "Cover letter", answers: "Form answers", email: "Email",
   research: "Company research (deep)", "interview-prep": "Interview prep", practice: "Practice a round", debrief: "Debrief a round", redflags: "Interview red flags",
-  "interview-plan": "Interview prep plan", "offer-prep": "Offer walk-through", negotiation: "Negotiation", outreach: "Outreach message", "classify-reply": "Classify a reply", "search-profile": "Read archetypes (search profile)", intake: "Intake proposals", compare: "Compare offers (ofertas)", kit: "New application kit", tool: "Career tools (titles, upskill, ats…)", hunt: "Explore › AI hunt (discover)",
+  "interview-plan": "Interview prep plan", "offer-prep": "Offer walk-through", negotiation: "Negotiation", outreach: "Outreach message", "classify-reply": "Classify a reply", "search-profile": "Read archetypes (search profile)", intake: "Intake proposals", compare: "Compare offers (ofertas)", kit: "New application kit", tool: "Career tools (titles, upskill, ats…)", hunt: "Find jobs › AI hunt (discover)",
 };
 
 const STANDARD = "claude-sonnet-5-5", ECONOMY = "claude-haiku-5-5";

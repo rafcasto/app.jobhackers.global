@@ -159,7 +159,7 @@ function SeekPreview({ uid, workbook, field, draft }: { uid: string | null; work
     return <div className="mt-2 space-y-1 text-sm">{r.invalid.map((x) => <p key={x.line} className="text-jh-red">“{x.line}” won&rsquo;t run: {x.error}</p>)}</div>;
   }
   if (field !== "enabled") return null;
-  if (r.off) return <p className="mt-2 text-sm text-jh-mute">Off — Explore won&rsquo;t search SEEK.</p>;
+  if (r.off) return <p className="mt-2 text-sm text-jh-mute">Off — the scan won&rsquo;t search SEEK.</p>;
   const { basis } = r;
   if (r.origin === "derived" && !basis.sites.length) return <p className="mt-2 text-sm text-jh-mute">Nothing to search yet: add New Zealand or Australia (or a city there) to your <Link href="/portals?section=scan-filters" className="link text-sm">Location filter</Link>.</p>;
   if (r.origin === "derived" && !basis.keywords.length) return <p className="mt-2 text-sm text-jh-mute">Nothing to search yet: add your roles to the <Link href="/portals?section=title-filter" className="link text-sm">Title filter</Link> or <Link href="/profile/targets?section=roles" className="link text-sm">Target roles</Link>.</p>;

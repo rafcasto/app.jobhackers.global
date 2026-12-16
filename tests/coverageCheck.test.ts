@@ -22,10 +22,10 @@ test("coverage-check.mjs: surfaced, tracked (title filter / not seen / other boa
   assert.equal(diagnose({ url, company: "Acme", title: "Platform Engineer" }, ctx(wb), seenKey).gap, "tracked-not-seen");
   const other = diagnose({ url: "https://jobs.lever.co/acme/abc", company: "Acme", title: "Platform Engineer" }, ctx(wb), seenKey);
   assert.equal(other.gap, "tracked-not-seen");
-  assert.match(other.fix, /the entry reads another board: point "Acme" in Portals › Tracked companies at https:\/\/jobs\.lever\.co\/acme/);
+  assert.match(other.fix, /the entry reads another board: point "Acme" in Companies & boards › Tracked companies at https:\/\/jobs\.lever\.co\/acme/);
   const un = diagnose({ url: "https://jobs.ashbyhq.com/globex/xyz", company: "Globex", title: "Backend Engineer" }, ctx(wb), seenKey);
   assert.equal(un.gap, "untracked");
-  assert.equal(un.fix, "add to Portals › Tracked companies: Globex — https://jobs.ashbyhq.com/globex");
+  assert.equal(un.fix, "add to Companies & boards › Tracked companies: Globex — https://jobs.ashbyhq.com/globex");
   assert.match(diagnose({ url: "https://jobs.ashbyhq.com/globex/xyz", company: "Globex", title: "Sales Intern" }, ctx(wb), seenKey).fix, /only with a title keyword/);
   assert.equal(diagnose({ url: "https://careers.initech.example/job/9", company: "Initech", title: "Engineer" }, ctx(wb), seenKey).gap, "untracked-unsupported-ats");
 });

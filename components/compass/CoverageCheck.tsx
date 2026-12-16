@@ -31,7 +31,7 @@ export default function CoverageCheck() {
   return (
     <section className="card p-4" aria-label="Coverage check">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="block font-display text-ui font-semibold text-jh-ink">Found a posting the scan missed?</span><span className="block text-sm text-jh-mute">See why, and the one Portals change that would have caught it — no AI, nothing changes for you.</span></span>
+        <span><span className="block font-display text-ui font-semibold text-jh-ink">Found a posting the scan missed?</span><span className="block text-sm text-jh-mute">See why, and the one Companies & boards change that would have caught it — no AI, nothing changes for you.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (

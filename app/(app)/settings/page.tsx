@@ -102,9 +102,9 @@ export default function SettingsPage() {
       <MailboxCard />
 
       <section className="space-y-3" aria-labelledby="s-scan">
-        <h2 id="s-scan" className="text-lg">Triage after a scan</h2>
+        <h2 id="s-scan" className="text-lg">Quick score after a scan</h2>
         <div className="card space-y-3 p-6">
-          {([["auto", "Automatic", "Every new role a scan finds is scored right away and the ones that pass land in your inbox — career-ops' pipeline mode. One small AI call per new role, up to 60 a scan."], ["manual", "Manual", "New roles wait in Explore, unscored. You tick the ones worth a look and press Triage — only those spend. career-ops' web inbox works this way."]] as const).map(([k, label, help]) => (
+          {([["auto", "Automatic", "Every new role a scan finds is scored right away and the ones that pass land in your inbox — career-ops' pipeline mode. One small AI call per new role, up to 60 a scan."], ["manual", "Manual", "New roles wait in Find jobs, unscored. You tick the ones worth a look and press Quick score — only those spend."]] as const).map(([k, label, help]) => (
             <label key={k} className="flex items-start gap-3 text-sm">
               <input type="radio" name="triage-mode" className="mt-1" checked={(profile?.triageMode ?? "auto") === k} onChange={() => { if (uid) void mergeDoc(paths.profile(uid), { triageMode: k }); }} />
               <span><span className="font-semibold text-jh-ink">{label}</span><span className="block text-xs text-jh-mute">{help}</span></span>

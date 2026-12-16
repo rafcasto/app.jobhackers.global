@@ -148,7 +148,7 @@ function UsageTab({ call }: { call: Call }) {
       {!report && !error ? <p className="text-jh-mute animate-pulse">Summing the ledger…</p> : report && (
         <>
           <Tiles items={[["Cost", usd(report.total.costUsd)], ["Calls", report.total.calls], ["Input tokens", tokens(report.total.inputTokens)], ["Output tokens", tokens(report.total.outputTokens)], ["Cache reads", tokens(report.total.cacheReadTokens)], ["Web searches", report.total.webSearches]]} cols={6} />
-          {report.total.calls === 0 ? <div className="card p-6"><EmptyState title="No usage in this period" body="Every model call lands here as it happens — an evaluation, a triage, a draft, an intake." /></div> : (
+          {report.total.calls === 0 ? <div className="card p-6"><EmptyState title="No usage in this period" body="Every model call lands here as it happens — an evaluation, a quick score, a draft, an intake." /></div> : (
             <>
               <UsageTable title="Per member" rows={report.byUser} keyLabel="Member" extra={(b) => {
                 const u = b as UsageReport["byUser"][number];
