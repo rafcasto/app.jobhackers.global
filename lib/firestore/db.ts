@@ -22,6 +22,8 @@ export const paths = {
   /** The CV as it was before the last upload replaced it (career-ops: "Save updates cv.md and backs up the previous version"). */
   cvBackup: (uid: string) => doc(db, "users", uid, "settings", "cvBackup"),
   prepProgress: (uid: string) => doc(db, "users", uid, "settings", "prepProgress"),
+  /** Today rows marked Done today (lib/today/done.ts): { day, keys }. */
+  todayDone: (uid: string) => doc(db, "users", uid, "settings", "todayDone"),
   applications: (uid: string) => collection(db, "users", uid, "applications"),
   application: (uid: string, id: string) => doc(db, "users", uid, "applications", id),
   statusEvents: (uid: string) => collection(db, "users", uid, "statusEvents"),
