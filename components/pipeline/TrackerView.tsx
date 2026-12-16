@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, Plus, Scale, Sparkles, X } from "lucide-react";
+import { Download, Kanban, List, Plus, Scale, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
-import { createDoc, patchDoc, paths } from "@/lib/firestore/db";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { STATES, STATE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
@@ -20,6 +19,16 @@ import { useAuth } from "@/components/AuthProvider";
 import AddApplicationSheet from "./AddApplicationSheet";
 import SponsorSweep from "./SponsorSweep";
 import { appHref } from "@/lib/pipeline/routes";
+import { TRACK_PARAM, openAddJob } from "@/lib/shell/addJob";
+import Segmented from "@/components/shell/Segmented";
+import { setApplicationStatus } from "@/lib/pipeline/setStatus";
+import { MARKET_MEANING, isExitFree, marketOf, pastApplied, type Market } from "@/lib/pipeline/market";
+import { setBoardOn, useBoardOn } from "@/lib/pipeline/boardPref";
+import PipelineBoard from "./PipelineBoard";
+
+type MarketFilter = "all" | Market;
+type PipelineLayout = "list" | "board";
+const parseLayout = (raw: string | null): PipelineLayout => (raw === "board" ? "board" : "list");
 
 /** The statuses a tracked row can be set to in bulk (the inbox has its own tab). */
 const BULK_STATES = STATES.filter((s) => s !== "discovered");
@@ -45,11 +54,21 @@ export default function TrackerView() {
   // Default: the inbox when something waits there, else ALL.
   const tab: PipelineTab = chosen ?? (inboxCount > 0 ? "INBOX" : "ALL");
   useEffect(() => { if (open) router.replace(appHref(open)); }, [open, router]);
-  const [adding, setAdding] = useState(false);
+  // ?add=1 — "Just track it" from the Add a job chooser: open the Add application sheet, then drop the param.
+  const trackNow = params.get(TRACK_PARAM) === "1";
+  const adding = trackNow;
+  const addedRef = useRef(false);
+  // After a save the sheet calls onAdded (go to the new row) then onClose: don't send the member back to /pipeline.
+  const closeAdding = () => { if (!addedRef.current) router.replace("/pipeline"); addedRef.current = false; };
   const [q, setQ] = useState("");
   const [min, setMin] = useState<number | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);
+  // Visible vs hidden market (lib/pipeline/market.ts), and the opt-in board (off until turned on here or in Settings).
+  const [market, setMarket] = useState<MarketFilter>("all");
+  const boardOn = useBoardOn();
+  const [layout, setLayout] = useLocalPref<PipelineLayout>("jh:pipeline-layout", parseLayout, (v) => v);
+  const isBoard = boardOn && layout === "board";
 
   const tracked = useMemo(() => p.applications.filter((a) => a.state !== "discovered"), [p.applications]);
   const hidden = useMemo(() => hiddenRows(tracked), [tracked]);
@@ -75,14 +94,29 @@ export default function TrackerView() {
   const [bulkNote, setBulkNote] = useState<string | null>(null);
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
+  const narrow = useCallback((list: Application[]) => {
+    let out = list;
+    if (min !== null) out = out.filter((a) => typeof a.score === "number" && a.score >= min);
+    const needle = q.trim().toLowerCase();
+    if (needle) out = out.filter((a) => `${a.company} ${a.role}`.toLowerCase().includes(needle));
+    if (market !== "all") out = out.filter((a) => marketOf(a) === market);
+    return out;
+  }, [min, q, market]);
+
   const rows = useMemo(() => {
     if (tab === "INBOX") return [];
     let list = rowsOnTab(tracked, tab, hidden, showHidden);
-    if (min !== null) list = list.filter((a) => typeof a.score === "number" && a.score >= min);
-    const needle = q.trim().toLowerCase();
-    if (needle) list = list.filter((a) => `${a.company} ${a.role}`.toLowerCase().includes(needle));
+    list = narrow(list);
     return [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt));
-  }, [tracked, tab, hidden, showHidden, min, q]);
+  }, [tracked, tab, hidden, showHidden, narrow]);
+  // The board shows every tracked row (exits in Closed), narrowed by the same search, score and market filters.
+  const boardRows = useMemo(() => [...narrow(tracked)].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt)), [tracked, narrow]);
+  const mix = useMemo(() => {
+    const active = tracked.filter(isExitFree);
+    const of = (m: Market) => active.filter((a) => marketOf(a) === m);
+    const v = of("visible"), h = of("hidden");
+    return { total: active.length, visible: v.length, hidden: h.length, vPast: v.filter((a) => pastApplied(a.state)).length, hPast: h.filter((a) => pastApplied(a.state)).length };
+  }, [tracked]);
   const tabTotal = tab === "INBOX" ? 0 : counts[tab];
   const selectedRows = rows.filter((a) => selected.has(a.id));
 
@@ -105,10 +139,7 @@ export default function TrackerView() {
     const failed: string[] = [];
     for (const a of selectedRows) {
       if (a.state === state) continue;
-      try {
-        await createDoc(paths.statusEvents(p.uid), { applicationId: a.id, from: a.state, to: state, at: p.today, source: "web", note: "Status set for selected applications" });
-        await patchDoc(paths.application(p.uid, a.id), { state, stateAt: p.today, ...(state === "applied" && !a.appliedAt ? { appliedAt: p.today } : {}) });
-      } catch { failed.push(a.company); }
+      try { await setApplicationStatus(p.uid, a, state, p.today, "Status set for selected applications"); } catch { failed.push(a.company); }
     }
     setBulkBusy(false); setSelected(new Set());
     setBulkNote(failed.length ? `${failed.length} not saved: ${failed.join(", ")}` : `Saved as ${STATE_LABEL[state]}.`);
@@ -119,10 +150,41 @@ export default function TrackerView() {
       <PageHeader eyebrow="JobHacking" title="Pipeline" intro={p.loading ? "Your inbox and your tracked applications." : `${inboxCount} in inbox · ${tracked.length} tracked`}
         actions={<>
           <Link href="/pipeline/compare" className="btn-secondary btn-sm"><Scale className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Compare</Link>
-          <button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add application</button>
-          <Link href="/pipeline/new" className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</Link>
+          <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add a job</button>
         </>} />
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {boardOn
+          ? <Segmented<PipelineLayout> label="Pipeline layout" value={layout} onChange={setLayout} items={[{ key: "list", label: "List", icon: List }, { key: "board", label: "Board", icon: Kanban }]} />
+          : <p className="text-sm text-jh-mute">See your roles by stage, coloured by visible and hidden market. <button type="button" className="link text-sm" onClick={() => { setBoardOn(true); setLayout("board"); }}>Try the board view</button></p>}
+        {(tab !== "INBOX" || isBoard) && <Segmented<MarketFilter> label="Market" value={market} onChange={setMarket} items={[
+          { key: "all", label: "All" }, { key: "visible", label: "Visible", ...(isBoard ? { badge: { n: mix.visible } } : {}) }, { key: "hidden", label: "Hidden", ...(isBoard ? { badge: { n: mix.hidden } } : {}) }]} />}
+      </div>
+
+      {isBoard ? <>
+        {mix.total > 0 && (
+          <div className="card p-4" aria-label="Where your active roles come from">
+            <p className="font-display text-sm font-semibold text-jh-ink">Where your {mix.total} active roles come from</p>
+            <div className="mt-3 flex h-2 overflow-hidden rounded-pill bg-jh-mist" role="img" aria-label={`${mix.visible} visible, ${mix.hidden} hidden`}>
+              <span className="bg-mkt-vis" style={{ width: `${(mix.visible / mix.total) * 100}%` }} /><span className="bg-mkt-hid" style={{ width: `${(mix.hidden / mix.total) * 100}%` }} />
+            </div>
+            <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-jh-body">
+              <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-mkt-vis align-[-1px]" aria-hidden /><span className="font-semibold text-jh-ink">Visible</span> <Mono>{mix.visible}</Mono> · <Mono>{mix.vPast}</Mono> got past Applied <span className="text-jh-mute">· {MARKET_MEANING.visible}</span></span>
+              <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-mkt-hid align-[-1px]" aria-hidden /><span className="font-semibold text-jh-ink">Hidden</span> <Mono>{mix.hidden}</Mono> · <Mono>{mix.hPast}</Mono> got past Applied <span className="text-jh-mute">· {MARKET_MEANING.hidden}</span></span>
+            </p>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role…" aria-label="Search applications" />
+          <select className="field h-9 w-auto py-0 text-sm" value={min ?? ""} onChange={(e) => setMin(e.target.value ? Number(e.target.value) : null)} aria-label="Minimum score">
+            <option value="">Any score</option>
+            {SCORE_FLOORS.map((f) => <option key={f} value={f}>score ≥ {f}</option>)}
+          </select>
+        </div>
+        {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p>
+          : <PipelineBoard rows={boardRows} onMove={(a, state) => setApplicationStatus(p.uid!, a, state, p.today, "Moved on the board")} />}
+        {inboxCount > 0 && <p className="text-sm text-jh-mute">Not on the board: <button type="button" className="link text-sm" onClick={() => { setLayout("list"); setChosen("INBOX"); }}><Mono>{inboxCount}</Mono> in Inbox</button>, waiting to be evaluated.</p>}
+      </> : <>
       <div className="space-y-2">
         {/* upstream's tab strip: one tab per status word, empty stages folded away */}
         <div className="flex min-w-0 flex-nowrap gap-1 overflow-x-auto overflow-y-hidden border-b border-jh-line" role="group" aria-label="Pipeline tabs">
@@ -225,8 +287,9 @@ export default function TrackerView() {
       )}
       {!p.loading && rows.length > 0 && <SponsorSweep pipeline={p} apps={rows} />}
       </>}
+      </>}
 
-      {adding && <AddApplicationSheet uid={p.uid!} user={p.user} today={p.today} onClose={() => setAdding(false)} onAdded={(id) => router.push(appHref(id))} />}
+      {adding && p.uid && <AddApplicationSheet uid={p.uid} user={p.user} today={p.today} onClose={closeAdding} onAdded={(id) => { addedRef.current = true; router.replace(appHref(id)); }} />}
     </div>
   );
 }

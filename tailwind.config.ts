@@ -24,6 +24,9 @@ const config: Config = {
         },
         // The one brand signpost colour the portal uses for UI state: done · saved · met.
         rb: { "green-dark": "#2f7a3a", "green-soft": "#e6f2e8" },
+        // Pipeline market: visible (advertised: boards, portals, scans) vs hidden (referrals, intros, contacts, pitches).
+        // Blue reads dark and amber light, so they differ in grayscale too; tag text passes 4.5:1 on its tint.
+        mkt: { vis: "#2f5fd0", "vis-soft": "#e8eefc", hid: "#d97706", "hid-soft": "#fdf0dc", "hid-ink": "#92400e" },
       },
       fontFamily: {
         display: ["Poppins", "Helvetica Neue", "Arial", "sans-serif"],

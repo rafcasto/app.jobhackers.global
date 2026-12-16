@@ -37,15 +37,15 @@ export interface PageDef { key: PageKey; group: PageGroup; label: string; navLab
 // Keys are the stored Firestore keys and never change; labels and hrefs follow career-ops (docs/TERMINOLOGY_REALIGNMENT.md).
 export const PAGES: readonly PageDef[] = [
   { key: "narrative", group: "profile", label: "Narrative", title: "Narrative", href: "/profile/narrative", icon: UserRound,
-    intro: "Who you are — career-ops' candidate and narrative: the contact block of every application, your headline, your exit narrative, your superpowers and the proof points behind them." },
+    intro: "Who you are: the contact block of every application, your headline, your exit narrative, your superpowers and the proof points behind them." },
   { key: "true-north", group: "profile", label: "Targets", title: "Targets", href: "/profile/targets", icon: Navigation,
-    intro: "What you're aiming at — career-ops' target roles, compensation, location and dealbreakers. The evaluation scores every posting against these." },
+    intro: "What you're aiming at: target roles, compensation, location and dealbreakers. Every posting is scored against these." },
   { key: "companies", group: "search", label: "Companies & boards", title: "Companies & boards", href: "/portals", icon: Building2,
-    intro: "Where the scan looks — career-ops' portals.yml: tracked companies with their careers pages, job boards, SEEK searches, and the title, location and age filters." },
+    intro: "Where the scan looks: the companies you track and their careers pages, job boards, SEEK searches, and the title, location and age filters." },
   { key: "story-bank", group: "materials", label: "Story bank", title: "Story bank", href: "/story-bank", icon: BookOpen,
     intro: "The STAR+R stories behind every answer — five to ten master stories you adapt to the behavioural questions you get." },
   { key: "master-cv", group: "materials", label: "CV", title: "CV", href: "/cv", icon: FileText,
-    intro: "Your cv.md — the one CV every tailored CV starts from. Markdown; every fact here is the allowlist a tailored CV may use — nothing gets invented past it." },
+    intro: "Your master CV: the one every tailored CV starts from. A tailored CV only uses facts written here — nothing gets invented past it." },
   { key: "linkedin", group: "materials", label: "LinkedIn", title: "LinkedIn profile", href: "/linkedin", icon: IdCard,
     intro: "The profile a recruiter reads before they reply. Built from your Narrative and Story bank, within LinkedIn's limits." },
 ];

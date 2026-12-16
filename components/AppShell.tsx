@@ -10,6 +10,8 @@ import { BottomTabBar, MobileHeader } from "@/components/shell/MobileChrome";
 import { Plus } from "lucide-react";
 import { ADD_JOB_LABEL, SETTINGS_HREF, SETTINGS_LABEL, WORKSPACE_HREF, allPages, isActiveHref, sidebarItems, tabItems } from "@/lib/nav";
 import SectionTabs from "@/components/shell/SectionTabs";
+import AddJobChooser from "@/components/shell/AddJobChooser";
+import { openAddJob, useAddJobChooser } from "@/lib/shell/addJob";
 import CommandPalette from "@/components/shell/CommandPalette";
 import FirstScoreView from "@/components/shell/FirstScoreView";
 
@@ -25,6 +27,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const items = sidebarItems(pathname, isAdmin);
   const pages = useMemo(() => allPages(isAdmin), [isAdmin]);
   const addActive = isActiveHref(WORKSPACE_HREF, pathname);
+  const [adding, setAdding] = useAddJobChooser();
+  // The phone's middle tab opens the same chooser instead of a page.
+  const tabs = tabItems(pathname).map((t) => (t.key === "add" ? { ...t, onSelect: openAddJob } : t));
 
   async function onSignOut() { setSigningOut(true); try { await signOut(); } finally { setSigningOut(false); } }
 
@@ -39,9 +44,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-jh-paper">
       <div className="hidden md:block">
         <DesktopSidebar items={items} search={<CommandPalette pages={pages} />} onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} settingsLabel={SETTINGS_LABEL}
-          action={<Link href={WORKSPACE_HREF} aria-current={addActive ? "page" : undefined}
+          action={<button type="button" onClick={openAddJob} aria-haspopup="dialog" aria-current={addActive ? "page" : undefined}
             className="flex min-h-[36px] w-full items-center justify-center gap-2 rounded-sm bg-jh-ink px-3 font-display text-sm font-semibold text-white transition-colors duration-200 ease-out hover:bg-jh-body">
-            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> {ADD_JOB_LABEL}</Link>} />
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> {ADD_JOB_LABEL}</button>} />
       </div>
       <div className="md:hidden">
         <MobileHeader onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} />
@@ -51,7 +56,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-[1200px] px-5 py-6 pb-28 md:px-12 md:py-11 md:pb-11"><SectionTabs />{children}</div>
       </main>
 
-      <div className="md:hidden"><BottomTabBar items={tabItems(pathname)} /></div>
+      <div className="md:hidden"><BottomTabBar items={tabs} /></div>
+      {adding && <AddJobChooser onClose={() => setAdding(false)} />}
       <FirstScoreView />
     </div>
   );
