@@ -87,7 +87,7 @@ export default function IntakeView() {
         .map((p) => { const current = (workbook?.[p.section]?.[p.field] ?? "").trim(); return { ...p, key: `${p.section}.${p.field}`, current, on: !current && p.confidence !== "low" }; })
         .sort((a, b) => (order.get(a.key) ?? 999) - (order.get(b.key) ?? 999)));
       setUnknown(data.unknown ?? []);
-    } catch (e) { setError(e instanceof Error ? e.message : "Intake didn't complete."); }
+    } catch (e) { setError(e instanceof Error ? e.message : "The import didn't complete."); }
     finally { setPhase("idle"); }
   }
 
@@ -132,7 +132,7 @@ export default function IntakeView() {
 
   return (
     <div className="space-y-10">
-      <PageHeader eyebrow="Profile" title="Intake" intro="Bring in what you already have — your CV, your LinkedIn export, a diploma, a reference letter, what an AI assistant remembers about you. Each becomes proposals for your Profile, CV and Story bank. Nothing is written until you tick it." />
+      <PageHeader eyebrow="Profile" title="Import what you already have" intro="Bring in what you already have — your CV, your LinkedIn export, a diploma, a reference letter, what an AI assistant remembers about you. Each becomes proposals for your Profile, CV and Story bank. Nothing is written until you tick it." />
 
       {/* ---- 1 · Documents ---- */}
       <section className="space-y-3" aria-labelledby="in-docs">

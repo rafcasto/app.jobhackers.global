@@ -45,7 +45,7 @@ export default function OnboardingBanner({ workbook }: { workbook: Workbook | nu
       <div className="mt-3 h-1.5 overflow-hidden rounded-pill bg-white" role="progressbar" aria-valuemin={0} aria-valuemax={ITEMS.length} aria-valuenow={done} aria-label="Setup progress">
         <div className="h-full bg-rb-green-dark" style={{ width: `${(done / ITEMS.length) * 100}%` }} />
       </div>
-      <p className="mt-3 max-w-xl text-sm text-jh-mute">The better the app knows you, the better it scores and writes. Fill each in plain words, or let Intake read your CV and LinkedIn and propose them.</p>
+      <p className="mt-3 max-w-xl text-sm text-jh-mute">The better the app knows you, the better it scores and writes. Fill each in plain words, or import your CV and LinkedIn and let the app propose them.</p>
       <ol className="mt-3 space-y-1">
         {ITEMS.map((i) => {
           const isDone = !missing.includes(i);
