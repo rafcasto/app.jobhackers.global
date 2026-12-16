@@ -10,13 +10,13 @@ import CompanyLogo from "@/components/shell/CompanyLogo";
 import MarketTag, { marketStripe } from "./MarketTag";
 
 /** One application on the Pipeline — in the inbox (with its triage line) or tracked. Selectable when `onToggle` is given. */
-export default function PipelineRow({ app, today, selected, onToggle, focused }: { app: Application; today: string; selected?: boolean; onToggle?: () => void; focused?: boolean }) {
+export default function PipelineRow({ app, today, selected, onToggle, focused, next }: { app: Application; today: string; selected?: boolean; onToggle?: () => void; focused?: boolean; next?: string }) {
   const inStage = daysBetween(app.stateAt, today);
   const inbox = app.state === "discovered";
   const sub = inbox && app.triage ? `quick score: ${app.triage.reason}`
     : inbox && app.triageStatus === "pending" ? "quick score running…"
     : inbox && app.triageStatus === "error" ? `quick score didn't run — ${app.triageError ?? "open the row"}`
-    : [nextStepFor(app), app.industry].filter(Boolean).join(" · ");
+    : [next ?? nextStepFor(app), app.industry].filter(Boolean).join(" · ");
   const link = (
     <Link href={appHref(app.id)} className={`row w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] text-left transition-colors duration-200 ease-out hover:bg-jh-mist/60 focus-visible:bg-jh-mist/60 -mx-2 px-2 rounded-sm border-l-[3px] ${marketStripe(app)} ${focused ? "bg-jh-mist" : ""}`}>
       <span className="pt-0.5 text-right">{typeof app.score === "number" ? <ScoreMark score={app.score} /> : <TriageMark app={app} />}</span>
