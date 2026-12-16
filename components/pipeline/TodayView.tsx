@@ -2,10 +2,11 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
-import { paths, useLiveDoc } from "@/lib/firestore/db";
+import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
+import { doneToday, withDone, withoutDone, type TodayDoneDoc } from "@/lib/today/done";
 import { connectedAccounts, type MailboxSettings } from "@/lib/mail/types";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { STATE_LABEL, isBestFit } from "@/lib/pipeline/stages";
@@ -33,6 +34,12 @@ export default function TodayView() {
   const { data: profile } = useLiveDoc<Profile>(user ? paths.profile(user.uid) : null);
   const { data: workbook, loading: workbookLoading } = useLiveDoc<Workbook>(user ? paths.workbook(user.uid) : null);
   const { data: mailbox } = useLiveDoc<MailboxSettings>(user ? paths.mailbox(user.uid) : null);
+  // Done: a row hides until tomorrow, on every device; it comes back then if it still needs you.
+  const { data: doneDoc } = useLiveDoc<TodayDoneDoc>(user ? paths.todayDone(user.uid) : null);
+  const done = useMemo(() => doneToday(doneDoc, p.today), [doneDoc, p.today]);
+  const [lastDone, setLastDone] = useState<string | null>(null);
+  const markDone = (key: string) => { if (!user) return; setLastDone(key); void mergeDoc(paths.todayDone(user.uid), { ...withDone(doneDoc, p.today, key) }); };
+  const undoDone = (keys?: string[]) => { if (!user) return; setLastDone(null); void mergeDoc(paths.todayDone(user.uid), { ...withoutDone(doneDoc, p.today, keys) }); };
   const [compose, setCompose] = useState<Thread | null>(null);
   const [reply, setReply] = useState<Thread | null>(null);
 
@@ -89,8 +96,10 @@ export default function TodayView() {
       title: <>{c.app.company} <Sub>— {c.app.role}</Sub></>, detail: `evaluated ${fmtDate(c.evaluated)} · since then: ${c.changedSince.map((x) => `${SOURCE_LABEL[x.source] ?? x.source} (${fmtDate(x.changed)})`).join(", ")}` });
     return out.sort((a, b) => a.rank - b.rank);
   }, [due, replied, takeHomes, closing, bestFit, reeval]); // eslint-disable-line react-hooks/exhaustive-deps -- draftTo/setters are stable per render
-  const hotCount = queue.filter((q) => q.hot).length;
-  const summary = p.loading ? "Your action queue for today." : queue.length === 0 ? "Nothing needs you right now." : `${queue.length} ${queue.length === 1 ? "thing needs" : "things need"} you today${hotCount ? `. ${hotCount} ${hotCount === 1 ? "is" : "are"} urgent` : ""}.`;
+  const shown = queue.filter((q) => !done.has(q.key));
+  const hiddenDone = queue.length - shown.length;
+  const hotCount = shown.filter((q) => q.hot).length;
+  const summary = p.loading ? "Your action queue for today." : shown.length === 0 ? (queue.length ? "You're all caught up for today." : "Nothing needs you right now.") : `${shown.length} ${shown.length === 1 ? "thing needs" : "things need"} you today${hotCount ? `. ${hotCount} ${hotCount === 1 ? "is" : "are"} urgent` : ""}.`;
 
   return (
     <div className="space-y-8">
@@ -105,10 +114,17 @@ export default function TodayView() {
         </div>
       ) : (
         <>
-          {queue.length > 0 && (
+          {lastDone && done.has(lastDone) && (
+            <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-jh-mute">Marked done for today. <button type="button" className="link text-sm" onClick={() => undoDone([lastDone])}>Undo</button></p>
+          )}
+          {queue.length > 0 && shown.length === 0 && (
+            <div className="card p-6"><EmptyState title="You're all caught up" body={`Nothing left to chase, answer or decide today. ${hiddenDone} marked done; anything that still needs you comes back tomorrow.`} action={<button type="button" className="btn-secondary btn-sm" onClick={() => undoDone()}>Show them again</button>} /></div>
+          )}
+          {shown.length > 0 && (
             <section className="space-y-3" aria-label="Your action queue">
-              <SectionHeading count={queue.length} right={due.length ? <Link href="/followups" className="link text-sm">Open follow-ups →</Link> : undefined}>To do</SectionHeading>
-              <ol className="rows card px-4">{queue.map((q) => <QueueRow key={q.key} item={q} />)}</ol>
+              <SectionHeading count={shown.length} right={due.length ? <Link href="/followups" className="link text-sm">Open follow-ups →</Link> : undefined}>To do</SectionHeading>
+              <ol className="rows card px-4">{shown.map((q) => <QueueRow key={q.key} item={q} onDone={() => markDone(q.key)} />)}</ol>
+              {hiddenDone > 0 && <p className="text-xs text-jh-mute"><Mono>{hiddenDone}</Mono> marked done today. <button type="button" className="link text-xs" onClick={() => undoDone()}>Show them again</button></p>}
               {takeHomes.length > 0 && <p className="text-xs text-jh-mute">Take-homes turn red inside {ASSESSMENT_WARN_HOURS} hours. Record the submission on the application once it&rsquo;s in.</p>}
               {closingCount > 0 && <p className="text-xs text-jh-mute">Closing dates come from an evaluated role&rsquo;s notes (&ldquo;closes Oct 22&rdquo;, &ldquo;deadline 2026-10-22&rdquo;) or its saved posting, within 7 days.</p>}
               {reeval.candidates.length > 0 && <p className="text-xs text-jh-mute">Re-score: the score was set against what your profile said then. Evaluate again where the change matters — nothing is re-scored for you.</p>}
@@ -140,12 +156,13 @@ interface QueueItem {
 }
 const Sub = ({ children }: { children: ReactNode }) => <span className="font-body text-sm font-normal text-jh-mute">{children}</span>;
 
-function QueueRow({ item: q }: { item: QueueItem }) {
+function QueueRow({ item: q, onDone }: { item: QueueItem; onDone: () => void }) {
+  const titleId = `q-${q.key.replace(/[^\w-]/g, "_")}`;
   const body = (
     <span className="min-w-0">
       <span className="flex min-w-0 items-center gap-2">
         <span className={`shrink-0 rounded-xs px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${q.hot ? "bg-jh-red-soft text-jh-red" : "bg-jh-mist text-jh-body"}`}>{q.kind}{q.flag ? ` · ${q.flag}` : ""}</span>
-        <span className="truncate font-display text-ui font-semibold text-jh-ink">{q.title}</span>
+        <span id={titleId} className="truncate font-display text-ui font-semibold text-jh-ink">{q.title}</span>
       </span>
       <span className="mt-0.5 block truncate text-sm text-jh-mute">{q.detail}</span>
     </span>
@@ -159,6 +176,7 @@ function QueueRow({ item: q }: { item: QueueItem }) {
         {q.when && <Mono className={q.hot ? "font-semibold text-jh-red" : ""}>{q.when}</Mono>}
         {q.actions}
         {!q.actions && q.href && <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden />}
+        <button type="button" onClick={onDone} className="icon-btn" aria-label={`Done for today: ${q.kind}`} aria-describedby={titleId} title="Done for today. It comes back tomorrow if it still needs you."><Check className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
       </span>
     </li>
   );
