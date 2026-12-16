@@ -43,6 +43,7 @@ import RoleChangeRadar from "./RoleChangeRadar";
 import { companySlug } from "@/lib/pipeline/documents";
 import { PREPARATION_HREF } from "@/lib/nav";
 import CompanyLogo from "@/components/shell/CompanyLogo";
+import { runBadge } from "@/lib/pipeline/evaluationRunState";
 
 type Section = "status" | "evaluation" | "kit" | "interview";
 interface Tool { key: DraftKey; slug: string; label: string; body: string }
@@ -431,6 +432,16 @@ function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline:
     const r = appendStories(workbook?.["story-bank"]?.stories ?? "", stories);
     await mergeDoc(paths.workbook(pipeline.uid), { "story-bank": { stories: r.text } });
     setStoriesNote(r.added ? `${r.added} stor${r.added === 1 ? "y" : "ies"} added to your Story bank.` : "Every story is already in your Story bank.");
+  }
+  // A server evaluation still out on this row: say so and open it — the sheet picks the run up where it is.
+  const run = runBadge(app.evaluationRun);
+  if (run && !(run === "Evaluation failed" && app.report)) {
+    return (
+      <Panel title="Evaluate">
+        <p className="fact"><span className="font-semibold text-jh-ink">{run}</span> {run === "Evaluating…" ? "It runs on our server; this updates when it's done." : run === "Needs your answer" ? "The evaluation stopped at a question only you can answer." : run === "Report to review" ? "The report departs from career-ops' format — save it as is or evaluate again." : "The last run didn't finish."}</p>
+        <button type="button" onClick={onRun} className="btn-secondary btn-sm mt-3"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {run === "Evaluating…" ? "Watch it run" : "Open the evaluation"}</button>
+      </Panel>
+    );
   }
   if (!app.report) {
     return (
