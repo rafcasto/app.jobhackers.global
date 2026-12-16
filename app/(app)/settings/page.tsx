@@ -7,6 +7,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
 import { DEFAULT_CADENCE } from "@/lib/pipeline/cadence";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
+import { Mono } from "@/components/pipeline/shared";
 import type { CadenceSettings, Profile } from "@/lib/pipeline/types";
 import Link from "next/link";
 import { Shield } from "lucide-react";
@@ -46,7 +47,7 @@ export default function SettingsPage() {
   function flash(k: "profile" | "cadence") { setSaved(k); setTimeout(() => setSaved(null), 2500); }
 
   return (
-    <div className="space-y-8">
+    <div className="max-w-2xl space-y-8">
       <PageHeader eyebrow="JobHacking" title="Settings" intro="Your details, email, and follow-up timing." />
 
       {isAdmin && (
@@ -74,9 +75,11 @@ export default function SettingsPage() {
 
       <section className="space-y-3" aria-labelledby="s-cad">
         <h2 id="s-cad" className="text-lg">Follow-up timing</h2>
-        <p className="max-w-prose text-sm text-jh-mute">Every date on Follow-ups and Today is derived from these. Change a number and every due date recomputes.</p>
+        <p className="max-w-prose text-sm text-jh-mute">First nudge <Mono>{p.cadence.applied_first}</Mono> days after applying, then every <Mono>{p.cadence.applied_subsequent}</Mono> days, up to <Mono>{p.cadence.applied_max_followups}</Mono>. Every date on Follow-ups and Today comes from these.</p>
         <form onSubmit={saveCadence} className="card space-y-4 p-6">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <details className="text-sm">
+            <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">Change the days</summary>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
             {CADENCE_FIELDS.map((f) => (
               <div key={f.key}>
                 <label className="label" htmlFor={`c-${f.key}`}>{f.label}</label>
@@ -85,6 +88,7 @@ export default function SettingsPage() {
               </div>
             ))}
           </div>
+          </details>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={cad.enabled !== false} onChange={(e) => setCad({ ...cad, enabled: e.target.checked })} />
             <span><span className="font-semibold text-jh-ink">Remind me to follow up</span><span className="block text-xs text-jh-mute">Off hides the follow-up lists and due dates on Follow-ups and Today. Contacts, drafts and replies keep working, and your logged follow-ups are kept. career-ops&rsquo; <code>follow_ups.enabled</code>.</span></span>
@@ -107,7 +111,7 @@ export default function SettingsPage() {
         <div className="card p-6">
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={logosOn} onChange={(e) => setLogosOn(e.target.checked)} />
-            <span><span className="font-semibold text-jh-ink">Company logos</span><span className="block text-xs text-jh-mute">Shows each company&rsquo;s favicon beside its name, looked up by company name through this app (your browser never asks Google). Off shows a colored monogram. Saved in this browser. career-ops&rsquo; Config › logos.</span></span>
+            <span><span className="font-semibold text-jh-ink">Show company logos</span><span className="block text-xs text-jh-mute">Shows each company&rsquo;s favicon beside its name, looked up by company name through this app (your browser never asks Google). Off shows a colored monogram. Saved in this browser. career-ops&rsquo; Config › logos.</span></span>
           </label>
           <label className="mt-4 flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={boardOn} onChange={(e) => setBoardOn(e.target.checked)} />
