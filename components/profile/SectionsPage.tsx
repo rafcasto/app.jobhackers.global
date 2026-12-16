@@ -29,7 +29,7 @@ export function sectionsProgress(rows: readonly SectionRow[]): SectionsProgress 
 }
 
 export default function SectionsPage<K extends string>({
-  id, backHref, eyebrow, title, intro, actions, identity, lead, items, rows, active, panel, panelKey, loading = false, status, parent,
+  id, backHref, eyebrow, title, intro, actions, identity, lead, items, rows, active, panel, panelKey, loading = false, status, parent, layout = "rail",
 }: {
   /** Prefix for the section heading's id (one per page). */
   id: string;
@@ -55,6 +55,9 @@ export default function SectionsPage<K extends string>({
   status?: ReactNode;
   /** The hub this page sits under — a back row at the top of the rail and of the mobile overview (mobile only when the sidebar already shows the hub). */
   parent?: { label: string; href: string; mobileOnly?: boolean };
+  /** "cards": the overview is a grid of section cards on every screen size, and a section opens on its own with a
+   *  back row and prev / next. "rail" (default): the desktop rail beside the open section. */
+  layout?: "rail" | "cards";
 }) {
   const progress = sectionsProgress(rows);
   const shown: K = active ?? items[0].key;
@@ -83,6 +86,56 @@ export default function SectionsPage<K extends string>({
       </div>
     </div>
   );
+
+  const sectionView = (
+    <section className="space-y-4" aria-labelledby={`${id}-section-title`}>
+      <header className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          {meta.group && <p className="section-label mb-1">{meta.group.eyebrow} · {meta.group.label}</p>}
+          <h2 id={`${id}-section-title`} className="flex items-center gap-2 text-lg"><Icon className="h-5 w-5 text-jh-mute" strokeWidth={1.5} aria-hidden /> {meta.title}</h2>
+          <p className="mt-1 max-w-prose text-sm text-jh-mute">{meta.ask}</p>
+        </div>
+        {count && <span className="shrink-0 font-mono text-xs text-jh-mute pt-1.5">{count}</span>}
+      </header>
+      <div className="card p-6">
+        {loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : <div key={`${shown}-${panelKey ?? 0}`}>{panel(shown)}</div>}
+      </div>
+    </section>
+  );
+
+  if (layout === "cards") {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow={eyebrow} title={title} intro={intro} actions={actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : undefined} />
+        {status}
+        {active || items.length === 1 ? (
+          <>
+            {items.length > 1 && <Link href={backHref} className="-ml-2 inline-flex min-h-[44px] items-center gap-1 px-2 font-display font-semibold text-sm text-jh-mute hover:text-jh-ink">
+              <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden /> All {title} sections
+            </Link>}
+            {items.length === 1 && lead}
+            {sectionView}
+            {items.length > 1 && <nav className="flex items-center justify-between gap-3" aria-label="Neighbouring sections">
+              {prev ? <Link href={prev.href} className="btn-secondary btn-sm">← {prev.label}</Link> : <span />}
+              {next ? <Link href={next.href} className="btn-secondary btn-sm">{next.label} →</Link> : <span />}
+            </nav>}
+          </>
+        ) : (
+          <>
+            {parentRow && <div className={parent?.mobileOnly ? "md:hidden" : ""}>{parentRow}</div>}
+            {(identity || rows.length > 0) && (
+              <div className="card space-y-4 p-4">
+                {identity}
+                {progressBar}
+              </div>
+            )}
+            {lead}
+            {loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : <SectionList items={items} rows={rows} variant="cards" label={listLabel} />}
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
