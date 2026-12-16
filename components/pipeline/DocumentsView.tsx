@@ -41,7 +41,8 @@ export default function DocumentsView() {
 
   const header = (
     <header>
-      <h1 className="text-3xl">Documents</h1>
+      <span className="eyebrow">Files</span>
+      <h1 className="mt-1 text-3xl">Documents</h1>
       <p className="mt-1 text-jh-mute">Browse your generated CVs and cover letters.</p>
     </header>
   );
