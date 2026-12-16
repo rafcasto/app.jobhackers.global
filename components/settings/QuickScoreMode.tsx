@@ -7,14 +7,14 @@ import type { Profile } from "@/lib/pipeline/types";
 // wait in Find jobs until picked). Lives on Find jobs › Schedule, next to the scan it governs. Same field as before:
 // profile.triageMode.
 const MODES = [
-  ["auto", "Automatic", "Every new role a scan finds is scored right away and the ones that pass land in your inbox. One small AI call per new role, up to 60 a scan."],
-  ["manual", "Manual", "New roles wait in Find jobs, unscored. You tick the ones worth a look and press Quick score — only those spend."],
+  ["auto", "Quick-score automatically", "Every new role a scan finds is scored right away and the ones that pass land in your inbox. One small AI call per new role, up to 60 a scan."],
+  ["manual", "I'll pick", "New roles wait in Find jobs, unscored. You choose which ones to quick-score, and only those spend."],
 ] as const;
 
 export default function QuickScoreMode({ uid, profile }: { uid: string | undefined; profile: Profile | null | undefined }) {
   return (
     <section className="space-y-3" aria-labelledby="s-scan">
-      <h2 id="s-scan" className="text-lg">Quick score after a scan</h2>
+      <h2 id="s-scan" className="text-lg">After a scan</h2>
       <div className="card space-y-3 p-6">
         {MODES.map(([k, label, help]) => (
           <label key={k} className="flex items-start gap-3 text-sm">

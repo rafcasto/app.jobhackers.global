@@ -39,7 +39,7 @@ export const NAV: readonly NavSection[] = [
   { key: "find", label: "Find jobs", href: EXPLORE_HREF, icon: Search, group: "Find & apply", tabs: [
     { key: "explore", label: "Matches", href: EXPLORE_HREF, icon: Compass },
     { key: "portals", label: page("companies").label, href: page("companies").href, icon: page("companies").icon },
-    { key: "scheduled-scans", label: "Schedule", href: "/scheduled-scans", icon: CalendarClock },
+    { key: "scheduled-scans", label: "Schedule & scoring", href: "/scheduled-scans", icon: CalendarClock },
   ] },
   { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, group: "Find & apply" },
   { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send, group: "Find & apply" },

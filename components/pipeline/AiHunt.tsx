@@ -35,7 +35,7 @@ function sentencesOf(trace: AiTraceChunk[]): string[] {
 // skip roles restricted elsewhere — left to itself it reads the US-heavy open web. seed: Explore asking for a hunt
 // (its "Hunt in …" button), opening the panel with that text.
 export default function AiHunt({ user, workbook, today, known, places = [], seed }: { user: User | null; workbook: Workbook | null; today: string; known: { urls: string[]; companies: string[]; roles: string[] }; places?: string[]; seed?: { text: string; n: number } | null }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [intent, setIntent] = useState("");
   const [local, setLocal] = useState(true);
   const panel = useRef<HTMLElement>(null);
@@ -106,7 +106,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
   return (
     <section ref={panel} className="card scroll-mt-6 p-4" aria-label="AI hunt">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="flex items-center gap-1.5 font-display text-ui font-semibold text-jh-ink"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> AI hunt</span><span className="block text-sm text-jh-mute">Describe the role — an AI hunts the open web for it.</span></span>
+        <span><span className="flex items-center gap-1.5 font-display text-ui font-semibold text-jh-ink"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Search the web with AI</span><span className="block text-sm text-jh-mute">Describe the role in your own words. The AI searches the public web and shows its reasoning as it goes.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
