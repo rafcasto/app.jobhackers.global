@@ -7,6 +7,7 @@ import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
 import type { Profile, ScanSchedule } from "@/lib/pipeline/types";
+import QuickScoreMode from "@/components/settings/QuickScoreMode";
 
 const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 
@@ -49,15 +50,13 @@ export default function ScheduledScansView() {
           </select>
           <span className="text-sm text-jh-mute">your time ({s?.tz ?? browserTz()})</span>
         </div>
-        <p className="text-sm text-jh-mute">
-          Quick score is <span className="text-jh-ink">{profile?.triageMode === "manual" ? "manual" : "automatic"}</span>: {profile?.triageMode === "manual" ? "new roles wait in Find jobs, unscored, until you pick some." : "new roles get a quick score and go into your inbox — one small AI call each, up to 60 a day."} <Link href="/settings" className="link text-sm">Change in Settings</Link>
-        </p>
         <div className="flex items-center gap-3">
           <button type="button" onClick={save} disabled={busy || !draft} className="btn-primary btn-sm">{busy ? "Saving…" : "Save"}</button>
           {saved && !draft && <span className="flex items-center gap-1 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved</span>}
         </div>
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </section>
+      <QuickScoreMode uid={user?.uid} profile={profile} />
       <section className="space-y-2" aria-label="Last run">
         <p className="section-label">Last run</p>
         {s?.lastRunAt ? <p className="text-sm text-jh-body">{new Date(s.lastRunAt).toLocaleString()} — {s.lastResult} <Link href="/explore" className="link text-sm">Open Find jobs</Link></p> : <p className="text-sm text-jh-mute">Not run yet.</p>}

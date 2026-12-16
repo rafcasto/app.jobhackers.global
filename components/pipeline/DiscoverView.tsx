@@ -337,7 +337,7 @@ export default function DiscoverView() {
           )}
           {tab === "unscored" && pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">
-              {manual && <p className="text-sm text-jh-mute">Quick score is manual (Settings): tick the roles worth a look, then Quick score — only those spend.</p>}
+              {manual && <p className="text-sm text-jh-mute">Quick score is manual (<Link href="/scheduled-scans" className="link text-sm">Schedule</Link>): tick the roles worth a look, then Quick score — only those spend.</p>}
               <SectionHeading count={pending.length} right={(() => { const sel = pending.filter((r) => picked.has(r.url)); const go = sel.length ? sel : pending; return <button type="button" onClick={() => { void scoreRoles(go.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Quick score {sel.length ? `${Math.min(sel.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>; })()}>Keyword match — not yet scored</SectionHeading>
               <ol className="rows">
                 {pending.slice(0, 200).map((r) => (

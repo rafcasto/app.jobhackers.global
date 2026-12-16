@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { Check, Mail } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { paths, useLiveDoc } from "@/lib/firestore/db";
-import { OAUTH_PROVIDERS, PROVIDER_LABEL, connectedAccounts, type MailProvider, type MailboxSettings } from "@/lib/mail/types";
+import { OAUTH_PROVIDERS, PROVIDER_LABEL, connectedAccounts, providerShown, type MailProvider, type MailboxSettings } from "@/lib/mail/types";
 import { connectImap, connectMailbox, disconnectMailbox, setDefaultMailbox } from "@/lib/mail/client";
 import { IMAP_PRESETS, presetFor, type ServerSettings } from "@/lib/mail/presets";
 
 const fmt = (ms: number | null | undefined) => (ms ? new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 
-// Config › Email: link Gmail or Outlook so Follow-ups can send from your own address and pick up replies on its own.
+// Settings › Email: link Gmail (Outlook and IMAP behind NEXT_PUBLIC_MAIL_PROVIDERS) so Follow-ups can send from your own address and pick up replies on its own.
 // Nothing is ever sent without a click in the composer; replies arrive unclassified and wait for you.
 export default function MailboxCard() {
   const { user } = useAuth();
@@ -42,9 +42,9 @@ export default function MailboxCard() {
   return (
     <section className="space-y-3" aria-labelledby="s-mail">
       <h2 id="s-mail" className="text-lg">Email</h2>
-      <p className="max-w-prose text-sm text-jh-mute">Link your mailbox and Follow-ups can send from your own address and track mail with your contacts by itself — even threads you started outside the app. Nothing goes out unless you press Send; a reply arrives unclassified and waits for you.</p>
+      <p className="max-w-prose text-sm text-jh-mute">Send follow-ups from your own address. Replies show up by themselves — even on threads you started outside the app.</p>
       <div className="card divide-y divide-jh-line px-5">
-        {OAUTH_PROVIDERS.map((p) => {
+        {OAUTH_PROVIDERS.filter((p) => providerShown(p, data)).map((p) => {
           const a = data?.accounts?.[p];
           const isDefault = linked.length > 1 && data?.defaultProvider === p;
           return (
@@ -67,11 +67,16 @@ export default function MailboxCard() {
             </div>
           );
         })}
-        <ImapRow data={data} linkedCount={linked.length} busy={busy} run={run} />
+        {providerShown("imap", data) && <ImapRow data={data} linkedCount={linked.length} busy={busy} run={run} />}
       </div>
       {notice && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {notice}</p>}
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
-      <p className="text-xs text-jh-mute">Gmail and Outlook sign in with Google or Microsoft; other mailboxes connect with IMAP/SMTP and an app password (never your normal password), stored encrypted on our server. We send mail only when you press Send, and read it. About once an hour we look only at threads you started here, mail with your contacts, and hiring mail (like an interview invite) from companies you applied to — the first check reaches back 3 months, and nothing else is stored. Mail you send to a contact from your own mailbox counts as a follow-up. Disconnect revokes access. <a href="/privacy#email" className="link text-xs">How we handle your email</a>.</p>
+      <ul className="space-y-1 text-sm text-jh-body" aria-label="How we handle your email">
+        {["Nothing is sent until you press Send.", "About once an hour we check only threads with your contacts and hiring mail from companies you applied to. The first check goes back 3 months; nothing else is stored.", "Disconnect any time and access is revoked."].map((t) => (
+          <li key={t} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-rb-green-dark" strokeWidth={2} aria-hidden />{t}</li>
+        ))}
+      </ul>
+      <p className="text-xs text-jh-mute">Mail you send to a contact from your own mailbox counts as a follow-up. Other mailboxes use an app password (never your normal password), stored encrypted. <a href="/privacy#email" className="link text-xs">How we handle your email</a></p>
     </section>
   );
 }
