@@ -10,8 +10,10 @@ import { BATCH_PROMPT_MD, JURISDICTION_TABLES, OFERTA_SIGNALS, SHARED_MD_FULL } 
 import { parseEvaluationOptions, selectedEvaluationInstructions } from "./careerops/evaluation-options.mjs";
 
 // A full report — Block B at its row budget, 6–10 STAR+R rows, the signals table, the cover letter draft, the Machine Summary — runs
-// 8–12K tokens; the cap leaves room so the summary is never the part that gets cut.
-export const EVALUATE_MAX_TOKENS = 24_000;
+// 8–12K tokens, but thinking at high effort and web-search turns count against the cap too, and 24K cut long postings off
+// before the end. 64K is the usual ceiling for a streamed call (every 5.5 model allows 128K); a run is billed for the tokens
+// it uses, not the cap, so a short report costs what it did.
+export const EVALUATE_MAX_TOKENS = 64_000;
 
 /** The preface: how this run differs from a career-ops checkout, and nothing about how to evaluate — that is upstream's text. */
 export const EVALUATE_PREFACE = `You are running career-ops' \`oferta\` mode — the full A–H evaluation of ONE job posting — inside the JobHackers portal, for the member whose profile, CV and story bank follow this prompt. The mode file, the Scoring System and the Machine Summary schema below are career-ops' own text, verbatim (career-ops-hq/career-ops @ ${UPSTREAM.sha.slice(0, 7)}, ${UPSTREAM.date}). Follow them EXACTLY: every section the **Report format** specifies, in its order, the same tables, labels and markers, the same Machine Summary. Do not improvise another scoring system or report layout. Where the text names a file, a script, a shell command or a tool you do not have, this preface says what stands in for it; everything else applies as written.
