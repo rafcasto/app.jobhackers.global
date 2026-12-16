@@ -1,7 +1,7 @@
 "use client";
 
 import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, Copy, FileText, Upload, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
@@ -23,6 +23,8 @@ type Draft = Proposal & { key: string; on: boolean; current: string };
 
 const sha256 = async (text: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 const guessKind = (name: string): SourceKind => /linkedin|profile/i.test(name) ? "linkedin" : /cv|resume|résumé|lebenslauf/i.test(name) ? "cv" : /diploma|transcript|degree|certificate/i.test(name) ? "diploma" : /reference|referee|recommendation/i.test(name) ? "reference" : /chatgpt|gemini|claude|export/i.test(name) ? "ai-export" : "other";
+/** The member's saved cv.md as a document: Targets and the rest of the profile are read from it, never cv.md itself. */
+export const SAVED_CV_NAME = "Your saved CV (cv.md)";
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 export default function IntakeView() {
@@ -49,6 +51,14 @@ export default function IntakeView() {
     const hash = await sha256(text);
     setSources((s) => s.some((x) => x.hash === hash) ? s : [...s, { id: `${hash.slice(0, 8)}-${Date.now()}`, name, kind, text, hash, seenAt: ledger?.sources?.[hash]?.at }]);
   }, [ledger]);
+  const savedCv = (workbook?.["master-cv"]?.cv ?? "").trim();
+  const addSavedCv = useCallback(() => { if (savedCv) void addSource(SAVED_CV_NAME, "cv", savedCv); }, [savedCv, addSource]);
+  // /intake?from=cv — the CV page's "Fill my profile from this CV": the saved cv.md arrives as the first document.
+  const autoAdded = useRef(false);
+  useEffect(() => {
+    if (autoAdded.current || !savedCv || new URLSearchParams(window.location.search).get("from") !== "cv") return;
+    autoAdded.current = true; addSavedCv();
+  }, [savedCv, addSavedCv]);
 
   async function onFiles(list: FileList | null) {
     if (!user || !list?.length) return;
@@ -83,7 +93,10 @@ export default function IntakeView() {
       if (!res.ok) throw new Error(await res.text());
       const data = (await res.json()) as { proposals: Proposal[]; unknown: string[] };
       const order = new Map(INTAKE_TARGETS.map((t, i) => [`${t.section}.${t.field}`, i]));
+      // cv.md read back into cv.md proposes nothing new: drop it when the saved CV is the only CV in.
+      const onlySavedCv = !sources.some((s) => s.kind === "cv" && s.name !== SAVED_CV_NAME) && sources.some((s) => s.name === SAVED_CV_NAME);
       setDrafts(data.proposals
+        .filter((p) => !(onlySavedCv && p.section === "master-cv"))
         .map((p) => { const current = (workbook?.[p.section]?.[p.field] ?? "").trim(); return { ...p, key: `${p.section}.${p.field}`, current, on: !current && p.confidence !== "low" }; })
         .sort((a, b) => (order.get(a.key) ?? 999) - (order.get(b.key) ?? 999)));
       setUnknown(data.unknown ?? []);
@@ -141,6 +154,7 @@ export default function IntakeView() {
           <div className="flex flex-wrap items-center gap-2">
             <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.md,.txt,.tex,application/pdf,text/plain,text/markdown" className="sr-only" id="in-file" onChange={(e) => onFiles(e.target.files)} />
             <label htmlFor="in-file" className="btn-secondary btn-sm cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add files</label>
+            {savedCv && !sources.some((s) => s.name === SAVED_CV_NAME) && <button type="button" onClick={addSavedCv} className="btn-secondary btn-sm"><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Use my saved CV</button>}
             <button type="button" onClick={() => setPasting((v) => !v)} className="btn-secondary btn-sm" aria-expanded={pasting}><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Paste text</button>
             <button type="button" onClick={() => setShowPrompt((v) => !v)} className="quiet ml-auto" aria-expanded={showPrompt}>Get an AI assistant&rsquo;s export</button>
           </div>

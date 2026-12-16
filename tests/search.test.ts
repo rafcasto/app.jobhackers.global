@@ -181,3 +181,13 @@ test("the profile is read once per change: a cache hit calls nothing; a failed r
   const none = await refreshSearchProfile({ archetypes: "  " }, memoryStore().store, { expand: counting, now: () => 1 });
   assert.equal(none.source, "none"); assert.deepEqual(none.archetypes, []); assert.equal(tried, 0);
 });
+
+test("coveredBy: a keyword an archetype already catches is named; a wider or different keyword is not", async () => {
+  const { coveredBy } = await import("../lib/search/archetypes");
+  const a = [{ name: "AI Platform Lead", fit: "primary" as const, titles: ["Head of ML Platform", "Staff ML Engineer"], exclude: ["Sales"] }];
+  assert.equal(coveredBy("Head of ML Platform", a), "AI Platform Lead");
+  assert.equal(coveredBy("Senior Staff ML Engineer", a), "AI Platform Lead");
+  assert.equal(coveredBy("ML Platform", a), undefined);
+  assert.equal(coveredBy("Data Analyst", a), undefined);
+  assert.equal(coveredBy("", a), undefined);
+});

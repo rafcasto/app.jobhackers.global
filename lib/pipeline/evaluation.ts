@@ -4,6 +4,7 @@ import { analyzeCoverage, extractKeywords, formatCoverageMarkdown } from "./keyw
 import { analyzeRoleClarity, formatRoleClarityMarkdown } from "./roleClarity";
 import { insertRelocation } from "./relocation";
 import type { Application } from "./types";
+import { homeLocation } from "../compass/location";
 
 // The evaluation report's machine side — career-ops' report contract (modes/oferta.md + the Machine Summary schema in
 // batch/batch-prompt.md), as the `evaluate` mode is told to write it and as the tracker row reads it. Pure: no I/O.
@@ -342,9 +343,9 @@ export function setReportPdfLine(report: string, value: string): string {
   return report;
 }
 
-/** The candidate's home location (profile.yml `location` / `candidate.location`): Location › City, else the contact location. */
+/** The candidate's home location (profile.yml `location` / `candidate.location`): the first Targets location, else the contact location. */
 export function homeLocationOf(workbook: Record<string, Record<string, string> | undefined> | null): string | null {
-  return workbook?.location?.city?.trim() || workbook?.contact?.location?.trim() || null;
+  return homeLocation(workbook);
 }
 
 /** Everything the app adds to the model's report after the stream ends. */

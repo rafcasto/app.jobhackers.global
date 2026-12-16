@@ -7,7 +7,7 @@ import type { SectionValues } from "@/lib/pipeline/types";
 
 // One editor for every section: the fields the registry names, one Save, a saved line.
 // Labels recede (.label), values lead (15px ink). A counter is mono and red only over its limit.
-export default function SectionPanel({ def, values, onSave, under }: { def: SectionDef; values: SectionValues | undefined; onSave: (next: SectionValues) => Promise<void>; /** Something to show under a field, given the field and its draft — a preview, a reading. */ under?: (field: FieldDef, draft: string) => ReactNode }) {
+export default function SectionPanel({ def, values, onSave, under, inherited }: { def: SectionDef; values: SectionValues | undefined; onSave: (next: SectionValues) => Promise<void>; /** Something to show under a field, given the field and its draft — a preview, a reading. */ under?: (field: FieldDef, draft: string) => ReactNode; /** What an empty field uses instead, and where that comes from (lib/discover/scanFilters.ts targetDefaults). */ inherited?: Record<string, { value: string; from: string }> }) {
   const [draft, setDraft] = useState<SectionValues>(() => fromValues(def, values));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -35,7 +35,8 @@ export default function SectionPanel({ def, values, onSave, under }: { def: Sect
         <div key={f.key}>
           {/* A single-field section uses the h2 as its label — don't repeat the word. */}
           {!single && f.kind !== "switch" && <label htmlFor={`${def.key}-${f.key}`} className="label">{f.label}</label>}
-          <Field id={`${def.key}-${f.key}`} def={f} value={draft[f.key] ?? ""} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))} ariaLabel={single ? f.label : undefined} />
+          <Field id={`${def.key}-${f.key}`} def={f} value={draft[f.key] ?? ""} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))} ariaLabel={single ? f.label : undefined} inherited={inherited?.[f.key]?.value} />
+          {inherited?.[f.key] && !(draft[f.key] ?? "").trim() && <p className="mt-1 text-xs text-jh-ink">Using your {inherited[f.key].from}. Type here only to use something else.</p>}
           <Under def={f} value={draft[f.key] ?? ""} />
           {under?.(f, draft[f.key] ?? "")}
         </div>
@@ -53,7 +54,8 @@ function fromValues(def: SectionDef, values: SectionValues | undefined): Section
   return Object.fromEntries(def.fields.map((f) => [f.key, values?.[f.key] ?? ""]));
 }
 
-function Field({ id, def, value, onChange, ariaLabel }: { id: string; def: FieldDef; value: string; onChange: (v: string) => void; ariaLabel?: string }) {
+function Field({ id, def, value, onChange, ariaLabel, inherited }: { id: string; def: FieldDef; value: string; onChange: (v: string) => void; ariaLabel?: string; inherited?: string }) {
+  const placeholder = inherited || undefined;
   if (def.kind === "switch") {
     const on = value !== "off";
     return (
@@ -67,8 +69,8 @@ function Field({ id, def, value, onChange, ariaLabel }: { id: string; def: Field
     );
   }
   const invalid = !!def.limit && value.length > def.limit;
-  if (def.kind === "text") return <input id={id} className="field h-11 py-0" value={value} onChange={(e) => onChange(e.target.value)} placeholder={def.placeholder} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
-  return <textarea id={id} className="field resize-none text-ui" rows={def.rows ?? (def.kind === "list" ? 5 : 4)} value={value} onChange={(e) => onChange(e.target.value)} placeholder={def.placeholder ?? (def.kind === "list" ? "One per line" : undefined)} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
+  if (def.kind === "text") return <input id={id} className="field h-11 py-0" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder ?? def.placeholder} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
+  return <textarea id={id} className="field resize-none text-ui" rows={def.rows ?? (def.kind === "list" ? 5 : 4)} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder ?? def.placeholder ?? (def.kind === "list" ? "One per line" : undefined)} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
 }
 
 function Under({ def, value }: { def: FieldDef; value: string }) {

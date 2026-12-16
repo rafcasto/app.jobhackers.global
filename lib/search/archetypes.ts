@@ -111,3 +111,14 @@ export function previewLine(a: SearchArchetype, shown = 4): string {
   return [a.name, a.fit, list, a.exclude.length ? `skips: ${a.exclude.slice(0, shown).join(", ")}${a.exclude.length > shown ? ", …" : ""}` : ""].filter(Boolean).join(" · ");
 }
 export const previewLines = (archetypes: readonly SearchArchetype[]) => archetypes.map((a) => previewLine(a));
+
+/**
+ * The archetype that already catches every title `keyword` catches — so the keyword adds nothing. True when one of the
+ * archetype's phrases (its name or a title) has only words the keyword has too: any title holding the keyword's words
+ * holds that phrase's. The archetype's own exclusions are not weighed, so this is a hint, never a rule.
+ */
+export function coveredBy(keyword: string, archetypes: readonly SearchArchetype[]): string | undefined {
+  const k = new Set(tokens(keyword.replace(/^\s*(word|stem):\s*/i, "")));
+  if (k.size === 0) return undefined;
+  return archetypes.find((a) => [a.name, ...a.titles].some((p) => phraseIn(p, k)))?.name;
+}

@@ -5,8 +5,11 @@
 // under `allow` only, and a work arrangement ("Remote", "Hybrid") is not a place, so it never goes in. `block` is the
 // portals.yml tier onboarding leaves for the member to add.
 //
-// Portals › Scan filters holds the answers. Until the member saves that section, the countries
-// are their Work rights › Authorised to work in, and the age limit is onboarding's default of 45 days.
+// Portals › Scan filters holds the answers. A field the member leaves empty follows Targets, live — never a copy that
+// goes stale (`targetDefaults`): countries are Visa status › Authorized in, cities the Location city (only alongside
+// countries, so a city never narrows a search that had no place limit), skip levels the ones below the Targets level,
+// the salary floor the Compensation minimum. "Anywhere" in countries turns the place limit off; "None" in skip levels
+// skips nothing. The age limit is onboarding's default of 45 days.
 
 import { buildLocationFilter, buildPostingAgeFilter } from "./careerops/location-filter.mjs";
 import { buildEmploymentTypeFilter, buildSalaryFilter, buildWorkplaceFilter } from "./careerops/job-filters.mjs";
@@ -17,6 +20,8 @@ import { classifyTier } from "./careerops/classify-tier.mjs";
 import type { JobSalary } from "../posting/ats";
 import { DEFAULT_MAX_AGE_DAYS, NOT_A_PLACE } from "./careerops/onboard.mjs";
 import type { SectionValues, Workbook } from "../pipeline/types";
+import { cityOf, targetLocations } from "../compass/location";
+import { cvYears } from "../compass/cvYears";
 
 export const SCAN_FILTERS_SECTION = "scan-filters";
 /** Portals › Salary, workplace & job type: salary_filter, workplace_filter, employment_type_filter. */
@@ -49,6 +54,8 @@ export interface ScanFilterConfig {
   employment_type_filter: AllowFilterConfig | null;
   /** portals.yml skip_tiers: the title levels to drop ([] off). */
   skip_tiers: Tier[];
+  /** Which values came from Targets because the member left the field empty. */
+  fromTargets?: { countries: boolean; cities: boolean; skip_tiers: boolean };
 }
 
 /** classify-tier.mjs's tiers. A plain title ("Data Analyst") reads as mid, so skipping mid skips most roles. */
@@ -58,20 +65,68 @@ export type Tier = (typeof TIERS)[number];
 const TIER_WORDS: Record<string, Tier> = { intern: "intern", internship: "intern", entry: "entry", "entry level": "entry", "entry-level": "entry", junior: "entry", graduate: "entry", mid: "mid", "mid level": "mid", "mid-level": "mid", senior: "senior" };
 
 const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+const blank = (v: string | undefined) => !(v ?? "").trim();
+/** Written in Countries: no place limit, and nothing taken from Targets. */
+export const ANYWHERE = /^anywhere$/i;
+/** Written in Skip levels: skip nothing, and nothing taken from Targets. */
+const NO_TIERS = /^(none|no|off|0)$/i;
 
-/** The section's values: what the member saved, or the defaults until they have. */
-export function scanFilterValues(workbook: Workbook | null | undefined): { values: SectionValues; defaults: boolean } {
-  const saved = workbook?.[SCAN_FILTERS_SECTION];
-  if (saved) return { values: saved, defaults: false };
-  return { values: { countries: lines(workbook?.["work-rights"]?.authorizedIn).join("\n"), cities: "", block: "", blockHard: "", maxAgeDays: String(DEFAULT_MAX_AGE_DAYS), eligibility: ELIGIBILITY_ON }, defaults: true };
+
+/** The levels below the member's own (Targets › Level), read the way a title is. Never mid: a plain title reads as mid. */
+export function tiersBelow(level: string | undefined): Tier[] {
+  if (blank(level)) return [];
+  const t = classifyTier(level!.trim()) as Tier;
+  // A level with no level word ("Manager", "Analyst") reads as mid only by default — skip nothing on a guess.
+  if (t === "mid" && !/\b(mid|intermediate|ii|l4|l5)\b/i.test(level!)) return [];
+  return t === "senior" ? ["intern", "entry"] : t === "mid" ? ["intern"] : [];
+}
+const TIER_LABEL: Record<Tier, string> = { intern: "Intern", entry: "Entry", mid: "Mid", senior: "Senior" };
+
+/** What an empty filter field reads from Targets, per section and field, with where it came from — for the scan and for the placeholder. */
+export interface Inherited { value: string; from: string }
+export function targetDefaults(workbook: Workbook | null | undefined): Record<string, Record<string, Inherited>> {
+  const countries = lines(workbook?.["work-rights"]?.authorizedIn).filter((p) => !NOT_A_PLACE.test(p));
+  // Each Targets location's city ("Auckland, New Zealand" → "Auckland"), so a job that names only its city still matches.
+  const cities = [...new Set(targetLocations(workbook).map(cityOf).filter((c) => c && !NOT_A_PLACE.test(c)))];
+  const tiers = tiersBelow(workbook?.seniority?.seniority);
+  const floor = (workbook?.salary?.floor ?? "").trim();
+  const currency = (workbook?.salary?.currency ?? "").trim();
+  const scan: Record<string, Inherited> = {}, jobs: Record<string, Inherited> = {};
+  if (countries.length) scan.countries = { value: countries.join("\n"), from: "Targets › Visa status › Authorized in" };
+  if (cities.length) scan.cities = { value: cities.join("\n"), from: "Targets › Location" };
+  if (tiers.length) jobs.skipTiers = { value: tiers.map((t) => TIER_LABEL[t]).join("\n"), from: `Targets › Level (${workbook!.seniority!.seniority!.trim()})` };
+  if (floor) jobs.salaryMin = { value: [floor, currency].filter(Boolean).join(" "), from: "Targets › Compensation › Minimum" };
+  const fromCv = cvYears(workbook?.["master-cv"]?.cv);
+  const description: Record<string, Inherited> = fromCv ? { years: { value: String(fromCv.years), from: `CV (experience since ${fromCv.since})` } } : {};
+  return { [SCAN_FILTERS_SECTION]: scan, [JOB_FILTERS_SECTION]: jobs, "description-filters": description };
+}
+
+/**
+ * The section's values as the scan applies them: what the member wrote, and for each field left empty, Targets
+ * (`targetDefaults`). `saved` is only what the member wrote — the editor shows that, with Targets as the placeholder.
+ */
+export function scanFilterValues(workbook: Workbook | null | undefined): { values: SectionValues; saved: SectionValues; defaults: boolean; fromTargets: { countries: boolean; cities: boolean } } {
+  const stored = workbook?.[SCAN_FILTERS_SECTION];
+  const saved: SectionValues = stored ?? {};
+  const inherit = targetDefaults(workbook)[SCAN_FILTERS_SECTION];
+  const fromCountries = blank(saved.countries) && !!inherit.countries;
+  const countries = fromCountries ? inherit.countries.value : saved.countries ?? "";
+  const hasCountries = lines(countries).some((p) => !NOT_A_PLACE.test(p));
+  const fromCities = blank(saved.cities) && hasCountries && !!inherit.cities;
+  return {
+    values: { countries, cities: fromCities ? inherit.cities.value : saved.cities ?? "", block: saved.block ?? "", blockHard: saved.blockHard ?? "", maxAgeDays: stored ? saved.maxAgeDays ?? "" : String(DEFAULT_MAX_AGE_DAYS), eligibility: stored ? saved.eligibility ?? "" : ELIGIBILITY_ON },
+    saved, defaults: !stored, fromTargets: { countries: fromCountries, cities: fromCities },
+  };
 }
 
 export function scanFilterConfig(workbook: Workbook | null | undefined): ScanFilterConfig {
-  const { values, defaults } = scanFilterValues(workbook);
+  const { values, defaults, fromTargets } = scanFilterValues(workbook);
   const jobs = workbook?.[JOB_FILTERS_SECTION] ?? {};
   const notPlaces: string[] = [];
-  const places = (v: string | undefined) => lines(v).filter((p) => (NOT_A_PLACE.test(p) ? (notPlaces.push(p), false) : true));
+  const places = (v: string | undefined) => lines(v).filter((p) => (ANYWHERE.test(p) ? false : NOT_A_PLACE.test(p) ? (notPlaces.push(p), false) : true));
   const countries = places(values.countries), cities = places(values.cities), block = lines(values.block), blockHard = lines(values.blockHard);
+  const skipFromTargets = blank(jobs.skipTiers);
+  const tierLines = skipFromTargets ? tiersBelow(workbook?.seniority?.seniority) : lines(jobs.skipTiers).some((l) => NO_TIERS.test(l)) ? [] : lines(jobs.skipTiers);
   const lf: LocationFilterConfig = {};
   if (countries.length) lf.always_allow = countries;
   if (countries.length || cities.length) lf.allow = [...countries, ...cities];
@@ -81,7 +136,8 @@ export function scanFilterConfig(workbook: Workbook | null | undefined): ScanFil
   return {
     location_filter: Object.keys(lf).length ? lf : null, max_posting_age_days: Number.isInteger(age) && age >= 0 ? age : DEFAULT_MAX_AGE_DAYS, eligibility: values.eligibility !== ELIGIBILITY_OFF, notPlaces, defaults,
     salary_filter: salaryConfig(jobs.salaryMin, workbook), workplace_filter: allowConfig(jobs.workplace, normalizeWorkplaceType), employment_type_filter: allowConfig(jobs.employment, normalizeEmploymentType),
-    skip_tiers: [...new Set(lines(jobs.skipTiers).map((l) => TIER_WORDS[l.toLowerCase()]).filter((t): t is Tier => !!t))],
+    skip_tiers: [...new Set(tierLines.map((l) => TIER_WORDS[l.toLowerCase()]).filter((t): t is Tier => !!t))],
+    fromTargets: { ...fromTargets, skip_tiers: skipFromTargets && tierLines.length > 0 },
   };
 }
 

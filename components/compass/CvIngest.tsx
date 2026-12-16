@@ -10,7 +10,9 @@ import { runMode } from "@/lib/modes/client";
 import { ingestPrompt, TEXT_SRC } from "@/lib/pipeline/careerops/cv/ingest-prompt.mjs";
 import { CV_UPLOAD_ACCEPT, MAX_CV_SOURCE_CHARS, cvUploadError } from "@/lib/pipeline/careerops/cv/upload.mjs";
 import { cvReadiness } from "@/lib/pipeline/careerops/cv/readiness.mjs";
-import { cvStreamErrorMessage, parseCvStream } from "@/lib/pipeline/careerops/cv/quality";
+import { cvStreamErrorMessage, parseCvStream, type CvSeed } from "@/lib/pipeline/careerops/cv/quality";
+import { cvLocation, locationFillFromCv } from "@/lib/compass/location";
+import type { Workbook } from "@/lib/pipeline/types";
 
 type Phase = "input" | "parsing" | "review" | "saving" | "error";
 type User = { getIdToken: () => Promise<string> };
@@ -21,7 +23,7 @@ type User = { getIdToken: () => Promise<string> };
 // Markdown beside its preview, edit it, and Update cv.md. Markdown and text skip the model, as upstream. The previous CV
 // is backed up first. Propose, then confirm: nothing is written until you save, and a CV changed elsewhere meanwhile
 // is never overwritten silently.
-export default function CvIngest({ uid, user, current, onDone }: { uid: string; user: User; current: string; onDone: () => void }) {
+export default function CvIngest({ uid, user, current, workbook, onDone }: { uid: string; user: User; current: string; workbook: Workbook | null; onDone: () => void }) {
   const [phase, setPhase] = useState<Phase>("input");
   const [paste, setPaste] = useState("");
   const [over, setOver] = useState(false);
@@ -30,11 +32,13 @@ export default function CvIngest({ uid, user, current, onDone }: { uid: string; 
   const [err, setErr] = useState("");
   const [saveErr, setSaveErr] = useState("");
   const [base, setBase] = useState<string | null>(null); // the CV as it was when the review opened
+  const [seed, setSeed] = useState<CvSeed | null>(null);
+  const [fillLocation, setFillLocation] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
   const run = useRef(0);
 
   const fail = (message: string) => { setErr(message); setPhase("error"); };
-  const review = (markdown: string) => { setMd(markdown); setBase(current); setSaveErr(""); setPhase("review"); };
+  const review = (markdown: string, read: CvSeed | null = null) => { setMd(markdown); setSeed(read); setFillLocation(true); setBase(current); setSaveErr(""); setPhase("review"); };
 
   async function convert(text: string) {
     if (text.length > MAX_CV_SOURCE_CHARS) return fail("That CV contains too much text. Upload a shorter CV.");
@@ -55,7 +59,7 @@ export default function CvIngest({ uid, user, current, onDone }: { uid: string; 
       const final = parseCvStream(out);
       if (final.error) return fail(cvStreamErrorMessage(final.error));
       if (!out.includes("<<cv:end>>") || !final.markdown.trim()) return fail("Couldn't finish reading the CV. Try again or paste the text instead.");
-      review(final.markdown);
+      review(final.markdown, final.seed);
     } catch (e) {
       if (mine === run.current) fail(e instanceof Error ? e.message : "stream error");
     }
@@ -102,8 +106,10 @@ export default function CvIngest({ uid, user, current, onDone }: { uid: string; 
     setPhase("saving"); setSaveErr("");
     try {
       if (current.trim()) await replaceDoc(paths.cvBackup(uid), { cv: current, at: new Date().toISOString() });
-      await mergeDoc(paths.workbook(uid), { "master-cv": { cv: md } });
-      void recordSourceChanges(uid, ["master-cv"]);
+      // The CV's location fills the location fields still empty — only when the member left the box ticked.
+      const fill = fillLocation ? locationFillFromCv(workbook, cvLocation(seed, md)) : {};
+      await mergeDoc(paths.workbook(uid), { "master-cv": { cv: md }, ...fill });
+      void recordSourceChanges(uid, ["master-cv", ...Object.keys(fill)]);
       onDone();
     } catch {
       setSaveErr("Couldn't save your CV — check your connection and try again.");
@@ -149,6 +155,9 @@ export default function CvIngest({ uid, user, current, onDone }: { uid: string; 
 
   const readiness = md ? (cvReadiness(md) as { scoreable: boolean; hint?: string }) : null;
   const conflict = base !== null && current !== base;
+  const place = md ? cvLocation(seed, md) : "";
+  const fill = locationFillFromCv(workbook, place);
+  const fills = [fill.contact && "Candidate location", fill.location && "Targets locations"].filter(Boolean).join(" and ");
   return (
     <div className="rounded-sm border border-jh-line p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -175,6 +184,12 @@ export default function CvIngest({ uid, user, current, onDone }: { uid: string; 
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{md}</ReactMarkdown>
         </div>
       </div>
+      {fills && (
+        <label className="mt-3 flex items-center gap-2 text-sm text-jh-body">
+          <input type="checkbox" checked={fillLocation} disabled={phase === "saving"} onChange={(e) => setFillLocation(e.target.checked)} />
+          Also set your {fills} to <span className="text-jh-ink">{place}</span> — {fill.contact && fill.location ? "both are" : "it is"} empty now.
+        </label>
+      )}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => void save()} disabled={phase === "saving"} className="btn-primary btn-sm"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {phase === "saving" ? "Saving…" : "Update cv.md"}</button>
         <button type="button" disabled={phase === "saving"} onClick={startOver} className="quiet inline-flex items-center gap-1.5 text-sm"><RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Start over</button>
