@@ -337,7 +337,7 @@ export default function DiscoverView() {
           )}
           {tab === "unscored" && pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">
-              {manual && <p className="text-sm text-jh-mute">Quick score is manual (Settings): tick the roles worth a look, then Quick score — only those spend.</p>}
+              {manual && <p className="text-sm text-jh-mute">Quick score is manual (<Link href="/scheduled-scans" className="link text-sm">Schedule</Link>): tick the roles worth a look, then Quick score — only those spend.</p>}
               <details className="group text-sm text-jh-mute">
                 <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">What&rsquo;s a quick score?</summary>
                 <p className="mt-1 max-w-prose leading-relaxed">A fast first read of each new role against your targets: a small AI call that says keep or skip, and why. The ones worth a look land in your Pipeline inbox for a full evaluation. It is not the full score; that comes when you evaluate.</p>

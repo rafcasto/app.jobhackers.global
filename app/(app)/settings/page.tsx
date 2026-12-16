@@ -47,7 +47,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="JobHacking" title="Settings" intro="Who you are, your follow-up cadence and the mailbox it sends from." />
+      <PageHeader eyebrow="JobHacking" title="Settings" intro="Your details, email, and follow-up timing." />
 
       {isAdmin && (
         <Link href={ADMIN_HREF} className="card flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors duration-200 ease-out hover:bg-jh-mist md:hidden">
@@ -57,6 +57,8 @@ export default function SettingsPage() {
         </Link>
       )}
 
+      <MailboxCard />
+
       <section className="space-y-3" aria-labelledby="s-you">
         <h2 id="s-you" className="text-lg">You</h2>
         <form onSubmit={saveProfile} className="card space-y-4 p-6">
@@ -64,14 +66,14 @@ export default function SettingsPage() {
             <div><label className="label" htmlFor="fn">First name</label><input id="fn" className="field h-11 py-0" value={name.firstName} onChange={(e) => setName({ ...name, firstName: e.target.value })} /></div>
             <div><label className="label" htmlFor="ln">Last name</label><input id="ln" className="field h-11 py-0" value={name.lastName} onChange={(e) => setName({ ...name, lastName: e.target.value })} /></div>
             <div><label className="label" htmlFor="co">Country</label><input id="co" className="field h-11 py-0" value={name.country} onChange={(e) => setName({ ...name, country: e.target.value })} /></div>
-            <div><span className="label">Email</span><p className="fact truncate">{user?.email}</p></div>
+            <div><span className="label">Sign-in email</span><p className="fact truncate">{user?.email}</p></div>
           </div>
           <div className="flex items-center gap-3"><button type="submit" className="btn-primary">Save</button>{saved === "profile" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved</p>}</div>
         </form>
       </section>
 
       <section className="space-y-3" aria-labelledby="s-cad">
-        <h2 id="s-cad" className="text-lg">Follow-up cadence</h2>
+        <h2 id="s-cad" className="text-lg">Follow-up timing</h2>
         <p className="max-w-prose text-sm text-jh-mute">Every date on Follow-ups and Today is derived from these. Change a number and every due date recomputes.</p>
         <form onSubmit={saveCadence} className="card space-y-4 p-6">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -85,34 +87,20 @@ export default function SettingsPage() {
           </div>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={cad.enabled !== false} onChange={(e) => setCad({ ...cad, enabled: e.target.checked })} />
-            <span><span className="font-semibold text-jh-ink">Follow-ups on</span><span className="block text-xs text-jh-mute">Off hides the follow-up lists and due dates on Follow-ups and Today. Contacts, drafts and replies keep working, and your logged follow-ups are kept. career-ops&rsquo; <code>follow_ups.enabled</code>.</span></span>
+            <span><span className="font-semibold text-jh-ink">Remind me to follow up</span><span className="block text-xs text-jh-mute">Off hides the follow-up lists and due dates on Follow-ups and Today. Contacts, drafts and replies keep working, and your logged follow-ups are kept. career-ops&rsquo; <code>follow_ups.enabled</code>.</span></span>
           </label>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={cad.interview_followups !== false} onChange={(e) => setCad({ ...cad, interview_followups: e.target.checked })} />
-            <span><span className="font-semibold text-jh-ink">Interview follow-ups</span><span className="block text-xs text-jh-mute">Off leaves Interview rows out of the cadence — for when you manage interview scheduling yourself. career-ops&rsquo; <code>interview_followups</code>.</span></span>
+            <span><span className="font-semibold text-jh-ink">Include interviews in follow-up reminders</span><span className="block text-xs text-jh-mute">Off leaves Interview rows out of the cadence — for when you manage interview scheduling yourself. career-ops&rsquo; <code>interview_followups</code>.</span></span>
           </label>
           <div className="flex items-center gap-3">
-            <button type="submit" className="btn-secondary">Save cadence</button>
+            <button type="submit" className="btn-secondary">Save timing</button>
             <button type="button" className="quiet" onClick={() => setCad(DEFAULT_CADENCE)}>Reset to defaults</button>
             {saved === "cadence" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved</p>}
           </div>
         </form>
       </section>
 
-      <MailboxCard />
-
-      <section className="space-y-3" aria-labelledby="s-scan">
-        <h2 id="s-scan" className="text-lg">Quick score after a scan</h2>
-        <div className="card space-y-3 p-6">
-          {([["auto", "Automatic", "Every new role a scan finds is scored right away and the ones that pass land in your inbox — career-ops' pipeline mode. One small AI call per new role, up to 60 a scan."], ["manual", "Manual", "New roles wait in Find jobs, unscored. You tick the ones worth a look and press Quick score — only those spend."]] as const).map(([k, label, help]) => (
-            <label key={k} className="flex items-start gap-3 text-sm">
-              <input type="radio" name="triage-mode" className="mt-1" checked={(profile?.triageMode ?? "auto") === k} onChange={() => { if (uid) void mergeDoc(paths.profile(uid), { triageMode: k }); }} />
-              <span><span className="font-semibold text-jh-ink">{label}</span><span className="block text-xs text-jh-mute">{help}</span></span>
-            </label>
-          ))}
-          <p className="text-xs text-jh-mute">Applies to scans you run and to <Link href="/scheduled-scans" className="link text-xs">scheduled scans</Link>.</p>
-        </div>
-      </section>
 
       <section className="space-y-3" aria-labelledby="s-display">
         <h2 id="s-display" className="text-lg">Display</h2>

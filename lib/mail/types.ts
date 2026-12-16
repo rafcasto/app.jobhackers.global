@@ -8,6 +8,14 @@ export const isMailProvider = (v: unknown): v is MailProvider => (MAIL_PROVIDERS
 
 export const PROVIDER_LABEL: Record<MailProvider, string> = { gmail: "Gmail", outlook: "Outlook", imap: "IMAP/SMTP" };
 export const OAUTH_PROVIDERS = ["gmail", "outlook"] as const satisfies readonly MailProvider[];
+/** Providers offered in Settings › Email. Gmail only for now; the others stay in the code and turn back on with
+ *  NEXT_PUBLIC_MAIL_PROVIDERS (e.g. "gmail,outlook,imap"). A provider a member already linked always shows, so they can manage it. */
+export const OFFERED_PROVIDERS: readonly MailProvider[] = (() => {
+  const raw = (process.env.NEXT_PUBLIC_MAIL_PROVIDERS ?? "gmail").split(",").map((x) => x.trim()).filter(Boolean);
+  const ok = raw.filter((x): x is MailProvider => (MAIL_PROVIDERS as readonly string[]).includes(x));
+  return ok.length ? ok : ["gmail"];
+})();
+export const providerShown = (p: MailProvider, data: MailboxSettings | null | undefined) => OFFERED_PROVIDERS.includes(p) || !!data?.accounts?.[p]?.email;
 /** "Send from Gmail" — or the address itself for an IMAP mailbox. */
 export const senderLabel = (provider: MailProvider, email: string) => (provider === "imap" ? email : PROVIDER_LABEL[provider]);
 

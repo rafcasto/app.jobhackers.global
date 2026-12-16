@@ -20,8 +20,8 @@ type Analysis = { signals: Signals; classification: "invite" | "rejection" | "un
 // company has several, never a silent guess — and offers the status change: Interview for an invite, Rejected for a
 // rejection. Upstream's gate decides when one row is clear enough to preselect; otherwise you pick the row (its --id).
 // Zero tokens; nothing changes until you press the button.
-export default function InvitePaste({ pipeline }: { pipeline: Pipeline }) {
-  const [open, setOpen] = useState(false);
+export default function InvitePaste({ pipeline, defaultOpen = false }: { pipeline: Pipeline; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [text, setText] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [company, setCompany] = useState("");
