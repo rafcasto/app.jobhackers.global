@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BellOff, CalendarClock, ChevronDown, ChevronRight, Inbox, Mail, Plus, RefreshCw, X } from "lucide-react";
+import { BellOff, CalendarClock, ChevronDown, ChevronRight, Inbox, Mail, MailOpen, Plus, RefreshCw, X } from "lucide-react";
+import MoreMenu from "@/components/shell/MoreMenu";
 import InvitePaste from "./InvitePaste";
 import WarmIntros from "./WarmIntros";
 import PageHeader from "@/components/shell/PageHeader";
@@ -41,6 +42,7 @@ export default function MessagingView() {
   const [pinning, setPinning] = useState<FollowupEntry | null>(null);
   const [retiring, setRetiring] = useState<FollowupEntry | null>(null);
   const [showRetired, setShowRetired] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const { data: mailbox } = useLiveDoc<MailboxSettings>(p.uid ? paths.mailbox(p.uid) : null);
   const linked = connectedAccounts(mailbox);
   const [syncing, setSyncing] = useState(false);
@@ -73,7 +75,7 @@ export default function MessagingView() {
   }, [p.followups, filter, query]);
 
   const tabs = [
-    { key: "followups" as Tab, label: "Follow-ups", badge: due.length ? { n: due.length, tone: "alert" as const } : p.followups.length ? { n: p.followups.length } : undefined },
+    { key: "followups" as Tab, label: "Due", badge: due.length ? { n: due.length, tone: "alert" as const } : p.followups.length ? { n: p.followups.length } : undefined },
     { key: "replied" as Tab, label: "Replies", badge: lists.replied.length ? { n: lists.replied.length } : undefined },
     { key: "contacts" as Tab, label: "Contacts", badge: p.contacts.length ? { n: p.contacts.length } : undefined },
   ];
@@ -84,7 +86,10 @@ export default function MessagingView() {
       <PageHeader eyebrow="JobHacking" title="Follow-ups" intro={linked.length ? "Keep your applications alive — a nudge beats silence. Nothing sends until you press Send; mail with your contacts is picked up by itself, wherever it started." : "Keep your applications alive — a nudge beats silence. Drafts only — you press send."}
         actions={<>
           {linked.length > 0 && <button type="button" onClick={checkReplies} disabled={syncing} className="btn-secondary btn-sm" title={`Look for replies in ${linked.map((a) => a.account.email).join(", ")}`}><RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} strokeWidth={1.5} aria-hidden /> {syncing ? "Checking…" : "Check replies"}</button>}
-          <button type="button" onClick={() => setReply(lists.replied[0] ?? p.threads[0] ?? null)} disabled={p.threads.length === 0} className="btn-secondary btn-sm"><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Paste a reply</button>
+          <MoreMenu items={[
+            { key: "reply", label: "Paste a reply", icon: Inbox, disabled: p.threads.length === 0, onSelect: () => setReply(lists.replied[0] ?? p.threads[0] ?? null) },
+            { key: "invite", label: "Paste an invite or rejection", icon: MailOpen, onSelect: () => setInviteOpen(true) },
+          ]} />
           <button type="button" onClick={() => setAdding(true)} className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add contact</button>
         </>} />
 
@@ -92,16 +97,13 @@ export default function MessagingView() {
       {linked.length === 0 ? (
         <Link href="/settings#s-mail" className="card flex min-h-[44px] items-center gap-3 px-4 py-3 text-sm transition-colors duration-200 ease-out hover:bg-jh-mist">
           <Mail className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden />
-          <span><span className="font-semibold text-jh-ink">Link Gmail or Outlook</span> <span className="text-jh-mute">— send follow-ups from your own address and have replies picked up for you.</span></span>
+          <span><span className="font-semibold text-jh-ink">Connect your email</span> <span className="text-jh-mute">— send follow-ups from your own address, and replies show up by themselves.</span></span>
         </Link>
       ) : linked.some((a) => a.account.needsReconnect) && (
         <Link href="/settings#s-mail" className="card flex items-center gap-3 px-4 py-3 text-sm text-jh-red hover:bg-jh-mist"><Mail className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {linked.filter((a) => a.account.needsReconnect).map((a) => PROVIDER_LABEL[a.provider]).join(", ")} needs reconnecting — replies aren&rsquo;t being picked up.</Link>
       )}
 
-      {linked.length > 0 && <MailSuggestions pipeline={p} />}
-
-      <InvitePaste pipeline={p} />
-      <WarmIntros pipeline={p} />
+      {inviteOpen && <InvitePaste pipeline={p} defaultOpen />}
 
       <Segmented items={tabs} value={tab} onChange={setTab} fill label="Follow-up lists" />
 
@@ -113,6 +115,7 @@ export default function MessagingView() {
             <div className="card p-6"><EmptyState title="Nothing to chase" body="Follow-ups start once an application is Applied. Mark one applied on the Pipeline and its first follow-up date appears here." action={<Link href="/pipeline?tab=tracked" className="btn-secondary btn-sm">Open pipeline</Link>} /></div>
           ) : (
             <section className="space-y-3" aria-label="Follow-ups">
+              {linked.length > 0 && <MailSuggestions pipeline={p} />}
               <p className="text-sm text-jh-mute">{due.length ? <span className="text-jh-red">Overdue follow-ups: <Mono>{due.length}</Mono></span> : "Follow-ups done."} · <Mono>{p.followups.length}</Mono> tracked{cold.length ? <> · <Mono>{cold.length}</Mono> cold</> : null}{p.retiredFollowups.length ? <> · <button type="button" className="link text-sm" aria-expanded={showRetired} onClick={() => setShowRetired(!showRetired)}><Mono>{p.retiredFollowups.length}</Mono> retired</button></> : null}</p>
               {showRetired && p.retiredFollowups.length > 0 && (
                 <ol className="card divide-y divide-jh-line px-4" aria-label="Retired follow-ups">
@@ -125,7 +128,7 @@ export default function MessagingView() {
                 </ol>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                {(["all", "overdue", "cold"] as Filter[]).map((k) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={filter === k ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>{k.toUpperCase()}</button>)}
+                <Segmented<Filter> label="Filter follow-ups" value={filter} onChange={setFilter} items={[{ key: "all", label: "All" }, { key: "overdue", label: "Overdue", ...(due.length ? { badge: { n: due.length, tone: "alert" as const } } : {}) }, { key: "cold", label: "Cold" }]} />
                 <input className="field h-9 max-w-xs flex-1 py-0 text-sm" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search company or role…" aria-label="Search company or role" />
               </div>
               {shown.length === 0 ? <div className="card p-6"><EmptyState title="No matches" body="Nothing matches this filter." /></div> : (
@@ -135,6 +138,7 @@ export default function MessagingView() {
             </section>
           ))}
           {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: linked.length ? "Mail from your contacts shows up by itself — threads you started here or in your own mailbox. Someone not saved as a contact? Paste it with Paste a reply." : "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.mail && <> · {PROVIDER_LABEL[t.lastIn.mail.provider]}</>}{t.lastIn?.replyType ? <> · <span className="pill-neutral">{t.lastIn.replyType}</span></> : t.lastIn?.mail ? <> · <span className="text-jh-red">to classify</span></> : null}{t.lastIn?.body && <span className="block truncate">{t.lastIn.body}</span>}</>} action={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? "Classify" : "Answer")} onAct={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? setReply(t) : setCompose(t))} onOpen={setReply} />}
+          {tab === "contacts" && <WarmIntros pipeline={p} />}
           {tab === "contacts" && (p.contacts.length === 0 ? (
             <div className="card p-6"><EmptyState title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
           ) : (
@@ -186,8 +190,7 @@ function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft }: { 
         <div className="flex flex-wrap items-center justify-end gap-1">
           {onDraft && <button type="button" onClick={onDraft} className="btn-secondary btn-sm">Draft</button>}
           <button type="button" onClick={onLog} className="btn-secondary btn-sm" aria-label={`Log follow-up for ${a.company}`}>Log</button>
-          <button type="button" onClick={onPin} className="icon-btn" aria-label={`Next date for ${a.company}`} title="Pin a custom next follow-up date"><CalendarClock className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
-          <button type="button" onClick={onRetire} className="icon-btn" aria-label={`Stop following up ${a.company}`} title="Stop following up — nobody to chase (keeps the status)"><BellOff className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
+          <MoreMenu iconOnly label={`More for ${a.company}`} items={[{ key: "pin", label: "Pin the next follow-up date", icon: CalendarClock, onSelect: onPin }, { key: "retire", label: "Stop following up", icon: BellOff, onSelect: onRetire }]} />
           {e.followupCount > 0 && <button type="button" onClick={() => setOpen(!open)} className="icon-btn" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} follow-up history for ${a.company}`}><ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden /></button>}
         </div>
       </div>
