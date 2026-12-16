@@ -1,5 +1,6 @@
 import { MAYBE_MIN, TRIAGE_PASS_MIN, triageVerdict, type TriageVerdict } from "./stages";
 import type { Workbook } from "./types";
+import { targetLocations } from "../compass/location";
 
 // career-ops' triage — modes/triage.md over modes/_brief.md — as the app runs it on every inbox row: the brief is
 // built from the profile (no file to fill in), the model returns one TRIAGE line, this file reads it. Pure: no I/O.
@@ -28,7 +29,7 @@ export function triageBrief(wb: Workbook | null | undefined, archetypes: TriageA
   const w = wb ?? {};
   const name = first(w.contact?.name) || "The member";
   const identity = [first(w.seniority?.seniority), first(w.roles?.role)].filter(Boolean).join(" ") || "role not set";
-  const where = [first(w.location?.city), first(w.location?.timezone) && `(${first(w.location?.timezone)})`].filter(Boolean).join(" ");
+  const where = [targetLocations(w).join(" or "), first(w.location?.timezone) && `(${first(w.location?.timezone)})`].filter(Boolean).join(" ");
   const authorised = lines(w["work-rights"]?.authorizedIn);
   const rights = [authorised.length ? `authorised to work in ${authorised.join(", ")}` : "", first(w["work-rights"]?.needsSponsorship) && `needs sponsorship elsewhere: ${first(w["work-rights"]?.needsSponsorship)}`, first(w["work-rights"]?.rights)].filter(Boolean).join("; ");
   const proof = lines(w.proof?.proof);

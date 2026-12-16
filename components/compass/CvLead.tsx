@@ -21,6 +21,7 @@ const TIER_CLASS: Record<string, string> = { Critical: "text-jh-red", High: "tex
 export default function CvLead({ workbook }: { workbook: Workbook | null }) {
   const { user } = useAuth();
   const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState(false);
   const current = workbook?.["master-cv"]?.cv ?? "";
   return (
     <div className="space-y-6">
@@ -28,9 +29,12 @@ export default function CvLead({ workbook }: { workbook: Workbook | null }) {
         <button type="button" onClick={() => setImporting(!importing)} aria-expanded={importing} aria-controls="cv-import" disabled={!user} className="btn-secondary btn-sm">
           <Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {importing ? "Close upload" : "Upload PDF / TeX"}
         </button>
+        {imported && !importing && (
+          <p role="status" className="mt-3 text-sm text-jh-body">CV saved. <Link href="/intake?from=cv" className="link text-sm">Fill your Targets and profile from it</Link> — your role, industry, level and more, each one for you to tick.</p>
+        )}
         {importing && user && (
           <section id="cv-import" aria-label="Import CV" className="mt-4">
-            <CvIngest uid={user.uid} user={user} current={current} onDone={() => setImporting(false)} />
+            <CvIngest uid={user.uid} user={user} current={current} workbook={workbook} onDone={() => { setImporting(false); setImported(true); }} />
           </section>
         )}
       </div>

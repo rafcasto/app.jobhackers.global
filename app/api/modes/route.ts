@@ -3,6 +3,7 @@ import { anthropicClient, anthropicConfigured, anthropicErrorMessage } from "@/l
 import { effortFor, webSearchToolType, type Effort, type ModeName } from "@/lib/anthropic/models";
 import { requireUser, isResponse } from "@/lib/server/auth";
 import { modelFor } from "@/lib/server/modelConfig";
+import { WEB_SEARCH_MAX_USES, WEB_SEARCH_ON } from "@/lib/server/evaluate";
 import { recordUsage } from "@/lib/server/usage";
 import { contextText } from "@/lib/modes/context";
 import { languageBlock } from "@/lib/modes/language";
@@ -27,8 +28,7 @@ export const maxDuration = 300;
 // Company research and the evaluation use the web-search server tool, capped per run (a cent or so a search). Set
 // RESEARCH_WEB_SEARCH=off to run without it — research then writes the prompt for the member to paste into a
 // search-enabled assistant, which is exactly what career-ops' deep mode does; the evaluation marks what it couldn't check.
-const WEB_SEARCH_ON = (process.env.RESEARCH_WEB_SEARCH ?? "on").toLowerCase() !== "off";
-const WEB_SEARCH_MAX_USES = 5;
+// One setting for both callers: this route and the server evaluation (lib/server/evaluate.ts).
 
 const RULES = ENGINE_RULES;
 /** The modes that load `_shared.md` upstream, and so every declared market's `_shared.md` too (modes/_markets.md). */

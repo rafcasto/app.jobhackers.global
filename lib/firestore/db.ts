@@ -27,6 +27,8 @@ export const paths = {
   applications: (uid: string) => collection(db, "users", uid, "applications"),
   application: (uid: string, id: string) => doc(db, "users", uid, "applications", id),
   statusEvents: (uid: string) => collection(db, "users", uid, "statusEvents"),
+  /** Server evaluations (lib/server/evaluate.ts): status, the report as it streams, a gate's question. */
+  evaluationRun: (uid: string, id: string) => doc(db, "users", uid, "evaluationRuns", id),
   contacts: (uid: string) => collection(db, "users", uid, "contacts"),
   contact: (uid: string, id: string) => doc(db, "users", uid, "contacts", id),
   touches: (uid: string) => collection(db, "users", uid, "touches"),

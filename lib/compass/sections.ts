@@ -4,6 +4,7 @@ import { JOB_BOARD_CATALOG } from "../discover/jobBoards";
 import { SEEK_PAGES, SEEK_SEARCHES_MAX } from "../discover/seekSearches";
 import { MARKET_LABELS } from "../modes/careerops/market-labels.generated";
 import type { SectionValues, Workbook } from "@/lib/pipeline/types";
+import { targetLocations } from "./location";
 
 // The Profile, Portals and materials (CV, Story bank) as one registry: pages → sections → fields. Every sectioned
 // page renders from this, the coach reads the same keys, and the in-app evaluation and CV
@@ -60,7 +61,7 @@ export const SECTIONS: readonly SectionDef[] = [
     fields: [
       { key: "name", label: "Full name", kind: "text" }, { key: "phone", label: "Phone", kind: "text" }, { key: "email", label: "Email", kind: "text" },
       { key: "linkedin", label: "LinkedIn URL", kind: "text" }, { key: "github", label: "GitHub", kind: "text", placeholder: "github.com/you" },
-      { key: "location", label: "Location", kind: "text", placeholder: "Auckland, New Zealand" }, { key: "portfolio", label: "Portfolio / website", kind: "text" },
+      { key: "location", label: "Location", kind: "text", placeholder: "Auckland, New Zealand", help: "Where you live now, for your CV's header. Empty: your first Targets location." }, { key: "portfolio", label: "Portfolio / website", kind: "text" },
     ] },
   { key: "headline", page: "narrative", label: "Headline", title: "Headline", icon: Quote, summaryField: "headline",
     ask: "One line under your name that says what you do and for whom.",
@@ -106,9 +107,9 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "floor", label: "Minimum (walk-away)", kind: "text", placeholder: "160,000" }, { key: "script", label: "Negotiation scripts", kind: "textarea", rows: 3, placeholder: "What you say when the offer comes in low, or they push a location discount." },
     ] },
   { key: "location", page: "true-north", label: "Location", title: "Location", icon: MapPin, summaryField: "city",
-    ask: "Where you'll be based, how flexible you are, and the rules on remote, hybrid and relocation — the location dimension of every score.",
+    ask: "Every place you'd be based, how flexible you are, and the rules on remote, hybrid and relocation — the location dimension of every score. Your Find jobs location filter uses these cities unless you set it yourself.",
     fields: [
-      { key: "city", label: "City", kind: "text", placeholder: "Auckland, New Zealand" }, { key: "timezone", label: "Timezone", kind: "text", placeholder: "NZST" },
+      { key: "city", label: "Locations", kind: "list", placeholder: "Auckland, New Zealand\nWellington, New Zealand", help: "One per line, home first. Empty: your Candidate location (Narrative)." }, { key: "timezone", label: "Timezone", kind: "text", placeholder: "NZST" },
       { key: "policy", label: "Location policy", kind: "textarea", rows: 3, placeholder: "Fully remote 5 · hybrid ≤ 2 days 4 · on-site local 3 · relocation only above the top of my range" },
     ] },
   { key: "work-rights", page: "true-north", label: "Visa status", title: "Visa status", icon: ShieldCheck, summaryField: "authorizedIn",
@@ -142,11 +143,11 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "searches", label: "Custom searches (optional)", kind: "list", help: "Only to search for something your title filter doesn't say. One per line: keyword — location (optional), e.g. “data analyst — Wellington”. When set, these replace the automatic searches." },
     ] },
   { key: "title-filter", page: "companies", label: "Title filter", title: "Title filter", icon: Filter, summaryField: "keywords",
-    ask: "career-ops' title_filter, on top of what the AI read from your archetypes (Targets › Target roles). Positive: title words that make a posting a match. Negative: title words that rule it out whatever the archetypes say — negatives always win. Both optional.",
+    ask: "career-ops' title_filter. The scan already matches the titles the AI read from your archetypes (Targets › Target roles), listed below — so both lists here are only extras, and both are optional. Extra titles: words that also make a posting a match. Extra exclusions: words that rule a title out everywhere, whatever the archetypes say — they always win.",
     storedIn: { section: "roles", fields: { keywords: "keywords", exclude: "exclude" } },
     fields: [
-      { key: "keywords", label: "Positive", kind: "list", help: "One per line. e.g. “ML Platform”, “AI Infrastructure”" },
-      { key: "exclude", label: "Negative", kind: "list", help: "One per line. e.g. “Sales”, “Intern”" },
+      { key: "keywords", label: "Extra titles — positive", kind: "list", help: "One per line, only titles your archetypes don't cover. e.g. “ML Platform”, “AI Infrastructure”" },
+      { key: "exclude", label: "Extra exclusions — negative", kind: "list", help: "One per line. e.g. “Sales”, “Intern”" },
     ] },
   { key: "title-overrides", page: "companies", label: "Title filter overrides", title: "Title filter overrides", icon: Filter, summaryField: "overrides", noIntake: true,
     ask: "career-ops' title_filter_overrides: for the companies you name, extra title words that also make a posting a match — a wider net there, without loosening the Title filter for everyone else. Your Negative words still rule a title out.",
@@ -154,10 +155,10 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "overrides", label: "Overrides", kind: "list", placeholder: "University of Auckland, AUT: Administrator, Coordinator", help: "One per line: companies, a colon, then the extra title words, each list comma-separated. A company is the name on its Tracked companies line, or the employer a job board names — case and punctuation aside." },
     ] },
   { key: "scan-filters", page: "companies", label: "Location filter & posting age", title: "Location filter & posting age", icon: MapPin, summaryField: "countries",
-    ask: "Where the scan keeps roles from, and how old a posting may be. career-ops' location filter and posting-age limit: roles in your countries always pass, roles in your cities pass, roles in a blocked place are dropped, and a role with no location passes. Until you save this, your Authorized in countries and a 45-day limit are used.",
+    ask: "Where the scan keeps roles from, and how old a posting may be. career-ops' location filter and posting-age limit: roles in your countries always pass, roles in your cities pass, roles in a blocked place are dropped, and a role with no location passes. Leave a field empty and it follows Targets: Countries are your Visa status › Authorized in, Cities your Location city. The age limit is 45 days unless you set it.",
     fields: [
-      { key: "countries", label: "Countries — always allow", kind: "list", help: "One per line. A role naming one of these passes even if it also names a blocked place. Remote and Hybrid aren't places, so they're left out." },
-      { key: "cities", label: "Cities — allow", kind: "list", help: "One per line, for roles that name only a city. Leave countries and cities empty to keep roles from anywhere." },
+      { key: "countries", label: "Countries — always allow", kind: "list", help: "One per line. A role naming one of these passes even if it also names a blocked place. Remote and Hybrid aren't places, so they're left out. Write Anywhere to keep roles from anywhere." },
+      { key: "cities", label: "Cities — allow", kind: "list", help: "One per line, for roles that name only a city. Empty: your Targets Location city, whenever countries are set." },
       { key: "block", label: "Blocked places — block", kind: "list", help: "One per line. Roles that name only these places are dropped." },
       { key: "blockHard", label: "Never — block_hard", kind: "list", help: "One per line. Roles naming one of these are dropped even when they also name one of your countries, e.g. a role listed as “New Zealand / Auckland” when you never want Auckland." },
       { key: "maxAgeDays", label: "Max posting age (days)", kind: "text", placeholder: "45", help: "Older postings are hidden; a posting with no date is kept. 0 turns this off." },
@@ -166,19 +167,19 @@ export const SECTIONS: readonly SectionDef[] = [
   { key: "job-filters", page: "companies", label: "Salary, workplace & job type", title: "Salary, workplace & job type", icon: Wallet, summaryField: "workplace", noIntake: true,
     ask: "career-ops' salary_filter, workplace_filter, employment_type_filter and skip_tiers. A role whose posting doesn't say passes each one — only roles that say otherwise are hidden, and the scan counts them. Until you set a minimum here, your Compensation minimum (Targets) is used.",
     fields: [
-      { key: "salaryMin", label: "Minimum salary (annual)", kind: "text", placeholder: "Your Compensation minimum", help: "Roles whose posted pay tops out below this are hidden; no pay, or hourly pay, passes. Empty: your Compensation minimum and currency. 0 turns it off." },
+      { key: "salaryMin", label: "Minimum salary (annual)", kind: "text", placeholder: "Your Compensation minimum (Targets)", help: "Roles whose posted pay tops out below this are hidden; no pay, or hourly pay, passes. Empty: your Compensation minimum and currency. 0 turns it off." },
       { key: "workplace", label: "Workplace", kind: "list", help: "One per line: Remote, Hybrid, On-site. Empty keeps every workplace." },
       { key: "employment", label: "Job type", kind: "list", help: "One per line: Full time, Part time, Contract, Temporary, Internship. Empty keeps every type." },
-      { key: "skipTiers", label: "Skip levels — skip_tiers", kind: "list", help: "One per line: Intern, Entry (or Junior, Graduate), Mid, Senior. Read from the title; a title with no level word counts as Mid, so skipping Mid skips most roles." },
+      { key: "skipTiers", label: "Skip levels — skip_tiers", kind: "list", help: "One per line: Intern, Entry (or Junior, Graduate), Mid, Senior. Read from the title; a title with no level word counts as Mid, so skipping Mid skips most roles. Empty: the levels below your Targets Level (Senior, Lead or Head of skips Intern and Entry). Write None to skip nothing." },
     ] },
   { key: "description-filters", page: "companies", label: "Description filters", title: "Description filters", icon: FileText, summaryField: "contentPositive", noIntake: true,
-    ask: "career-ops' content_filter, visa_filter and experience_filter: they read each new role's description, once it's been read for the quick score and before the model scores it, so a role they hide costs nothing. Off until you set them. Roles you add to the inbox yourself are never filtered.",
+    ask: "career-ops' content_filter, visa_filter and experience_filter: they read each new role's description, once it's been read for the quick score and before the model scores it, so a role they hide costs nothing. Off until you set them — except your years, read from your CV. Roles you add to the inbox yourself are never filtered.",
     fields: [
       { key: "contentPositive", label: "Description must mention — content_filter.positive", kind: "list", help: "One per line; a role is kept only if its description mentions at least one. Matching is by substring (“java” also matches “JavaScript”) — write word:java to match the whole word only. Empty: no requirement." },
       { key: "contentNegative", label: "Description must not mention — content_filter.negative", kind: "list", help: "One per line; a role whose description mentions any is hidden. Same matching as above." },
       { key: "visaRefusals", label: "Show roles that say they won't sponsor a visa", kind: "switch", help: "Off: roles whose description says “unable to sponsor”, “no visa sponsorship” and the like are hidden — career-ops' visa_filter." },
       { key: "visaUnstated", label: "Show roles that don't mention sponsorship", kind: "switch", help: "Off: only roles whose description offers sponsorship (H-1B, Skilled Worker, Blue Card, Employment Pass, “visa sponsorship”) are kept. Strict — most postings don't say." },
-      { key: "years", label: "Your years of experience — experience_filter", kind: "text", placeholder: "e.g. 6", help: "Set it and each new role is read for the years it asks for: the inbox note says “yrs: 3-5” or “yrs: 8+ above band”. Empty: off." },
+      { key: "years", label: "Your years of experience — experience_filter", kind: "text", placeholder: "e.g. 6", help: "Each new role is read for the years it asks for: the inbox note says “yrs: 3-5” or “yrs: 8+ above band”. Empty: worked out from your CV's experience dates (off when it has none)." },
       { key: "stretchYears", label: "Stretch years", kind: "text", placeholder: "1", help: "How far above your years a role's minimum may go and still count as in band." },
       { key: "aboveBand", label: "Show roles above your experience band", kind: "switch", help: "Off: roles that clearly ask for more than your years plus the stretch are hidden instead of marked. Roles that state no clear minimum are always kept." },
     ] },
@@ -231,7 +232,7 @@ export interface TrueNorthBlanks { seniority?: string; role?: string; industry?:
 export function trueNorthBlanks(wb: Workbook | null | undefined): TrueNorthBlanks {
   return {
     seniority: wb?.seniority?.seniority, role: wb?.roles?.role, industry: wb?.industry?.industry,
-    location: wb?.location?.city, salary: wb?.salary?.range, companyType: wb?.["company-type"]?.companyType,
+    location: targetLocations(wb).join(" or ") || undefined, salary: wb?.salary?.range, companyType: wb?.["company-type"]?.companyType,
   };
 }
 export const TRUE_NORTH_SECTION: Record<keyof TrueNorthBlanks, string> = { seniority: "seniority", role: "roles", industry: "industry", location: "location", salary: "salary", companyType: "company-type" };

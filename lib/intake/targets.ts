@@ -9,7 +9,7 @@ import type { Workbook } from "@/lib/pipeline/types";
 
 export type SourceKind = "cv" | "linkedin" | "diploma" | "reference" | "ai-export" | "other";
 export const SOURCE_KINDS: { key: SourceKind; label: string; help: string; feeds: string }[] = [
-  { key: "cv", label: "CV / résumé", help: ".pdf, .docx, .md or .txt", feeds: "cv.md, candidate, headline, superpowers, proof points, natural level" },
+  { key: "cv", label: "CV / résumé", help: ".pdf, .docx, .md or .txt", feeds: "cv.md, candidate, headline, superpowers, proof points, and Targets: primary role, a draft of your archetypes, industry, level, locations" },
   { key: "linkedin", label: "LinkedIn export", help: "Profile → More → Save to PDF", feeds: "LinkedIn headline and About, skills, certifications, location, the LinkedIn URL" },
   { key: "diploma", label: "Diploma or transcript", help: "Verified degree names and dates", feeds: "cv.md › Education" },
   { key: "reference", label: "Reference letter", help: "Referee quotes, competency language", feeds: "Superpowers, Story bank leads" },

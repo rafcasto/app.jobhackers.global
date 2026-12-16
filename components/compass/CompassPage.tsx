@@ -14,11 +14,13 @@ import type { Profile, SectionValues, Workbook } from "@/lib/pipeline/types";
 import SectionPanel from "./SectionPanel";
 import { trackedCompaniesText } from "@/lib/discover/starter";
 import { companyFromHost } from "@/lib/extension/inbox";
-import { SCAN_FILTERS_SECTION, scanFilterValues } from "@/lib/discover/scanFilters";
+import { SCAN_FILTERS_SECTION, scanFilterValues, targetDefaults } from "@/lib/discover/scanFilters";
+import { candidateLocation } from "@/lib/compass/location";
 import { JOB_BOARDS_SECTION, jobBoardNames } from "@/lib/discover/jobBoards";
 import TrueNorthStatement from "./TrueNorthStatement";
 import DiscoverByName from "./DiscoverByName";
 import ArchetypePreview from "./ArchetypePreview";
+import ArchetypeTitles from "./ArchetypeTitles";
 import CvLead from "./CvLead";
 import CoverageCheck from "./CoverageCheck";
 import TitleFilterAudit from "./TitleFilterAudit";
@@ -69,8 +71,17 @@ export default function CompassPage({ page }: { page: PageKey }) {
   // list Discover scans is the list shown here, and the first save makes it theirs.
   // Memoised: SectionPanel resets its draft whenever `values` changes identity.
   const trackedValues = useMemo(() => loading ? workbook?.tracked : { ...workbook?.tracked, companies: trackedCompaniesText(workbook?.tracked?.companies).text }, [workbook, loading]);
-  // Scan filters read as their defaults (Work rights countries, 45 days) until saved — what Discover applies.
-  const scanFilterVals = useMemo(() => loading ? workbook?.[SCAN_FILTERS_SECTION] : scanFilterValues(workbook).values, [workbook, loading]);
+  // Scan filters: the editor holds only what the member wrote; an empty field follows Targets live and shows it as its
+  // placeholder (`inherited`). The row summary reads the values the scan applies.
+  const scanFilter = useMemo(() => scanFilterValues(workbook), [workbook]);
+  const inherited = useMemo(() => {
+    const d: Record<string, Record<string, { value: string; from: string }>> = targetDefaults(workbook);
+    // One place, written once: each location field shows the other while it is empty (lib/compass/location.ts).
+    const listed = (workbook?.location?.city ?? "").trim(), own = (workbook?.contact?.location ?? "").trim();
+    if (!own && listed) d.contact = { location: { value: candidateLocation(workbook), from: "first Targets location" } };
+    if (!listed && own) d.location = { city: { value: own, from: "Candidate location (Narrative)" } };
+    return d;
+  }, [workbook]);
   // Job boards read as career-ops' default (the template's enabled job_boards) until saved.
   const jobBoardVals = useMemo(() => loading ? workbook?.[JOB_BOARDS_SECTION] : { ...workbook?.[JOB_BOARDS_SECTION], boards: jobBoardNames(workbook).names.join("\n") }, [workbook, loading]);
   // A section stored in another section's fields (Portals › Title filter lives in roles.keywords / roles.exclude).
@@ -80,11 +91,11 @@ export default function CompassPage({ page }: { page: PageKey }) {
     const src = workbook?.[st.section];
     return Object.fromEntries(Object.entries(st.fields).map(([f, from]) => [f, src?.[from] ?? ""]));
   };
-  const valuesFor = (key: string) => sections.find((x) => x.key === key)?.storedIn ? storedValues(key) : key === "tracked" ? trackedValues : key === SCAN_FILTERS_SECTION ? scanFilterVals : key === JOB_BOARDS_SECTION ? jobBoardVals : workbook?.[key];
+  const valuesFor = (key: string) => sections.find((x) => x.key === key)?.storedIn ? storedValues(key) : key === "tracked" ? trackedValues : key === SCAN_FILTERS_SECTION ? (loading ? workbook?.[SCAN_FILTERS_SECTION] : scanFilter.saved) : key === JOB_BOARDS_SECTION ? jobBoardVals : workbook?.[key];
 
   const items: SectionItem[] = sections.map((s) => ({ key: s.key, label: s.label, title: s.title, ask: s.ask, href: sectionHref(def, s.key), icon: s.icon }));
   const rows: SectionRow[] = sections.map((s) => {
-    const v = valuesFor(s.key);
+    const v = s.key === SCAN_FILTERS_SECTION && !loading ? scanFilter.values : valuesFor(s.key);
     const listField = s.fields.find((f) => f.kind === "list");
     const n = listField ? listCount(v, listField.key) : 0;
     return { key: s.key, state: sectionState(s, v), summary: sectionSummary(s, v), count: n ? String(n) : undefined };
@@ -135,12 +146,12 @@ export default function CompassPage({ page }: { page: PageKey }) {
         const s = sections.find((x) => x.key === key)!;
         const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null)
           // career-ops' onboarding copies voice-dna.template.md into place; here it is one click, only while the box is empty.
-          : key === "title-filter" ? (f: { key: string }, draft: string) => (f.key === "keywords" ? <TitleFilterAudit uid={uid} draft={draft} /> : null)
+          : key === "title-filter" ? (f: { key: string }, draft: string) => <><ArchetypeTitles uid={uid} field={f.key} draft={draft} />{f.key === "keywords" ? <TitleFilterAudit uid={uid} draft={draft} /> : null}</>
           // scan-seek.mjs's pre-flight check, as the member types: a line it would refuse is named here, and left out of scans.
           : key === SEEK_SECTION ? (f: { key: string }, draft: string) => <SeekPreview uid={uid ?? null} workbook={workbook ?? null} field={f.key} draft={draft} />
           : key === "voice-dna" ? (_f: { key: string }, draft: string) => (!draft.trim() ? <button type="button" onClick={() => void save("voice-dna", { dna: VOICE_DNA_TEMPLATE })} className="btn-secondary btn-sm mt-2">Start from career-ops&rsquo; template</button> : null)
           : undefined;
-        return <SectionPanel def={s} values={valuesFor(key)} onSave={(v) => save(key, v)} under={under} />;
+        return <SectionPanel def={s} values={valuesFor(key)} onSave={(v) => save(key, v)} under={under} inherited={inherited[key]} />;
       }}
     />
   );

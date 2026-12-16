@@ -26,6 +26,15 @@ const SYSTEM = `${INTAKE_INSTRUCTIONS}
 - Confidence: high = the document states it directly; medium = clearly implied; low = inferred. For an AI assistant export, carry over ITS confidence line, and never go higher than it says. Its PERSONALITY / WORK_STYLE / VALUES / GOALS lines and its closing "Patterns" are interpretations: propose them only for story, competencies or company-type, at low confidence, with a note saying they are the assistant's reading. Its "Questions" section is not facts.
 - Read the member's current values first. If a proposal conflicts with what's there (a different title for the same period, a different degree date, a different number), still propose it, but put the conflict in the note so the member can choose. Never silently prefer either.
 - One proposal per field at most. For list fields, put every item in one proposal, one per line, in the exact line format the field's help describes. For cv.md, produce the whole CV once, in Markdown, in this shape: "## Summary", "## Experience" with each job as "### Company — Location", then a bold "**Title**" line, then a dates line, then bullets; "## Projects"; "## Education"; "## Skills". Keep every fact the source gives; add none.
+- Location, written once: contact.location is where the member lives now (a CV header's city), one line. location.city is every place they'd be based, one per line, home first — propose it when it is still blank (the same city, high confidence), and add a line only where a document says they'd relocate to or work from that place. Remote, Hybrid and Anywhere are not places.
+- Targets from a CV (fill blanks; a target is the member's choice, so never push past what the CV shows):
+  - roles.role: the most recent job title, unchanged, medium confidence — note that it is their current title, to change if they're aiming elsewhere.
+  - roles.archetypes: only when blank, a short draft in the field's own style — two or three archetypes the career history supports, the main one first, each with its level and the titles it covers — low confidence, noted as a draft read from the career history.
+  - industry.industry and industry.subsectors: the industry most of the recent employers share, and the sub-sectors they name, medium confidence. None when the employers don't say.
+  - seniority.seniority: the level word of the most recent title (Senior, Lead, Head of, Director…).
+  - work-rights.authorizedIn: only from an explicit statement (citizenship, a visa, "full work rights"), never inferred from where they worked.
+  - salary, company-type, boundaries: never from a CV.
+- A document named "Your saved CV (cv.md)" IS the member's current cv.md: propose nothing for master-cv.cv from it.
 - Proof points need a number in them. A line with no figure is a competency, not a proof point.
 - story bank: propose a story only where a document gives situation, action AND result for one episode (a reference letter or an AI export's ACHIEVEMENT often does; a CV bullet alone does not). Keep the block format the field describes.
 - Write values in the member's voice, first person where the field is prose, plain English, no emoji.`;

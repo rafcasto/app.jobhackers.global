@@ -5,7 +5,7 @@ import { paths, useLiveCollection } from "@/lib/firestore/db";
 import type { DiscoverCandidate } from "@/lib/discover/candidates";
 import { auditTitleFilter } from "@/lib/discover/filterAudit";
 
-// filter-audit.mjs under Portals › Title filter › Positive, replayed live over the draft: which keywords earn their keep.
+// filter-audit.mjs under Portals › Title filter › Extra titles, replayed live over the draft: which keywords earn their keep.
 export default function TitleFilterAudit({ uid, draft }: { uid?: string; draft: string }) {
   const { data: candidates, loading } = useLiveCollection<DiscoverCandidate>(uid, paths.discoverCandidates, "foundAt");
   const keywords = useMemo(() => draft.split("\n").map((l) => l.trim()).filter(Boolean), [draft]);

@@ -5,11 +5,14 @@
 // the model call, so a role they drop costs no tokens. Only on a scan's roles (lib/server/scoreRoles.ts): a role the
 // member adds to the inbox themself is never filtered.
 //
-// Portals › Description filters holds the answers. Every one is off until the member sets it.
+// Portals › Description filters holds the answers. Every one is off until the member sets it — except the years: left
+// empty, they are read from cv.md's experience dates (lib/compass/cvYears.ts), so each role is marked "yrs: 3-5" without
+// the member typing their career length a second time. Marking only, unless they switched above-band roles off.
 
 import { buildContentFilter, buildVisaFilter } from "./careerops/jd-filters.mjs";
 import { classifyYears, formatYearsSegment, parseYearsRequirement, resolveExperienceFilter } from "./careerops/jd-years.mjs";
 import type { Workbook } from "../pipeline/types";
+import { cvYears } from "../compass/cvYears";
 
 export const DESCRIPTION_FILTERS_SECTION = "description-filters";
 /** The "Show …" switches: on (or never saved) keeps the roles, "off" hides them. */
@@ -23,13 +26,16 @@ export interface DescriptionFilterConfig {
   visa_filter: { enabled: true; require_mention: boolean } | null;
   /** portals.yml experience_filter: null when no years are given. `label` keeps every role and marks it; `drop` hides above-band ones. */
   experience_filter: { enabled: true; years: number; stretch_years: number; action: "label" | "drop" } | null;
+  /** The years came from the CV, the member left the field empty. */
+  yearsFromCv?: boolean;
 }
 
 export function descriptionFilterConfig(workbook: Workbook | null | undefined): DescriptionFilterConfig {
   const v = workbook?.[DESCRIPTION_FILTERS_SECTION] ?? {};
   const positive = lines(v.contentPositive), negative = lines(v.contentNegative);
   const noRefusals = hides(v.visaRefusals), onlyMentions = hides(v.visaUnstated);
-  const years = v.years?.trim() ? Number(v.years.trim()) : NaN;
+  const fromCv = !v.years?.trim() ? cvYears(workbook?.["master-cv"]?.cv) : null;
+  const years = v.years?.trim() ? Number(v.years.trim()) : fromCv ? fromCv.years : NaN;
   const stretch = v.stretchYears?.trim() ? Number(v.stretchYears.trim()) : 1;
   return {
     content_filter: positive.length || negative.length ? { positive, negative } : null,
@@ -37,6 +43,7 @@ export function descriptionFilterConfig(workbook: Workbook | null | undefined): 
     experience_filter: Number.isFinite(years) && years >= 0 && years <= 60
       ? { enabled: true, years, stretch_years: Number.isFinite(stretch) && stretch >= 0 ? stretch : 1, action: hides(v.aboveBand) ? "drop" : "label" }
       : null,
+    ...(fromCv ? { yearsFromCv: true } : {}),
   };
 }
 
