@@ -244,9 +244,9 @@ function FirstPass({ app, pipeline }: { app: Application; pipeline: Pipeline }) 
     if (!readable || !["discovered", "evaluated"].includes(app.state) || app.report) return null;
     return (
       <p className="fact flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-semibold text-jh-ink">Triage</span>
+        <span className="font-semibold text-jh-ink">Quick score</span>
         <span className="text-jh-mute">{triaging ? "running against your profile…" : "not run yet — a quick first pass against your profile before the full evaluation."}</span>
-        <button type="button" onClick={rerunTriage} disabled={triaging} className="quiet">{triaging ? "Running…" : "Run triage"}</button>
+        <button type="button" onClick={rerunTriage} disabled={triaging} className="quiet">{triaging ? "Running…" : "Run quick score"}</button>
       </p>
     );
   }
@@ -257,13 +257,13 @@ function FirstPass({ app, pipeline }: { app: Application; pipeline: Pipeline }) 
     try {
       const token = await pipeline.user.getIdToken();
       const res = await fetch("/api/triage", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ ids: [app.id], force: true }) });
-      if (!res.ok) throw new Error((await res.text()) || `Triage answered ${res.status}.`);
+      if (!res.ok) throw new Error((await res.text()) || `Quick score answered ${res.status}.`);
     } catch (e) { await patchDoc(paths.application(pipeline.uid, app.id), { triageStatus: "error", triageError: e instanceof Error ? e.message : "didn't run" }); }
     finally { setTriaging(false); }
   }
   return (
     <p className="fact flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="font-semibold text-jh-ink">Triage{app.triage ? `: ${TRIAGE_LABEL[app.triage.verdict]}${app.triage.score !== null ? ` · ${app.triage.score.toFixed(1)} / 5` : ""}` : ""}</span>
+      <span className="font-semibold text-jh-ink">Quick score{app.triage ? `: ${TRIAGE_LABEL[app.triage.verdict]}${app.triage.score !== null ? ` · ${app.triage.score.toFixed(1)} / 5` : ""}` : ""}</span>
       {app.triage ? <span>{app.triage.reason}{app.triage.override === "priority" ? " (priority company — surfaced regardless of score)" : ""}</span> : app.triageStatus === "pending" || triaging ? <span className="text-jh-mute">running against your profile…</span> : <span className="text-jh-red">{app.triageError ?? "didn't run"}</span>}
       {app.triage && <Mono>{new Date(app.triage.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</Mono>}
       {(app.state === "discovered" || app.state === "evaluated") && app.triageStatus !== "pending" && <button type="button" onClick={rerunTriage} disabled={triaging} className="quiet">{triaging ? "Running…" : "Run again"}</button>}
@@ -394,7 +394,7 @@ function EditPanel({ app, pipeline, onDone, onDeleted }: { app: Application; pip
           <div>
             <label className="label" htmlFor="e-jd">The posting</label>
             <div className="mb-2"><JdUpload user={pipeline.user} onText={(text) => setEdit((cur) => ({ ...cur, jd: text }))} disabled={busy} /></div>
-            <textarea id="e-jd" className="field resize-none text-ui" rows={8} value={edit.jd} onChange={(e) => setEdit({ ...edit, jd: e.target.value })} placeholder="No URL? Upload the job description, or paste it here. Triage and Evaluate read it." />
+            <textarea id="e-jd" className="field resize-none text-ui" rows={8} value={edit.jd} onChange={(e) => setEdit({ ...edit, jd: e.target.value })} placeholder="No URL? Upload the job description, or paste it here. The quick score and Evaluate read it." />
           </div>
           <div><label className="label" htmlFor="e-notes">Notes</label><textarea id="e-notes" className="field resize-none text-ui" rows={4} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></div>
         </form>

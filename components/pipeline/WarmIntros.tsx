@@ -33,7 +33,7 @@ export default function WarmIntros({ pipeline: p }: { pipeline: Pipeline }) {
   return (
     <section className="card p-4" aria-label="Warm intros">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="block font-display text-ui font-semibold text-jh-ink">Who do you know there?</span><span className="block text-sm text-jh-mute">Your LinkedIn connections, matched against the companies on your tracker and in Portals — read in your browser, never stored.</span></span>
+        <span><span className="block font-display text-ui font-semibold text-jh-ink">Who do you know there?</span><span className="block text-sm text-jh-mute">Your LinkedIn connections, matched against the companies on your tracker and in Companies & boards — read in your browser, never stored.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
@@ -49,7 +49,7 @@ export default function WarmIntros({ pipeline: p }: { pipeline: Pipeline }) {
             <>
               <div className="flex flex-wrap items-center gap-4 text-sm">
                 <select className="field h-9 w-auto py-0" value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} aria-label="Which companies">
-                  <option value="all">Tracker and Portals</option><option value="tracker">Only the tracker</option><option value="portals">Only Portals</option>
+                  <option value="all">Tracker and Companies & boards</option><option value="tracker">Only the tracker</option><option value="portals">Only Companies & boards</option>
                 </select>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={includeWeak} onChange={(e) => setIncludeWeak(e.target.checked)} /> Include weak matches</label>
                 <label className="flex items-center gap-2">Connected since <input className="field h-9 w-20 py-0" value={since} onChange={(e) => setSince(e.target.value)} placeholder="2020" inputMode="numeric" aria-label="Connected since year" /></label>
@@ -61,7 +61,7 @@ export default function WarmIntros({ pipeline: p }: { pipeline: Pipeline }) {
                 {result.targets.map((t) => (
                   <li key={`${t.source}:${t.company}`} className="space-y-1.5 rounded-sm border border-jh-line p-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="text-sm"><span className="font-semibold text-jh-ink">{t.company}</span> <span className="text-jh-mute">— {t.tracker ? <Link href={appHref(t.tracker.appId)} className="link text-sm">{t.tracker.role} · {t.tracker.status}</Link> : "in Portals, no application yet"}</span></p>
+                      <p className="text-sm"><span className="font-semibold text-jh-ink">{t.company}</span> <span className="text-jh-mute">— {t.tracker ? <Link href={appHref(t.tracker.appId)} className="link text-sm">{t.tracker.role} · {t.tracker.status}</Link> : "in Companies & boards, no application yet"}</span></p>
                       <a href={t.secondDegreeSearch} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs">2nd-degree on LinkedIn <ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>
                     </div>
                     <ul className="space-y-1">

@@ -35,7 +35,7 @@ type Entry = { name: string; careers_url?: string; [k: string]: unknown };
 const hostOf = (url: string) => { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; } };
 const key = (url: string) => { try { return normalizeUrl(url) as string; } catch { return url.trim().toLowerCase(); } };
 const entryBoards = (e: Entry) => (typeof e.careers_url === "string" ? [atsFromUrl(e.careers_url) as Target] : []);
-const PORTALS = "Portals › Tracked companies";
+const PORTALS = "Companies & boards › Tracked companies";
 
 /** findTrackedEntry: a board match wins over a name match. */
 function findTrackedEntry(entries: Entry[], t: Target, company: string): Entry | null {
@@ -98,7 +98,7 @@ export function diagnose(p: Posting, ctx: CoverageContext, seenKey: (url: string
   ];
   const entry = findTrackedEntry(entries, target, p.company);
   if (entry) {
-    evidence.push(`Portals entry "${entry.name}" (${entry.careers_url || "no careers URL"})`);
+    evidence.push(`Companies & boards entry "${entry.name}" (${entry.careers_url || "no careers URL"})`);
     const boards = entryBoards(entry);
     const otherBoard = Boolean(target.ats && target.slug) && !boards.some((b) => b.ats === target.ats && b.slug === target.slug);
     if (otherBoard) evidence.push(`posting is on ${target.ats}:${target.slug}, entry reads ${boards.filter((b) => b.ats).map((b) => `${b.ats}:${b.slug ?? "?"}`).join(", ") || entry.careers_url || "no board"}`);
@@ -113,8 +113,8 @@ export function diagnose(p: Posting, ctx: CoverageContext, seenKey: (url: string
       if (site.count) evidence.push(site.count);
       return v("tracked-no-provider", evidence, site.provider ? `point "${entry.name}" in ${PORTALS} at its careers page on ${target.host}: provider ${site.provider} looks like it reads that site` : `${site.lead}none zero-token: no provider reads this site`);
     }
-    if (!titleOk(p.title)) return v("tracked-title-filter", evidence, `title keyword: no keyword in Portals › Title filter matches "${p.title}"${input.exclude.length ? ", or an exclude keyword drops it" : ""}`);
-    if (locationOk === false) return v("tracked-location-filter", evidence, `location: Portals › Scan filters drop "${p.location}"`);
+    if (!titleOk(p.title)) return v("tracked-title-filter", evidence, `title keyword: no keyword in Companies & boards › Title filter matches "${p.title}"${input.exclude.length ? ", or an exclude keyword drops it" : ""}`);
+    if (locationOk === false) return v("tracked-location-filter", evidence, `location: Companies & boards › Scan filters drop "${p.location}"`);
     if (otherBoard) return v("tracked-not-seen", evidence, `the entry reads another board: point "${entry.name}" in ${PORTALS} at ${careersUrlFor(target as never)}, or add that board as a second line`);
     return v("tracked-not-seen", evidence, "none: newer than the last scan, or the provider did not return it (check its board once)");
   }

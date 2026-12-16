@@ -16,7 +16,7 @@ type Offer = Extract<AiTraceChunk, { kind: "offer" }>["offer"];
 type User = { getIdToken: () => Promise<string> };
 
 const EXAMPLES = ["AI infra roles at climate startups, remote EU", "Forward-deployed engineer at Series A devtools, US-remote", "Head of Applied AI at healthtech, posted this week"] as const;
-const STATUS_TEXT: Partial<Record<ScoreResult["status"], string>> = { inbox: "In your inbox", decide: "Under Needs review", closed: "Already closed", duplicate: "Already in your list", error: "Couldn't be triaged — retry from Needs review" };
+const STATUS_TEXT: Partial<Record<ScoreResult["status"], string>> = { inbox: "In your inbox", decide: "Under Needs review", closed: "Already closed", duplicate: "Already in your list", error: "Couldn't get a quick score — retry from Needs review" };
 
 /** upstream ai-hunt-trace: coalesce the narration, strip markdown, re-split into sentences, keep the last six. */
 function sentencesOf(trace: AiTraceChunk[]): string[] {
@@ -92,7 +92,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
         const token = await user.getIdToken();
         const roles = batch.map((o) => ({ url: o.url, company: o.company, role: o.title || `Role at ${o.company || "an unnamed company"}`, location: o.location, postedAt: null, source: "AI hunt" }));
         const res = await fetch("/api/discover/score", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ roles, today, explicit: true }) });
-        if (!res.ok) throw new Error((await res.text()) || `Triage answered ${res.status}.`);
+        if (!res.ok) throw new Error((await res.text()) || `Quick score answered ${res.status}.`);
         const { results } = (await res.json()) as { results: ScoreResult[] };
         setAdded((a) => ({ ...a, ...Object.fromEntries(batch.map((o) => [o.url, results.find((r) => r.url === o.url)?.status ?? "error"])) }));
       }
@@ -175,7 +175,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
                             <a href={o.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs">Posting <ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>
                             {st && st !== "adding"
                               ? <span className="flex items-center gap-1 text-xs text-jh-body"><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> {STATUS_TEXT[st] ?? "Added"}</span>
-                              : <button type="button" onClick={() => void add([o])} disabled={st === "adding"} className="btn-secondary btn-sm">{st === "adding" ? "Triaging…" : "Add to inbox"}</button>}
+                              : <button type="button" onClick={() => void add([o])} disabled={st === "adding"} className="btn-secondary btn-sm">{st === "adding" ? "Scoring…" : "Add to inbox"}</button>}
                           </div>
                         </li>
                       );
@@ -183,7 +183,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
                   </ul>
                   <div className="flex flex-wrap items-center gap-3">
                     {notAdded.length > 1 && !hunting && <button type="button" onClick={() => void add(notAdded)} className="btn-secondary btn-sm">Add all {notAdded.length}</button>}
-                    <span className="text-xs text-jh-mute">Every candidate is unverified. Adding runs the posting check and triage, one small AI call each — 3.5 or more lands in your <Link href="/pipeline?tab=inbox" className="link text-xs">inbox</Link>, the rest under Needs review.</span>
+                    <span className="text-xs text-jh-mute">Every candidate is unverified. Adding runs the posting check and a quick score, one small AI call each — 3.5 or more lands in your <Link href="/pipeline?tab=inbox" className="link text-xs">inbox</Link>, the rest under Needs review.</span>
                   </div>
                 </>
               )}

@@ -50,7 +50,7 @@ export default function AddApplicationSheet({ uid, user, today, onClose, onAdded
           <div className="mb-2"><JdUpload user={user} onText={(text) => setF((cur) => ({ ...cur, jd: text }))} disabled={busy} /></div>
           <textarea id="a-jd" className="field resize-none text-ui" rows={8} value={f.jd} onChange={(e) => setF({ ...f, jd: e.target.value })} placeholder="No URL? Upload the job description, or paste it here — title, company, the full description." />
           <p className="mt-1 text-xs text-jh-mute">
-            {jd && jd.length < MIN_JD_CHARS ? `Triage needs at least ${MIN_JD_CHARS} characters of the posting — this has ${jd.length}.` : willTriage ? "Triage runs against your profile as soon as it's added. Evaluate from the row for the full report." : "Optional. With the posting here, triage runs straight away and Evaluate reads it."}
+            {jd && jd.length < MIN_JD_CHARS ? `The quick score needs at least ${MIN_JD_CHARS} characters of the posting — this has ${jd.length}.` : willTriage ? "A quick score runs against your profile as soon as it's added. Evaluate from the row for the full report." : "Optional. With the posting here, a quick score runs straight away and Evaluate reads it."}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

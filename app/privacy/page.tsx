@@ -45,7 +45,7 @@ const sections: LegalSection[] = [
     <p>We don&rsquo;t sell personal data or use it for advertising, and we make no automated decisions that have legal or similarly significant effects on you — every status change, application and message is yours to make.</p>
   </> },
   { id: "ai", title: "AI processing", body: <>
-    <p>AI features (triage, evaluations, tailored CVs, cover letters, drafts, reply classification, intake, research) send the relevant parts of your profile, documents and the posting or message to <strong>Anthropic</strong> (Claude), under commercial API terms that do not allow Anthropic to train models on that data. Company research may run web searches. AI output can be wrong — check it before relying on it.</p>
+    <p>AI features (quick scores, evaluations, tailored CVs, cover letters, drafts, reply classification, intake, research) send the relevant parts of your profile, documents and the posting or message to <strong>Anthropic</strong> (Claude), under commercial API terms that do not allow Anthropic to train models on that data. Company research may run web searches. AI output can be wrong — check it before relying on it.</p>
   </> },
   { id: "share", title: "Who we share it with", body: <>
     <p>Service providers who process data for us under contract, only to run {LEGAL.product}:</p>

@@ -11,9 +11,9 @@ import CompanyLogo from "@/components/shell/CompanyLogo";
 export default function PipelineRow({ app, today, selected, onToggle, focused }: { app: Application; today: string; selected?: boolean; onToggle?: () => void; focused?: boolean }) {
   const inStage = daysBetween(app.stateAt, today);
   const inbox = app.state === "discovered";
-  const sub = inbox && app.triage ? `triage: ${app.triage.reason}`
-    : inbox && app.triageStatus === "pending" ? "triage running…"
-    : inbox && app.triageStatus === "error" ? `triage didn't run — ${app.triageError ?? "open the row"}`
+  const sub = inbox && app.triage ? `quick score: ${app.triage.reason}`
+    : inbox && app.triageStatus === "pending" ? "quick score running…"
+    : inbox && app.triageStatus === "error" ? `quick score didn't run — ${app.triageError ?? "open the row"}`
     : [app.industry, app.source].filter(Boolean).join(" · ");
   const link = (
     <Link href={appHref(app.id)} className={`row w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] text-left transition-colors duration-200 ease-out hover:bg-jh-mist/60 focus-visible:bg-jh-mist/60 -mx-2 px-2 rounded-sm ${focused ? "bg-jh-mist" : ""}`}>

@@ -251,12 +251,12 @@ export default function DiscoverView() {
 
   const tabs = [
     { key: "unscored" as Tab, label: "Unscored", badge: pending.length ? { n: pending.length } : undefined },
-    { key: "boards" as Tab, label: "Portals", badge: boards.length + jobBoards.length + (seek?.searches.length ?? 0) ? { n: boards.length + jobBoards.length + (seek?.searches.length ?? 0) } : undefined },
+    { key: "boards" as Tab, label: "Companies & boards", badge: boards.length + jobBoards.length + (seek?.searches.length ?? 0) ? { n: boards.length + jobBoards.length + (seek?.searches.length ?? 0) } : undefined },
   ];
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Find jobs" title="Explore" intro="Find roles that match your profile. Free, no tokens spent."
+      <PageHeader eyebrow="Find jobs" title="Matches" intro="Find roles that match your profile. Free, no tokens spent."
         actions={
           <button type="button" onClick={scan} disabled={inProgress || (boards.length === 0 && jobBoards.length === 0 && !(seek && ext))} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
         } />
@@ -294,7 +294,7 @@ export default function DiscoverView() {
                     <p className="max-w-prose text-sm leading-relaxed text-jh-mute">
                       {mostlyElsewhere
                         ? <><Mono className="text-jh-ink">{hidden.location}</Mono> of <Mono>{hidden.location + readable}</Mono> roles were hidden as elsewhere. The location filter can only hide what your sources return, and {tracked.starter ? "the starter list is mostly US tech companies" : "your tracked companies mostly hire in other places"}. Add sources that hire where you are.</>
-                        : <>{tracked.starter ? "The starter list is mostly US tech companies, so most roles will be US-based." : "Every location passes."} Set the countries or cities you can work in and Explore keeps only those.</>}
+                        : <>{tracked.starter ? "The starter list is mostly US tech companies, so most roles will be US-based." : "Every location passes."} Set the countries or cities you can work in and the scan keeps only those.</>}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -322,23 +322,23 @@ export default function DiscoverView() {
           {engine === "browser" && browserScan?.finishedAt && browserScan.needsPermission.length > 0 && (
             <p className="text-sm text-jh-mute" role="status"><Mono className="text-jh-ink">{browserScan.needsPermission.length}</Mono> site{browserScan.needsPermission.length === 1 ? " wasn't" : "s weren't"} read: the extension needs your OK first. Click its icon → <span className="text-jh-ink">My portals</span> → <span className="text-jh-ink">Allow</span>, then scan again.</p>
           )}
-          <Segmented items={tabs} value={tab} onChange={setTab} fill label="Explore views" />
+          <Segmented items={tabs} value={tab} onChange={setTab} fill label="Matches views" />
           {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
           {scoring && (
-            <p className="text-sm text-jh-mute" role="status"><Gauge className="inline h-4 w-4 align-[-3px]" strokeWidth={1.5} aria-hidden /> Triage on the new roles — <Mono className="text-jh-ink">{scoring.done}</Mono> of <Mono>{scoring.total}</Mono>. {TRIAGE_PASS_MIN} or more lands in your Pipeline inbox; the rest wait there under Needs review.</p>
+            <p className="text-sm text-jh-mute" role="status"><Gauge className="inline h-4 w-4 align-[-3px]" strokeWidth={1.5} aria-hidden /> Quick score on the new roles — <Mono className="text-jh-ink">{scoring.done}</Mono> of <Mono>{scoring.total}</Mono>. {TRIAGE_PASS_MIN} or more lands in your Pipeline inbox; the rest wait there under Needs review.</p>
           )}
           {!scoring && (sent > 0 || review > 0) && (
-            <p className="text-sm text-jh-mute" role="status"><Inbox className="inline h-4 w-4 align-[-3px]" strokeWidth={1.5} aria-hidden /> <Link href="/pipeline?tab=inbox" className="link text-sm">Pipeline inbox</Link>: <Mono className="text-jh-ink">{sent}</Mono> passed triage · <Mono className="text-jh-ink">{review}</Mono> need{review === 1 ? "s" : ""} review{closed ? <> · <Mono>{closed}</Mono> closed and dropped</> : null}.</p>
+            <p className="text-sm text-jh-mute" role="status"><Inbox className="inline h-4 w-4 align-[-3px]" strokeWidth={1.5} aria-hidden /> <Link href="/pipeline?tab=inbox" className="link text-sm">Pipeline inbox</Link>: <Mono className="text-jh-ink">{sent}</Mono> passed the quick score · <Mono className="text-jh-ink">{review}</Mono> need{review === 1 ? "s" : ""} review{closed ? <> · <Mono>{closed}</Mono> closed and dropped</> : null}.</p>
           )}
 
           {tab === "unscored" && pending.length === 0 && (
-            <div className="card p-6"><EmptyState title={!result ? "Not scanned yet" : scoring ? "Triage running…" : "No fresh matches — yet."} body={!result ? (ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it. New roles get career-ops' triage and land in your Pipeline inbox." : "Scan now reads every portal on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday, and your job boards. New roles get career-ops' triage and land in your Pipeline inbox.") : `Every new role from the last scan is triaged and in your Pipeline inbox.${hiddenTotal(hidden) > 0 ? ` Your scan filters hid ${hiddenTotal(hidden)}.` : ""}`} action={result ? (hiddenTotal(hidden) > 0 ? <><Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link><Link href="/portals?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link></> : <Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>) : undefined} /></div>
+            <div className="card p-6"><EmptyState title={!result ? "Not scanned yet" : scoring ? "Quick score running…" : "No fresh matches — yet."} body={!result ? (ext ? "Scan now opens each careers page in a hidden tab in this browser and reads it as you'd see it. New roles get a quick score and land in your Pipeline inbox." : "Scan now reads every portal on Greenhouse, Ashby, Lever, Workable, SmartRecruiters or Workday, and your job boards. New roles get a quick score and land in your Pipeline inbox.") : `Every new role from the last scan has a quick score and is in your Pipeline inbox.${hiddenTotal(hidden) > 0 ? ` Your scan filters hid ${hiddenTotal(hidden)}.` : ""}`} action={result ? (hiddenTotal(hidden) > 0 ? <><Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link><Link href="/portals?section=scan-filters" className="btn-secondary btn-sm">Scan filters</Link></> : <Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>) : undefined} /></div>
           )}
           {tab === "unscored" && pending.length > 0 && (
             <section className="space-y-3" aria-label="Unscored">
-              {manual && <p className="text-sm text-jh-mute">Triage is manual (Settings): tick the roles worth a look, then Triage — only those spend.</p>}
-              <SectionHeading count={pending.length} right={(() => { const sel = pending.filter((r) => picked.has(r.url)); const go = sel.length ? sel : pending; return <button type="button" onClick={() => { void scoreRoles(go.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Triage {sel.length ? `${Math.min(sel.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>; })()}>Keyword match — not yet scored</SectionHeading>
+              {manual && <p className="text-sm text-jh-mute">Quick score is manual (Settings): tick the roles worth a look, then Quick score — only those spend.</p>}
+              <SectionHeading count={pending.length} right={(() => { const sel = pending.filter((r) => picked.has(r.url)); const go = sel.length ? sel : pending; return <button type="button" onClick={() => { void scoreRoles(go.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Quick score {sel.length ? `${Math.min(sel.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>; })()}>Keyword match — not yet scored</SectionHeading>
               <ol className="rows">
                 {pending.slice(0, 200).map((r) => (
                   <li key={r.url} className="row grid-cols-[1.75rem_minmax(0,1fr)_auto]">
@@ -348,13 +348,13 @@ export default function DiscoverView() {
                       <span className="block truncate text-sm text-jh-mute">{[r.company, r.location, r.postedAt ? `posted ${fmtDate(r.postedAt)}` : ""].filter(Boolean).join(" · ")}</span>
                     </a>
                     <span className="flex items-center gap-1">
-                      <button type="button" onClick={() => scoreRoles([r])} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Triage</button>
+                      <button type="button" onClick={() => scoreRoles([r])} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Quick score</button>
                       <button type="button" onClick={() => dismissRole(r)} className="icon-btn" aria-label={`Skip ${r.company} ${r.role}`} title="Skip — never show again"><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
                     </span>
                   </li>
                 ))}
               </ol>
-              <p className="text-xs text-jh-mute">{result ? `From the scan of ${fmtDateTime(result.scannedAt)}${engine === "browser" ? " in your browser" : ""}. ` : ""}{manual ? "With manual triage nothing is scored until you press Triage" : `A scan you run here is triaged automatically, up to ${SCORE_PER_SCAN} roles at a time`}{duplicates ? `; ${duplicates} already on your tracker or seen before were skipped` : ""}.</p>
+              <p className="text-xs text-jh-mute">{result ? `From the scan of ${fmtDateTime(result.scannedAt)}${engine === "browser" ? " in your browser" : ""}. ` : ""}{manual ? "With a manual quick score nothing is scored until you press Quick score" : `A scan you run here gets a quick score automatically, up to ${SCORE_PER_SCAN} roles at a time`}{duplicates ? `; ${duplicates} already on your tracker or seen before were skipped` : ""}.</p>
             </section>
           )}
 
