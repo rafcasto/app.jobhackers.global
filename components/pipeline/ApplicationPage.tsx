@@ -3,7 +3,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronRight, ExternalLink, FileText, ListChecks, Mic, Package, Sparkles } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, FileText, ListChecks, Mic, Package, Pencil, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import MoreMenu from "@/components/shell/MoreMenu";
 import EvaluateSheet from "./EvaluateSheet";
 import TailorSheet from "./TailorSheet";
 import PdfSheet from "./kit/PdfSheet";
@@ -109,12 +110,13 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
   const [skipping, setSkipping] = useState(false);
 
   // The one primary action on the page: the next step for this row. Hidden while a task is open — that task's own footer is the primary then.
+  const scoreTxt = typeof app.score === "number" ? app.score.toFixed(1) : "—";
   const next = !app.report
-    ? { label: "Evaluate", icon: Sparkles, onClick: () => go("evaluation", "run") }
+    ? { title: "Evaluate this role", why: "Score the posting against your profile and CV before you spend time on it.", label: "Evaluate", icon: Sparkles, onClick: () => go("evaluation", "run") }
     : typeof app.score === "number" && app.score >= APPLY_MIN
-    ? { label: app.tailoredCv ? "Open the tailored CV" : "Tailor my CV", icon: FileText, onClick: () => go("kit", "tailored-cv") }
+    ? { title: app.tailoredCv ? "Open your tailored CV" : "Tailor your CV for this role", why: `Scored ${scoreTxt}, above your ${APPLY_MIN.toFixed(1)} apply line.${app.tailoredCv ? " Then work through the Application kit." : ""}`, label: app.tailoredCv ? "Open the tailored CV" : "Tailor my CV", icon: FileText, onClick: () => go("kit", "tailored-cv") }
     : !isExit(app.state)
-    ? { label: "Mark as Skip", icon: null, onClick: () => setSkipping(true) }
+    ? { title: "Skip this one?", why: `Scored ${scoreTxt}, under your ${APPLY_MIN.toFixed(1)} apply line. You can change the status later.`, label: "Mark as Skip", icon: null, onClick: () => setSkipping(true) }
     : null;
   async function markSkip() {
     await createDoc(paths.statusEvents(uid), { applicationId: app.id, from: app.state, to: "skip", at: pipeline.today, source: "web", note: `Scored ${app.score?.toFixed(1) ?? "—"} — under the ${APPLY_MIN.toFixed(1)} apply line` });
@@ -126,7 +128,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
   const nav: { key: Section; label: string; icon: typeof FileText; meta?: string; tools?: Tool[] }[] = [
     { key: "status", label: "Status", icon: ListChecks },
     { key: "evaluation", label: app.report ? "Evaluation" : "Evaluate", icon: FileText, meta: typeof app.score === "number" ? app.score.toFixed(1) : undefined },
-    { key: "kit", label: "Kit", icon: Package, meta: `${kitDone}/${KIT.length}`, tools: KIT },
+    { key: "kit", label: "Application kit", icon: Package, meta: `${kitDone}/${KIT.length}`, tools: KIT },
     { key: "interview", label: "Interview", icon: Mic, meta: `${interviewDone}/${INTERVIEW.length}`, tools: INTERVIEW },
   ];
   const activeSection: Section = section === "edit" ? "status" : section;
@@ -157,12 +159,28 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
             </p>
           </div>
         </div>
-        {next && !running && (
-          <button type="button" onClick={next.onClick} className="btn-primary shrink-0 self-start sm:self-end">
+        <div className="shrink-0 self-start sm:self-end">
+          <MoreMenu iconOnly label={`More for ${app.company}`} items={[
+            { key: "edit", label: "Edit details", icon: Pencil, onSelect: () => go("edit") },
+            ...(app.report ? [{ key: "re", label: "Re-evaluate", icon: RefreshCw, onSelect: () => go("evaluation", "run") }] : []),
+            { key: "delete", label: "Delete", icon: Trash2, tone: "danger" as const, onSelect: () => go("edit", "delete") },
+          ]} />
+        </div>
+      </header>
+
+      {/* The one primary action on the page, in its own card: what's next, why, one button. */}
+      {next && !running && (
+        <section aria-label="Next step" className="flex flex-col gap-4 rounded-md bg-jh-ink p-5 text-white sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="font-display text-xs font-semibold uppercase tracking-[0.08em] text-jh-mute-2">Next step</p>
+            <h2 className="mt-1 text-lg leading-tight text-white">{next.title}</h2>
+            <p className="mt-1 text-sm text-white/75">{next.why}</p>
+          </div>
+          <button type="button" onClick={next.onClick} className="btn-primary shrink-0">
             {next.icon && <next.icon className="h-4 w-4" strokeWidth={1.5} aria-hidden />} {next.label}
           </button>
-        )}
-      </header>
+        </section>
+      )}
 
       {skipping && <ConfirmBand text={`Mark ${app.company} as Skip? It scored under ${APPLY_MIN.toFixed(1)}. You can change the status later.`} confirmLabel="Mark as Skip" cancelLabel="Keep it" onConfirm={markSkip} onCancel={() => setSkipping(false)} />}
 
@@ -206,7 +224,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
 
         <div className="min-w-0">
           <SheetInline>
-            {section === "edit" ? <EditPanel app={app} pipeline={pipeline} onDone={() => go()} onDeleted={() => router.push("/pipeline")} />
+            {section === "edit" ? <EditPanel key={sub ?? "edit"} app={app} pipeline={pipeline} onDone={() => go()} onDeleted={() => router.push("/pipeline")} askDelete={sub === "delete"} />
               : section === "status" ? <StatusPanel app={app} pipeline={pipeline} onEdit={() => go("edit")} />
               : section === "evaluation" ? (sub === "run"
                 ? <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => go("evaluation")} onSaved={() => go("evaluation")} />
@@ -357,11 +375,11 @@ function StatusPanel({ app, pipeline, onEdit }: { app: Application; pipeline: Pi
 }
 
 // The row's facts. Uses the inline sheet for its sticky Save / Cancel / Delete footer; the destructive confirm is a band, not a modal.
-function EditPanel({ app, pipeline, onDone, onDeleted }: { app: Application; pipeline: Pipeline; onDone: () => void; onDeleted: () => void }) {
+function EditPanel({ app, pipeline, onDone, onDeleted, askDelete = false }: { app: Application; pipeline: Pipeline; onDone: () => void; onDeleted: () => void; askDelete?: boolean }) {
   const uid = pipeline.uid!;
   const [edit, setEdit] = useState({ company: app.company, role: app.role, url: app.url ?? "", industry: app.industry ?? "", source: app.source ?? "", score: app.score?.toString() ?? "", notes: app.notes ?? "", jd: app.jd ?? "" });
   const [busy, setBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(askDelete);
   async function saveEdit() {
     setBusy(true);
     try {
@@ -447,21 +465,29 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
   return (
     <Panel title={section === "kit" ? "Application kit" : "Interview and offer"} description={section === "kit" ? "Everything here is a draft you copy out. Nothing is submitted or sent from JobHackers." : "Drafts and readings for you. The offer walk-through never says whether to sign — that's yours and your lawyer's."}
       actions={<Mono>{done} of {tools.length} drafted</Mono>}>
-      {section === "kit" && <p className="text-sm"><Link href={appHref(app.id, "apply")} className="link">Apply checklist ›</Link> <span className="text-jh-mute">— the posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.</span></p>}
-      {section === "kit" && <p className="text-sm"><Link href={appHref(app.id, "latex")} className="link">LaTeX / Overleaf ›</Link> <span className="text-jh-mute">— your CV as a .tex file, from your CV or your own .tex, to compile on Overleaf.</span></p>}
       {section === "kit" && !app.report && <p className="fact">Evaluate the posting first — every draft reads the evaluation, and a score under {APPLY_MIN.toFixed(1)} is a reason not to draft at all.</p>}
       {section === "interview" && !app.interviewPrep && <p className="text-sm text-jh-mute">Start with the prep; the mock interviewer and the debrief both read it.</p>}
-      <ol className="rows">
+      {section === "kit" && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <p className="font-display text-ui font-semibold text-jh-ink">Apply checklist</p>
+            <p className="text-sm text-jh-mute">The posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.</p>
+          </div>
+          <Link href={appHref(app.id, "apply")} className="btn-secondary btn-sm">Open checklist</Link>
+        </div>
+      )}
+      <ol className="rows" aria-label={section === "kit" ? "Application kit tools" : "Interview tools"}>
         {tools.map((k) => {
           const isDone = !!app[k.key];
           return (
             <li key={k.key}>
-              <button type="button" onClick={() => onOpen(k.slug)} className="row w-full grid-cols-[minmax(0,1fr)_auto] text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+              <button type="button" onClick={() => onOpen(k.slug)} className="row w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+                <CheckMark state={isDone ? "done" : "todo"} />
                 <span className="min-w-0">
-                  <span className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink">{k.label}{isDone && <Check className="h-4 w-4 text-rb-green-dark" strokeWidth={2} aria-label="drafted" />}</span>
-                  <span className="block truncate text-sm text-jh-mute">{isDone ? "Drafted and saved on this row." : k.body}</span>
+                  <span className="block font-display text-ui font-semibold text-jh-ink">{k.label}</span>
+                  <span className="block text-sm text-jh-mute">{k.body}{isDone && <span className="text-rb-green-dark"> · Drafted</span>}</span>
                 </span>
-                {isDone ? <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden /> : <span className="btn-secondary btn-sm">Draft</span>}
+                {isDone ? <ChevronRight className="mt-1 h-4 w-4 text-jh-mute-2" aria-hidden /> : <span className="btn-secondary btn-sm">Draft</span>}
               </button>
             </li>
           );
@@ -478,6 +504,7 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
         </details>
       )}
       {section === "kit" && <AppTools app={app} pipeline={pipeline} />}
+      {section === "kit" && <p className="text-sm text-jh-mute">Need LaTeX? <Link href={appHref(app.id, "latex")} className="link text-sm">Export your CV for Overleaf</Link> — a .tex file from your CV or your own .tex.</p>}
       {section === "interview" && <AssessmentsPanel app={app} pipeline={pipeline} />}
     </Panel>
   );
@@ -510,12 +537,12 @@ function AppTools({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
   const cv = app.tailoredCv ? `\nThe tailored CV (Markdown):\n\n${app.tailoredCv.slice(0, 14_000)}` : app.cvPayload ? `\nThe tailored CV (the PDF payload, JSON):\n\n${app.cvPayload.slice(0, 14_000)}` : "\nNo tailored CV on this row yet.";
   const ask = (id: string) => () => [postingContext(app), id === "ideas" ? "" : cv].join("\n");
   return (
-    <details className="rounded-sm border border-jh-line p-3 text-sm">
-      <summary className="cursor-pointer font-semibold text-jh-ink">More career-ops modes <span className="font-normal text-jh-mute">— gaps, hiring-manager read, ATS check</span></summary>
-      <ol className="mt-3 space-y-4">
+    <section className="space-y-3" aria-labelledby="check-before-send">
+      <SectionHeading count={tools.length}><span id="check-before-send">Check before you send</span></SectionHeading>
+      <ol className="rows">
         {tools.map((t) => (
-          <li key={t.id} className="space-y-2">
-            <p><span className="font-semibold text-jh-ink">{t.label}</span> <span className="text-jh-mute">— {t.description}</span></p>
+          <li key={t.id} className="space-y-2 py-3">
+            <p className="flex items-start gap-3 text-sm"><CheckMark state={app.toolOutputs?.[t.id]?.text ? "done" : "todo"} /><span><span className="font-display text-ui font-semibold text-jh-ink">{t.label}</span> <span className="block text-jh-mute">{t.description}</span></span></p>
             {t.id !== "ideas" && !app.tailoredCv && !app.cvPayload ? <p className="text-xs text-jh-mute">Draft the tailored CV or the CV PDF first.</p> : (
               <ToolRunner tool={t} user={pipeline.user ?? null} workbook={workbook ?? null} buildAsk={ask(t.id)} saved={app.toolOutputs?.[t.id]?.text}
                 onDone={(text) => { if (pipeline.uid) void patchDoc(paths.application(pipeline.uid, app.id), { [`toolOutputs.${t.id}`]: { text, at: pipeline.today } }); }} />
@@ -523,6 +550,16 @@ function AppTools({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
           </li>
         ))}
       </ol>
-    </details>
+    </section>
+  );
+}
+
+/** ✓ done · ◐ started · ○ to do — the design system's state marks, with a text label for screen readers. */
+function CheckMark({ state }: { state: "done" | "half" | "todo" }) {
+  const label = state === "done" ? "Done" : state === "half" ? "Started" : "To do";
+  return (
+    <span role="img" aria-label={label} className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-pill border ${state === "done" ? "border-rb-green-dark bg-rb-green-dark text-white" : state === "half" ? "border-rb-green-dark bg-rb-green-soft" : "border-jh-line-2 bg-white"}`}>
+      {state === "done" && <Check className="h-3 w-3" strokeWidth={3} aria-hidden />}
+    </span>
   );
 }
