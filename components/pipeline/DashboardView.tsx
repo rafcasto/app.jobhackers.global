@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import Segmented from "@/components/shell/Segmented";
+import { pastApplied } from "@/lib/pipeline/market";
 import PageHeader from "@/components/shell/PageHeader";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { conversionRates, discardTally, funnelCounts, velocity, type Hop, type Rate } from "@/lib/pipeline/funnel";
-import { FUNNEL_STAGES, STAGE_LABEL } from "@/lib/pipeline/stages";
+import { APPLY_MIN, FUNNEL_STAGES, STAGE_LABEL } from "@/lib/pipeline/stages";
 import { computeCalibration } from "@/lib/pipeline/calibrate";
 import AnalyticsMore from "./AnalyticsMore";
 import { EmptyState, Mono, SectionHeading, fmtDays, fmtPct } from "./shared";
@@ -19,18 +21,46 @@ export default function DashboardView() {
   const tally = useMemo(() => discardTally(p.applications), [p.applications]);
   const calibration = useMemo(() => computeCalibration(p.applications, p.events), [p.applications, p.events]);
   const max = Math.max(1, counts.ever.applied);
+  const [view, setView] = useState<"overview" | "deep">("overview");
+  // Overview tiles: the same numbers the Deep dive prints, picked out.
+  const rate = (k: "response" | "interview") => rates.find((r) => r.key === k);
+  const reply = hops.find((h) => h.key === "first-response");
+  const appliedScores = p.applications.filter((a) => (a.appliedAt || a.state === "applied" || pastApplied(a.state)) && typeof a.score === "number").map((a) => a.score as number);
+  const avgApplied = appliedScores.length ? appliedScores.reduce((x, y) => x + y, 0) / appliedScores.length : null;
+  const tiles = [
+    { label: "Response rate", value: fmtPct(rate("response")?.pct ?? null), note: rate("response") ? `${rate("response")!.numerator} of ${rate("response")!.denominator} applied` : "" },
+    { label: "Interview rate", value: fmtPct(rate("interview")?.pct ?? null), note: rate("interview") ? `${rate("interview")!.numerator} of ${rate("interview")!.denominator} applied` : "" },
+    { label: "Time to reply", value: reply && !reply.insufficient ? fmtDays(reply.median) : "—", note: reply ? (reply.insufficient ? `needs 3 replies, has ${reply.n}` : "median") : "" },
+    { label: "Avg score applied", value: avgApplied === null ? "—" : avgApplied.toFixed(1), note: `your apply line is ${APPLY_MIN.toFixed(1)}` },
+  ];
 
   return (
     <div className="space-y-10">
-      <PageHeader eyebrow="JobHacking" title="Analytics" intro="A read on the roles you are pursuing, the funnel they move through, and the patterns worth acting on." />
+      <PageHeader eyebrow="JobHacking" title="Analytics" intro="How your search is going, and what to change." />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
         <div className="card p-6"><EmptyState title="Nothing to measure yet" body="Analytics reads your tracker. It fills in as applications move." /></div>
       ) : (
         <>
+          <Segmented items={[{ key: "overview", label: "Overview" }, { key: "deep", label: "Deep dive" }]} value={view} onChange={setView} label="Analytics view" />
+
+          {view === "overview" && (
+            <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {tiles.map((t) => (
+                <div key={t.label} className="card p-4">
+                  <p className="stat-value">{t.value}</p>
+                  <p className="mt-1 font-display text-ui font-semibold text-jh-ink">{t.label}</p>
+                  <p className="text-sm text-jh-mute">{t.note}</p>
+                </div>
+              ))}
+            </section>
+          )}
+
           {/* ---- The funnel ---- */}
+          {view === "overview" && (
           <section aria-label="The funnel" className="space-y-3">
-            <SectionHeading>Funnel — cumulative: reaching a stage counts every stage before it</SectionHeading>
+            <SectionHeading>Funnel</SectionHeading>
+            <p className="text-sm text-jh-mute">Each stage counts everyone who got at least that far.</p>
             <p className="text-sm text-jh-mute">Before it: <Mono className="text-jh-ink">{counts.inbox}</Mono> in the inbox · <Mono className="text-jh-ink">{counts.evaluated}</Mono> evaluated, not yet applied · <Mono className="text-jh-ink">{counts.bestFit}</Mono> best-fit (score ≥ 4.0) in total.</p>
             <ol className="rows">
               {FUNNEL_STAGES.map((s, i) => {
@@ -53,7 +83,9 @@ export default function DashboardView() {
             </ol>
             <p className="text-xs text-jh-mute">Cumulative: a row counts for every stage it ever reached, read from its history — a rejection after an interview still counts as an interview, and as a response. Left the funnel: <Mono>{counts.exits.rejected}</Mono> rejected · <Mono>{counts.exits.discarded}</Mono> discarded · <Mono>{counts.exits.skip}</Mono> skipped (never entered).</p>
           </section>
+          )}
 
+          {view === "deep" && (<>
           {/* ---- Rates ---- */}
           <section aria-label="Rates" className="space-y-3">
             <SectionHeading count={counts.smallSample ? "small sample" : undefined}>Rates that matter — response, interview and offer use Applied as the denominator</SectionHeading>
@@ -69,10 +101,12 @@ export default function DashboardView() {
           </section>
 
           <AnalyticsMore applications={p.applications} events={p.events} />
+          </>)}
 
           {/* ---- Discard reasons ---- */}
+          {view === "overview" && (
           <section aria-label="Discard reasons" className="space-y-3">
-            <SectionHeading count={tally.total ? `${tally.total} with a reason${tally.other ? ` · ${tally.other} without` : ""}` : undefined}>Why they left — the reasons behind every skip, discard and rejection</SectionHeading>
+            <SectionHeading count={tally.total ? `${tally.total} with a reason${tally.other ? ` · ${tally.other} without` : ""}` : undefined}>Why roles ended</SectionHeading>
             {tally.rows.length === 0 ? (
               <p className="text-sm text-jh-mute">Nothing tallied yet. Give a reason when you mark a row Skip, Discarded or Rejected — an evaluation that ends in Skip sets one itself.</p>
             ) : (
@@ -93,8 +127,11 @@ export default function DashboardView() {
             )}
             <p className="text-xs text-jh-mute">If one reason keeps winning, that is the targeting to change — not the CV.</p>
           </section>
+          )}
+          {view === "overview" && <p className="text-sm text-jh-mute">Rates against the market, how long each stage takes, whether your scores predict outcomes and more: <button type="button" className="link text-sm" onClick={() => setView("deep")}>open the Deep dive</button>.</p>}
 
           {/* ---- Calibration (career-ops' calibrate: does the scoring predict YOUR outcomes?) ---- */}
+          {view === "deep" && (
           <section aria-label="Calibration" className="space-y-3">
             <SectionHeading count={`${calibration.resolved} resolved · ${calibration.inFlight} in flight`}>Calibration — does the scoring predict your outcomes?</SectionHeading>
             <p className={`text-sm ${calibration.verdict.kind === "inverted" ? "text-jh-red" : calibration.verdict.kind === "separating" ? "text-rb-green-dark" : "text-jh-ink"}`}>{calibration.verdict.text}</p>
@@ -117,6 +154,7 @@ export default function DashboardView() {
             )}
             {calibration.verdict.kind === "inverted" && <p className="text-sm text-jh-mute">Read what the high-scored rejections had in common before trusting the next 4.5 — open them from the Pipeline.</p>}
           </section>
+          )}
         </>
       )}
     </div>
