@@ -14,6 +14,7 @@ import { ADMIN_HREF } from "@/lib/nav";
 import ExtensionCard from "@/components/settings/ExtensionCard";
 import MailboxCard from "@/components/settings/MailboxCard";
 import { setLogosOn, useLogosOn } from "@/components/shell/CompanyLogo";
+import { setBoardOn, useBoardOn } from "@/lib/pipeline/boardPref";
 
 const CADENCE_FIELDS: { key: Exclude<keyof CadenceSettings, "interview_followups" | "enabled">; label: string; help: string }[] = [
   { key: "applied_first", label: "First follow-up", help: "Days after applying before the 1st nudge is due." },
@@ -26,6 +27,7 @@ const CADENCE_FIELDS: { key: Exclude<keyof CadenceSettings, "interview_followups
 
 export default function SettingsPage() {
   const logosOn = useLogosOn();
+  const boardOn = useBoardOn();
   const { user, isAdmin } = useAuth();
   const uid = user?.uid;
   const { data: profile } = useLiveDoc<Profile>(uid ? paths.profile(uid) : null);
@@ -118,6 +120,10 @@ export default function SettingsPage() {
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={logosOn} onChange={(e) => setLogosOn(e.target.checked)} />
             <span><span className="font-semibold text-jh-ink">Company logos</span><span className="block text-xs text-jh-mute">Shows each company&rsquo;s favicon beside its name, looked up by company name through this app (your browser never asks Google). Off shows a colored monogram. Saved in this browser. career-ops&rsquo; Config › logos.</span></span>
+          </label>
+          <label className="mt-4 flex items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1" checked={boardOn} onChange={(e) => setBoardOn(e.target.checked)} />
+            <span><span className="font-semibold text-jh-ink">Board view in Pipeline</span><span className="block text-xs text-jh-mute">Adds a List · Board switch to the Pipeline: one column per stage, each card coloured by where the role came from — blue for the visible market (job boards, company portals, scans), amber for the hidden market (referrals, intros, contacts, your own pitches). Saved in this browser.</span></span>
           </label>
         </div>
       </section>
