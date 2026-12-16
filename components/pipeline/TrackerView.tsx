@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, Kanban, List, Plus, Scale, Sparkles, X } from "lucide-react";
+import { Download, Kanban, List, Plus, Scale, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { STATES, STATE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
@@ -19,6 +19,7 @@ import { useAuth } from "@/components/AuthProvider";
 import AddApplicationSheet from "./AddApplicationSheet";
 import SponsorSweep from "./SponsorSweep";
 import { appHref } from "@/lib/pipeline/routes";
+import { TRACK_PARAM, openAddJob } from "@/lib/shell/addJob";
 import Segmented from "@/components/shell/Segmented";
 import { setApplicationStatus } from "@/lib/pipeline/setStatus";
 import { MARKET_MEANING, isExitFree, marketOf, pastApplied, type Market } from "@/lib/pipeline/market";
@@ -53,7 +54,12 @@ export default function TrackerView() {
   // Default: the inbox when something waits there, else ALL.
   const tab: PipelineTab = chosen ?? (inboxCount > 0 ? "INBOX" : "ALL");
   useEffect(() => { if (open) router.replace(appHref(open)); }, [open, router]);
-  const [adding, setAdding] = useState(false);
+  // ?add=1 — "Just track it" from the Add a job chooser: open the Add application sheet, then drop the param.
+  const trackNow = params.get(TRACK_PARAM) === "1";
+  const adding = trackNow;
+  const addedRef = useRef(false);
+  // After a save the sheet calls onAdded (go to the new row) then onClose: don't send the member back to /pipeline.
+  const closeAdding = () => { if (!addedRef.current) router.replace("/pipeline"); addedRef.current = false; };
   const [q, setQ] = useState("");
   const [min, setMin] = useState<number | null>(null);
   const [showHidden, setShowHidden] = useState(false);
@@ -144,8 +150,7 @@ export default function TrackerView() {
       <PageHeader eyebrow="JobHacking" title="Pipeline" intro={p.loading ? "Your inbox and your tracked applications." : `${inboxCount} in inbox · ${tracked.length} tracked`}
         actions={<>
           <Link href="/pipeline/compare" className="btn-secondary btn-sm"><Scale className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Compare</Link>
-          <button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add application</button>
-          <Link href="/pipeline/new" className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate a posting</Link>
+          <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add a job</button>
         </>} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -284,7 +289,7 @@ export default function TrackerView() {
       </>}
       </>}
 
-      {adding && <AddApplicationSheet uid={p.uid!} user={p.user} today={p.today} onClose={() => setAdding(false)} onAdded={(id) => router.push(appHref(id))} />}
+      {adding && p.uid && <AddApplicationSheet uid={p.uid} user={p.user} today={p.today} onClose={closeAdding} onAdded={(id) => { addedRef.current = true; router.replace(appHref(id)); }} />}
     </div>
   );
 }
