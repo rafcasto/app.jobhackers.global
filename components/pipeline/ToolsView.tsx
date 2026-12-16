@@ -43,7 +43,7 @@ export default function ToolsView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Profile" title="Career tools" intro="career-ops' other modes. Each one reads your profile and CV and answers in one go; anything it proposes for your CV is yours to confirm and paste in." />
+      <PageHeader eyebrow="You" title="Career tools" intro="Each tool reads your profile and CV and answers in one go. Anything it proposes for your CV is yours to confirm and paste in." />
       <ol className="space-y-3">
         {general.map((t) => (
           <li key={t.id} className="card p-4">

@@ -147,7 +147,8 @@ export default function PreparationView({ company: requested }: { company: strin
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-3xl">Preparation</h1>
+        <span className="eyebrow">Files</span>
+        <h1 className="mt-1 text-3xl">Preparation</h1>
         <p className="mt-1 text-jh-mute">Every draft saved on your applications, as files — tick a checklist as you prepare.</p>
       </header>
       <div className="flex min-h-[32rem] flex-col gap-4 md:h-[calc(100vh-12rem)] md:flex-row">
