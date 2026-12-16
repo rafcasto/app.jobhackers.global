@@ -7,11 +7,13 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { DesktopSidebar } from "@/components/shell/DesktopChrome";
 import { BottomTabBar, MobileHeader } from "@/components/shell/MobileChrome";
-import { SETTINGS_HREF, sidebarItems, tabItems } from "@/lib/nav";
+import { Plus } from "lucide-react";
+import { ADD_JOB_LABEL, SETTINGS_HREF, SETTINGS_LABEL, WORKSPACE_HREF, allPages, isActiveHref, sidebarItems, tabItems } from "@/lib/nav";
+import SectionTabs from "@/components/shell/SectionTabs";
 import CommandPalette from "@/components/shell/CommandPalette";
 import FirstScoreView from "@/components/shell/FirstScoreView";
 
-// The one shell: 232px sidebar on desktop, header + four tabs on a phone. Navigation is flat; only the
+// The one shell: 232px sidebar on desktop, header + five tabs on a phone. Navigation is flat; only the
 // content card and the sheet float. No assistant panel — every AI step is a named mode on the page it belongs to.
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -19,9 +21,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [signingOut, setSigningOut] = useState(false);
   const settingsActive = pathname.startsWith(SETTINGS_HREF);
 
-  // The palette's pages: every sidebar destination, then Config.
+  // The palette's pages: every page by its own name (incl. the ones a section groups), Add a job, then Settings.
   const items = sidebarItems(pathname, isAdmin);
-  const pages = useMemo(() => [...sidebarItems("", isAdmin).map((i) => ({ href: i.href, label: i.label })), { href: SETTINGS_HREF, label: "Config" }], [isAdmin]);
+  const pages = useMemo(() => allPages(isAdmin), [isAdmin]);
+  const addActive = isActiveHref(WORKSPACE_HREF, pathname);
 
   async function onSignOut() { setSigningOut(true); try { await signOut(); } finally { setSigningOut(false); } }
 
@@ -35,14 +38,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-jh-paper">
       <div className="hidden md:block">
-        <DesktopSidebar items={items} search={<CommandPalette pages={pages} />} onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} />
+        <DesktopSidebar items={items} search={<CommandPalette pages={pages} />} onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} settingsLabel={SETTINGS_LABEL}
+          action={<Link href={WORKSPACE_HREF} aria-current={addActive ? "page" : undefined}
+            className="flex min-h-[36px] w-full items-center justify-center gap-2 rounded-sm bg-jh-ink px-3 font-display text-sm font-semibold text-white transition-colors duration-200 ease-out hover:bg-jh-body">
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> {ADD_JOB_LABEL}</Link>} />
       </div>
       <div className="md:hidden">
         <MobileHeader onSignOut={onSignOut} signingOut={signingOut} brand={brand} settingsHref={SETTINGS_HREF} settingsActive={settingsActive} />
       </div>
 
       <main className="md:pl-[232px]">
-        <div className="mx-auto max-w-[1200px] px-5 py-6 pb-28 md:px-12 md:py-11 md:pb-11">{children}</div>
+        <div className="mx-auto max-w-[1200px] px-5 py-6 pb-28 md:px-12 md:py-11 md:pb-11"><SectionTabs />{children}</div>
       </main>
 
       <div className="md:hidden"><BottomTabBar items={tabItems(pathname)} /></div>

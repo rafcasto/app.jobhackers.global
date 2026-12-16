@@ -26,13 +26,16 @@ export function groupTabs(items: readonly TabItem[]): { group: string | null; it
   return out;
 }
 
-export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, search, settingsHref = "/settings", settingsActive = false }: {
+export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, search, action, settingsHref = "/settings", settingsActive = false, settingsLabel = "Settings" }: {
   items: TabItem[]; onSignOut: () => void; signingOut?: boolean; brand: ReactNode; search?: ReactNode; settingsHref?: string; settingsActive?: boolean;
+  /** One button under the search (Add a job). Ink, not red: the page keeps the one red button. */
+  action?: ReactNode; settingsLabel?: string;
 }) {
   return (
     <aside className="fixed inset-y-0 flex flex-col bg-white border-r border-jh-line p-4" style={{ width: DESKTOP_SIDEBAR_WIDTH }} aria-label="Sidebar">
       <div className="mb-8 px-2 pt-1">{brand}</div>
       {search && <div className="-mt-4 mb-6">{search}</div>}
+      {action && <div className="-mt-2 mb-6">{action}</div>}
       {/* Grouped rows: a `.section-label` heading over its rows, 16px between groups, 4px within. */}
       <nav className="-mx-1 flex-1 space-y-4 overflow-y-auto px-1" aria-label="Primary">
         {groupTabs(items).map(({ group, items: list }, gi) => (
@@ -50,10 +53,10 @@ export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, se
         ))}
       </nav>
       {/* Account group — separated from the product nav by a hairline + 16px. Settings is navigation (hover → ink); Sign out
-          is the exit: medium weight (quieter than the semibold rows), an 8px gap so it isn't hit reaching for Config, red tint on hover. */}
+          is the exit: medium weight (quieter than the semibold rows), an 8px gap so it isn't hit reaching for Settings, red tint on hover. */}
       <div className="mt-auto pt-4 border-t border-jh-line space-y-1" aria-label="Account">
         <Link href={settingsHref} className={rowCls(settingsActive)} aria-current={settingsActive ? "page" : undefined}>
-          <Settings className="h-5 w-5" strokeWidth={1.5} aria-hidden /> Config
+          <Settings className="h-5 w-5" strokeWidth={1.5} aria-hidden /> {settingsLabel}
         </Link>
         <button type="button" onClick={onSignOut} disabled={signingOut}
           className="!mt-2 flex items-center gap-3 rounded-sm px-3 min-h-[36px] font-display font-medium text-sm text-jh-mute hover:bg-jh-red-soft/60 hover:text-jh-red transition-colors duration-200 ease-out disabled:opacity-50 disabled:hover:bg-transparent w-full text-left">
