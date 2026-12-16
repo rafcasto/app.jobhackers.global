@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, Kanban, List, Plus, Scale, X } from "lucide-react";
+import { BookmarkPlus, Download, Kanban, List, ListChecks, Plus, Scale, X } from "lucide-react";
+import MoreMenu from "@/components/shell/MoreMenu";
 import PageHeader from "@/components/shell/PageHeader";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { STATES, STATE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
 import { SCORE_FLOORS, VIEWS_STORAGE_KEY, parseViews, removeView, trackerCsv, trackerCsvFilename, upsertView, type PipelineView } from "@/lib/pipeline/pipelineTools";
-import { TABS, emptyTabs, hiddenOnTab, hiddenRows, rowsOnTab, tabCounts, tabFromParam, type PipelineTab } from "@/lib/pipeline/pipelineTabs";
+import { TABS, hiddenOnTab, hiddenRows, rowsOnTab, tabCounts, tabFromParam, type PipelineTab } from "@/lib/pipeline/pipelineTabs";
 import { NO_SCORE_KEY, scoreLegendSentence, tabMeaning } from "@/lib/pipeline/careerops/web/pipeline-legend.mjs";
 import { useLocalPref } from "@/lib/pipeline/localPref";
 import { EmptyState, Mono, SectionHeading } from "./shared";
@@ -29,6 +30,12 @@ import PipelineBoard from "./PipelineBoard";
 type MarketFilter = "all" | Market;
 type PipelineLayout = "list" | "board";
 const parseLayout = (raw: string | null): PipelineLayout => (raw === "board" ? "board" : "list");
+
+/** Inbox · Active · Closed on top; the status tabs underneath as one Status filter. Every career-ops tab stays reachable. */
+type Group = "inbox" | "active" | "closed";
+const CLOSED_TABS: PipelineTab[] = ["REJECTED", "DISCARDED", "SKIP"];
+const groupOf = (t: PipelineTab): Group => (t === "INBOX" ? "inbox" : CLOSED_TABS.includes(t) ? "closed" : "active");
+const tabLabel = (t: PipelineTab) => (t === "ALL" ? "All active" : t === "SKIP" ? "Skip" : STATE_LABEL[t.toLowerCase() as ApplicationState] ?? t);
 
 /** The statuses a tracked row can be set to in bulk (the inbox has its own tab). */
 const BULK_STATES = STATES.filter((s) => s !== "discovered");
@@ -63,7 +70,7 @@ export default function TrackerView() {
   const [q, setQ] = useState("");
   const [min, setMin] = useState<number | null>(null);
   const [showHidden, setShowHidden] = useState(false);
-  const [showEmpty, setShowEmpty] = useState(false);
+  const [savingView, setSavingView] = useState(false);
   // Visible vs hidden market (lib/pipeline/market.ts), and the opt-in board (off until turned on here or in Settings).
   const [market, setMarket] = useState<MarketFilter>("all");
   const boardOn = useBoardOn();
@@ -73,7 +80,9 @@ export default function TrackerView() {
   const tracked = useMemo(() => p.applications.filter((a) => a.state !== "discovered"), [p.applications]);
   const hidden = useMemo(() => hiddenRows(tracked), [tracked]);
   const counts = useMemo(() => tabCounts(tracked, inboxCount, hidden, showHidden), [tracked, inboxCount, hidden, showHidden]);
-  const folded = emptyTabs(counts, tab);
+  const group = groupOf(tab);
+  const closedTotal = CLOSED_TABS.reduce((n, t) => n + (counts[t] ?? 0), 0);
+  const pickGroup = (g: Group) => { setChosen(g === "inbox" ? "INBOX" : g === "active" ? "ALL" : (CLOSED_TABS.find((t) => counts[t] > 0) ?? "REJECTED")); setSelected(new Set()); };
   const hiddenHere = tab === "INBOX" ? 0 : hiddenOnTab(tracked, tab, hidden);
 
   // Saved views (pipeline-views.mjs): kept in this browser, at most eight.
@@ -85,7 +94,7 @@ export default function TrackerView() {
     if (!viewName.trim()) { setViewError("Name the view first."); return; }
     const next = upsertView(views, { name: viewName, tab: tab === "INBOX" ? "ALL" : tab, q, min });
     if (!next) { setViewError("Remove a view first."); return; }
-    setViews(next); setViewName(""); setViewError(null);
+    setViews(next); setViewName(""); setViewError(null); setSavingView(false);
   };
 
   // Selection and bulk status (upstream: "Status for selected applications").
@@ -149,7 +158,14 @@ export default function TrackerView() {
     <div className="space-y-6">
       <PageHeader eyebrow="JobHacking" title="Pipeline" intro={p.loading ? "Your inbox and your tracked applications." : `${inboxCount} in inbox · ${tracked.length} tracked`}
         actions={<>
-          <Link href="/pipeline/compare" className="btn-secondary btn-sm"><Scale className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Compare</Link>
+          <MoreMenu items={[
+            { key: "compare", label: "Compare roles", icon: Scale, onSelect: () => router.push("/pipeline/compare") },
+            ...(tab !== "INBOX" && !isBoard ? [
+              { key: "csv", label: rows.length === 1 ? "Download the 1 row shown (CSV)" : `Download the ${rows.length} rows shown (CSV)`, icon: Download, disabled: rows.length === 0, onSelect: downloadCsv },
+              { key: "select", label: "Select all shown to set a status", icon: ListChecks, disabled: rows.length === 0, onSelect: () => setSelected(new Set(rows.map((a) => a.id))) },
+              { key: "view", label: "Save this view", icon: BookmarkPlus, onSelect: () => setSavingView(true) },
+            ] : []),
+          ]} />
           <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add a job</button>
         </>} />
 
@@ -186,22 +202,18 @@ export default function TrackerView() {
         {inboxCount > 0 && <p className="text-sm text-jh-mute">Not on the board: <button type="button" className="link text-sm" onClick={() => { setLayout("list"); setChosen("INBOX"); }}><Mono>{inboxCount}</Mono> in Inbox</button>, waiting to be evaluated.</p>}
       </> : <>
       <div className="space-y-2">
-        {/* upstream's tab strip: one tab per status word, empty stages folded away */}
-        <div className="flex min-w-0 flex-nowrap gap-1 overflow-x-auto overflow-y-hidden border-b border-jh-line" role="group" aria-label="Pipeline tabs">
-          {TABS.map((t) => {
-            if (!showEmpty && folded.includes(t)) return null;
-            const n = counts[t] ?? 0;
-            return (
-              <button key={t} type="button" aria-pressed={tab === t} title={tabMeaning(t) as string} onClick={() => { setChosen(t); setSelected(new Set()); }}
-                className={`-mb-px inline-flex shrink-0 items-center gap-1 border-b-2 px-3 py-2 text-xs font-medium transition-colors max-sm:min-h-[44px] ${tab === t ? "border-jh-ink text-jh-ink" : n === 0 ? "border-transparent text-jh-mute hover:text-jh-ink" : "border-transparent text-jh-mute hover:text-jh-ink"}`}>
-                {t} <span className="tabular-nums text-jh-mute">{n}</span>
-              </button>
-            );
-          })}
-          {folded.length > 0 && (
-            <button type="button" aria-expanded={showEmpty} onClick={() => setShowEmpty(!showEmpty)} className="-mb-px inline-flex shrink-0 items-center border-b-2 border-transparent px-3 py-2 text-xs text-jh-mute transition-colors hover:text-jh-ink max-sm:min-h-[44px]">
-              {showEmpty ? "Hide empty stages" : `+ ${folded.length} empty ${folded.length === 1 ? "stage" : "stages"}`}
-            </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented<Group> label="Pipeline" value={group} onChange={pickGroup} items={[
+            { key: "inbox", label: "Inbox", ...(counts.INBOX ? { badge: { n: counts.INBOX } } : {}) },
+            { key: "active", label: "Active", ...(counts.ALL ? { badge: { n: counts.ALL } } : {}) },
+            { key: "closed", label: "Closed", ...(closedTotal ? { badge: { n: closedTotal } } : {}) },
+          ]} />
+          {group !== "inbox" && (
+            <label className="flex items-center gap-2 text-sm text-jh-mute">Status
+              <select className="field h-9 w-auto py-0 text-sm" value={tab} onChange={(e) => { setChosen(e.target.value as PipelineTab); setSelected(new Set()); }} aria-label="Status">
+                {TABS.filter((t) => groupOf(t) === group).map((t) => <option key={t} value={t}>{tabLabel(t)} ({counts[t] ?? 0})</option>)}
+              </select>
+            </label>
           )}
         </div>
 
@@ -214,7 +226,7 @@ export default function TrackerView() {
         {/* What the open tab means, in the reader's words, with the full key one tap away. */}
         <details className="group text-label text-jh-mute">
           <summary className="flex cursor-pointer list-none items-baseline gap-2 py-1">
-            <span className="min-w-0 flex-1"><span className="font-medium text-jh-ink">{tab}:</span> {tabMeaning(tab) as string}</span>
+            <span className="min-w-0 flex-1"><span className="font-medium text-jh-ink">{tab === "INBOX" ? "Inbox" : tabLabel(tab)}:</span> {tabMeaning(tab) as string}</span>
             <span className="shrink-0 text-xs text-jh-ink underline-offset-2 group-open:hidden hover:underline">What do these mean?</span>
             <span className="hidden shrink-0 text-xs text-jh-ink group-open:inline">Hide key</span>
           </summary>
@@ -223,7 +235,7 @@ export default function TrackerView() {
             <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
               {TABS.map((t) => (
                 <div key={t} className="flex gap-2">
-                  <dt className="w-24 shrink-0 text-xs font-medium uppercase tracking-wide text-jh-ink">{t}</dt>
+                  <dt className="w-24 shrink-0 text-xs font-medium text-jh-ink">{t === "INBOX" ? "Inbox" : tabLabel(t)}</dt>
                   <dd className="min-w-0">{tabMeaning(t) as string}</dd>
                 </div>
               ))}
@@ -239,7 +251,6 @@ export default function TrackerView() {
           <option value="">Any score</option>
           {SCORE_FLOORS.map((f) => <option key={f} value={f}>score ≥ {f}</option>)}
         </select>
-        <button type="button" onClick={downloadCsv} disabled={rows.length === 0} className="btn-secondary btn-sm" title={rows.length === 1 ? "Download the 1 row shown as a CSV file" : `Download the ${rows.length} rows shown as a CSV file`}><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download CSV</button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {views.map((v) => (
@@ -248,10 +259,13 @@ export default function TrackerView() {
             <button type="button" onClick={() => setViews(removeView(views, v.name))} aria-label={`Remove view ${v.name}`} className="text-jh-mute hover:text-jh-red"><X className="h-3 w-3" aria-hidden /></button>
           </span>
         ))}
-        <input className="field h-8 w-40 py-0 text-sm" value={viewName} onChange={(e) => setViewName(e.target.value)} placeholder="View name" aria-label="View name" maxLength={40} />
-        <button type="button" onClick={saveView} className="quiet text-sm">Save view</button>
-        {viewError && <span className="text-jh-red">{viewError}</span>}
-        <span className="text-xs text-jh-mute">This view stays on this page only.</span>
+        {savingView ? <>
+          <input autoFocus className="field h-8 w-40 py-0 text-sm" value={viewName} onChange={(e) => setViewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveView(); } if (e.key === "Escape") setSavingView(false); }} placeholder="View name" aria-label="View name" maxLength={40} />
+          <button type="button" onClick={saveView} className="quiet text-sm">Save view</button>
+          <button type="button" onClick={() => { setSavingView(false); setViewError(null); }} className="quiet text-sm">Cancel</button>
+          {viewError && <span className="text-jh-red">{viewError}</span>}
+          <span className="text-xs text-jh-mute">Saved in this browser only.</span>
+        </> : views.length === 0 ? null : <button type="button" onClick={() => setSavingView(true)} className="quiet text-sm">+ Save view</button>}
       </div>
 
       {selectedRows.length > 0 && (
