@@ -31,6 +31,11 @@ export function evaluationAsk(o: {
   return [
     `Today: ${o.today}`,
     o.url.trim() ? `Posting URL: ${o.url.trim()}` : "No URL — the posting was pasted; liveness cannot be verified.",
+    // The member's own record of who the role is with — a lead from an offline source (a recruiter's PDF, a referral)
+    // often doesn't name the employer in its text, and with no URL there is nothing else to say who it is.
+    ex?.company?.trim() && ex.company !== "Unknown company" ? `Company on the member's row: ${ex.company.trim()} (the member entered it; prefer it over guessing when the posting names no employer).` : "",
+    ex?.role?.trim() && ex.role !== "Unknown role" ? `Role on the member's row: ${ex.role.trim()}` : "",
+    ex?.source?.trim() && !o.url.trim() ? `Source the member gave: ${ex.source.trim()}` : "",
     f ? `Liveness check: ${f.liveness.result} — ${f.liveness.evidence}.${f.postedAt ? ` Posted ${f.postedAt}.` : ""}${f.closesAt ? ` Closes ${f.closesAt}.` : ""}${f.location ? ` Location field: ${f.location}.` : ""}` : ex?.liveness ? `Liveness check (${ex.liveness.checkedAt.slice(0, 10)}): ${ex.liveness.result} — ${ex.liveness.evidence}.` : "",
     o.priors.length ? `Repost signal: this company and role were already on the member's tracker (${o.priors.map((x) => `${STATE_LABEL[x.state]} on ${x.stateAt}`).join("; ")}). Weigh it in Block G signal 4 and Red flags.` : "Repost signal: none on the member's tracker.",
     o.history.length ? `Prior contact with this company (the member's own tracker): ${o.history.join("; ")}.` : "Prior contact with this company: none.",
