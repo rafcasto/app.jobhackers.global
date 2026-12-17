@@ -88,7 +88,9 @@ Output, in Markdown:
   // career-ops' Explore › AI hunt: modes/discover.md + the route's output contract, verbatim; searches the public web.
   hunt: { maxTokens: 8000, contextChars: 60_000, effort: "medium", webSearch: true, instructions: HUNT_INSTRUCTIONS },
   // career-ops' text (tailored Markdown CV) plus _writing.md and heuristics/recruiter-side.md, verbatim behind a preface.
-  "tailor-cv": { maxTokens: 6000, contextChars: 160_000, effort: "medium", instructions: TAILOR_CV_INSTRUCTIONS },
+  // 16K, not 6K: the whole rewritten CV plus the thinking before it share the cap — a long CV stopped mid-way at 6K
+  // (stop_reason max_tokens). A ceiling; tokens bill as used.
+  "tailor-cv": { maxTokens: 16_000, contextChars: 160_000, effort: "medium", instructions: TAILOR_CV_INSTRUCTIONS },
 };
 
 

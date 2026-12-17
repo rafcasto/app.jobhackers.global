@@ -4,6 +4,7 @@ import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronRight, Copy, FileText, Upload, X } from "lucide-react";
+import CareerOpsSlots, { useDrop, type SlotState } from "./CareerOpsSlots";
 import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
@@ -32,7 +33,9 @@ export default function IntakeView() {
   const { data: workbook } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
   const { data: ledger } = useLiveDoc<IntakeState>(uid ? paths.intake(uid) : null);
   const [sources, setSources] = useState<Source[]>([]);
-  const [reading, setReading] = useState<string[]>([]);
+  // Files being read: a slot's shows in its slot, any other in the documents list.
+  const [reading, setReading] = useState<{ name: string; slot?: SourceKind }[]>([]);
+  const [slotErrors, setSlotErrors] = useState<Partial<Record<SourceKind, string>>>({});
   const [pasting, setPasting] = useState(false);
   const [paste, setPaste] = useState({ name: "", kind: "cv" as SourceKind, text: "" });
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
@@ -67,24 +70,31 @@ export default function IntakeView() {
   async function onFiles(list: FileList | null, slot?: SourceKind) {
     if (!user || !list?.length) return;
     setError(null);
+    if (slot) setSlotErrors((x) => ({ ...x, [slot]: undefined }));
     for (const file of Array.from(list)) {
-      setReading((r) => [...r, file.name]);
+      const kind = slot ?? guessKind(file.name);
+      // A career-ops file named as such lands in its slot, even from Add files.
+      const into = slot ?? (isSlotKind(kind) ? kind : undefined);
+      setReading((r) => [...r, { name: file.name, slot: into }]);
       try {
         const token = await user.getIdToken();
         const fd = new FormData(); fd.append("file", file);
         const res = await fetch("/api/intake/extract", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd });
         if (!res.ok) throw new Error(await res.text());
         const { text } = (await res.json()) as { text: string };
-        await addSource(file.name, slot ?? guessKind(file.name), text, !!slot);
-      } catch (e) { setError(e instanceof Error ? e.message : `Couldn't read ${file.name}.`); }
-      finally { setReading((r) => r.filter((n) => n !== file.name)); }
+        await addSource(file.name, kind, text, !!into);
+      } catch (e) {
+        const msg = e instanceof Error && e.message ? e.message : `Couldn't read ${file.name}.`;
+        if (into) setSlotErrors((x) => ({ ...x, [into]: msg })); else setError(msg);
+      }
+      finally { setReading((r) => r.filter((n) => n.name !== file.name)); }
     }
     if (fileRef.current) fileRef.current.value = "";
   }
 
   async function addPaste() {
     if (!paste.text.trim()) return;
-    await addSource(paste.name.trim() || `${SOURCE_KINDS.find((k) => k.key === paste.kind)?.label ?? "Pasted"} (pasted)`, paste.kind, paste.text.trim());
+    await addSource(paste.name.trim() || `${SOURCE_KINDS.find((k) => k.key === paste.kind)?.label ?? "Pasted"} (pasted)`, paste.kind, paste.text.trim(), isSlotKind(paste.kind));
     setPaste({ name: "", kind: "cv", text: "" }); setPasting(false);
   }
 
@@ -139,6 +149,15 @@ export default function IntakeView() {
     try { await navigator.clipboard.writeText(AI_EXPORT_PROMPT); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError("Couldn't copy — select the prompt and copy it by hand."); }
   }
 
+  const slotState = useMemo(() => Object.fromEntries(CAREEROPS_FILES.map((f) => {
+    const have = sources.find((x) => x.kind === f.kind), rd = reading.find((x) => x.slot === f.kind);
+    const st: SlotState = { name: rd?.name ?? have?.name, chars: have?.text.length, reading: !!rd, error: slotErrors[f.kind] ?? null };
+    return [f.kind, st];
+  })) as Partial<Record<SourceKind, SlotState>>, [sources, reading, slotErrors]);
+  const others = sources.filter((x) => !isSlotKind(x.kind));
+  const othersReading = reading.filter((x) => !x.slot);
+  const anyDrop = useDrop((list) => void onFiles(list));
+
   const chosen = drafts?.filter((d) => d.on && d.value.trim()).length ?? 0;
   const hasDrafts = !!drafts && drafts.length > 0;
   const grouped = useMemo(() => {
@@ -161,36 +180,22 @@ export default function IntakeView() {
       <section className="space-y-3" aria-labelledby="in-docs">
         <SectionHeading count={sources.length || undefined}>Documents</SectionHeading>
         <div className="card space-y-4 p-6">
-          <div className="space-y-2">
-            <p className="section-label">Coming from career-ops? Add its three files</p>
-            <ol className="grid gap-2 sm:grid-cols-3" aria-label="career-ops files">
-              {CAREEROPS_FILES.map((f) => {
-                const have = sources.find((x) => x.kind === f.kind);
-                const id = `in-co-${f.kind}`;
-                return (
-                  <li key={f.kind} className="rounded-sm border border-jh-line p-3">
-                    <input type="file" accept=".md,.docx,.txt,.pdf,text/markdown,text/plain,application/pdf" className="sr-only" id={id} onChange={(e) => { void onFiles(e.target.files, f.kind); e.target.value = ""; }} />
-                    <div className="flex items-start justify-between gap-2">
-                      <Mono className="text-sm font-semibold text-jh-ink">{f.file}</Mono>
-                      {have && <Check className="h-4 w-4 shrink-0 text-rb-green-dark" strokeWidth={2} aria-label="Added" />}
-                    </div>
-                    <p className="mt-1 text-xs text-jh-mute">{f.what}</p>
-                    {have && <p className="mt-1 truncate text-xs text-jh-body" title={have.name}>{have.name}</p>}
-                    <label htmlFor={id} className="btn-secondary btn-sm mt-2 cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {have ? "Replace" : "Add"}</label>
-                  </li>
-                );
-              })}
-            </ol>
-            <p className="text-xs text-jh-mute">.md, .docx, .txt or .pdf. A Word copy of a Markdown file keeps its headings, lists and tables.</p>
+          <CareerOpsSlots files={CAREEROPS_FILES} state={slotState}
+            onFile={(kind, file) => { const dt = new DataTransfer(); dt.items.add(file); void onFiles(dt.files, kind); }}
+            onRemove={(kind) => { setSources((all) => all.filter((x) => x.kind !== kind)); setSlotErrors((x) => ({ ...x, [kind]: undefined })); }} />
+
+          <div {...anyDrop.handlers} className={`-mx-3 space-y-3 rounded-md border px-3 py-4 transition-colors duration-200 ease-out ${anyDrop.over ? "border-jh-ink bg-jh-mist" : "border-transparent border-t-jh-line"}`}>
+            <p className="section-label">Or any other document</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.md,.txt,.tex,application/pdf,text/plain,text/markdown" className="sr-only" id="in-file" onChange={(e) => onFiles(e.target.files)} />
+              <label htmlFor="in-file" className="btn-secondary btn-sm cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add files</label>
+              {savedCv && !sources.some((s) => s.name === SAVED_CV_NAME) && <button type="button" onClick={addSavedCv} className="btn-secondary btn-sm"><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Use my saved CV</button>}
+              <button type="button" onClick={() => setPasting((v) => !v)} className="btn-secondary btn-sm" aria-expanded={pasting}><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Paste text</button>
+              <span className="text-sm text-jh-mute">{anyDrop.over ? "Drop to add" : "or drop files here"}</span>
+              <button type="button" onClick={() => setShowPrompt((v) => !v)} className="quiet ml-auto" aria-expanded={showPrompt}>Get an AI assistant&rsquo;s export</button>
+            </div>
+            <p className="max-w-prose text-sm text-jh-mute">Your CV, a LinkedIn export, a diploma, a reference letter. Every slot and button takes .pdf, .docx, .md or .txt up to 8 MB — a Word copy of a Markdown file keeps its headings, lists and tables; a scanned PDF has no text, so paste it instead. Files stay in this tab until you apply.</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 border-t border-jh-line pt-4">
-            <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.md,.txt,.tex,application/pdf,text/plain,text/markdown" className="sr-only" id="in-file" onChange={(e) => onFiles(e.target.files)} />
-            <label htmlFor="in-file" className="btn-secondary btn-sm cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add files</label>
-            {savedCv && !sources.some((s) => s.name === SAVED_CV_NAME) && <button type="button" onClick={addSavedCv} className="btn-secondary btn-sm"><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Use my saved CV</button>}
-            <button type="button" onClick={() => setPasting((v) => !v)} className="btn-secondary btn-sm" aria-expanded={pasting}><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Paste text</button>
-            <button type="button" onClick={() => setShowPrompt((v) => !v)} className="quiet ml-auto" aria-expanded={showPrompt}>Get an AI assistant&rsquo;s export</button>
-          </div>
-          <p className="text-xs text-jh-mute">.pdf, .docx, .md or .txt, up to 8 MB each. A scanned PDF has no text to read — paste it instead. Files are read once and kept in this tab until you apply.</p>
 
           {showPrompt && (
             <div className="space-y-2 rounded-sm bg-jh-mist p-4">
@@ -213,16 +218,16 @@ export default function IntakeView() {
             </div>
           )}
 
-          {(sources.length > 0 || reading.length > 0) && (
+          {(others.length > 0 || othersReading.length > 0) && (
             <ol className="rows border-t border-jh-line pt-2" aria-label="Documents added">
-              {reading.map((n) => <li key={`r-${n}`} className="row grid-cols-[minmax(0,1fr)]"><p className="truncate text-sm text-jh-mute animate-pulse">Reading {n}…</p></li>)}
-              {sources.map((s) => (
+              {othersReading.map((n) => <li key={`r-${n.name}`} className="row grid-cols-[minmax(0,1fr)]"><p role="status" className="truncate text-sm text-jh-mute animate-pulse">Reading {n.name}…</p></li>)}
+              {others.map((s) => (
                 <li key={s.id} className="row grid-cols-[minmax(0,1fr)_auto_auto] items-center">
                   <div className="min-w-0">
                     <p className="truncate font-display text-ui font-semibold text-jh-ink">{s.name}</p>
                     <p className="truncate text-sm text-jh-mute"><Mono>{s.text.length.toLocaleString()}</Mono> characters{s.seenAt && <> · brought in {fmtDay(s.seenAt)} — proposes again only if you run it</>}</p>
                   </div>
-                  <select aria-label={`What ${s.name} is`} className="field h-9 w-auto py-0 text-sm" value={s.kind} onChange={(e) => setSources((all) => all.map((x) => x.id === s.id ? { ...x, kind: e.target.value as SourceKind } : x))}>{SOURCE_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select>
+                  <select aria-label={`What ${s.name} is`} className="field h-9 w-auto py-0 text-sm" value={s.kind} onChange={(e) => setSources((all) => all.map((x) => x.id === s.id ? { ...x, kind: e.target.value as SourceKind } : x))}>{SOURCE_KINDS.filter((k) => !isSlotKind(k.key)).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select>
                   <button type="button" onClick={() => setSources((all) => all.filter((x) => x.id !== s.id))} className="icon-btn" aria-label={`Remove ${s.name}`}><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
                 </li>
               ))}
@@ -334,3 +339,5 @@ export default function IntakeView() {
     </div>
   );
 }
+
+const isSlotKind = (k: SourceKind) => CAREEROPS_FILES.some((f) => f.kind === k);

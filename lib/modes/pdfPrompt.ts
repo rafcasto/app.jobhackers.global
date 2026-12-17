@@ -7,7 +7,9 @@
 import { ENVELOPE_INSTRUCTION } from "../pdf/envelope";
 import { PDF_RULES_MD, PDF_SCHEMA_MD, UPSTREAM } from "./careerops/upstream.generated";
 
-export const PDF_MAX_TOKENS = 7000;
+// 16K, not 7K: the whole tailored CV as a JSON payload plus the thinking before it share the cap — the same cut-off
+// the tailored CV hit at 6K (stop_reason max_tokens). A ceiling; tokens bill as used.
+export const PDF_MAX_TOKENS = 16_000;
 
 export const PDF_PREFACE = `You are running career-ops' \`pdf\` mode — the CONTENT step — for ONE application, inside the JobHackers portal: tailor the member's CV to the posting and emit the render payload. The platform builds the HTML from career-ops' \`templates/cv-template.html\`, runs the newest-first, placeholder and payload checks, and renders the PDF; you write no HTML and run nothing. The content rules and the JSON Input Schema below are career-ops' own text, verbatim (career-ops-hq/career-ops @ ${UPSTREAM.sha.slice(0, 7)}, ${UPSTREAM.date}). Follow them exactly; do not improvise your own format.
 
