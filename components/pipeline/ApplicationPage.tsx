@@ -40,6 +40,9 @@ import { EmptyState, fmtDate, Mono, Report, SectionHeading, StatePill } from "./
 import { fmtReportNum } from "@/lib/pipeline/reportLabel";
 import { CompanyEvidence, PrepPack, ScoreLevers, ScoreMethodology } from "./ReportPanels";
 import RoleChangeRadar from "./RoleChangeRadar";
+import MarketTag from "./MarketTag";
+import MarketSwitch from "./MarketSwitch";
+import { marketOf } from "@/lib/pipeline/market";
 import { companySlug } from "@/lib/pipeline/documents";
 import { PREPARATION_HREF } from "@/lib/nav";
 import CompanyLogo from "@/components/shell/CompanyLogo";
@@ -158,6 +161,10 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
               {/* upstream: shown with or without a report — preparation files can exist for either. */}
               <Link href={`${PREPARATION_HREF}?company=${encodeURIComponent(companySlug(app.company))}`} className="quiet">Preparation files</Link>
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <MarketTag app={app} />
+              <MarketSwitch value={marketOf(app)} onChange={(m) => { if (m !== marketOf(app)) void patchDoc(paths.application(uid, app.id), { market: m }); }} />
+            </div>
           </div>
         </div>
         <div className="shrink-0 self-start sm:self-end">

@@ -18,6 +18,7 @@ import { AGE_WINDOWS, INBOX_SORT_STORAGE_KEY, SENIORITY_LABEL, SENIORITY_ORDER, 
 import { useLocalPref } from "@/lib/pipeline/localPref";
 import type { DiscoverCandidate } from "@/lib/discover/candidates";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
+import { marketOf, type Market } from "@/lib/pipeline/market";
 import PipelineRow from "./PipelineRow";
 import LinkedInPaste from "./LinkedInPaste";
 
@@ -37,7 +38,8 @@ export function useInboxCandidates(uid: string | undefined) {
 
 type Skipped = { kind: "row"; app: Application } | { kind: "candidate"; c: DiscoverCandidate };
 
-export default function InboxView({ p, review }: { p: ReturnType<typeof usePipeline>; review: DiscoverCandidate[] }) {
+/** `market`: the Pipeline's Visible · Hidden switch. Needs-review roles come from scans, so they are all visible. */
+export default function InboxView({ p, review, market = "all" }: { p: ReturnType<typeof usePipeline>; review: DiscoverCandidate[]; market?: "all" | Market }) {
   const { user } = useAuth();
   const uid = user?.uid;
   const [busy, setBusy] = useState<string | null>(null);
@@ -61,15 +63,16 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
 
   const passedAll = useMemo(() => p.applications.filter((a) => a.state === "discovered"), [p.applications]);
   const passed = useMemo(() => passedAll
+    .filter((a) => market === "all" || marketOf(a) === market)
     .filter((a) => keepRole(a.role, a.company, a.notes ?? "", daysBetween(a.discoveredAt || a.stateAt, p.today)))
     .sort((a, b) => sort === "newest" ? (b.discoveredAt || b.stateAt).localeCompare(a.discoveredAt || a.stateAt) : (b.triage?.score ?? -1) - (a.triage?.score ?? -1) || b.stateAt.localeCompare(a.stateAt)),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [passedAll, levels, age, needle, sort, p.today]);
-  const reviewShown = useMemo(() => review
+  [passedAll, levels, age, needle, sort, p.today, market]);
+  const reviewShown = useMemo(() => (market === "hidden" ? [] : review)
     .filter((c) => keepRole(c.role, c.company, c.location ?? "", daysBetween(c.postedAt ?? todayISO(new Date(c.foundAt)), p.today)))
     .sort((a, b) => sort === "newest" ? b.foundAt - a.foundAt : 0),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [review, levels, age, needle, sort, p.today]);
+  [review, levels, age, needle, sort, p.today, market]);
   const hiddenCount = passedAll.length + review.length - passed.length - reviewShown.length;
   // upstream's list header: the match count while a facet is on, else the slice the sort shows.
   const passedTitle = facetOn ? `${passed.length} ${passed.length === 1 ? "match" : "matches"}` : "Passed the quick score";
@@ -112,7 +115,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
     if (!uid) return;
     setBusy(c.id);
     try {
-      const ref = await createDoc(paths.applications(uid), { company: c.company, role: c.role, url: c.url, source: c.source || "scan", industry: "", score: null, state: "discovered", stateAt: p.today, discoveredAt: c.postedAt ?? p.today, appliedAt: null, discardReason: null, notes: c.location ? `Location: ${c.location}` : "", triage: c.triage ?? null, triageStatus: c.triage ? "done" : "pending", ...(c.jd ? { jd: c.jd } : {}), ...(c.liveness ? { liveness: c.liveness } : {}), updatedAt: Date.now() });
+      const ref = await createDoc(paths.applications(uid), { company: c.company, role: c.role, url: c.url, source: c.source || "scan", market: "visible", industry: "", score: null, state: "discovered", stateAt: p.today, discoveredAt: c.postedAt ?? p.today, appliedAt: null, discardReason: null, notes: c.location ? `Location: ${c.location}` : "", triage: c.triage ?? null, triageStatus: c.triage ? "done" : "pending", ...(c.jd ? { jd: c.jd } : {}), ...(c.liveness ? { liveness: c.liveness } : {}), updatedAt: Date.now() });
       await createDoc(paths.statusEvents(uid), { applicationId: ref.id, from: null, to: "discovered", at: p.today, source: "user", note: `Saved to shortlist from Needs review${c.triage ? ` — quick score ${c.triage.score ?? "?"}/5` : ""}` });
       await mergeDoc(paths.discoverCandidate(uid, c.id), { status: "inbox", applicationId: ref.id, updatedAt: Date.now() });
       // upstream's Save: the role goes on the shortlist, scored with the rest.
@@ -203,7 +206,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
             <option value="newest">Newest</option>
           </select>
         </div>
-        <p className="text-xs text-jh-mute">Filtering is free — only scoring uses tokens. {hiddenCount > 0 && <>{hiddenCount} hidden by the filters. </>}<span className="hidden sm:inline">j and k move. s saves. x skips. Shift+X skips the checked rows.</span></p>
+        <p className="text-xs text-jh-mute">Filtering is free — only scoring uses tokens. {hiddenCount > 0 && <>{hiddenCount} filtered out. </>}<span className="hidden sm:inline">j and k move. s saves. x skips. Shift+X skips the checked rows.</span></p>
       </div>
       </details>
 
@@ -237,7 +240,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
             </div>
           )}
           {passed.length === 0 ? <p className="text-sm text-jh-mute">No matches. Loosen the filters to see more of your inbox.</p> : (
-            <ol className="rows card px-4">{passed.map((a) => (
+            <ol className="rows card px-4 py-1">{passed.map((a) => (
               <PipelineRow key={a.id} app={a} today={p.today} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id} />
             ))}</ol>
           )}
@@ -246,7 +249,7 @@ export default function InboxView({ p, review }: { p: ReturnType<typeof usePipel
       {review.length > 0 && (
         <section className="space-y-3" aria-label="Needs review">
           <SectionHeading count={reviewShown.length}>Needs review: under {TRIAGE_PASS_MIN}</SectionHeading>
-          <ol className="rows card px-4">
+          <ol className="rows card px-4 py-1">
             {reviewShown.map((c) => (
               <li key={c.id} className={`row grid-cols-[minmax(0,1fr)_auto] ${focusedId?.kind === "candidate" && focusedId.c.id === c.id ? "bg-jh-mist" : ""}`}>
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">

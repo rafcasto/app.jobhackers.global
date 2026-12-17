@@ -18,7 +18,8 @@ import { ESSENTIALS, FULL, OPTIONS, isFull, useEvaluationScope } from "@/lib/pip
 import { fmtDate, Mono, Report, ScoreMark } from "./shared";
 import JdUpload from "./JdUpload";
 import { guessPosting } from "@/lib/pipeline/postingGuess";
-import { MARKET_LABEL, marketOf } from "@/lib/pipeline/market";
+import { marketOf, type Market } from "@/lib/pipeline/market";
+import MarketSwitch from "./MarketSwitch";
 
 type Phase = "input" | "running" | "gate" | "done";
 
@@ -37,6 +38,8 @@ type Phase = "input" | "running" | "gate" | "done";
 export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, onStarted }: { pipeline: Pipeline; existing?: Application | null; onClose: () => void; onSaved?: (id: string, next?: { autoPdf: boolean }) => void; onStarted?: (id: string) => void }) {
   const [url, setUrl] = useState(existing?.url ?? "");
   const [jd, setJd] = useState(existing?.jd ?? "");
+  // A new row's market, when the member picks one (else the default below).
+  const [marketPick, setMarketPick] = useState<Market | null>(null);
   const [fetched, setFetched] = useState<PostingFetch | null>(null);
   const [fetching, setFetching] = useState(false);
   // Where a new posting came from — a referral or an intro puts it in the hidden market (lib/pipeline/market.ts).
@@ -107,7 +110,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
         method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({
           message: ask(a), url: url.trim(), jd: jd.trim(), today: pipeline.today, liveness: livenessRow, sections: scopeOptions?.evaluationSections ?? null, autoPipeline: !existing && autoPipeline,
-          ...(rowId ? { applicationId: rowId } : { newRow: { company: rowCompany, role: rowRole, source: rowSource } }),
+          ...(rowId ? { applicationId: rowId } : { newRow: { company: rowCompany, role: rowRole, source: rowSource, market: rowMarket } }),
         }),
       });
       if (!res.ok) throw new Error((await res.text()) || `The evaluation answered ${res.status}.`);
@@ -155,7 +158,8 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
   const livenessRow = fetched ? { result: fetched.liveness.result, code: fetched.liveness.code, evidence: fetched.liveness.evidence, checkedAt: pipeline.today } : existing?.liveness ?? null;
   const urlHost = url.trim() ? hostOf(url.trim()) : "";
   const rowSource = source.trim().slice(0, 200) || urlHost || "pasted";
-  const sourceMarket = MARKET_LABEL[marketOf({ state: "discovered", source: rowSource })];
+  // A new row's market: the member's pick, else from a posting link visible and by hand hidden (a source naming people: hidden).
+  const rowMarket: Market = marketPick ?? marketOf({ state: "discovered", source: rowSource, url });
 
   /** The row a save writes to: the one the run belongs to, when there is one. */
   const target = rowId ?? existing?.id ?? null;
@@ -171,7 +175,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
       const current = rowNow();
       let id = target;
       if (!id) {
-        const ref = await createDoc(paths.applications(pipeline.uid), { company: rowCompany || "Unknown company", role: rowRole || "Unknown role", url: url.trim(), source: rowSource, industry: "", score: null, state: "discovered", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(pipeline.uid), { company: rowCompany || "Unknown company", role: rowRole || "Unknown role", url: url.trim(), source: rowSource, market: rowMarket, industry: "", score: null, state: "discovered", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
         id = ref.id;
       }
       const { patch, from, to } = evaluatedRow(summary, { row: current ?? { state: "discovered", company: rowCompany, role: rowRole }, report: rep, url: url.trim(), jd: jd.trim(), liveness: livenessRow, sections, today: pipeline.today });
@@ -197,7 +201,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
         await patchDoc(paths.application(pipeline.uid, target), { ...base, state: "discarded", stateAt: pipeline.today, evaluationRun: null });
         onSaved?.(target);
       } else {
-        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: rowCompany || "Unknown company", role: rowRole || "Unknown role", source: rowSource, industry: "", score: null, state: "discarded", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: rowCompany || "Unknown company", role: rowRole || "Unknown role", source: rowSource, market: rowMarket, industry: "", score: null, state: "discarded", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: ref.id, from: null, to: "discarded", at: pipeline.today, source: "mode", note: `Posting closed — ${evidence}` });
         onSaved?.(ref.id);
       }
@@ -219,7 +223,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
         if (runId) await patchDoc(paths.evaluationRun(pipeline.uid, runId), { status: "done", saved: false });
         onSaved?.(target);
       } else {
-        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: company.trim() || fetched?.company || gateCompany(gate) || guess.company || "Unknown company", role: rowRole || "Unknown role", source: rowSource, industry: "", score: null, state: "skip", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, discardReason: null, updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: company.trim() || fetched?.company || gateCompany(gate) || guess.company || "Unknown company", role: rowRole || "Unknown role", source: rowSource, market: rowMarket, industry: "", score: null, state: "skip", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, discardReason: null, updatedAt: Date.now() });
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: ref.id, from: null, to: "skip", at: pipeline.today, source: "mode", note });
         onSaved?.(ref.id);
       }
@@ -289,7 +293,8 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
               <div>
                 <label className="label" htmlFor="ev-source">Where did it come from?</label>
                 <input id="ev-source" className="field h-11 py-0" value={source} onChange={(e) => setSource(e.target.value)} placeholder={url.trim() ? `${urlHost || "The posting's site"} — or referral · intro · recruiter` : "Referral · intro · recruiter · LinkedIn"} />
-                <p className="mt-1 text-xs text-jh-mute">Goes on the row as its source: <span className="font-semibold text-jh-ink">{sourceMarket}</span>. Referrals, intros, contacts and recruiters are the hidden market.</p>
+                <div className="mt-2"><MarketSwitch value={rowMarket} onChange={setMarketPick} hint /></div>
+                <p className="mt-1 text-xs text-jh-mute">Advertised but it reached you through a person? Pick Hidden.</p>
               </div>
             )}
             <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={recruiterOutreach} onChange={(e) => setRecruiterOutreach(e.target.checked)} /> <span>This role reached me through recruiter outreach (a message, an email, a call) — run the recruiter-identity checks.</span></label>

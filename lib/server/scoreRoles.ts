@@ -69,7 +69,7 @@ export async function scoreRoles(uid: string, email: string | null, roles: ScanR
         if (candidate.status !== "inbox") { tx.set(ref, candidate); return true; }
         {
           // Straight to the inbox: the row carries the pass it was routed by, so the inbox shows the score at once.
-          tx.set(app, { company: r.company, role: r.role, url: r.url, source: r.source || "scan", industry: "", score: null, state: "discovered", stateAt: today, discoveredAt: r.postedAt ?? today, appliedAt: null, discardReason: null, notes: note, triage: t.triage, triageStatus: "done", triageError: null, ...(t.jd ? { jd: t.jd } : {}), ...(t.liveness ? { liveness: t.liveness } : {}), createdAt: now, updatedAt: now });
+          tx.set(app, { company: r.company, role: r.role, url: r.url, source: r.source || "scan", market: "visible", industry: "", score: null, state: "discovered", stateAt: today, discoveredAt: r.postedAt ?? today, appliedAt: null, discardReason: null, notes: note, triage: t.triage, triageStatus: "done", triageError: null, ...(t.jd ? { jd: t.jd } : {}), ...(t.liveness ? { liveness: t.liveness } : {}), createdAt: now, updatedAt: now });
           tx.set(db.collection(`${base}/statusEvents`).doc(), { applicationId: app.id, from: null, to: "discovered", at: today, source: "mode", note: `Found by Discover on ${r.source || "a careers page"} — quick score ${t.triage!.score ?? "?"}/5, sent to the inbox`, createdAt: now });
           tx.set(ref, { ...candidate, applicationId: app.id });
           return true;

@@ -23,7 +23,8 @@ import { appHref } from "@/lib/pipeline/routes";
 import { TRACK_PARAM, openAddJob } from "@/lib/shell/addJob";
 import Segmented from "@/components/shell/Segmented";
 import { setApplicationStatus } from "@/lib/pipeline/setStatus";
-import { MARKET_MEANING, isExitFree, marketOf, pastApplied, type Market } from "@/lib/pipeline/market";
+import { MARKET_LABEL, MARKET_MEANING, isExitFree, marketOf, pastApplied, type Market } from "@/lib/pipeline/market";
+import { patchDoc, paths } from "@/lib/firestore/db";
 import { setBoardOn, useBoardOn } from "@/lib/pipeline/boardPref";
 import PipelineBoard from "./PipelineBoard";
 
@@ -111,18 +112,15 @@ export default function TrackerView() {
     if (min !== null) out = out.filter((a) => typeof a.score === "number" && a.score >= min);
     const needle = q.trim().toLowerCase();
     if (needle) out = out.filter((a) => `${a.company} ${a.role}`.toLowerCase().includes(needle));
-    if (market !== "all") out = out.filter((a) => marketOf(a) === market);
     return out;
-  }, [min, q, market]);
+  }, [min, q]);
+  const inMarket = useCallback((list: Application[]) => (market === "all" ? list : list.filter((a) => marketOf(a) === market)), [market]);
 
-  const rows = useMemo(() => {
-    if (tab === "INBOX") return [];
-    let list = rowsOnTab(tracked, tab, hidden, showHidden);
-    list = narrow(list);
-    return [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt));
-  }, [tracked, tab, hidden, showHidden, narrow]);
+  // The rows on this tab before the market switch — what its Visible · Hidden counts count.
+  const tabRows = useMemo(() => (tab === "INBOX" ? [] : narrow(rowsOnTab(tracked, tab, hidden, showHidden))), [tracked, tab, hidden, showHidden, narrow]);
+  const rows = useMemo(() => [...inMarket(tabRows)].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt)), [tabRows, inMarket]);
   // The board shows every tracked row (exits in Closed), narrowed by the same search, score and market filters.
-  const boardRows = useMemo(() => [...narrow(tracked)].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt)), [tracked, narrow]);
+  const boardRows = useMemo(() => [...inMarket(narrow(tracked))].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.stateAt.localeCompare(a.stateAt)), [tracked, narrow, inMarket]);
   const mix = useMemo(() => {
     const active = tracked.filter(isExitFree);
     const of = (m: Market) => active.filter((a) => marketOf(a) === m);
@@ -130,6 +128,20 @@ export default function TrackerView() {
     return { total: active.length, visible: v.length, hidden: h.length, vPast: v.filter((a) => pastApplied(a.state)).length, hPast: h.filter((a) => pastApplied(a.state)).length };
   }, [tracked]);
   const tabTotal = tab === "INBOX" ? 0 : counts[tab];
+  // The Visible · Hidden switch's counts: this tab's rows (the inbox: its rows plus the scans' needs-review roles, all visible).
+  const marketCounts = useMemo(() => {
+    const list = tab === "INBOX" ? p.applications.filter((a) => a.state === "discovered") : tabRows;
+    const hid = list.filter((a) => marketOf(a) === "hidden").length;
+    const extra = tab === "INBOX" ? review.length : 0;
+    return { all: list.length + extra, visible: list.length - hid + extra, hidden: hid };
+  }, [tab, tabRows, p.applications, review]);
+  const marketSwitch = (n: { all: number; visible: number; hidden: number }) => (
+    <Segmented<MarketFilter> size="sm" label="Market" value={market} onChange={setMarket} items={[
+      { key: "all", label: "All", badge: { n: n.all } },
+      { key: "visible", label: "Visible", swatch: "bg-mkt-vis", badge: { n: n.visible } },
+      { key: "hidden", label: "Hidden", swatch: "bg-mkt-hid", badge: { n: n.hidden } },
+    ]} />
+  );
   const selectedRows = rows.filter((a) => selected.has(a.id));
 
   // A due follow-up is the most pressing next step; otherwise the row's own (lib/pipeline/nextStep.ts).
@@ -154,6 +166,18 @@ export default function TrackerView() {
     URL.revokeObjectURL(a.href);
   }
 
+  async function setMarketFor(m: Market) {
+    if (!p.uid || selectedRows.length === 0) return;
+    setBulkBusy(true); setBulkNote(null);
+    const failed: string[] = [];
+    for (const a of selectedRows) {
+      if (a.market === m) continue;
+      try { await patchDoc(paths.application(p.uid, a.id), { market: m }); } catch { failed.push(a.company); }
+    }
+    setBulkBusy(false); setSelected(new Set());
+    setBulkNote(failed.length ? `${failed.length} not saved: ${failed.join(", ")}` : `Moved to the ${MARKET_LABEL[m].toLowerCase()}.`);
+  }
+
   async function setStatusFor(state: ApplicationState) {
     if (!p.uid || selectedRows.length === 0) return;
     setBulkBusy(true); setBulkNote(null);
@@ -166,6 +190,20 @@ export default function TrackerView() {
     setBulkNote(failed.length ? `${failed.length} not saved: ${failed.join(", ")}` : `Saved as ${STATE_LABEL[state]}.`);
   }
 
+  // Where the active roles come from: shown above the board and on the Active list.
+  const mixCard = mix.total > 0 && (
+    <div className="card p-4" aria-label="Where your active roles come from">
+      <p className="font-display text-sm font-semibold text-jh-ink">Where your {mix.total} active roles come from</p>
+      <div className="mt-3 flex h-2 overflow-hidden rounded-pill bg-jh-mist" role="img" aria-label={`${mix.visible} visible, ${mix.hidden} hidden`}>
+        <span className="bg-mkt-vis" style={{ width: `${(mix.visible / mix.total) * 100}%` }} /><span className="bg-mkt-hid" style={{ width: `${(mix.hidden / mix.total) * 100}%` }} />
+      </div>
+      <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-jh-body">
+        <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-mkt-vis align-[-1px]" aria-hidden /><span className="font-semibold text-jh-ink">Visible</span> <Mono>{mix.visible}</Mono> · <Mono>{mix.vPast}</Mono> got past Applied <span className="text-jh-mute">· {MARKET_MEANING.visible}</span></span>
+        <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-mkt-hid align-[-1px]" aria-hidden /><span className="font-semibold text-jh-ink">Hidden</span> <Mono>{mix.hidden}</Mono> · <Mono>{mix.hPast}</Mono> got past Applied <span className="text-jh-mute">· {MARKET_MEANING.hidden}</span></span>
+      </p>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="JobHacking" title="Pipeline" intro={p.loading ? "Your inbox and your tracked applications." : `${inboxCount} in inbox · ${counts.ALL} active`}
@@ -174,7 +212,7 @@ export default function TrackerView() {
             { key: "compare", label: "Compare roles", icon: Scale, onSelect: () => router.push("/pipeline/compare") },
             ...(tab !== "INBOX" && !isBoard ? [
               { key: "csv", label: rows.length === 1 ? "Download the 1 row shown (CSV)" : `Download the ${rows.length} rows shown (CSV)`, icon: Download, disabled: rows.length === 0, onSelect: downloadCsv },
-              { key: "bulk", label: bulk ? "Stop changing status in bulk" : "Change status in bulk", icon: ListChecks, disabled: rows.length === 0, onSelect: () => { setBulk(!bulk); setSelected(new Set()); } },
+              { key: "bulk", label: bulk ? "Stop changing rows in bulk" : "Change status or market in bulk", icon: ListChecks, disabled: rows.length === 0, onSelect: () => { setBulk(!bulk); setSelected(new Set()); } },
               { key: "sweep", label: "Check visa sponsors", icon: BadgeCheck, disabled: rows.length === 0, onSelect: () => setSweep(true) },
             ] : []),
           ]} />
@@ -197,21 +235,10 @@ export default function TrackerView() {
       )}
 
       {isBoard ? <>
-        {mix.total > 0 && (
-          <div className="card p-4" aria-label="Where your active roles come from">
-            <p className="font-display text-sm font-semibold text-jh-ink">Where your {mix.total} active roles come from</p>
-            <div className="mt-3 flex h-2 overflow-hidden rounded-pill bg-jh-mist" role="img" aria-label={`${mix.visible} visible, ${mix.hidden} hidden`}>
-              <span className="bg-mkt-vis" style={{ width: `${(mix.visible / mix.total) * 100}%` }} /><span className="bg-mkt-hid" style={{ width: `${(mix.hidden / mix.total) * 100}%` }} />
-            </div>
-            <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-jh-body">
-              <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-mkt-vis align-[-1px]" aria-hidden /><span className="font-semibold text-jh-ink">Visible</span> <Mono>{mix.visible}</Mono> · <Mono>{mix.vPast}</Mono> got past Applied <span className="text-jh-mute">· {MARKET_MEANING.visible}</span></span>
-              <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-mkt-hid align-[-1px]" aria-hidden /><span className="font-semibold text-jh-ink">Hidden</span> <Mono>{mix.hidden}</Mono> · <Mono>{mix.hPast}</Mono> got past Applied <span className="text-jh-mute">· {MARKET_MEANING.hidden}</span></span>
-            </p>
-          </div>
-        )}
+        {mixCard}
         <div className="flex flex-wrap items-center gap-2">
           <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role…" aria-label="Search applications" />
-          <Segmented<MarketFilter> label="Market" value={market} onChange={setMarket} items={[{ key: "all", label: "All" }, { key: "visible", label: "Visible", badge: { n: mix.visible } }, { key: "hidden", label: "Hidden", badge: { n: mix.hidden } }]} />
+          {marketSwitch({ all: mix.total, visible: mix.visible, hidden: mix.hidden })}
           <select className="field h-9 w-auto py-0 text-sm" value={min ?? ""} onChange={(e) => setMin(e.target.value ? Number(e.target.value) : null)} aria-label="Minimum score">
             <option value="">Any score</option>
             {SCORE_FLOORS.map((f) => <option key={f} value={f}>score ≥ {f}</option>)}
@@ -221,10 +248,11 @@ export default function TrackerView() {
           : <PipelineBoard rows={boardRows} onMove={(a, state) => setApplicationStatus(p.uid!, a, state, p.today, "Moved on the board")} />}
         {inboxCount > 0 && <p className="text-sm text-jh-mute">Not on the board: <button type="button" className="link text-sm" onClick={() => { setLayout("list"); setChosen("INBOX"); }}><Mono>{inboxCount}</Mono> in Inbox</button>, waiting to be evaluated.</p>}
       </> : <>
+      {group === "active" && mixCard}
       {tab !== "INBOX" && <>
         <div className="flex flex-wrap items-center gap-2">
           <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role…" aria-label="Search applications" />
-          <Segmented<MarketFilter> label="Market" value={market} onChange={setMarket} items={[{ key: "all", label: "All" }, { key: "visible", label: "Visible" }, { key: "hidden", label: "Hidden" }]} />
+          {marketSwitch(marketCounts)}
           <label className="flex items-center gap-2 text-sm text-jh-mute">Status
             <select className="field h-9 w-auto py-0 text-sm" value={tab} onChange={(e) => { setChosen(e.target.value as PipelineTab); setSelected(new Set()); }} aria-label="Status">
               {TABS.filter((t) => groupOf(t) === group).map((t) => <option key={t} value={t}>{tabLabel(t)} ({counts[t] ?? 0})</option>)}
@@ -276,13 +304,21 @@ export default function TrackerView() {
         </div>
       </>}
 
-      {tab === "INBOX" ? <InboxView p={p} review={review} /> : <>
+      {tab === "INBOX" ? <>
+        <div className="flex flex-wrap items-center gap-2">{marketSwitch(marketCounts)}</div>
+        <InboxView p={p} review={review} market={market} />
+      </> : <>
       {bulk && (
         <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-jh-2" role="region" aria-label="Status for selected applications">
           <span className="text-jh-ink"><Mono>{selectedRows.length}</Mono> selected</span>
           <select className="field h-8 w-auto py-0 text-sm" defaultValue="" disabled={bulkBusy} onChange={(e) => { if (e.target.value) void setStatusFor(e.target.value as ApplicationState); e.target.value = ""; }} aria-label="Set status…">
             <option value="" disabled>{bulkBusy ? "Saving…" : "Set status…"}</option>
             {BULK_STATES.map((s) => <option key={s} value={s}>{STATE_LABEL[s]}</option>)}
+          </select>
+          <select className="field h-8 w-auto py-0 text-sm" defaultValue="" disabled={bulkBusy} onChange={(e) => { if (e.target.value) void setMarketFor(e.target.value as Market); e.target.value = ""; }} aria-label="Set market…">
+            <option value="" disabled>Set market…</option>
+            <option value="visible">Visible market</option>
+            <option value="hidden">Hidden market</option>
           </select>
           <button type="button" onClick={() => setSelected(new Set(rows.map((a) => a.id)))} className="quiet text-sm">Select all shown</button>
           <button type="button" onClick={() => setSelected(new Set())} className="quiet text-sm">Clear</button>
@@ -296,11 +332,11 @@ export default function TrackerView() {
           <EmptyState title="No tracked applications yet" body="Evaluate a posting from your inbox, or paste the one you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<Link href="/pipeline/new" className="btn-secondary btn-sm">Evaluate a posting</Link>} />
         </div>
       ) : rows.length === 0 ? (
-        <div className="card p-6"><EmptyState title="Nothing here" body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : "No application matches this filter."} /></div>
+        <div className="card p-6"><EmptyState title="Nothing here" body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : market !== "all" && tabRows.length > 0 ? `No ${market} market roles here.` : "No application matches this filter."} /></div>
       ) : (
         <div className="space-y-2">
           {rows.length !== tabTotal && <p className="text-xs text-jh-mute"><Mono>{rows.length}</Mono> of <Mono>{tabTotal}</Mono> shown</p>}
-          <ol className="rows card px-4" aria-label={tabLabel(tab)}>
+          <ol className="rows card px-4 py-1" aria-label={tabLabel(tab)}>
             {grouped.flatMap((g) => g.items).map((a) => <PipelineRow key={a.id} app={a} today={p.today} next={nextOf(a)} selected={selected.has(a.id)} onToggle={bulk ? () => toggle(a.id) : undefined} />)}
           </ol>
         </div>

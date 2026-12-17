@@ -1,38 +1,36 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { daysBetween } from "@/lib/pipeline/cadence";
 import type { Application } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import { nextStepFor } from "@/lib/pipeline/nextStep";
-import { Mono, ScoreMark, StatePill, TriageMark } from "./shared";
-import { fmtReportNum } from "@/lib/pipeline/reportLabel";
+import { ScoreMark, StatePill, TriageMark } from "./shared";
 import { runBadge } from "@/lib/pipeline/evaluationRunState";
-import CompanyLogo from "@/components/shell/CompanyLogo";
 import MarketTag, { marketStripe } from "./MarketTag";
 
 /** One application on the Pipeline — in the inbox (with its triage line) or tracked. Selectable when `onToggle` is given. */
-export default function PipelineRow({ app, today, selected, onToggle, focused, next }: { app: Application; today: string; selected?: boolean; onToggle?: () => void; focused?: boolean; next?: string }) {
-  const inStage = daysBetween(app.stateAt, today);
+export default function PipelineRow({ app, selected, onToggle, focused, next }: { app: Application; today: string; selected?: boolean; onToggle?: () => void; focused?: boolean; next?: string }) {
   const inbox = app.state === "discovered";
   const sub = inbox && app.triage ? `quick score: ${app.triage.reason}`
     : inbox && app.triageStatus === "pending" ? "quick score running…"
     : inbox && app.triageStatus === "error" ? `quick score didn't run — ${app.triageError ?? "open the row"}`
-    : [next ?? nextStepFor(app), app.industry].filter(Boolean).join(" · ");
+    : next ?? nextStepFor(app);
   // A server evaluation out of sight (running, a question, a report to review, failed) says so first.
   const run = runBadge(app.evaluationRun);
+  // The mockup's row: score · company and role, then the market tag and the next step · status · ›. The rest (report
+  // number, days in stage, industry, dates) lives on the row's own page.
   const link = (
-    <Link href={appHref(app.id)} className={`row w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] text-left transition-colors duration-200 ease-out hover:bg-jh-mist/60 focus-visible:bg-jh-mist/60 -mx-2 px-2 rounded-sm border-l-[3px] ${marketStripe(app)} ${focused ? "bg-jh-mist" : ""}`}>
-      <span className="pt-0.5 text-right">{typeof app.score === "number" ? <ScoreMark score={app.score} /> : <TriageMark app={app} />}</span>
+    <Link href={appHref(app.id)} className={`row w-full grid-cols-[2.5rem_minmax(0,1fr)_auto_auto] items-center py-3 -mx-3 px-3 text-left rounded-l-none rounded-r-sm border-l-[3px] transition-colors duration-200 ease-out hover:bg-jh-mist focus-visible:bg-jh-mist ${marketStripe(app)} ${focused ? "bg-jh-mist" : ""}`}>
+      <span>{typeof app.score === "number" ? <ScoreMark score={app.score} /> : <TriageMark app={app} />}</span>
       <span className="min-w-0">
-        <span className="flex min-w-0 items-center gap-2 truncate font-display text-ui font-semibold text-jh-ink"><CompanyLogo name={app.company} size={18} /><span className="truncate">{app.company} <span className="font-body text-sm font-normal text-jh-mute">— {app.role}</span></span></span>
-        <span className="flex min-w-0 items-center gap-2 text-sm text-jh-mute"><MarketTag app={app} className="shrink-0 max-w-[45%]" />{run && <span className={`shrink-0 ${run === "Evaluating…" ? "animate-pulse text-jh-ink" : "text-jh-red"}`}>{run}</span>}{sub && <span className="truncate">{sub}</span>}</span>
+        <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{app.company} <span className="font-body text-sm font-normal text-jh-mute">· {app.role}</span></span>
+        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-jh-mute">
+          <MarketTag app={app} className="max-w-full" />
+          {run ? <span className={`truncate ${run === "Evaluating…" ? "animate-pulse text-jh-ink" : "text-jh-red"}`}>{run}</span>
+            : sub && <span className="min-w-0 truncate">{sub}</span>}
+        </span>
       </span>
-      <span className="flex items-center gap-3">
-        {typeof app.reportNum === "number" && <Mono className="hidden text-jh-mute md:inline" title="Report number">{fmtReportNum(app.reportNum)}</Mono>}
-        <span className="hidden sm:inline"><StatePill state={app.state} /></span>
-        <Mono className="whitespace-nowrap">{inStage} d</Mono>
-        <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden />
-      </span>
+      <span className="hidden sm:inline"><StatePill state={app.state} /></span>
+      <ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden />
     </Link>
   );
   if (!onToggle) return <li>{link}</li>;

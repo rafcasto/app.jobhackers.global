@@ -44,7 +44,7 @@ export default function ToolsView() {
 
   async function trackSpeculative(text: string) {
     if (!p.uid || !pitch.company.trim()) return;
-    const ref = await createDoc(paths.applications(p.uid), { company: pitch.company.trim(), role: pitch.role.trim() || "Create-a-role pitch", url: "", source: "gambit", industry: "", score: null, state: "speculative", stateAt: p.today, discoveredAt: p.today, appliedAt: null, discardReason: null, notes: "", email: text, updatedAt: Date.now() });
+    const ref = await createDoc(paths.applications(p.uid), { company: pitch.company.trim(), role: pitch.role.trim() || "Create-a-role pitch", url: "", source: "gambit", market: "hidden", industry: "", score: null, state: "speculative", stateAt: p.today, discoveredAt: p.today, appliedAt: null, discardReason: null, notes: "", email: text, updatedAt: Date.now() });
     await createDoc(paths.statusEvents(p.uid), { applicationId: ref.id, from: null, to: "speculative", at: p.today, source: "web", note: "Create-a-role pitch (gambit)" });
     router.push(appHref(ref.id));
   }

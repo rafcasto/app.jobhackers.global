@@ -5,6 +5,8 @@ import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { createDoc, paths } from "@/lib/firestore/db";
 import { STATE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
 import JdUpload from "./JdUpload";
+import MarketSwitch from "./MarketSwitch";
+import { defaultMarket, type Market } from "@/lib/pipeline/market";
 
 const START_STATES: ApplicationState[] = ["discovered", "evaluated", "applied"];
 /** Triage reads at least this much posting text (lib/server/triage.ts' MIN_JD_CHARS). */
@@ -15,6 +17,8 @@ const MIN_JD_CHARS = 200;
 // and the row's Evaluate runs the full evaluation on the same text.
 export default function AddApplicationSheet({ uid, user, today, onClose, onAdded }: { uid: string; user?: { getIdToken: () => Promise<string> } | null; today: string; onClose: () => void; onAdded?: (id: string) => void }) {
   const [f, setF] = useState({ company: "", role: "", url: "", industry: "", source: "", score: "", state: "evaluated" as ApplicationState, at: today, jd: "" });
+  // Entered by hand: the hidden market by default, even with a posting link — the member flips it when it isn't.
+  const [market, setMarket] = useState<Market>(defaultMarket(false));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = [f.company, f.role, f.url, f.industry, f.source, f.score, f.jd].some((v) => v.trim() !== "");
@@ -27,7 +31,7 @@ export default function AddApplicationSheet({ uid, user, today, onClose, onAdded
     try {
       const score = f.score.trim() === "" ? null : Number(f.score);
       const ref = await createDoc(paths.applications(uid), {
-        company: f.company.trim(), role: f.role.trim(), url: f.url.trim(), industry: f.industry.trim(), source: f.source.trim(),
+        company: f.company.trim(), role: f.role.trim(), url: f.url.trim(), industry: f.industry.trim(), source: f.source.trim(), market,
         score: Number.isFinite(score as number) ? score : null, state: f.state, stateAt: f.at, discoveredAt: f.at, appliedAt: f.state === "applied" ? f.at : null, discardReason: null, notes: "",
         ...(jd ? { jd } : {}), ...(willTriage ? { triage: null, triageStatus: "pending" } : {}), updatedAt: Date.now(),
       });
@@ -59,6 +63,7 @@ export default function AddApplicationSheet({ uid, user, today, onClose, onAdded
           <div><label className="label" htmlFor="a-score">Score (1–5)</label><input id="a-score" className="field h-11 py-0 font-mono" inputMode="decimal" value={f.score} onChange={(e) => setF({ ...f, score: e.target.value })} placeholder="4.2" /><p className="mt-1 text-xs text-jh-mute">4.0 is the apply line.</p></div>
           <div><label className="label" htmlFor="a-state">Starts as</label><select id="a-state" className="field h-11 py-0" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value as ApplicationState })}>{START_STATES.map((s) => <option key={s} value={s}>{STATE_LABEL[s]}</option>)}</select></div>
         </div>
+        <div role="group" aria-labelledby="a-market"><p id="a-market" className="label">Market</p><MarketSwitch value={market} onChange={setMarket} hint /></div>
         <div><label className="label" htmlFor="a-at">On</label><input id="a-at" type="date" className="field h-11 py-0" value={f.at} max={today} onChange={(e) => setF({ ...f, at: e.target.value })} /></div>
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </form>

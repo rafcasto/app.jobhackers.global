@@ -80,7 +80,7 @@ export default function WorkspaceView() {
         if (existing.state !== "applied") await createDoc(paths.statusEvents(p.uid), { applicationId: id, from: existing.state, to: "applied", at: p.today, source: "web", note: "Marked applied from New application" });
       } else {
         const host = url.trim() ? (() => { try { return new URL(url.trim().startsWith("http") ? url.trim() : `https://${url.trim()}`).hostname.replace(/^www\./, ""); } catch { return "pasted"; } })() : "pasted";
-        const ref = await createDoc(paths.applications(p.uid), { company, role, url: url.trim(), jd: jd.trim(), source: host, industry: "", score: null, state: "applied", stateAt: p.today, discoveredAt: p.today, appliedAt: p.today, discardReason: null, notes: kit.fitSummary ? `Kit fit summary: ${kit.fitSummary}` : "", ...drafts, updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(p.uid), { company, role, url: url.trim(), jd: jd.trim(), source: host, market: "visible", industry: "", score: null, state: "applied", stateAt: p.today, discoveredAt: p.today, appliedAt: p.today, discardReason: null, notes: kit.fitSummary ? `Kit fit summary: ${kit.fitSummary}` : "", ...drafts, updatedAt: Date.now() });
         id = ref.id;
         await createDoc(paths.statusEvents(p.uid), { applicationId: id, from: null, to: "applied", at: p.today, source: "web", note: "Marked applied from New application" });
       }

@@ -2,8 +2,10 @@ import { Radar, UsersRound } from "lucide-react";
 import type { Application } from "@/lib/pipeline/types";
 import { MARKET_LABEL, marketLabel, marketOf } from "@/lib/pipeline/market";
 
+type MarketApp = Pick<Application, "state" | "source" | "market" | "url">;
+
 /** Where a role came from: blue (visible market) or amber (hidden market), always with an icon and words. */
-export default function MarketTag({ app, className = "" }: { app: Pick<Application, "state" | "source">; className?: string }) {
+export default function MarketTag({ app, className = "" }: { app: MarketApp; className?: string }) {
   const m = marketOf(app);
   const Icon = m === "hidden" ? UsersRound : Radar;
   return (
@@ -17,4 +19,4 @@ export default function MarketTag({ app, className = "" }: { app: Pick<Applicati
 }
 
 /** The left stripe colour for a row or card. */
-export const marketStripe = (app: Pick<Application, "state" | "source">) => (marketOf(app) === "hidden" ? "border-l-mkt-hid" : "border-l-mkt-vis");
+export const marketStripe = (app: MarketApp) => (marketOf(app) === "hidden" ? "border-l-mkt-hid" : "border-l-mkt-vis");
