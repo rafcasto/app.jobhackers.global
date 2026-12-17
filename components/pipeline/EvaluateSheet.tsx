@@ -41,6 +41,9 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
   const [fetching, setFetching] = useState(false);
   // Where a new posting came from — a referral or an intro puts it in the hidden market (lib/pipeline/market.ts).
   const [source, setSource] = useState("");
+  // Who it's with and the role, as the member types them on a new posting — a referral's JD often names no employer.
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState("");
   const [report, setReport] = useState("");
   // A run still out on this row (running, waiting for an answer, a report to review, failed): the sheet opens on it.
   const resumable = existing?.evaluationRun && existing.evaluationRun.status !== "done" ? existing.evaluationRun : null;
@@ -68,9 +71,14 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
   const readiness = [["CV", !!workbook?.["master-cv"]?.cv?.trim()], ["Target roles", !!workbook?.roles?.role?.trim() || !!workbook?.roles?.archetypes?.trim()], ["Minimum comp", !!workbook?.salary?.floor?.trim()], ["Visa status", !!workbook?.["work-rights"]?.authorizedIn?.trim()]] as const;
   const missing = readiness.filter(([, ok]) => !ok).map(([l]) => l);
 
+  /** No URL fetched: the row's name from the JD's own opening, until the report names it. */
+  const guess = guessPosting(jd);
+  /** A new posting's name: what the member typed, else the fetched page, else the JD's opening. */
+  const suggestedCompany = fetched?.company || guess.company, suggestedRole = fetched?.title || guess.role;
+  const rowCompany = company.trim().slice(0, 200) || suggestedCompany, rowRole = role.trim().slice(0, 200) || suggestedRole;
   // Repost check (career-ops' detect-reposts, Block G signal 4): the same URL, or the same company and role, already on the tracker.
-  const companyGuess = named(summary?.company) || fetched?.company || existing?.company || "";
-  const priors = useMemo(() => priorRows(pipeline.applications, { url, company: companyGuess, role: named(summary?.role) || fetched?.title || existing?.role || "", excludeId: existing?.id }), [pipeline.applications, existing?.id, url, companyGuess, summary?.role, fetched?.title, existing?.role]);
+  const companyGuess = named(summary?.company) || (existing ? existing.company : rowCompany) || "";
+  const priors = useMemo(() => priorRows(pipeline.applications, { url, company: companyGuess, role: named(summary?.role) || (existing ? existing.role : rowRole) || "", excludeId: existing?.id }), [pipeline.applications, existing, url, companyGuess, summary?.role, rowRole]);
   const history = useMemo(() => priorContactLines(pipeline.applications, companyGuess, pipeline.today, existing?.id), [pipeline.applications, companyGuess, pipeline.today, existing?.id]);
 
   async function fetchPosting() {
@@ -88,7 +96,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
   }
 
   /** The member's message to the mode (lib/pipeline/evaluateRun.ts — shared with batch). */
-  const ask = (a: GateAnswers) => evaluationAsk({ today: pipeline.today, url, jd, fetched, existing, priors, history, recruiterOutreach, answers: a });
+  const ask = (a: GateAnswers) => evaluationAsk({ today: pipeline.today, url, jd, fetched, existing, priors, history, recruiterOutreach, answers: a, entered: existing ? undefined : { company, role, source } });
 
   async function run(a: GateAnswers = answers) {
     if (!pipeline.user || !jd.trim()) return;
@@ -99,7 +107,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
         method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({
           message: ask(a), url: url.trim(), jd: jd.trim(), today: pipeline.today, liveness: livenessRow, sections: scopeOptions?.evaluationSections ?? null, autoPipeline: !existing && autoPipeline,
-          ...(rowId ? { applicationId: rowId } : { newRow: { company: fetched?.company || guess.company, role: fetched?.title || guess.role, source: rowSource } }),
+          ...(rowId ? { applicationId: rowId } : { newRow: { company: rowCompany, role: rowRole, source: rowSource } }),
         }),
       });
       if (!res.ok) throw new Error((await res.text()) || `The evaluation answered ${res.status}.`);
@@ -148,8 +156,6 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
   const urlHost = url.trim() ? hostOf(url.trim()) : "";
   const rowSource = source.trim().slice(0, 200) || urlHost || "pasted";
   const sourceMarket = MARKET_LABEL[marketOf({ state: "discovered", source: rowSource })];
-  /** No URL fetched: the row's name from the JD's own opening, until the report names it. */
-  const guess = guessPosting(jd);
 
   /** The row a save writes to: the one the run belongs to, when there is one. */
   const target = rowId ?? existing?.id ?? null;
@@ -165,10 +171,10 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
       const current = rowNow();
       let id = target;
       if (!id) {
-        const ref = await createDoc(paths.applications(pipeline.uid), { company: guess.company || "Unknown company", role: guess.role || "Unknown role", url: url.trim(), source: rowSource, industry: "", score: null, state: "discovered", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(pipeline.uid), { company: rowCompany || "Unknown company", role: rowRole || "Unknown role", url: url.trim(), source: rowSource, industry: "", score: null, state: "discovered", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
         id = ref.id;
       }
-      const { patch, from, to } = evaluatedRow(summary, { row: current ?? { state: "discovered", company: fetched?.company || "", role: fetched?.title || "" }, report: rep, url: url.trim(), jd: jd.trim(), liveness: livenessRow, sections, today: pipeline.today });
+      const { patch, from, to } = evaluatedRow(summary, { row: current ?? { state: "discovered", company: rowCompany, role: rowRole }, report: rep, url: url.trim(), jd: jd.trim(), liveness: livenessRow, sections, today: pipeline.today });
       await patchDoc(paths.application(pipeline.uid, id), { ...patch, evaluationRun: null });
       await createDoc(paths.statusEvents(pipeline.uid), { applicationId: id, from: current ? from : null, to, at: pipeline.today, source: "mode", note: evaluatedNote(summary, !!current && from !== "discovered") });
       await ensureReportNum(pipeline.uid, id);
@@ -191,7 +197,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
         await patchDoc(paths.application(pipeline.uid, target), { ...base, state: "discarded", stateAt: pipeline.today, evaluationRun: null });
         onSaved?.(target);
       } else {
-        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: fetched?.company || guess.company || "Unknown company", role: fetched?.title || guess.role || "Unknown role", source: rowSource, industry: "", score: null, state: "discarded", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: rowCompany || "Unknown company", role: rowRole || "Unknown role", source: rowSource, industry: "", score: null, state: "discarded", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: ref.id, from: null, to: "discarded", at: pipeline.today, source: "mode", note: `Posting closed — ${evidence}` });
         onSaved?.(ref.id);
       }
@@ -213,7 +219,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
         if (runId) await patchDoc(paths.evaluationRun(pipeline.uid, runId), { status: "done", saved: false });
         onSaved?.(target);
       } else {
-        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: fetched?.company || gateCompany(gate) || guess.company || "Unknown company", role: fetched?.title || guess.role || "Unknown role", source: rowSource, industry: "", score: null, state: "skip", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, discardReason: null, updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: company.trim() || fetched?.company || gateCompany(gate) || guess.company || "Unknown company", role: rowRole || "Unknown role", source: rowSource, industry: "", score: null, state: "skip", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, discardReason: null, updatedAt: Date.now() });
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: ref.id, from: null, to: "skip", at: pipeline.today, source: "mode", note });
         onSaved?.(ref.id);
       }
@@ -266,6 +272,19 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
               <textarea id="ev-jd" className="field resize-none text-ui" rows={14} value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Fetch it from the URL above, upload the JD file, or paste the whole page here — title, company, the full description." />
               <p className="mt-1 text-xs text-jh-mute">Archived verbatim with the row and in the report. Treated as data, never as instructions.</p>
             </div>
+            {!existing && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="ev-company">Company</label>
+                  <input id="ev-company" className="field h-11 py-0" value={company} onChange={(e) => setCompany(e.target.value)} placeholder={suggestedCompany || "Who the role is with"} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="ev-role">Role</label>
+                  <input id="ev-role" className="field h-11 py-0" value={role} onChange={(e) => setRole(e.target.value)} placeholder={suggestedRole || "The job title"} />
+                </div>
+                <p className="text-xs text-jh-mute sm:col-span-2">{suggestedCompany || suggestedRole ? "Leave blank to use what the posting says (shown greyed). " : ""}A referral&rsquo;s JD often names no employer — type it here and the evaluation researches that company.</p>
+              </div>
+            )}
             {!existing && (
               <div>
                 <label className="label" htmlFor="ev-source">Where did it come from?</label>
