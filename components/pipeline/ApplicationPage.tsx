@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronRight, ExternalLink, FileText, ListChecks, Mic, Package, Pencil, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Download, ExternalLink, FileText, ListChecks, Mic, Package, Pencil, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import MoreMenu from "@/components/shell/MoreMenu";
 import EvaluateSheet from "./EvaluateSheet";
 import TailorSheet from "./TailorSheet";
@@ -453,7 +453,7 @@ function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline:
   const s = app.summary;
   const details = s ? [s.archetype && `archetype ${s.archetype}`, s.seniority, s.remote, s.legitimacy_tier, s.work_auth && `work auth ${s.work_auth.replace(/_/g, " ")}`, s.confidence && `evidence ${s.confidence.toLowerCase()}`, s.positioning_band && s.positioning_band !== "unknown" && `positioning ${s.positioning_band.replace(/_/g, " ")}`, s.via && `via ${s.via}`, s.risk_level && `risk ${s.risk_level.toLowerCase()}`, app.discardReason && DISCARD_REASONS.find((r) => r.id === app.discardReason)?.label].filter(Boolean).join(" · ") : "";
   return (
-    <Panel title="Evaluation" description={details || undefined} actions={<button type="button" onClick={onRun} className="btn-secondary btn-sm">Re-evaluate</button>}>
+    <Panel title="Evaluation" description={details || undefined} actions={<div className="flex flex-wrap gap-2"><Link href={`/print/${app.id}?doc=report`} target="_blank" className="btn-secondary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download PDF</Link><button type="button" onClick={onRun} className="btn-secondary btn-sm">Re-evaluate</button></div>}>
       {(s?.next_action || stories.length > 0) && (
         <div className="space-y-3">
           {s?.next_action && <p className="fact"><span className="font-semibold text-jh-ink">Next action:</span> {s.next_action}</p>}
