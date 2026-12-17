@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { SAMPLE_REPORT_MD } from "../lib/modes/careerops/upstream.generated";
 import { STOP_NOTE_PREFIX, parseMachineSummary } from "../lib/pipeline/evaluation";
 import { evaluatedNote, evaluatedRow, evaluationOutcome, named } from "../lib/pipeline/evaluationOutcome";
+import { evaluationAsk } from "../lib/pipeline/evaluationAsk";
 import { RUN_LIMIT_MS, effectiveStatus, isRunning, runBadge } from "../lib/pipeline/evaluationRunState";
 
 const JD = "Senior Engineer — Acme AI\nBuild things.";
@@ -72,7 +73,6 @@ test("batch: active while running or stopping; stalled when nothing moved past o
 });
 
 test("the message helpers are pure and shared: the server batch builds the same ask as the sheet", async () => {
-  const { evaluationAsk } = await import("../lib/pipeline/evaluationAsk");
   const ask = evaluationAsk({ today: "2026-12-17", url: "https://x.io/j/1", jd: "The posting.", priors: [], history: [] });
   assert.match(ask, /^Today: 2026-12-17\nPosting URL: https:\/\/x\.io\/j\/1/);
   assert.ok(ask.endsWith("The posting."));
@@ -81,4 +81,13 @@ test("the message helpers are pure and shared: the server batch builds the same 
 test("a summary that doesn't know the employer leaves the row's name alone", () => {
   for (const v of ["?", " ? ", "Unknown", "unknown company", "N/A", "Not stated", "—", "Confidential", "", undefined]) assert.equal(named(v), "", String(v));
   for (const v of ["Xero", "Trade Me", "Fisher & Paykel"]) assert.equal(named(v), v);
+});
+
+test("the company the member types reaches the evaluation, over the row's placeholder", () => {
+  const ask = evaluationAsk({ today: "2026-12-17", url: "", jd: "Senior QA Specialist\n\nWe test things.", priors: [], history: [], entered: { company: "Xero", role: "", source: "referral" } });
+  assert.match(ask, /Company, as the member gave it: Xero/);
+  assert.match(ask, /Source the member gave: referral/);
+  assert.doesNotMatch(ask, /Role, as the member gave it/);
+  const none = evaluationAsk({ today: "2026-12-17", url: "", jd: "x", priors: [], history: [], existing: { company: "Unknown company", role: "Unknown role" } as never });
+  assert.doesNotMatch(none, /as the member gave it/);
 });
