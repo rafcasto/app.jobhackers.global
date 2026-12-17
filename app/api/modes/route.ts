@@ -84,7 +84,9 @@ Output, in Markdown:
   // career-ops' web New application: the whole kit (answers, cover letter, tailored CV, outreach) as one JSON object.
   kit: { maxTokens: 14000, contextChars: 160_000, effort: "medium", instructions: KIT_INSTRUCTIONS },
   // Career tools: career-ops' remaining modes; options.toolId picks the mode text (lib/modes/tools.ts).
-  tool: { maxTokens: 6000, contextChars: 160_000, effort: "medium", instructions: "" },
+  // 16K, not 6K: several tools write a whole CV (latex, latex-tex, cv-rewrite, cv-ingest) and the thinking before it
+  // shares the cap — they stopped with max_tokens at 6K, as tailor-cv and pdf did. A ceiling; tokens bill as used.
+  tool: { maxTokens: 16_000, contextChars: 160_000, effort: "medium", instructions: "" },
   // career-ops' Explore › AI hunt: modes/discover.md + the route's output contract, verbatim; searches the public web.
   hunt: { maxTokens: 8000, contextChars: 60_000, effort: "medium", webSearch: true, instructions: HUNT_INSTRUCTIONS },
   // career-ops' text (tailored Markdown CV) plus _writing.md and heuristics/recruiter-side.md, verbatim behind a preface.
