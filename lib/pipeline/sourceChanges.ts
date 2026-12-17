@@ -13,7 +13,7 @@ export type SourceName = (typeof SOURCE_NAMES)[number];
  *  rules are not primary sources the evaluation scores against. */
 export const SECTION_SOURCES: Record<string, SourceName[]> = {
   "master-cv": ["cv.md"],
-  proof: ["article-digest.md"], competencies: ["article-digest.md", "config/profile.yml"],
+  proof: ["article-digest.md"], digest: ["article-digest.md"], competencies: ["article-digest.md", "config/profile.yml"],
   contact: ["config/profile.yml"], headline: ["config/profile.yml"], language: ["config/profile.yml"], industry: ["config/profile.yml"],
   location: ["config/profile.yml", "modes/_profile.md"], "work-rights": ["config/profile.yml"], "company-type": ["config/profile.yml"],
   boundaries: ["config/profile.yml"], roles: ["config/profile.yml", "modes/_profile.md"], salary: ["config/profile.yml", "modes/_profile.md"],

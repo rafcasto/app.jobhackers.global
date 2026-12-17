@@ -44,6 +44,7 @@ export const PROFILE_KEY_LEGEND = [
   "story.story = narrative.exit_story (_profile.md: Your Exit Narrative)",
   "competencies.competencies = narrative.superpowers",
   "proof.proof = narrative.proof_points (one per line: Name — hero metric — URL)",
+  "digest.digest = article-digest.md (Markdown, one ## per project: hero metrics, architecture, key decisions, role — for a project's metrics it takes precedence over cv.md)",
   "roles.role / roles.archetypes / roles.framing = target_roles.primary / target_roles.archetypes / _profile.md Your Adaptive Framing",
   "roles.keywords / roles.exclude = portals.yml title_filter.positive / negative",
   "seniority.seniority / seniority.calibration = _profile.md Your Natural Level & Company-Stage Calibration",

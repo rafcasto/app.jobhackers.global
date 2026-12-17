@@ -55,7 +55,7 @@ export const findPage = (key: string) => PAGES.find((p) => p.key === key);
 export const findPageByHref = (href: string) => PAGES.find((p) => p.href === href);
 
 export const SECTIONS: readonly SectionDef[] = [
-  // ---- Narrative — profile.yml candidate + narrative (headline, exit_story, superpowers, proof_points) ----
+  // ---- Narrative — profile.yml candidate + narrative (headline, exit_story, superpowers, proof_points) + article-digest.md ----
   { key: "contact", page: "narrative", label: "Candidate", title: "Candidate", icon: Contact, summaryField: "name",
     ask: "Your name, phone, email, LinkedIn, location and portfolio — the header of every generated CV and the contact block of every application form.",
     fields: [
@@ -75,6 +75,11 @@ export const SECTIONS: readonly SectionDef[] = [
   { key: "proof", page: "narrative", label: "Proof points", title: "Proof points", icon: Award, summaryField: "proof",
     ask: "Quantified accomplishments with a number in them — the evidence a requirement gets matched against. Exact figures only; a figure not here or in your CV is never claimed.",
     fields: [{ key: "proof", label: "Proof points", kind: "list", help: "One per line: Name — hero metric — URL (optional). e.g. “Eval harness — cut model regressions 40% — github.com/…”" }] },
+  { key: "digest", page: "narrative", label: "Article digest", title: "Article digest", icon: BookOpen, summaryField: "digest",
+    ask: "career-ops' article-digest.md — the detailed proof behind your proof points: per project or case study, the hero metrics with their before and after, the architecture, the key decisions and your role. The evaluation quotes it as evidence beside your CV, and for a project's numbers it wins over the CV; a tailored CV and cover letter may claim what it states. Proof points above stay the one-line summary the inbox triage reads.",
+    fields: [{ key: "digest", label: "Article digest (Markdown)", kind: "textarea", rows: 20,
+      placeholder: "## IDEXX: QE practice built from scratch\n**Role:** Test Automation Architect · **Date:** 2023-11 – 2025-04\n\n### Hero metrics\n- Releases went from monthly to weekly in 6 months\n\n### Architecture\n- …\n\n### Key decisions\n- …",
+      help: "Markdown, one ## heading per project. Bring in your article-digest.md from Import (it is copied as-is), or write it here. Exact figures only." }] },
   { key: "voice-dna", page: "narrative", label: "Voice DNA", title: "Voice DNA", icon: Quote, summaryField: "dna", noIntake: true,
     ask: "career-ops' voice-dna.md — optional. Its banned words and patterns guard everything written for you, CV bullets included; its conversational voice shapes only letters, outreach and follow-ups. Your own facts always win: it changes wording, never content. Wording you write here also counts as yours in the CV voice check.",
     fields: [{ key: "dna", label: "Voice DNA (Markdown)", kind: "textarea", rows: 18, help: "Start from career-ops' template and make it yours, or leave it empty." }] },

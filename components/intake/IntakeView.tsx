@@ -9,7 +9,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
 import { EmptyState, Mono, SectionHeading } from "@/components/pipeline/shared";
 import { AI_EXPORT_PROMPT } from "@/lib/intake/aiExportPrompt";
-import { INTAKE_TARGETS, SOURCE_KINDS, findTarget, openQuestions, type Proposal, type SourceKind } from "@/lib/intake/targets";
+import { CAREEROPS_FILES, INTAKE_TARGETS, SOURCE_KINDS, findTarget, guessKind, openQuestions, verbatimProposals, type Proposal, type SourceKind } from "@/lib/intake/targets";
 import { PAGES, findPage, findSection } from "@/lib/compass/sections";
 import type { Workbook } from "@/lib/pipeline/types";
 
@@ -22,7 +22,6 @@ interface IntakeState { sources?: Record<string, { name: string; kind: SourceKin
 type Draft = Proposal & { key: string; on: boolean; current: string };
 
 const sha256 = async (text: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))).map((b) => b.toString(16).padStart(2, "0")).join("");
-const guessKind = (name: string): SourceKind => /linkedin|profile/i.test(name) ? "linkedin" : /cv|resume|résumé|lebenslauf/i.test(name) ? "cv" : /diploma|transcript|degree|certificate/i.test(name) ? "diploma" : /reference|referee|recommendation/i.test(name) ? "reference" : /chatgpt|gemini|claude|export/i.test(name) ? "ai-export" : "other";
 /** The member's saved cv.md as a document: Targets and the rest of the profile are read from it, never cv.md itself. */
 export const SAVED_CV_NAME = "Your saved CV (cv.md)";
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -47,9 +46,13 @@ export default function IntakeView() {
 
   const questions = useMemo(() => openQuestions(workbook), [workbook]);
 
-  const addSource = useCallback(async (name: string, kind: SourceKind, text: string) => {
+  const addSource = useCallback(async (name: string, kind: SourceKind, text: string, replaceKind = false) => {
     const hash = await sha256(text);
-    setSources((s) => s.some((x) => x.hash === hash) ? s : [...s, { id: `${hash.slice(0, 8)}-${Date.now()}`, name, kind, text, hash, seenAt: ledger?.sources?.[hash]?.at }]);
+    setSources((s) => {
+      // A career-ops slot holds one file: a new one replaces the last.
+      const kept = replaceKind ? s.filter((x) => x.kind !== kind) : s;
+      return kept.some((x) => x.hash === hash) ? kept : [...kept, { id: `${hash.slice(0, 8)}-${Date.now()}`, name, kind, text, hash, seenAt: ledger?.sources?.[hash]?.at }];
+    });
   }, [ledger]);
   const savedCv = (workbook?.["master-cv"]?.cv ?? "").trim();
   const addSavedCv = useCallback(() => { if (savedCv) void addSource(SAVED_CV_NAME, "cv", savedCv); }, [savedCv, addSource]);
@@ -60,7 +63,8 @@ export default function IntakeView() {
     autoAdded.current = true; addSavedCv();
   }, [savedCv, addSavedCv]);
 
-  async function onFiles(list: FileList | null) {
+  /** `slot`: the file was added to one of career-ops' three slots, so it is that kind, whatever its name says. */
+  async function onFiles(list: FileList | null, slot?: SourceKind) {
     if (!user || !list?.length) return;
     setError(null);
     for (const file of Array.from(list)) {
@@ -71,7 +75,7 @@ export default function IntakeView() {
         const res = await fetch("/api/intake/extract", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd });
         if (!res.ok) throw new Error(await res.text());
         const { text } = (await res.json()) as { text: string };
-        await addSource(file.name, guessKind(file.name), text);
+        await addSource(file.name, slot ?? guessKind(file.name), text, !!slot);
       } catch (e) { setError(e instanceof Error ? e.message : `Couldn't read ${file.name}.`); }
       finally { setReading((r) => r.filter((n) => n !== file.name)); }
     }
@@ -87,20 +91,26 @@ export default function IntakeView() {
   async function propose() {
     if (!user || sources.length === 0) return;
     setPhase("proposing"); setError(null); setApplied(null);
+    const order = new Map(INTAKE_TARGETS.map((t, i) => [`${t.section}.${t.field}`, i]));
+    const toDrafts = (ps: Proposal[]): Draft[] => ps
+      .map((p) => { const current = (workbook?.[p.section]?.[p.field] ?? "").trim(); return { ...p, key: `${p.section}.${p.field}`, current, on: !current && p.confidence !== "low" }; })
+      .sort((a, b) => (order.get(a.key) ?? 999) - (order.get(b.key) ?? 999));
+    // career-ops' cv.md and article-digest.md are copied word for word, before (and whatever happens to) the model's read.
+    const copied = verbatimProposals(sources, workbook);
+    const copiedKeys = new Set(copied.map((p) => `${p.section}.${p.field}`));
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/intake/propose", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ sources: sources.map(({ name, kind, text }) => ({ name, kind, text })), current: workbook ?? {} }) });
       if (!res.ok) throw new Error(await res.text());
       const data = (await res.json()) as { proposals: Proposal[]; unknown: string[] };
-      const order = new Map(INTAKE_TARGETS.map((t, i) => [`${t.section}.${t.field}`, i]));
       // cv.md read back into cv.md proposes nothing new: drop it when the saved CV is the only CV in.
-      const onlySavedCv = !sources.some((s) => s.kind === "cv" && s.name !== SAVED_CV_NAME) && sources.some((s) => s.name === SAVED_CV_NAME);
-      setDrafts(data.proposals
-        .filter((p) => !(onlySavedCv && p.section === "master-cv"))
-        .map((p) => { const current = (workbook?.[p.section]?.[p.field] ?? "").trim(); return { ...p, key: `${p.section}.${p.field}`, current, on: !current && p.confidence !== "low" }; })
-        .sort((a, b) => (order.get(a.key) ?? 999) - (order.get(b.key) ?? 999)));
+      const onlySavedCv = !sources.some((s) => (s.kind === "cv" || s.kind === "careerops-cv") && s.name !== SAVED_CV_NAME) && sources.some((s) => s.name === SAVED_CV_NAME);
+      setDrafts(toDrafts([...copied, ...data.proposals.filter((p) => !copiedKeys.has(`${p.section}.${p.field}`) && !(onlySavedCv && p.section === "master-cv"))]));
       setUnknown(data.unknown ?? []);
-    } catch (e) { setError(e instanceof Error ? e.message : "The import didn't complete."); }
+    } catch (e) {
+      setError(`${e instanceof Error ? e.message : "The import didn't complete."}${copied.length ? " The files copied as-is are below." : ""}`);
+      if (copied.length) setDrafts(toDrafts(copied));
+    }
     finally { setPhase("idle"); }
   }
 
@@ -145,13 +155,35 @@ export default function IntakeView() {
 
   return (
     <div className="space-y-10">
-      <PageHeader eyebrow="Profile" title="Import what you already have" intro="Bring in what you already have — your CV, your LinkedIn export, a diploma, a reference letter, what an AI assistant remembers about you. Each becomes proposals for your Profile, CV and Story bank. Nothing is written until you tick it." />
+      <PageHeader eyebrow="Profile" title="Import what you already have" intro="Bring in what you already have — your career-ops files, your CV, your LinkedIn export, a diploma, a reference letter, what an AI assistant remembers about you. Each becomes proposals for your Profile, CV and Story bank. Nothing is written until you tick it." />
 
       {/* ---- 1 · Documents ---- */}
       <section className="space-y-3" aria-labelledby="in-docs">
         <SectionHeading count={sources.length || undefined}>Documents</SectionHeading>
         <div className="card space-y-4 p-6">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-2">
+            <p className="section-label">Coming from career-ops? Add its three files</p>
+            <ol className="grid gap-2 sm:grid-cols-3" aria-label="career-ops files">
+              {CAREEROPS_FILES.map((f) => {
+                const have = sources.find((x) => x.kind === f.kind);
+                const id = `in-co-${f.kind}`;
+                return (
+                  <li key={f.kind} className="rounded-sm border border-jh-line p-3">
+                    <input type="file" accept=".md,.docx,.txt,.pdf,text/markdown,text/plain,application/pdf" className="sr-only" id={id} onChange={(e) => { void onFiles(e.target.files, f.kind); e.target.value = ""; }} />
+                    <div className="flex items-start justify-between gap-2">
+                      <Mono className="text-sm font-semibold text-jh-ink">{f.file}</Mono>
+                      {have && <Check className="h-4 w-4 shrink-0 text-rb-green-dark" strokeWidth={2} aria-label="Added" />}
+                    </div>
+                    <p className="mt-1 text-xs text-jh-mute">{f.what}</p>
+                    {have && <p className="mt-1 truncate text-xs text-jh-body" title={have.name}>{have.name}</p>}
+                    <label htmlFor={id} className="btn-secondary btn-sm mt-2 cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {have ? "Replace" : "Add"}</label>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="text-xs text-jh-mute">.md, .docx, .txt or .pdf. A Word copy of a Markdown file keeps its headings, lists and tables.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-jh-line pt-4">
             <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.md,.txt,.tex,application/pdf,text/plain,text/markdown" className="sr-only" id="in-file" onChange={(e) => onFiles(e.target.files)} />
             <label htmlFor="in-file" className="btn-secondary btn-sm cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add files</label>
             {savedCv && !sources.some((s) => s.name === SAVED_CV_NAME) && <button type="button" onClick={addSavedCv} className="btn-secondary btn-sm"><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Use my saved CV</button>}
@@ -204,7 +236,7 @@ export default function IntakeView() {
             {sources.length === 0 && <p className="text-sm text-jh-mute">Add a document first.</p>}
           </div>
         </div>
-        <p className="text-xs text-jh-mute">What each kind feeds: {SOURCE_KINDS.slice(0, 5).map((k) => `${k.label} → ${k.feeds}`).join(" · ")}.</p>
+        <p className="text-xs text-jh-mute">What each kind feeds: {SOURCE_KINDS.filter((k) => k.key !== "other").map((k) => `${k.label} → ${k.feeds}`).join(" · ")}.</p>
       </section>
 
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
@@ -253,7 +285,7 @@ export default function IntakeView() {
                                     <span className="font-body text-xs font-normal text-jh-mute">from {d.source}</span>
                                     {d.current && <span className="font-body text-xs font-normal text-jh-mute">· replaces what&rsquo;s there</span>}
                                   </label>
-                                  <textarea aria-label={`${t.label} — proposed value`} className={`field text-ui ${t.kind === "text" ? "h-11 py-2" : ""} ${t.field === "cv" ? "font-mono text-xs" : ""}`} rows={rows} value={d.value} onChange={(e) => setDrafts((ds) => ds!.map((x) => x.key === d.key ? { ...x, value: e.target.value } : x))} />
+                                  <textarea aria-label={`${t.label} — proposed value`} className={`field text-ui ${t.kind === "text" ? "h-11 py-2" : ""} ${t.field === "cv" || t.field === "digest" ? "font-mono text-xs" : ""}`} rows={rows} value={d.value} onChange={(e) => setDrafts((ds) => ds!.map((x) => x.key === d.key ? { ...x, value: e.target.value } : x))} />
                                   {d.current && <details className="text-sm"><summary className="quiet cursor-pointer">What&rsquo;s there now</summary><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-sm bg-jh-mist p-3 font-body text-sm text-jh-body">{d.current}</pre></details>}
                                   {d.note && <p className="text-sm text-jh-mute">{d.note}</p>}
                                 </div>

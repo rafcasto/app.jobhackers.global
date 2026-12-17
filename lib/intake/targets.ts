@@ -7,15 +7,56 @@ import type { Workbook } from "@/lib/pipeline/types";
 // what intake may fill (every field of every section) and what career-ops' onboarding asks that a
 // document can't answer (the questions, each pointing at the section that holds the answer).
 
-export type SourceKind = "cv" | "linkedin" | "diploma" | "reference" | "ai-export" | "other";
-export const SOURCE_KINDS: { key: SourceKind; label: string; help: string; feeds: string }[] = [
+export type SourceKind = "cv" | "linkedin" | "diploma" | "reference" | "ai-export" | "other" | "careerops-cv" | "careerops-digest" | "careerops-profile";
+export interface SourceKindDef { key: SourceKind; label: string; help: string; feeds: string; verbatim?: { section: string; field: string } }
+export const SOURCE_KINDS: SourceKindDef[] = [
   { key: "cv", label: "CV / résumé", help: ".pdf, .docx, .md or .txt", feeds: "cv.md, candidate, headline, superpowers, proof points, and Targets: primary role, a draft of your archetypes, industry, level, locations" },
   { key: "linkedin", label: "LinkedIn export", help: "Profile → More → Save to PDF", feeds: "LinkedIn headline and About, skills, certifications, location, the LinkedIn URL" },
   { key: "diploma", label: "Diploma or transcript", help: "Verified degree names and dates", feeds: "cv.md › Education" },
   { key: "reference", label: "Reference letter", help: "Referee quotes, competency language", feeds: "Superpowers, Story bank leads" },
   { key: "ai-export", label: "AI assistant export", help: "Paste the prompt below into ChatGPT, Gemini or Claude; save its answer here", feeds: "Projects and proof points, skills, constraints, goals — every line a lead to confirm" },
   { key: "other", label: "Something else", help: "A bio, a portfolio page, old cover letters", feeds: "Wherever it has evidence" },
+  // career-ops' own files. cv.md and article-digest.md ARE fields here, so they are copied as-is (no model rewrites
+  // them); the model still reads them for the rest of the profile. _profile.md is split across the Targets fields.
+  { key: "careerops-cv", label: "career-ops cv.md", help: "Your career-ops cv.md", feeds: "CV (copied as-is), plus candidate, headline and the Targets a CV shows", verbatim: { section: "master-cv", field: "cv" } },
+  { key: "careerops-digest", label: "career-ops article-digest.md", help: "Your detailed proof points", feeds: "Article digest (copied as-is), plus one-line proof points and superpowers", verbatim: { section: "digest", field: "digest" } },
+  { key: "careerops-profile", label: "career-ops _profile.md / archetypes", help: "Archetypes, framing, narrative, proof points", feeds: "Target roles (archetypes with their analog titles, adaptive framing), proof points, superpowers, exit narrative, level, location policy, negotiation scripts" },
 ];
+export const findSourceKind = (key: string) => SOURCE_KINDS.find((k) => k.key === key);
+
+/** career-ops' three primary files, in the order its modes read them — the import page's three slots. */
+export const CAREEROPS_FILES: { kind: SourceKind; file: string; what: string }[] = [
+  { kind: "careerops-cv", file: "cv.md", what: "Your CV. Copied as-is." },
+  { kind: "careerops-digest", file: "article-digest.md", what: "Detailed proof per project. Copied as-is into Article digest." },
+  { kind: "careerops-profile", file: "_profile.md", what: "Archetypes & proof points. Split into Target roles, framing and proof points." },
+];
+
+/** What a file's name says it is. career-ops' own file names first: "cv.md.docx" is the cv.md, not any CV. */
+export function guessKind(name: string): SourceKind {
+  if (/article[-_ ]?digest/i.test(name)) return "careerops-digest";
+  if (/(^|[^a-z])_?profile\.md|archetype|proof[-_ ]?points/i.test(name)) return "careerops-profile";
+  if (/(^|[^a-z])cv\.md/i.test(name)) return "careerops-cv";
+  return /linkedin|profile/i.test(name) ? "linkedin" : /cv|resume|résumé|lebenslauf/i.test(name) ? "cv" : /diploma|transcript|degree|certificate/i.test(name) ? "diploma" : /reference|referee|recommendation/i.test(name) ? "reference" : /chatgpt|gemini|claude|export/i.test(name) ? "ai-export" : "other";
+}
+
+/**
+ * The copied-as-is proposals: a career-ops cv.md or article-digest.md becomes its field word for word. Several digests
+ * are joined in the order they were added; a second cv.md is ignored. Nothing is proposed when the field already
+ * holds exactly that text.
+ */
+export function verbatimProposals(sources: { name: string; kind: SourceKind; text: string }[], current: Workbook | null | undefined): Proposal[] {
+  const out: Proposal[] = [];
+  for (const def of SOURCE_KINDS) {
+    if (!def.verbatim) continue;
+    const of = sources.filter((s) => s.kind === def.key && s.text.trim());
+    if (of.length === 0) continue;
+    const used = def.key === "careerops-cv" ? of.slice(0, 1) : of;
+    const value = used.map((s) => s.text.trim()).join("\n\n");
+    if ((current?.[def.verbatim.section]?.[def.verbatim.field] ?? "").trim() === value) continue;
+    out.push({ ...def.verbatim, value, source: used.map((s) => s.name).join(" + "), confidence: "high", note: `Copied as-is from your career-ops ${def.key === "careerops-cv" ? "cv.md" : "article-digest.md"}${of.length > used.length ? " (only the first cv.md)" : ""}.` });
+  }
+  return out;
+}
 
 export interface IntakeTarget { section: string; field: string; page: string; pageLabel: string; sectionLabel: string; label: string; kind: FieldKind; help?: string; href: string }
 
