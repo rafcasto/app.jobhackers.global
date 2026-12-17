@@ -1,10 +1,12 @@
 import { adminAuth } from "@/lib/firebase/admin";
+import { htmlToMarkdown } from "@/lib/intake/docxMarkdown";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 // Intake, deterministic half (career-ops' intake.mjs): one document in, its text out. Born-digital
-// PDFs carry a text layer; .docx is read for its paragraphs; .md / .txt pass through. A scanned PDF
+// PDFs carry a text layer; .docx is read as Markdown (headings, lists and tables kept — a cv.md or article-digest.md
+// saved as Word stays parseable); .md / .txt pass through. A scanned PDF
 // with no text layer comes back empty and the member is told to paste instead — no OCR, as upstream.
 // Nothing here is stored: the text goes back to the browser, which holds it until the member confirms.
 
@@ -36,7 +38,8 @@ export async function POST(req: Request) {
       if (!text.trim()) return new Response(`${name} has no text layer (a scan or an image). Paste the text instead — OCR isn't offered.`, { status: 422 });
     } else if (ext === "docx" || file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
       const mammoth = await import("mammoth");
-      text = (await mammoth.extractRawText({ buffer: Buffer.from(bytes) })).value;
+      const html = (await mammoth.convertToHtml({ buffer: Buffer.from(bytes) })).value;
+      text = htmlToMarkdown(html) || (await mammoth.extractRawText({ buffer: Buffer.from(bytes) })).value;
     } else if (["md", "txt", "tex", "markdown"].includes(ext) || file.type.startsWith("text/")) {
       text = new TextDecoder("utf-8").decode(bytes);
     } else {

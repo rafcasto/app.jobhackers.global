@@ -21,7 +21,8 @@ Labels as the portal shows them (career-ops' names); the stored key in brackets 
 | Narrative › Headline | `narrative.headline` | Tailored CV summary; LinkedIn page |
 | Narrative › Exit narrative [`story`] | `narrative.exit_story`, `_profile.md` Your Exit Narrative | "This frames everything": the tailored CV summary, interview answers, the first draft of any outreach |
 | Narrative › Superpowers [`competencies`] | `narrative.superpowers` | Block B match; level strategy |
-| Narrative › Proof points | `narrative.proof_points`, `article-digest.md` | Block B evidence ("exact metrics in matching"); the allowlist a tailored CV may claim from, with cv.md |
+| Narrative › Proof points | `narrative.proof_points`, `article-digest.md` (its L1 summary) | Block B evidence ("exact metrics in matching"); the allowlist a tailored CV may claim from, with cv.md; the only proof the inbox triage reads |
+| Narrative › Article digest [`digest`] | `article-digest.md` | Block B evidence, quoted per project (hero metrics, architecture, decisions, role); wins over cv.md on a project's metrics; part of the fact gate's `article-digest.md`, so a tailored CV may claim what it states. Imported verbatim from Import |
 | Narrative › Language (output language, markets) [`language`] | `language.output`, `language.modes_dir` | Output language: the prose language of every mode's answer (structure stays English). Markets: each one's `modes/{dir}/_shared.md` loads in the evaluation, cover letter and form answers |
 | Profile › Targets › Target roles › Primary role | `target_roles.primary` | Archetype classification; the target statement |
 | Targets › Target roles › Archetypes | `target_roles.archetypes` | **Block A archetype classification and the North Star dimension** — direct hit 4–5, adjacent 3, mismatch 1–2 |

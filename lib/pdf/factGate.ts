@@ -54,7 +54,8 @@ export function factConfigText(workbook: Workbook | null | undefined): string | 
   return FACT_KEYS.some((k) => cfg[k].length) ? JSON.stringify(cfg, null, 2) : null;
 }
 
-const digestOf = (workbook: Workbook | null | undefined) => [workbook?.proof?.proof, workbook?.competencies?.competencies].map((s) => s?.trim()).filter(Boolean).join("\n\n");
+/** article-digest.md as the gate reads it: the member's digest itself, then the proof points and superpowers. */
+const digestOf = (workbook: Workbook | null | undefined) => [workbook?.digest?.digest, workbook?.proof?.proof, workbook?.competencies?.competencies].map((s) => s?.trim()).filter(Boolean).join("\n\n");
 
 function load(workbook: Workbook | null | undefined, extra: Record<string, string>) {
   // voice-dna.md is read only by cv-voice's candidateOwnWords: wording the member wrote outside cv.md.

@@ -24,7 +24,7 @@ The JSON after this prompt is the member's profile, CV and story bank (section �
 | career-ops | here |
 |---|---|
 | \`cv.md\` | \`master-cv.cv\` — cv.md, Markdown |
-| \`article-digest.md\` (proof points, detailed metrics) | \`proof.proof\` (one per line: Name — hero metric — URL) and \`competencies.competencies\` |
+| \`article-digest.md\` (proof points, detailed metrics) | \`digest.digest\` — article-digest.md itself, Markdown, one \`##\` per project; for a project's metrics it takes precedence over cv.md. Also \`proof.proof\` (one per line: Name — hero metric — URL, the L1 summary) and \`competencies.competencies\`. Empty digest → the proof points stand in for it |
 | \`config/profile.yml\` → candidate identity | \`contact.*\`, \`headline.headline\` |
 | \`config/profile.yml\` → \`compensation.target_range\` / \`compensation.minimum\` | \`salary.range\` with \`salary.currency\` / \`salary.floor\` (the walk-away number); \`salary.script\` is their negotiation script |
 | \`config/profile.yml\` → \`location.*\` | \`location.city\` (every place they'd be based, one per line, home first — a posting in any of them is local), \`location.timezone\`, \`location.policy\` (their own remote / hybrid / relocation scoring) |
