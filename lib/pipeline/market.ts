@@ -1,23 +1,33 @@
 import { STAGES, STAGE_LABEL, STATE_LABEL, TERMINAL_EXITS, isExit, stageOf, type ApplicationState, type ExitState, type Stage } from "./stages";
 import type { Application } from "./types";
 
-// Visible vs hidden job market, read from what a row already has — no new field. Hidden = the role reached you through
-// people (a referral, an intro, a contact, a recruiter you know) or your own pitch (career-ops' Speculative: no
-// posting). Everything else — job boards, company portals, scans, the extension, or no source at all — is visible.
+// Visible vs hidden job market. The member's choice, saved on the row as `market`, always wins. A row saved before that
+// field existed gets a default read from what it already has: a pitch, a source naming people (a referral, an intro, a
+// recruiter you know), or a row added by hand with no posting link is hidden; anything from a posting is visible.
 export type Market = "visible" | "hidden";
 
-const HIDDEN_SOURCE = /\b(referr\w*|intro\w*|network\w*|contact\w*|friend\w*|colleague\w*|former|alumni|meetup\w*|event\w*|coffee|word of mouth|warm|personal|internal|recruiter\w*|headhunt\w*|cold (email|outreach|message)|outreach|pitch\w*|told me)\b/i;
+const HIDDEN_SOURCE = /\b(referr\w*|intro\w*|network\w*|contact\w*|friend\w*|colleague\w*|former|alumni|meetup\w*|event\w*|coffee|word of mouth|warm|personal|internal|recruiter\w*|headhunt\w*|cold (email|outreach|message)|outreach|pitch\w*|gambit|told me)\b/i;
 
-export function marketOf(app: Pick<Application, "state" | "source">): Market {
+type MarketFields = Pick<Application, "state" | "source"> & Partial<Pick<Application, "market" | "url">>;
+
+/** The market a row is in: the saved choice, else the default for a row that predates it. */
+export function marketOf(app: MarketFields): Market {
+  if (app.market === "visible" || app.market === "hidden") return app.market;
   if (app.state === "speculative") return "hidden";
-  return HIDDEN_SOURCE.test(app.source ?? "") ? "hidden" : "visible";
+  if (HIDDEN_SOURCE.test(app.source ?? "")) return "hidden";
+  // Added by hand with no posting behind it (no link, no board): hidden. Scans, the extension and pasted links all carry a URL.
+  return (app.url ?? "").trim() ? "visible" : "hidden";
 }
 
+/** The default for a new row: from a posting (a link) is visible, entered by hand is hidden. */
+export const defaultMarket = (fromPosting: boolean): Market => (fromPosting ? "visible" : "hidden");
+
 /** The words on a row's market tag: its source, or a plain fallback. */
-export function marketLabel(app: Pick<Application, "state" | "source">): string {
+export function marketLabel(app: MarketFields): string {
   const src = (app.source ?? "").trim();
-  if (src) return src;
-  return app.state === "speculative" ? "Your pitch" : "Advertised";
+  if (src && src !== "pasted" && src !== "gambit") return src;
+  if (app.state === "speculative" || src === "gambit") return "Your pitch";
+  return marketOf(app) === "hidden" ? "Added by hand" : "Advertised";
 }
 
 export const MARKET_LABEL: Record<Market, string> = { visible: "Visible market", hidden: "Hidden market" };

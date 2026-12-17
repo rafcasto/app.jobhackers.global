@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BOARD_COLUMNS, boardColumnOf, isExitFree, marketLabel, marketOf, pastApplied } from "../lib/pipeline/market";
+import { BOARD_COLUMNS, boardColumnOf, defaultMarket, isExitFree, marketLabel, marketOf, pastApplied } from "../lib/pipeline/market";
 import { STATES, STAGES, TERMINAL_EXITS } from "../lib/pipeline/stages";
 
 test("hidden market: people and pitches", () => {
@@ -9,15 +9,39 @@ test("hidden market: people and pitches", () => {
   assert.equal(marketOf({ state: "speculative", source: "" }), "hidden");
 });
 
-test("visible market: boards, portals, scans, extension, or no source", () => {
-  for (const source of ["Seek", "LinkedIn", "greenhouse", "Company site", "extension", "share sheet", "", undefined])
-    assert.equal(marketOf({ state: "applied", source }), "visible", String(source));
+test("visible market: from a posting (a link), whatever the board", () => {
+  const url = "https://jobs.example/1";
+  for (const source of ["Seek", "LinkedIn", "greenhouse", "Company site", "extension", "share sheet", "pasted", "", undefined])
+    assert.equal(marketOf({ state: "applied", source, url }), "visible", String(source));
+});
+
+test("hidden market: entered by hand with no posting link", () => {
+  assert.equal(marketOf({ state: "applied", source: "" }), "hidden");
+  assert.equal(marketOf({ state: "evaluated", source: "pasted", url: " " }), "hidden");
+});
+
+test("a pitch stays hidden after it leaves Speculative", () => {
+  assert.equal(marketOf({ state: "applied", source: "gambit" }), "hidden");
+});
+
+test("the member's choice wins over every default", () => {
+  assert.equal(marketOf({ state: "applied", source: "Referral from Mere", market: "visible" }), "visible");
+  assert.equal(marketOf({ state: "applied", source: "Seek", url: "https://seek.example/1", market: "hidden" }), "hidden");
+  assert.equal(marketOf({ state: "speculative", source: "gambit", market: "visible" }), "visible");
+});
+
+test("new rows: from a posting visible, by hand hidden", () => {
+  assert.equal(defaultMarket(true), "visible");
+  assert.equal(defaultMarket(false), "hidden");
 });
 
 test("tag words: the source, else a plain fallback", () => {
   assert.equal(marketLabel({ state: "applied", source: " Lever " }), "Lever");
-  assert.equal(marketLabel({ state: "applied", source: "" }), "Advertised");
+  assert.equal(marketLabel({ state: "applied", source: "", url: "https://x.example" }), "Advertised");
+  assert.equal(marketLabel({ state: "applied", source: "" }), "Added by hand");
+  assert.equal(marketLabel({ state: "applied", source: "pasted" }), "Added by hand");
   assert.equal(marketLabel({ state: "speculative" }), "Your pitch");
+  assert.equal(marketLabel({ state: "applied", source: "gambit" }), "Your pitch");
 });
 
 test("board columns are career-ops' stages after the inbox, in order, then Closed", () => {

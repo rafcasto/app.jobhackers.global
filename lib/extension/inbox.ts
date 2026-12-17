@@ -38,7 +38,7 @@ export function applicationFromItem(item: InboxItem, today: string, now = Date.n
   const text = (item.text ?? "").trim();
   const jd = text ? [item.title && company ? `${item.title} — ${company}` : item.title, location ? `Location: ${location}` : "", "", text].filter((l, i) => i === 2 || l).join("\n").trim() : undefined;
   const row: Omit<Application, "id"> = {
-    company, role: item.title.trim(), url: item.url, source: via === "share" ? "share sheet" : "extension", industry: "", score: null,
+    company, role: item.title.trim(), url: item.url, source: via === "share" ? "share sheet" : "extension", market: "visible", industry: "", score: null,
     state: "discovered", stateAt: today, discoveredAt: item.postedAt ?? today, appliedAt: null, discardReason: null,
     notes: location ? `Location: ${location}` : "",
     // career-ops' triage runs on every inbox row once it is written (lib/server/triage.ts); the row says so until then.

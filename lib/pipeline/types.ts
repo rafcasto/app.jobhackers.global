@@ -42,6 +42,10 @@ export interface Application {
   url?: string;
   /** Where it came from — a board, a referral, a scan. */
   source?: string;
+  /** Visible (job boards, portals, scans) or hidden (referrals, intros, contacts, pitches) market — the member's choice.
+   *  Set when the row is made (from a posting: visible; by hand: hidden) and changed from the row. Absent on older rows:
+   *  lib/pipeline/market.ts marketOf() reads a default. */
+  market?: "visible" | "hidden" | null;
   industry?: string;
   /** career-ops' report number (the tracker `#`), handed out the first time the row gets a report (lib/pipeline/reportNum.ts). */
   reportNum?: number | null;

@@ -19,7 +19,7 @@ export const maxDuration = 300;
 
 interface Body {
   message?: unknown; url?: unknown; jd?: unknown; today?: unknown; liveness?: unknown; sections?: unknown; autoPipeline?: unknown;
-  applicationId?: unknown; newRow?: { company?: unknown; role?: unknown; source?: unknown };
+  applicationId?: unknown; newRow?: { company?: unknown; role?: unknown; source?: unknown; market?: unknown };
 }
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 
@@ -52,7 +52,8 @@ export async function POST(req: Request) {
     // createdAt is required: the browser lists rows with orderBy("createdAt"), which leaves out a document without it.
     const ref = await db.collection(`${base}/applications`).add({
       company: str(body?.newRow?.company, 200) || "Unknown company", role: str(body?.newRow?.role, 200) || "Unknown role",
-      url, jd, liveness, source: str(body?.newRow?.source, 200) || "pasted", industry: "", score: null,
+      url, jd, liveness, source: str(body?.newRow?.source, 200) || "pasted",
+      ...(body?.newRow?.market === "visible" || body?.newRow?.market === "hidden" ? { market: body.newRow.market } : {}), industry: "", score: null,
       state: "discovered", stateAt: today, discoveredAt: today, appliedAt: null, discardReason: null, notes: "", createdAt: now, updatedAt: now,
     });
     applicationId = ref.id;
