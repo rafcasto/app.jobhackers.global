@@ -63,7 +63,8 @@ const MODES: Record<string, { instructions: string; maxTokens: number; contextCh
   // career-ops' interview/practice, verbatim behind a preface; multi-turn.
   practice: { maxTokens: 4000, contextChars: 160_000, effort: "low", instructions: PRACTICE_INSTRUCTIONS },
   // career-ops' interview/debrief, verbatim behind a preface.
-  debrief: { maxTokens: 6000, contextChars: 160_000, effort: "medium", instructions: DEBRIEF_INSTRUCTIONS },
+  // 16K, not 6K: a long debrief (several rounds, the thinking before it) stopped with max_tokens, as the CV modes did. A ceiling.
+  debrief: { maxTokens: 16_000, contextChars: 160_000, effort: "medium", instructions: DEBRIEF_INSTRUCTIONS },
   // career-ops' interview-redflag, verbatim behind a preface.
   redflags: { maxTokens: 4000, contextChars: 160_000, effort: "medium", instructions: REDFLAG_INSTRUCTIONS },
   // career-ops' offer-prep, verbatim behind a preface.
