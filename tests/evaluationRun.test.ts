@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SAMPLE_REPORT_MD } from "../lib/modes/careerops/upstream.generated";
 import { STOP_NOTE_PREFIX, parseMachineSummary } from "../lib/pipeline/evaluation";
-import { evaluatedNote, evaluatedRow, evaluationOutcome } from "../lib/pipeline/evaluationOutcome";
+import { evaluatedNote, evaluatedRow, evaluationOutcome, named } from "../lib/pipeline/evaluationOutcome";
 import { RUN_LIMIT_MS, effectiveStatus, isRunning, runBadge } from "../lib/pipeline/evaluationRunState";
 
 const JD = "Senior Engineer — Acme AI\nBuild things.";
@@ -76,4 +76,9 @@ test("the message helpers are pure and shared: the server batch builds the same 
   const ask = evaluationAsk({ today: "2026-12-17", url: "https://x.io/j/1", jd: "The posting.", priors: [], history: [] });
   assert.match(ask, /^Today: 2026-12-17\nPosting URL: https:\/\/x\.io\/j\/1/);
   assert.ok(ask.endsWith("The posting."));
+});
+
+test("a summary that doesn't know the employer leaves the row's name alone", () => {
+  for (const v of ["?", " ? ", "Unknown", "unknown company", "N/A", "Not stated", "—", "Confidential", "", undefined]) assert.equal(named(v), "", String(v));
+  for (const v of ["Xero", "Trade Me", "Fisher & Paykel"]) assert.equal(named(v), v);
 });

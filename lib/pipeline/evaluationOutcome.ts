@@ -31,6 +31,15 @@ export function evaluationOutcome(raw: string, o: { jd: string; workbook: Workbo
   return { kind: "done", text, summary };
 }
 
+/**
+ * A name the Machine Summary gives, or "" when it only says it doesn't know — "?", "Unknown", "N/A", "Not stated", "—".
+ * A JD with no employer named (a referral, a confidential search) is common; the row then keeps what it had.
+ */
+export function named(v: string | null | undefined): string {
+  const t = (v ?? "").trim();
+  return !t || /^(?:[?\-–—_.\s]+|unknown(?: (?:company|employer|role))?|n\/?a|none|not (?:stated|specified|disclosed|given|named)|unnamed|confidential|undisclosed|tbc|tbd)$/i.test(t) ? "" : t;
+}
+
 /** The status-event line a finished evaluation leaves. */
 export const evaluatedNote = (s: MachineSummary, again: boolean) => `${again ? "Re-evaluated" : "Evaluated"} ${s.score ?? "—"} / 5 · ${s.final_decision}${s.legitimacy_tier ? ` · ${s.legitimacy_tier}` : ""}`;
 
@@ -45,7 +54,7 @@ export function evaluatedRow(s: MachineSummary, o: { row: Pick<Application, "sta
   return {
     from: o.row.state, to,
     patch: {
-      company: s.company || known(o.row.company, "Unknown company") || "Unknown company", role: s.role || known(o.row.role, "Unknown role") || "Unknown role",
+      company: named(s.company) || known(o.row.company, "Unknown company") || "Unknown company", role: named(s.role) || known(o.row.role, "Unknown role") || "Unknown role",
       url: o.url, jd: o.jd, report: o.report, score: s.score, summary: summaryForRow(s), liveness: o.liveness,
       evaluationScope: o.sections ? "focused" : "full", evaluationSections: o.sections,
       ...(s.discard_reasons[0] ? { discardReason: s.discard_reasons[0] } : {}),

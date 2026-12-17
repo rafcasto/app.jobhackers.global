@@ -102,7 +102,7 @@ export async function executeEvaluation(uid: string, email: string | null, runId
         const closed = g.gate === "posting_closed";
         const note = closed ? `Posting closed — ${g.detail}` : `${g.gate === "blacklist" ? "Blacklist" : "Dealbreaker"}: ${g.detail}`;
         const to = closed ? "discarded" : "skip";
-        await db.collection(`users/${uid}/statusEvents`).add({ applicationId, from: current.state, to, at: input.today, source: "mode", note });
+        await db.collection(`users/${uid}/statusEvents`).add({ applicationId, from: current.state, to, at: input.today, source: "mode", note, createdAt: Date.now() });
         await row.set({ state: to, stateAt: input.today, liveness: input.liveness, jd: input.jd, updatedAt: Date.now(), ...(closed ? { discardReason: "posting_closed" } : { score: null, notes: note }) }, { merge: true });
         await mark("done", { text: out.text, saved: false, to });
         return closed ? { kind: "closed", evidence: g.detail } : { kind: "skip", note };
@@ -119,7 +119,7 @@ export async function executeEvaluation(uid: string, email: string | null, runId
     if (!current) { await mark("review", { text: out.text, reasons: ["the row was deleted while it ran"] }); return { kind: "error", message: "The row was deleted while it ran." }; }
     const { patch, from, to } = evaluatedRow(out.summary, { row: current, report: out.text, url: input.url, jd: input.jd, liveness: input.liveness, sections: input.sections, today: input.today });
     await row.set(patch, { merge: true });
-    await db.collection(`users/${uid}/statusEvents`).add({ applicationId, from, to, at: input.today, source: "mode", note: evaluatedNote(out.summary, from !== "discovered") });
+    await db.collection(`users/${uid}/statusEvents`).add({ applicationId, from, to, at: input.today, source: "mode", note: evaluatedNote(out.summary, from !== "discovered"), createdAt: Date.now() });
     await ensureReportNumAdmin(uid, applicationId);
     await mark("done", { text: out.text, saved: true, score: out.summary.score, to });
     return { kind: "evaluated", score: out.summary.score, decision: out.summary.final_decision };
