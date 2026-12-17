@@ -36,9 +36,14 @@ const MARKET_MODES = new Set(["evaluate", "cover", "answers"]);
 
 // maxTokens is a ceiling, not a length target: thinking is always on for every 5.5 model and counts against it, so a
 // short reply still needs headroom (a 600 cap stopped an outreach email at "Hi Dawson, thanks"). Length comes from the instructions.
+// Every mode that writes a document gets 16K. With adaptive thinking the model's reasoning shares max_tokens with the
+// answer, so caps sized for the answer alone (3–9K) stopped mid-draft with max_tokens — cover at 3K, tailor-cv at 6K.
+// A ceiling, not a spend: tokens bill as used. kit writes four documents in one answer: 32K.
+const WRITING_CAP = 16_000;
+
 const MODES: Record<string, { instructions: string; maxTokens: number; contextChars: number; effort: Effort; webSearch?: boolean }> = {
   // career-ops' contacto, verbatim behind a preface (lib/modes/vendored.ts).
-  outreach: { maxTokens: 4000, contextChars: 20_000, effort: "low", instructions: OUTREACH_INSTRUCTIONS },
+  outreach: { maxTokens: WRITING_CAP, contextChars: 20_000, effort: "low", instructions: OUTREACH_INSTRUCTIONS },
   // career-ops' reply-watch classification, verbatim behind a preface.
   "classify-reply": { maxTokens: 2000, contextChars: 4_000, effort: "low", instructions: CLASSIFY_REPLY_INSTRUCTIONS },
   // career-ops' full A–H evaluation — the instructions live in lib/modes/evaluatePrompt.ts; the report's post-processing in lib/pipeline/evaluation.ts.
@@ -47,30 +52,30 @@ const MODES: Record<string, { instructions: string; maxTokens: number; contextCh
   // career-ops' pdf mode, content step: the render payload for the CV PDF — the instructions live in lib/modes/pdfPrompt.ts; the HTML and the PDF in lib/pdf and app/api/pdf.
   pdf: { maxTokens: PDF_MAX_TOKENS, contextChars: 160_000, effort: "medium", instructions: PDF_INSTRUCTIONS },
   // career-ops' cover (Steps 0–8 and its language rules) plus _writing.md, verbatim behind a preface; the four answers come from the sheet.
-  cover: { maxTokens: 3000, contextChars: 160_000, effort: "medium", instructions: COVER_INSTRUCTIONS },
+  cover: { maxTokens: WRITING_CAP, contextChars: 160_000, effort: "medium", instructions: COVER_INSTRUCTIONS },
   // career-ops' apply, answer-drafting steps only (4b, 5b, 6, 7) plus _writing.md and recruiter-side.md; the live form filler stays out.
-  answers: { maxTokens: 5000, contextChars: 160_000, effort: "medium", instructions: ANSWERS_INSTRUCTIONS },
+  answers: { maxTokens: WRITING_CAP, contextChars: 160_000, effort: "medium", instructions: ANSWERS_INSTRUCTIONS },
   // career-ops' email plus _writing.md, verbatim behind a preface; the sheet picks the type.
-  email: { maxTokens: 4000, contextChars: 120_000, effort: "low", instructions: EMAIL_INSTRUCTIONS },
+  email: { maxTokens: WRITING_CAP, contextChars: 120_000, effort: "low", instructions: EMAIL_INSTRUCTIONS },
   // career-ops' deep: with web search the portal runs the six-axis prompt itself; without, it writes the prompt, as upstream does.
   // 16K, not 4K: thinking before and after each of up to 5 searches, the search tool's filtering, then six sourced sections and
   // a Sources list all share the cap — at 4K runs stopped mid-report (stop_reason max_tokens). A ceiling; tokens bill as used.
   research: { maxTokens: 16_000, contextChars: 120_000, effort: "medium", webSearch: true, instructions: WEB_SEARCH_ON ? researchRunInstructions(WEB_SEARCH_MAX_USES) : RESEARCH_PROMPT_INSTRUCTIONS },
   // career-ops' interview-prep plus recruiter-side.md, verbatim behind a preface.
-  "interview-prep": { maxTokens: 7000, contextChars: 160_000, effort: "medium", instructions: INTERVIEW_PREP_INSTRUCTIONS },
+  "interview-prep": { maxTokens: WRITING_CAP, contextChars: 160_000, effort: "medium", instructions: INTERVIEW_PREP_INSTRUCTIONS },
   // career-ops' interview/plan, verbatim behind a preface; its ## Calendar JSON becomes an .ics in the browser (plan-ics.mjs).
-  "interview-plan": { maxTokens: 7000, contextChars: 160_000, effort: "medium", instructions: INTERVIEW_PLAN_INSTRUCTIONS },
+  "interview-plan": { maxTokens: WRITING_CAP, contextChars: 160_000, effort: "medium", instructions: INTERVIEW_PLAN_INSTRUCTIONS },
   // career-ops' interview/practice, verbatim behind a preface; multi-turn.
-  practice: { maxTokens: 4000, contextChars: 160_000, effort: "low", instructions: PRACTICE_INSTRUCTIONS },
+  practice: { maxTokens: WRITING_CAP, contextChars: 160_000, effort: "low", instructions: PRACTICE_INSTRUCTIONS },
   // career-ops' interview/debrief, verbatim behind a preface.
   // 16K, not 6K: a long debrief (several rounds, the thinking before it) stopped with max_tokens, as the CV modes did. A ceiling.
   debrief: { maxTokens: 16_000, contextChars: 160_000, effort: "medium", instructions: DEBRIEF_INSTRUCTIONS },
   // career-ops' interview-redflag, verbatim behind a preface.
-  redflags: { maxTokens: 4000, contextChars: 160_000, effort: "medium", instructions: REDFLAG_INSTRUCTIONS },
+  redflags: { maxTokens: WRITING_CAP, contextChars: 160_000, effort: "medium", instructions: REDFLAG_INSTRUCTIONS },
   // career-ops' offer-prep, verbatim behind a preface.
-  "offer-prep": { maxTokens: 9000, contextChars: 160_000, effort: "medium", instructions: OFFER_PREP_INSTRUCTIONS },
+  "offer-prep": { maxTokens: WRITING_CAP, contextChars: 160_000, effort: "medium", instructions: OFFER_PREP_INSTRUCTIONS },
   negotiation: {
-    maxTokens: 4000, contextChars: 120_000, effort: "low",
+    maxTokens: WRITING_CAP, contextChars: 120_000, effort: "low",
     instructions: `Draft the member's salary-negotiation talking points — career-ops' negotiation-roi and the Comp dimension of oferta. Inputs: the numbers they gave (desired range and floor from the profile, the posting's advertised figure, the offer's actual figure, currency), and their cv.md and proof points. Safety gate, absolute: a figure appears in a talking point ONLY if that same number, with its unit, is in cv.md or proof points verbatim — otherwise leave the achievement unquantified or leave it out. Never guess a wage basis, a market rate or a frequency; never present a market figure you don't have.
 
 Output, in Markdown:
@@ -81,15 +86,15 @@ Output, in Markdown:
 ### Not to say — two things that weaken the position (apologising for the number, naming the current salary first).`,
   },
   // career-ops' ofertas: the weighted 10-dimension comparison of 2–3 evaluated applications, verbatim behind a preface.
-  compare: { maxTokens: 4000, contextChars: 40_000, effort: "medium", instructions: COMPARE_INSTRUCTIONS },
+  compare: { maxTokens: WRITING_CAP, contextChars: 40_000, effort: "medium", instructions: COMPARE_INSTRUCTIONS },
   // career-ops' web New application: the whole kit (answers, cover letter, tailored CV, outreach) as one JSON object.
-  kit: { maxTokens: 14000, contextChars: 160_000, effort: "medium", instructions: KIT_INSTRUCTIONS },
+  kit: { maxTokens: 32_000, contextChars: 160_000, effort: "medium", instructions: KIT_INSTRUCTIONS },
   // Career tools: career-ops' remaining modes; options.toolId picks the mode text (lib/modes/tools.ts).
   // 16K, not 6K: several tools write a whole CV (latex, latex-tex, cv-rewrite, cv-ingest) and the thinking before it
   // shares the cap — they stopped with max_tokens at 6K, as tailor-cv and pdf did. A ceiling; tokens bill as used.
   tool: { maxTokens: 16_000, contextChars: 160_000, effort: "medium", instructions: "" },
   // career-ops' Explore › AI hunt: modes/discover.md + the route's output contract, verbatim; searches the public web.
-  hunt: { maxTokens: 8000, contextChars: 60_000, effort: "medium", webSearch: true, instructions: HUNT_INSTRUCTIONS },
+  hunt: { maxTokens: WRITING_CAP, contextChars: 60_000, effort: "medium", webSearch: true, instructions: HUNT_INSTRUCTIONS },
   // career-ops' text (tailored Markdown CV) plus _writing.md and heuristics/recruiter-side.md, verbatim behind a preface.
   // 16K, not 6K: the whole rewritten CV plus the thinking before it share the cap — a long CV stopped mid-way at 6K
   // (stop_reason max_tokens). A ceiling; tokens bill as used.
