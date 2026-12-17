@@ -9,7 +9,8 @@ import { usePipeline } from "@/lib/pipeline/usePipeline";
 import EvaluateSheet from "./EvaluateSheet";
 import { appHref } from "@/lib/pipeline/routes";
 
-// A new posting, evaluated in the page's flow. Saving lands on the new row's evaluation; Cancel goes back to the tracker.
+// A new posting, evaluated in the page's flow. Once the run starts, the page hands over to the new row's own page (the
+// sheet there picks the run up), so a run is never left on a page with no row behind it. Cancel goes back to the tracker.
 export default function NewEvaluationPage() {
   const pipeline = usePipeline();
   const router = useRouter();
@@ -24,7 +25,7 @@ export default function NewEvaluationPage() {
       </nav>
       <div className="max-w-3xl">
         <SheetInline>
-          <EvaluateSheet pipeline={pipeline} onSaved={(id, next) => { saved.current = true; router.push(next?.autoPdf ? `${appHref(id, "kit", "cv-pdf")}?auto=1` : appHref(id, "evaluation")); }} onClose={() => { if (!saved.current) router.push("/pipeline"); }} />
+          <EvaluateSheet pipeline={pipeline} onStarted={(id) => { saved.current = true; router.replace(appHref(id, "evaluation", "run")); }} onSaved={(id, next) => { saved.current = true; router.push(next?.autoPdf ? `${appHref(id, "kit", "cv-pdf")}?auto=1` : appHref(id, "evaluation")); }} onClose={() => { if (!saved.current) router.push("/pipeline"); }} />
         </SheetInline>
       </div>
     </div>

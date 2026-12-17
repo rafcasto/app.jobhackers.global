@@ -228,7 +228,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
             {section === "edit" ? <EditPanel key={sub ?? "edit"} app={app} pipeline={pipeline} onDone={() => go()} onDeleted={() => router.push("/pipeline")} askDelete={sub === "delete"} />
               : section === "status" ? <StatusPanel app={app} pipeline={pipeline} onEdit={() => go("edit")} />
               : section === "evaluation" ? (sub === "run"
-                ? <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => go("evaluation")} onSaved={() => go("evaluation")} />
+                ? <EvaluateSheet pipeline={pipeline} existing={app} onClose={() => go("evaluation")} onSaved={(id, next) => (next?.autoPdf ? router.push(`${appHref(id, "kit", "cv-pdf")}?auto=1`) : go("evaluation"))} />
                 : <EvaluationPanel app={app} pipeline={pipeline} onRun={() => go("evaluation", "run")} />)
               : tool ? <ToolSheet tool={tool.key} app={app} pipeline={pipeline} onClose={() => go(section)} autoStart={autoStart} />
               : <ToolList section={section} app={app} pipeline={pipeline} onOpen={(slug) => go(section, slug)} />}

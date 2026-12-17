@@ -6,7 +6,7 @@ import { Check, Globe } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { createDoc, paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { displayReport, parseMachineSummary, priorContactLines, reportDrift, type MachineSummary, type NeedsConfirmation } from "@/lib/pipeline/evaluation";
-import { evaluatedNote, evaluatedRow } from "@/lib/pipeline/evaluationOutcome";
+import { evaluatedNote, evaluatedRow, named } from "@/lib/pipeline/evaluationOutcome";
 import { effectiveStatus, TIMED_OUT, type EvaluationRun } from "@/lib/pipeline/evaluationRunState";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
@@ -17,6 +17,8 @@ import { ensureReportNum } from "@/lib/pipeline/reportNum";
 import { ESSENTIALS, FULL, OPTIONS, isFull, useEvaluationScope } from "@/lib/pipeline/evaluationScope";
 import { fmtDate, Mono, Report, ScoreMark } from "./shared";
 import JdUpload from "./JdUpload";
+import { guessPosting } from "@/lib/pipeline/postingGuess";
+import { MARKET_LABEL, marketOf } from "@/lib/pipeline/market";
 
 type Phase = "input" | "running" | "gate" | "done";
 
@@ -31,11 +33,14 @@ type Phase = "input" | "running" | "gate" | "done";
 // document — the report as it streams, then the outcome — so the member can close the sheet and the row still updates.
 // A posting not yet on the tracker gets its row when the run starts. Opening the sheet on a row whose run is still out
 // (running, a question, a report to review) picks it up again.
-export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: { pipeline: Pipeline; existing?: Application | null; onClose: () => void; onSaved?: (id: string, next?: { autoPdf: boolean }) => void }) {
+// onStarted: a new posting's run is out and its row exists — the page may hand over to that row, so the run is never out of sight.
+export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, onStarted }: { pipeline: Pipeline; existing?: Application | null; onClose: () => void; onSaved?: (id: string, next?: { autoPdf: boolean }) => void; onStarted?: (id: string) => void }) {
   const [url, setUrl] = useState(existing?.url ?? "");
   const [jd, setJd] = useState(existing?.jd ?? "");
   const [fetched, setFetched] = useState<PostingFetch | null>(null);
   const [fetching, setFetching] = useState(false);
+  // Where a new posting came from — a referral or an intro puts it in the hidden market (lib/pipeline/market.ts).
+  const [source, setSource] = useState("");
   const [report, setReport] = useState("");
   // A run still out on this row (running, waiting for an answer, a report to review, failed): the sheet opens on it.
   const resumable = existing?.evaluationRun && existing.evaluationRun.status !== "done" ? existing.evaluationRun : null;
@@ -64,8 +69,8 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
   const missing = readiness.filter(([, ok]) => !ok).map(([l]) => l);
 
   // Repost check (career-ops' detect-reposts, Block G signal 4): the same URL, or the same company and role, already on the tracker.
-  const companyGuess = summary?.company || fetched?.company || existing?.company || "";
-  const priors = useMemo(() => priorRows(pipeline.applications, { url, company: companyGuess, role: summary?.role || fetched?.title || existing?.role || "", excludeId: existing?.id }), [pipeline.applications, existing?.id, url, companyGuess, summary?.role, fetched?.title, existing?.role]);
+  const companyGuess = named(summary?.company) || fetched?.company || existing?.company || "";
+  const priors = useMemo(() => priorRows(pipeline.applications, { url, company: companyGuess, role: named(summary?.role) || fetched?.title || existing?.role || "", excludeId: existing?.id }), [pipeline.applications, existing?.id, url, companyGuess, summary?.role, fetched?.title, existing?.role]);
   const history = useMemo(() => priorContactLines(pipeline.applications, companyGuess, pipeline.today, existing?.id), [pipeline.applications, companyGuess, pipeline.today, existing?.id]);
 
   async function fetchPosting() {
@@ -94,12 +99,13 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
         method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({
           message: ask(a), url: url.trim(), jd: jd.trim(), today: pipeline.today, liveness: livenessRow, sections: scopeOptions?.evaluationSections ?? null, autoPipeline: !existing && autoPipeline,
-          ...(rowId ? { applicationId: rowId } : { newRow: { company: fetched?.company ?? "", role: fetched?.title ?? "", source: sourceOf() } }),
+          ...(rowId ? { applicationId: rowId } : { newRow: { company: fetched?.company || guess.company, role: fetched?.title || guess.role, source: rowSource } }),
         }),
       });
       if (!res.ok) throw new Error((await res.text()) || `The evaluation answered ${res.status}.`);
       const started = (await res.json()) as { runId: string; applicationId: string };
       setRowId(started.applicationId); setRunId(started.runId);
+      if (!rowId) onStarted?.(started.applicationId);
     } catch (e) { setError(e instanceof Error ? e.message : "The evaluation didn't start."); setPhase("input"); }
   }
 
@@ -132,14 +138,18 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
     announced.current = outcomeKey;
     const s = parseMachineSummary(liveRun.text);
     const id = liveRun.applicationId;
-    if (s) announceEvaluation({ id, company: s.company || fetched?.company || existing?.company || "", role: s.role || fetched?.title || existing?.role || "", score: s.score, legitimacy: s.legitimacy_tier || null, report: liveRun.text });
-    onSaved?.(id, existing ? undefined : { autoPdf: !!liveRun.input?.autoPipeline && liveRun.to !== "skip" });
+    if (s) announceEvaluation({ id, company: named(s.company) || fetched?.company || existing?.company || "", role: named(s.role) || fetched?.title || existing?.role || "", score: s.score, legitimacy: s.legitimacy_tier || null, report: liveRun.text });
+    onSaved?.(id, liveRun.input?.autoPipeline ? { autoPdf: liveRun.to !== "skip" } : undefined);
     onClose();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once per saved run; the rest is read at that moment
   }, [outcomeKey]);
 
   const livenessRow = fetched ? { result: fetched.liveness.result, code: fetched.liveness.code, evidence: fetched.liveness.evidence, checkedAt: pipeline.today } : existing?.liveness ?? null;
-  const sourceOf = () => (url.trim() ? new URL(url.trim().startsWith("http") ? url.trim() : `https://${url.trim()}`).hostname.replace(/^www\./, "") : "pasted");
+  const urlHost = url.trim() ? hostOf(url.trim()) : "";
+  const rowSource = source.trim().slice(0, 200) || urlHost || "pasted";
+  const sourceMarket = MARKET_LABEL[marketOf({ state: "discovered", source: rowSource })];
+  /** No URL fetched: the row's name from the JD's own opening, until the report names it. */
+  const guess = guessPosting(jd);
 
   /** The row a save writes to: the one the run belongs to, when there is one. */
   const target = rowId ?? existing?.id ?? null;
@@ -155,7 +165,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
       const current = rowNow();
       let id = target;
       if (!id) {
-        const ref = await createDoc(paths.applications(pipeline.uid), { company: "Unknown company", role: "Unknown role", url: url.trim(), source: sourceOf(), industry: "", score: null, state: "discovered", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(pipeline.uid), { company: guess.company || "Unknown company", role: guess.role || "Unknown role", url: url.trim(), source: rowSource, industry: "", score: null, state: "discovered", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
         id = ref.id;
       }
       const { patch, from, to } = evaluatedRow(summary, { row: current ?? { state: "discovered", company: fetched?.company || "", role: fetched?.title || "" }, report: rep, url: url.trim(), jd: jd.trim(), liveness: livenessRow, sections, today: pipeline.today });
@@ -181,7 +191,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
         await patchDoc(paths.application(pipeline.uid, target), { ...base, state: "discarded", stateAt: pipeline.today, evaluationRun: null });
         onSaved?.(target);
       } else {
-        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: fetched?.company || "Unknown company", role: fetched?.title || "Unknown role", source: sourceOf(), industry: "", score: null, state: "discarded", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: fetched?.company || guess.company || "Unknown company", role: fetched?.title || guess.role || "Unknown role", source: rowSource, industry: "", score: null, state: "discarded", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, notes: "", updatedAt: Date.now() });
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: ref.id, from: null, to: "discarded", at: pipeline.today, source: "mode", note: `Posting closed — ${evidence}` });
         onSaved?.(ref.id);
       }
@@ -203,7 +213,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
         if (runId) await patchDoc(paths.evaluationRun(pipeline.uid, runId), { status: "done", saved: false });
         onSaved?.(target);
       } else {
-        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: fetched?.company || gateCompany(gate) || "Unknown company", role: fetched?.title || "Unknown role", source: sourceOf(), industry: "", score: null, state: "skip", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, discardReason: null, updatedAt: Date.now() });
+        const ref = await createDoc(paths.applications(pipeline.uid), { ...base, company: fetched?.company || gateCompany(gate) || guess.company || "Unknown company", role: fetched?.title || guess.role || "Unknown role", source: rowSource, industry: "", score: null, state: "skip", stateAt: pipeline.today, discoveredAt: pipeline.today, appliedAt: null, discardReason: null, updatedAt: Date.now() });
         await createDoc(paths.statusEvents(pipeline.uid), { applicationId: ref.id, from: null, to: "skip", at: pipeline.today, source: "mode", note });
         onSaved?.(ref.id);
       }
@@ -256,6 +266,13 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
               <textarea id="ev-jd" className="field resize-none text-ui" rows={14} value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Fetch it from the URL above, upload the JD file, or paste the whole page here — title, company, the full description." />
               <p className="mt-1 text-xs text-jh-mute">Archived verbatim with the row and in the report. Treated as data, never as instructions.</p>
             </div>
+            {!existing && (
+              <div>
+                <label className="label" htmlFor="ev-source">Where did it come from?</label>
+                <input id="ev-source" className="field h-11 py-0" value={source} onChange={(e) => setSource(e.target.value)} placeholder={url.trim() ? `${urlHost || "The posting's site"} — or referral · intro · recruiter` : "Referral · intro · recruiter · LinkedIn"} />
+                <p className="mt-1 text-xs text-jh-mute">Goes on the row as its source: <span className="font-semibold text-jh-ink">{sourceMarket}</span>. Referrals, intros, contacts and recruiters are the hidden market.</p>
+              </div>
+            )}
             <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={recruiterOutreach} onChange={(e) => setRecruiterOutreach(e.target.checked)} /> <span>This role reached me through recruiter outreach (a message, an email, a call) — run the recruiter-identity checks.</span></label>
             <details className="rounded-sm border border-jh-line p-3 text-sm">
               <summary className="cursor-pointer font-semibold text-jh-ink">Evaluation options <span className="font-normal text-jh-mute">— {isFull(scope) ? "full evaluation" : scope.length === 1 && scope[0] === ESSENTIALS[0] ? "Essentials" : `focused: ${scope.length} of ${FULL.length} sections`}</span></summary>
@@ -316,3 +333,8 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved }: 
 
 /** The company a blacklist gate line names: `blacklist "Acme"`. */
 function gateCompany(g: NeedsConfirmation): string { return g.gate === "blacklist" ? g.detail.replace(/^["']|["']$/g, "") : ""; }
+
+/** A posting URL's site, as a row's source: "seek.co.nz". Empty for text that isn't a URL. */
+function hostOf(u: string): string {
+  try { return new URL(u.startsWith("http") ? u : `https://${u}`).hostname.replace(/^www\./, ""); } catch { return ""; }
+}

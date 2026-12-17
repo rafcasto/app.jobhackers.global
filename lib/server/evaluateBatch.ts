@@ -36,7 +36,7 @@ export async function evaluateRowOnServer(uid: string, email: string | null, app
   const liveness = fetched ? { result: fetched.liveness.result, code: fetched.liveness.code, evidence: fetched.liveness.evidence, checkedAt: o.today } : app.liveness ?? null;
   if (fetched?.liveness.result === "closed") {
     const note = `Posting closed — ${fetched.liveness.evidence}`;
-    await db.collection(`users/${uid}/statusEvents`).add({ applicationId: appId, from: app.state, to: "discarded", at: o.today, source: "mode", note });
+    await db.collection(`users/${uid}/statusEvents`).add({ applicationId: appId, from: app.state, to: "discarded", at: o.today, source: "mode", note, createdAt: Date.now() });
     await rowRef.set({ state: "discarded", stateAt: o.today, discardReason: "posting_closed", liveness, ...(jd ? { jd } : {}), updatedAt: Date.now() }, { merge: true });
     return { kind: "closed", evidence: fetched.liveness.evidence };
   }

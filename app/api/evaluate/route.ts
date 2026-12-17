@@ -49,13 +49,14 @@ export async function POST(req: Request) {
     if (isRunning((snap.data() as { evaluationRun?: RowEvaluationRun }).evaluationRun, now)) return new Response("This row is already being evaluated. It updates when that run finishes.", { status: 409 });
   } else {
     // A posting not yet on the tracker gets its row now, in the inbox, so the run — and a question it may ask — has a home.
+    // createdAt is required: the browser lists rows with orderBy("createdAt"), which leaves out a document without it.
     const ref = await db.collection(`${base}/applications`).add({
       company: str(body?.newRow?.company, 200) || "Unknown company", role: str(body?.newRow?.role, 200) || "Unknown role",
       url, jd, liveness, source: str(body?.newRow?.source, 200) || "pasted", industry: "", score: null,
-      state: "discovered", stateAt: today, discoveredAt: today, appliedAt: null, discardReason: null, notes: "", updatedAt: now,
+      state: "discovered", stateAt: today, discoveredAt: today, appliedAt: null, discardReason: null, notes: "", createdAt: now, updatedAt: now,
     });
     applicationId = ref.id;
-    await db.collection(`${base}/statusEvents`).add({ applicationId, from: null, to: "discovered", at: today, source: "mode", note: "Added for evaluation" });
+    await db.collection(`${base}/statusEvents`).add({ applicationId, from: null, to: "discovered", at: today, source: "mode", note: "Added for evaluation", createdAt: now });
   }
 
   const runId = await startRun(user.uid, applicationId, { url, jd, sections, autoPipeline: body?.autoPipeline === true });
