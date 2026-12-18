@@ -5,11 +5,12 @@ import { resolveJobBoards } from "@/lib/discover/jobBoards";
 import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
 import { titlePasses } from "@/lib/posting/ats";
 import type { Workbook } from "@/lib/pipeline/types";
+import type { SearchArchetype } from "@/lib/search/archetypes";
 
 // career-ops' coverage-check.mjs: when you bring in a posting the scan didn't surface, say WHY — from a closed set of
 // verdicts (GAPS, vendored) — and propose the one Portals change that would have caught it. It proposes, never edits.
 // Upstream reads portals.yml, data/scan-history.tsv, the pipeline and the tracker; here the same questions go to
-// Portals (tracked companies, job boards, title filter, scan filters), the scan's candidates, the roles you skipped and
+// Target companies (tracked companies, job boards, posting age), the Targets archetypes and location, the scan's candidates, the roles you skipped and
 // the tracker. diagnose() is upstream's, step for step; what the app doesn't keep is said, not guessed: the scan stores
 // no record of the postings a filter dropped, so the "filtered" verdict comes back as "tracked, but the title / location
 // filter drops it" from the filters themselves, and there is no reverse-sweep company list.
@@ -19,6 +20,8 @@ export interface Posting { url: string; company: string; title: string; location
 export interface Verdict { gap: Gap; label: string; evidence: string[]; fix: string }
 export interface CoverageContext {
   workbook: Workbook;
+  /** The member's AI-read archetypes — the title match the scan uses (none: Targets › Primary role). */
+  archetypes?: SearchArchetype[];
   /** Every posting the app knows: scan candidates (with their status), tracker rows. */
   known: { url: string; company: string; source: "scan" | "tracker"; status?: string }[];
   /** Roles you skipped in a scan, by seen key (lib/discover/scanInput.ts seenKey). */
@@ -35,7 +38,7 @@ type Entry = { name: string; careers_url?: string; [k: string]: unknown };
 const hostOf = (url: string) => { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; } };
 const key = (url: string) => { try { return normalizeUrl(url) as string; } catch { return url.trim().toLowerCase(); } };
 const entryBoards = (e: Entry) => (typeof e.careers_url === "string" ? [atsFromUrl(e.careers_url) as Target] : []);
-const PORTALS = "Companies & boards › Tracked companies";
+const PORTALS = "Target companies › Tracked companies";
 
 /** findTrackedEntry: a board match wins over a name match. */
 function findTrackedEntry(entries: Entry[], t: Target, company: string): Entry | null {
@@ -77,8 +80,8 @@ function siteVerdict(p: Posting, t: Target, ctx: CoverageContext) {
 
 export function diagnose(p: Posting, ctx: CoverageContext, seenKey: (url: string) => string): Verdict {
   const v = (gap: Gap, evidence: string[], fix: string): Verdict => ({ gap, label: GAPS[gap] as string, evidence, fix });
-  const input = scanInputFor(ctx.workbook);
-  const titleOk = (title: string) => titlePasses(title, input.include, input.exclude);
+  const input = scanInputFor(ctx.workbook, ctx.archetypes ?? []);
+  const titleOk = (title: string) => titlePasses(title, input.include, input.exclude, input.archetypes);
   const locationOk = p.location ? makeScanFilter(scanFilterConfig(ctx.workbook))({ title: p.title, url: p.url, location: p.location, postedAt: null }) !== "location" : null;
   const target = atsFromUrl(p.url) as Target;
   const evidence: string[] = [];
@@ -98,7 +101,7 @@ export function diagnose(p: Posting, ctx: CoverageContext, seenKey: (url: string
   ];
   const entry = findTrackedEntry(entries, target, p.company);
   if (entry) {
-    evidence.push(`Companies & boards entry "${entry.name}" (${entry.careers_url || "no careers URL"})`);
+    evidence.push(`Target companies entry "${entry.name}" (${entry.careers_url || "no careers URL"})`);
     const boards = entryBoards(entry);
     const otherBoard = Boolean(target.ats && target.slug) && !boards.some((b) => b.ats === target.ats && b.slug === target.slug);
     if (otherBoard) evidence.push(`posting is on ${target.ats}:${target.slug}, entry reads ${boards.filter((b) => b.ats).map((b) => `${b.ats}:${b.slug ?? "?"}`).join(", ") || entry.careers_url || "no board"}`);
@@ -113,8 +116,8 @@ export function diagnose(p: Posting, ctx: CoverageContext, seenKey: (url: string
       if (site.count) evidence.push(site.count);
       return v("tracked-no-provider", evidence, site.provider ? `point "${entry.name}" in ${PORTALS} at its careers page on ${target.host}: provider ${site.provider} looks like it reads that site` : `${site.lead}none zero-token: no provider reads this site`);
     }
-    if (!titleOk(p.title)) return v("tracked-title-filter", evidence, `title keyword: no keyword in Companies & boards › Title filter matches "${p.title}"${input.exclude.length ? ", or an exclude keyword drops it" : ""}`);
-    if (locationOk === false) return v("tracked-location-filter", evidence, `location: Companies & boards › Scan filters drop "${p.location}"`);
+    if (!titleOk(p.title)) return v("tracked-title-filter", evidence, `title: none of your archetypes (Targets › Target roles) matches "${p.title}", or one of their exclusions drops it — add the title to the archetype it belongs to`);
+    if (locationOk === false) return v("tracked-location-filter", evidence, `location: Targets › Location drops "${p.location}"`);
     if (otherBoard) return v("tracked-not-seen", evidence, `the entry reads another board: point "${entry.name}" in ${PORTALS} at ${careersUrlFor(target as never)}, or add that board as a second line`);
     return v("tracked-not-seen", evidence, "none: newer than the last scan, or the provider did not return it (check its board once)");
   }
@@ -135,5 +138,5 @@ export function diagnose(p: Posting, ctx: CoverageContext, seenKey: (url: string
   }
   const resolves = ctx.resolve({ name: p.company, careers_url: careersUrl });
   evidence.push(resolves && !("error" in resolves) ? `that careers URL resolves to provider ${resolves.id}` : "that careers URL resolves to no provider");
-  return v("untracked", evidence, wouldPass ? `add to ${PORTALS}: ${p.company} — ${careersUrl}${caveat}` : `add the company only with a title keyword that matches "${p.title}", or not at all`);
+  return v("untracked", evidence, wouldPass ? `add to ${PORTALS}: ${p.company} — ${careersUrl}${caveat}` : `add the company only once an archetype in Targets › Target roles covers "${p.title}", or not at all`);
 }

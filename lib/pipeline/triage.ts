@@ -50,7 +50,7 @@ export function triageBrief(wb: Workbook | null | undefined, archetypes: TriageA
     "## Identity", `${identity}. ${where ? `Based in ${where}. ` : ""}${rights ? `Work authorization: ${rights}.` : "Work authorization: not stated."}`, "",
     "## Target Archetypes", "A direct hit scores 4–5; an adjacent title 3; a mismatch 1–2. An analog archetype is a valid target, not a miss.", "",
     "| # | Archetype | What they buy (the member's proof) | Titles it covers |", "|---|---|---|---|", ...archetypeRows, "",
-    first(w.roles?.archetypes) ? `In the member's own words:\n${first(w.roles?.archetypes)}` : "", lines(w.roles?.exclude).length ? `Titles that are never a target: ${lines(w.roles?.exclude).join(", ")}` : "", "",
+    first(w.roles?.archetypes) ? `In the member's own words:\n${first(w.roles?.archetypes)}` : "", "",
     "## Proof Points (use exact metrics in matching)", ...(proof.length ? proof.map((p) => `- ${p}`) : ["- (none recorded — score CV match from the superpowers below, conservatively)"]), ...(comps.length ? ["", `Superpowers: ${comps.join("; ")}`] : []), "",
     "## Comp Strategy", range ? `| Target | Requirement |\n|---|---|\n| ${range}${currency ? ` ${currency}` : ""} | the member's target range |` : "Target range: not set.",
     floor ? `\n**Hard floor: ${floor}${currency ? ` ${currency}` : ""}. A stated range whose top is below it is a Hard DQ. A posting that states no salary leaves comp unknown — it does not move the score.**` : "\nNo floor set: comp is scored only when the posting states a figure, and never as a stand-in 3.", "",

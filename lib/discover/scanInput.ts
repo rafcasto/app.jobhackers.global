@@ -1,15 +1,14 @@
 import type { Workbook } from "@/lib/pipeline/types";
-import { titleOverridesFrom } from "./titleOverrides";
+import type { SearchArchetype } from "@/lib/search/archetypes";
 import { trackedCompaniesText } from "./starter";
 import { jobBoardNames } from "./jobBoards";
 import { scanFilterConfig } from "./scanFilters";
-import { seekSearches } from "./seekSearches";
 import { jobFields } from "./boardJob";
 import type { DiscoverResult } from "@/lib/server/scan";
 import type { ScanRole } from "./candidates";
 
-// What one member's scan reads, from their profile: Portals' tracked companies (or the starter list) with a careers
-// URL, any unfolded Watchlist URL, the job boards, the SEEK searches, and the title filter. Explore and the scheduled scan build the
+// What one member's scan reads, from their profile: Target companies' tracked companies (or the starter list) with a
+// careers URL, any unfolded Watchlist URL, the job boards, and the title match. Explore and the scheduled scan build the
 // scan from here, so the two never read different lists.
 
 /** A URL, or a bare host like careers.acme.com — the thing on a company line that isn't the name. */
@@ -18,8 +17,18 @@ const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim
 const parts = (l: string) => l.split(/\s+[—–|]\s+|\s+-\s+/).map((s) => s.trim()).filter(Boolean);
 export const hostOf = (url: string) => { try { return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return url; } };
 
-/** primaryArchetypes: the AI-read main-target archetype names, when the caller has them — SEEK's keywords fall back on them. */
-export function scanInputFor(workbook: Workbook | null | undefined, primaryArchetypes: string[] = []) {
+/**
+ * The scan's title match: the archetypes the AI read from Targets › Target roles — primary, secondary and adjacent
+ * (analog) roles, each with its own titles and exclusions. Until any are read, Targets › Primary role stands in, so a
+ * scan never returns every role a board lists. The retired Title filter (roles.keywords / roles.exclude) is not read.
+ */
+export function titleMatchFor(workbook: Workbook | null | undefined, archetypes: readonly SearchArchetype[] = []): { include: string[]; exclude: string[]; archetypes: SearchArchetype[] } {
+  const role = (workbook?.roles?.role ?? "").trim();
+  return { include: archetypes.length || !role ? [] : [role], exclude: [], archetypes: [...archetypes] };
+}
+
+/** archetypes: the member's AI-read archetypes (lib/search/expand.ts toSearchArchetypes) — what every title is matched against. */
+export function scanInputFor(workbook: Workbook | null | undefined, archetypes: readonly SearchArchetype[] = []) {
   const tracked = trackedCompaniesText(workbook?.tracked?.companies, { reserve: lines(workbook?.watchlist?.urls).length });
   const boards: { name: string; url: string }[] = [];
   for (const l of lines(tracked.text)) { const ps = parts(l); const url = ps.find((x) => URL_RE.test(x)); if (url) boards.push({ name: ps.find((x) => x !== url) ?? hostOf(url), url }); }
@@ -28,20 +37,10 @@ export function scanInputFor(workbook: Workbook | null | undefined, primaryArche
     tracked, boards,
     companiesWithoutUrl: lines(tracked.text).filter((l) => !parts(l).some((x) => URL_RE.test(x))).length,
     jobBoards: jobBoardNames(workbook).names as string[],
-    /** Portals › SEEK searches: null when there are none. Run by the extension only — SEEK challenges our servers. */
-    seek: seekInput(workbook, primaryArchetypes),
-    include: lines(workbook?.roles?.keywords), exclude: lines(workbook?.roles?.exclude),
-    /** Portals › Title filter overrides (title_filter_overrides). */
-    titleOverrides: titleOverridesFrom(workbook),
+    ...titleMatchFor(workbook, archetypes),
     /** For the country-eligibility flag; empty while the switch is off, so nothing is flagged. */
     countries: eligibilityCountries(workbook),
   };
-}
-
-/** The SEEK searches a scan runs — from the member's roles and Targets › Location — or null when there are none. */
-function seekInput(workbook: Workbook | null | undefined, primaryArchetypes: string[]) {
-  const { searches } = seekSearches(workbook, primaryArchetypes);
-  return searches.length ? { searches } : null;
 }
 
 /** The countries a scan judges eligibility against: the countries in Targets › Location. */

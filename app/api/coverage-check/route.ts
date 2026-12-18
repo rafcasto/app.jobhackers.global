@@ -6,9 +6,11 @@ import { diagnose, type Posting, type Verdict } from "@/lib/discover/coverage";
 import { readerFor } from "@/lib/server/careerops/readers";
 import { PROVIDERS } from "@/lib/discover/careerops/providers-index.mjs";
 import type { Workbook } from "@/lib/pipeline/types";
+import { searchProfileFor } from "@/lib/server/searchProfile";
+import { toSearchArchetypes } from "@/lib/search/expand";
 
 export const runtime = "nodejs";
-export const maxDuration = 15;
+export const maxDuration = 30;
 
 // career-ops' coverage-check.mjs, run for one posting you found by hand: zero network, zero tokens — it reads your
 // Portals, the scan's candidates, the roles you skipped and your tracker, and loads the providers only for their offline
@@ -39,7 +41,9 @@ export async function POST(req: Request) {
       ...apps.docs.map((d) => ({ url: String(d.get("url") ?? ""), company: String(d.get("company") ?? ""), source: "tracker" as const })),
     ].filter((k) => k.url);
     const skipped = new Set(Object.keys((seen.data()?.dismissed ?? {}) as Record<string, unknown>));
-    const verdict = diagnose(posting, { workbook: (wb.data() ?? {}) as Workbook, known, skipped, resolve: readerFor, providerIds: [...(PROVIDERS as Map<string, unknown>).keys()] }, seenKey);
+    const workbook = (wb.data() ?? {}) as Workbook;
+    const archetypes = toSearchArchetypes(await searchProfileFor(user.uid, workbook, user.email).catch(() => null));
+    const verdict = diagnose(posting, { workbook, archetypes, known, skipped, resolve: readerFor, providerIds: [...(PROVIDERS as Map<string, unknown>).keys()] }, seenKey);
     return Response.json(verdict satisfies CoverageResponse, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     return new Response(`Couldn't run the coverage check: ${e instanceof Error ? e.message : "unknown error"}`, { status: 500 });

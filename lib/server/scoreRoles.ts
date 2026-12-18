@@ -2,7 +2,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { readMember, triagePosting } from "@/lib/server/triage";
 import { CANDIDATES_COLLECTION, candidateId, companyRoleKey, goesToInbox, newRoles, urlKey, type CandidateStatus, type DiscoverCandidate, type ScanRole } from "@/lib/discover/candidates";
 import { makeScanFilter, scanFilterConfig } from "@/lib/discover/scanFilters";
-import { descriptionFilterConfig, makeDescriptionFilter } from "@/lib/discover/descriptionFilters";
+import { makeDescriptionFilter, scanDescriptionFilterConfig } from "@/lib/discover/descriptionFilters";
 
 // career-ops' pipeline step on what a scan found: each new role gets the triage (fetched, liveness-checked, scored
 // against the brief — lib/server/triage.ts) and is routed by its score. 3.5 or more → the inbox, already scored
@@ -35,7 +35,7 @@ export async function scoreRoles(uid: string, email: string | null, roles: ScanR
   const freshUrls = new Set(fresh.map((r) => urlKey(r.url)));
   const verdict = makeScanFilter(scanFilterConfig(member.workbook));
   // The description filters run inside the triage, once the text is read and before the model call.
-  const gate = opts.explicit ? undefined : makeDescriptionFilter(descriptionFilterConfig(member.workbook));
+  const gate = opts.explicit ? undefined : makeDescriptionFilter(scanDescriptionFilterConfig(member.workbook));
 
   const results: ScoreResult[] = roles.map((r) => ({ url: r.url, id: candidateId(r.url), status: freshUrls.has(urlKey(r.url)) ? "decide" : "duplicate" }));
   const queue = opts.explicit ? fresh : fresh.filter((r) => verdict({ title: r.role, url: r.url, location: r.location, postedAt: r.postedAt, restricted: r.restricted, salary: r.salary, workplaceType: r.workplaceType, employmentType: r.employmentType }) === "pass");

@@ -46,7 +46,6 @@ export const PROFILE_KEY_LEGEND = [
   "proof.proof = narrative.proof_points (one per line: Name — hero metric — URL)",
   "digest.digest = article-digest.md (Markdown, one ## per project: hero metrics, architecture, key decisions, role — for a project's metrics it takes precedence over cv.md)",
   "roles.role / roles.archetypes / roles.framing = target_roles.primary / target_roles.archetypes / _profile.md Your Adaptive Framing",
-  "roles.keywords / roles.exclude = portals.yml title_filter.positive / negative",
   "seniority.seniority / seniority.calibration = _profile.md Your Natural Level & Company-Stage Calibration",
   "salary.range / salary.currency / salary.floor / salary.script = compensation.target_range / currency / minimum / _profile.md Your Negotiation Scripts",
   "location.city / location.timezone / location.policy = location.city (every place the member would be based, one per line, home first; empty → contact.location) / location.timezone / _profile.md Your Location Policy",

@@ -54,8 +54,6 @@ const TIER_WORDS: Record<string, Tier> = { intern: "intern", internship: "intern
 
 const lines = (v: string | undefined) => (v ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 const blank = (v: string | undefined) => !(v ?? "").trim();
-/** Written in Skip levels: skip nothing, and nothing taken from Targets. */
-const NO_TIERS = /^(none|no|off|0)$/i;
 
 
 /** The levels below the member's own (Targets › Level), read the way a title is. Never mid: a plain title reads as mid. */
@@ -66,7 +64,6 @@ export function tiersBelow(level: string | undefined): Tier[] {
   if (t === "mid" && !/\b(mid|intermediate|ii|l4|l5)\b/i.test(level!)) return [];
   return t === "senior" ? ["intern", "entry"] : t === "mid" ? ["intern"] : [];
 }
-const TIER_LABEL: Record<Tier, string> = { intern: "Intern", entry: "Entry", mid: "Mid", senior: "Senior" };
 
 /** Targets › Location as places: each line's country, and its city; a one-part line is in both. "Remote" is not a place. */
 export function targetPlaces(workbook: Workbook | null | undefined): { countries: string[]; cities: string[] } {
@@ -84,15 +81,9 @@ export function targetPlaces(workbook: Workbook | null | undefined): { countries
 /** What an empty filter field reads from Targets, per section and field, with where it came from — for the scan and for the placeholder. */
 export interface Inherited { value: string; from: string }
 export function targetDefaults(workbook: Workbook | null | undefined): Record<string, Record<string, Inherited>> {
-  const tiers = tiersBelow(workbook?.seniority?.seniority);
-  const floor = (workbook?.salary?.floor ?? "").trim();
-  const currency = (workbook?.salary?.currency ?? "").trim();
-  const jobs: Record<string, Inherited> = {};
-  if (tiers.length) jobs.skipTiers = { value: tiers.map((t) => TIER_LABEL[t]).join("\n"), from: `Targets › Level (${workbook!.seniority!.seniority!.trim()})` };
-  if (floor) jobs.salaryMin = { value: [floor, currency].filter(Boolean).join(" "), from: "Targets › Compensation › Minimum" };
   const fromCv = cvYears(workbook?.["master-cv"]?.cv);
   const description: Record<string, Inherited> = fromCv ? { years: { value: String(fromCv.years), from: `CV (experience since ${fromCv.since})` } } : {};
-  return { [JOB_FILTERS_SECTION]: jobs, "description-filters": description };
+  return { "description-filters": description };
 }
 
 /** Portals › Posting age as the scan applies it (`values`: 45 until saved) and as the member wrote it (`saved`). */
@@ -104,18 +95,19 @@ export function scanFilterValues(workbook: Workbook | null | undefined): { value
 
 export function scanFilterConfig(workbook: Workbook | null | undefined): ScanFilterConfig {
   const { values, defaults } = scanFilterValues(workbook);
+  // Target companies › Workplace & job type holds only those two; the pay floor and the levels to skip always come from
+  // Targets (Compensation minimum, Level) — a salaryMin / skipTiers saved before they moved there is not read.
   const jobs = workbook?.[JOB_FILTERS_SECTION] ?? {};
   const { countries, cities } = targetPlaces(workbook);
-  const skipFromTargets = blank(jobs.skipTiers);
-  const tierLines = skipFromTargets ? tiersBelow(workbook?.seniority?.seniority) : lines(jobs.skipTiers).some((l) => NO_TIERS.test(l)) ? [] : lines(jobs.skipTiers);
+  const tierLines: string[] = tiersBelow(workbook?.seniority?.seniority);
   const allow = [...countries, ...cities.filter((c) => !countries.some((x) => x.toLowerCase() === c.toLowerCase()))];
   const age = values.maxAgeDays?.trim() ? Number(values.maxAgeDays.trim()) : DEFAULT_MAX_AGE_DAYS;
   return {
     location_filter: countries.length ? { always_allow: countries, allow } : null,
     max_posting_age_days: Number.isInteger(age) && age >= 0 ? age : DEFAULT_MAX_AGE_DAYS, defaults,
-    salary_filter: salaryConfig(jobs.salaryMin, workbook), workplace_filter: allowConfig(jobs.workplace, normalizeWorkplaceType), employment_type_filter: allowConfig(jobs.employment, normalizeEmploymentType),
+    salary_filter: salaryConfig(undefined, workbook), workplace_filter: allowConfig(jobs.workplace, normalizeWorkplaceType), employment_type_filter: allowConfig(jobs.employment, normalizeEmploymentType),
     skip_tiers: [...new Set(tierLines.map((l) => TIER_WORDS[l.toLowerCase()]).filter((t): t is Tier => !!t))],
-    fromTargets: { skip_tiers: skipFromTargets && tierLines.length > 0 },
+    fromTargets: { skip_tiers: tierLines.length > 0 },
   };
 }
 

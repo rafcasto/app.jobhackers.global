@@ -1,7 +1,6 @@
 import type { ComponentType } from "react";
-import { Archive, Award, Clock, BookOpen, Building2, Contact, FileText, Filter, IdCard, Languages, Layers, MapPin, Newspaper, Navigation, Quote, Search, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { Archive, Award, Clock, BookOpen, Building2, Contact, FileText, IdCard, Languages, Layers, MapPin, Newspaper, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
 import { JOB_BOARD_CATALOG } from "../discover/jobBoards";
-import { SEEK_PAGES, SEEK_SEARCHES_MAX } from "../discover/seekSearches";
 import { MARKET_LABELS } from "../modes/careerops/market-labels.generated";
 import type { SectionValues, Workbook } from "@/lib/pipeline/types";
 import { targetLocations } from "./location";
@@ -41,8 +40,8 @@ export const PAGES: readonly PageDef[] = [
     intro: "Who you are: the contact block of every application, your headline, your exit narrative, your superpowers and the proof points behind them." },
   { key: "true-north", group: "profile", label: "Targets", title: "Targets", href: "/profile/targets", icon: Navigation,
     intro: "What you're aiming at: target roles, compensation, location and dealbreakers. Every posting is scored against these." },
-  { key: "companies", group: "search", label: "Companies & boards", title: "Companies & boards", href: "/portals", icon: Building2,
-    intro: "Where the scan looks: the companies you track and their careers pages, job boards, SEEK searches, and the title, location and age filters." },
+  { key: "companies", group: "profile", label: "Target companies", title: "Target companies", href: "/profile/target-companies", icon: Building2,
+    intro: "Where the scan looks: the companies you track and their careers pages, the job boards, how old a posting may be, your priority companies, and the daily scan. Which roles match comes from your Targets: archetypes, level, compensation and location." },
   { key: "story-bank", group: "materials", label: "Story bank", title: "Story bank", href: "/story-bank", icon: BookOpen,
     intro: "The STAR+R stories behind every answer — five to ten master stories you adapt to the behavioural questions you get." },
   { key: "master-cv", group: "materials", label: "CV", title: "CV", href: "/cv", icon: FileText,
@@ -131,54 +130,23 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "redFlags", label: "Red flags in a JD", kind: "list", help: "Wording that costs a posting points. One per line." },
       { key: "blacklist", label: "Blacklist", kind: "list", help: "One per line: Company — reason." },
     ] },
-  // ---- Portals — career-ops' portals.yml: tracked_companies, job_boards, seek_site + seek_searches, title_filter, title_filter_overrides, location_filter, max_posting_age_days, salary_filter, workplace_filter, employment_type_filter, skip_tiers, content_filter, visa_filter, experience_filter ----
+  // ---- Target companies — career-ops' portals.yml: tracked_companies, job_boards, max_posting_age_days, salary_filter, workplace_filter, employment_type_filter, skip_tiers. Titles match the Targets archetypes; location_filter is Targets › Location. ----
   { key: "tracked", page: "companies", label: "Tracked companies", title: "Tracked companies", icon: Building2, summaryField: "companies",
     ask: "career-ops' tracked_companies — the companies you'd take a call from, best first, each with its careers page so the scan can read it. A bare careers page or board URL works too. Until you save this list it holds the starter list, 40 companies from career-ops' defaults that the scan can read, mostly AI and tech: keep what fits, delete the rest, add your own.",
     fields: [{ key: "companies", label: "Companies", kind: "list", help: "One per line: Company — careers page URL (optional), or just the URL." }] },
   { key: "job-boards", page: "companies", label: "Job boards", title: "Job boards", icon: Newspaper, summaryField: "boards",
     ask: "Boards that list many employers' roles — career-ops' job_boards, read by the same providers as your tracked companies. The scan reads up to 10 of them each time; their roles go through the same filters, scoring and inbox rule. Until you save this, career-ops' default is used.",
     fields: [{ key: "boards", label: "Boards", kind: "list", help: `One per line, by name: ${JOB_BOARD_CATALOG.map((b) => b.name).join(" · ")}` }] },
-  { key: "seek", page: "companies", label: "SEEK", title: "SEEK", icon: Search, summaryField: "enabled", noIntake: true,
-    ask: `SEEK New Zealand and Australia, for local employers and recruiters with no careers board of their own — career-ops' seek_searches. Nothing to set up: the searches come from your Title filter (or Target roles) and your Targets › Location — New Zealand or Australia there turns it on, and your cities there become city searches. SEEK blocks requests from our servers, so the JobHackers extension runs them in your browser: up to ${SEEK_SEARCHES_MAX} each scan, the first ${SEEK_PAGES} result pages of each.`,
-    fields: [
-      { key: "enabled", label: "Search SEEK", kind: "switch", help: "On: the scan searches SEEK whenever your Targets › Location includes New Zealand or Australia, or a city there." },
-      { key: "searches", label: "Custom searches (optional)", kind: "list", help: "Only to search for something your title filter doesn't say. One per line: keyword — location (optional), e.g. “data analyst — Wellington”. When set, these replace the automatic searches." },
-    ] },
-  { key: "title-filter", page: "companies", label: "Title filter", title: "Title filter", icon: Filter, summaryField: "keywords",
-    ask: "career-ops' title_filter. The scan already matches the titles the AI read from your archetypes (Targets › Target roles), listed below — so both lists here are only extras, and both are optional. Extra titles: words that also make a posting a match. Extra exclusions: words that rule a title out everywhere, whatever the archetypes say — they always win.",
-    storedIn: { section: "roles", fields: { keywords: "keywords", exclude: "exclude" } },
-    fields: [
-      { key: "keywords", label: "Extra titles — positive", kind: "list", help: "One per line, only titles your archetypes don't cover. e.g. “ML Platform”, “AI Infrastructure”" },
-      { key: "exclude", label: "Extra exclusions — negative", kind: "list", help: "One per line. e.g. “Sales”, “Intern”" },
-    ] },
-  { key: "title-overrides", page: "companies", label: "Title filter overrides", title: "Title filter overrides", icon: Filter, summaryField: "overrides", noIntake: true,
-    ask: "career-ops' title_filter_overrides: for the companies you name, extra title words that also make a posting a match — a wider net there, without loosening the Title filter for everyone else. Your Negative words still rule a title out.",
-    fields: [
-      { key: "overrides", label: "Overrides", kind: "list", placeholder: "University of Auckland, AUT: Administrator, Coordinator", help: "One per line: companies, a colon, then the extra title words, each list comma-separated. A company is the name on its Tracked companies line, or the employer a job board names — case and punctuation aside." },
-    ] },
   { key: "scan-filters", page: "companies", label: "Posting age", title: "Posting age", icon: Clock, summaryField: "maxAgeDays",
     ask: "career-ops' max_posting_age_days: how old a posting may be. The scan keeps roles from your Targets › Location (and roles with no location); this sets only the age. 45 days unless you set it.",
     fields: [
       { key: "maxAgeDays", label: "Max posting age (days)", kind: "text", placeholder: "45", help: "Older postings are hidden; a posting with no date is kept. 0 turns this off." },
     ] },
-  { key: "job-filters", page: "companies", label: "Salary, workplace & job type", title: "Salary, workplace & job type", icon: Wallet, summaryField: "workplace", noIntake: true,
-    ask: "career-ops' salary_filter, workplace_filter, employment_type_filter and skip_tiers. A role whose posting doesn't say passes each one — only roles that say otherwise are hidden, and the scan counts them. Until you set a minimum here, your Compensation minimum (Targets) is used.",
+  { key: "job-filters", page: "companies", label: "Workplace & job type", title: "Workplace & job type", icon: Wallet, summaryField: "workplace", noIntake: true,
+    ask: "career-ops' workplace_filter and employment_type_filter. A role whose posting doesn't say passes each one — only roles that say otherwise are hidden, and the scan counts them. Pay and level come from your Targets: roles paying below your Compensation minimum, or titled below your Level, are hidden too.",
     fields: [
-      { key: "salaryMin", label: "Minimum salary (annual)", kind: "text", placeholder: "Your Compensation minimum (Targets)", help: "Roles whose posted pay tops out below this are hidden; no pay, or hourly pay, passes. Empty: your Compensation minimum and currency. 0 turns it off." },
       { key: "workplace", label: "Workplace", kind: "list", help: "One per line: Remote, Hybrid, On-site. Empty keeps every workplace." },
       { key: "employment", label: "Job type", kind: "list", help: "One per line: Full time, Part time, Contract, Temporary, Internship. Empty keeps every type." },
-      { key: "skipTiers", label: "Skip levels — skip_tiers", kind: "list", help: "One per line: Intern, Entry (or Junior, Graduate), Mid, Senior. Read from the title; a title with no level word counts as Mid, so skipping Mid skips most roles. Empty: the levels below your Targets Level (Senior, Lead or Head of skips Intern and Entry). Write None to skip nothing." },
-    ] },
-  { key: "description-filters", page: "companies", label: "Description filters", title: "Description filters", icon: FileText, summaryField: "contentPositive", noIntake: true,
-    ask: "career-ops' content_filter, visa_filter and experience_filter: they read each new role's description, once it's been read for the quick score and before the model scores it, so a role they hide costs nothing. Off until you set them — except your years, read from your CV. Roles you add to the inbox yourself are never filtered.",
-    fields: [
-      { key: "contentPositive", label: "Description must mention — content_filter.positive", kind: "list", help: "One per line; a role is kept only if its description mentions at least one. Matching is by substring (“java” also matches “JavaScript”) — write word:java to match the whole word only. Empty: no requirement." },
-      { key: "contentNegative", label: "Description must not mention — content_filter.negative", kind: "list", help: "One per line; a role whose description mentions any is hidden. Same matching as above." },
-      { key: "visaRefusals", label: "Show roles that say they won't sponsor a visa", kind: "switch", help: "Off: roles whose description says “unable to sponsor”, “no visa sponsorship” and the like are hidden — career-ops' visa_filter." },
-      { key: "visaUnstated", label: "Show roles that don't mention sponsorship", kind: "switch", help: "Off: only roles whose description offers sponsorship (H-1B, Skilled Worker, Blue Card, Employment Pass, “visa sponsorship”) are kept. Strict — most postings don't say." },
-      { key: "years", label: "Your years of experience — experience_filter", kind: "text", placeholder: "e.g. 6", help: "Each new role is read for the years it asks for: the inbox note says “yrs: 3-5” or “yrs: 8+ above band”. Empty: worked out from your CV's experience dates (off when it has none)." },
-      { key: "stretchYears", label: "Stretch years", kind: "text", placeholder: "1", help: "How far above your years a role's minimum may go and still count as in band." },
-      { key: "aboveBand", label: "Show roles above your experience band", kind: "switch", help: "Off: roles that clearly ask for more than your years plus the stretch are hidden instead of marked. Roles that state no clear minimum are always kept." },
     ] },
   { key: "priority", page: "companies", label: "Priority companies", title: "Priority companies", icon: Sparkles, summaryField: "companies",
     ask: "Companies you want surfaced whatever the quick score says — a warm intro, a specific interest. The quick score returns Pass for them regardless of score; the full evaluation still scores them honestly.",

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { allPages, sectionTabs, sidebarItems, tabItems } from "../lib/nav";
 
 // Every destination the 17-row sidebar had before the regroup — each must still be one click away.
-const BEFORE = ["/today", "/explore", "/scheduled-scans", "/pipeline", "/workspace", "/followups", "/portals", "/analytics",
+// Portals and Scheduled scans became Profile › Target companies (their old URLs redirect there).
+const BEFORE = ["/today", "/explore", "/pipeline", "/workspace", "/followups", "/profile/target-companies", "/analytics",
   "/profile/narrative", "/profile/targets", "/story-bank", "/cv", "/linkedin", "/documents", "/preparation", "/intake", "/tools", "/settings"];
 
 test("no page drops out: every old destination is in the palette and reachable from a row, a section tab or Add a job", () => {
@@ -22,8 +23,10 @@ test("sidebar: 9 rows for members, Admin only for admins", () => {
 
 test("a row is active on every page it groups", () => {
   const activeKey = (p: string) => sidebarItems(p).find((i) => i.active)?.key;
-  assert.equal(activeKey("/portals"), "find");
-  assert.equal(activeKey("/scheduled-scans"), "find");
+  assert.equal(activeKey("/explore"), "find");
+  assert.equal(activeKey("/profile/target-companies"), "profile");
+  assert.equal(activeKey("/portals"), "profile");
+  assert.equal(activeKey("/scheduled-scans"), "profile");
   assert.equal(activeKey("/pipeline/abc"), "pipeline");
   assert.equal(activeKey("/intake"), "profile");
   assert.equal(activeKey("/profile/targets"), "profile");
@@ -35,9 +38,10 @@ test("a row is active on every page it groups", () => {
 test("section tabs show only on grouped pages, with the current one active", () => {
   assert.equal(sectionTabs("/pipeline"), null);
   assert.equal(sectionTabs("/today"), null);
-  const t = sectionTabs("/portals")!;
-  assert.deepEqual(t.tabs.map((x) => x.href), ["/explore", "/portals", "/scheduled-scans"]);
-  assert.deepEqual(t.tabs.filter((x) => x.active).map((x) => x.href), ["/portals"]);
+  assert.equal(sectionTabs("/explore"), null);
+  const t = sectionTabs("/profile/target-companies")!;
+  assert.deepEqual(t.tabs.map((x) => x.href), ["/profile/narrative", "/profile/targets", "/profile/target-companies", "/intake"]);
+  assert.deepEqual(t.tabs.filter((x) => x.active).map((x) => x.label), ["Target companies"]);
 });
 
 test("phone: five tabs, Pipeline covers follow-ups and analytics, You covers the materials", () => {

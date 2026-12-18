@@ -47,6 +47,15 @@ export function descriptionFilterConfig(workbook: Workbook | null | undefined): 
   };
 }
 
+/**
+ * What a scan applies now that Description filters is no longer a section the member edits: none of its stored
+ * answers (content, visa, years, stretch, above-band) — only the years read from the CV, to mark each role "yrs: …"
+ * without hiding any. A member's old settings stay in the workbook, unread.
+ */
+export function scanDescriptionFilterConfig(workbook: Workbook | null | undefined): DescriptionFilterConfig {
+  return descriptionFilterConfig({ ...(workbook ?? {}), [DESCRIPTION_FILTERS_SECTION]: {} });
+}
+
 export type DescriptionVerdict = "pass" | "content" | "visa" | "years";
 /** What each filter hid, as the member reads it. */
 export const DESCRIPTION_LABELS: Record<Exclude<DescriptionVerdict, "pass">, string> = { content: "missing your description keywords", visa: "no visa sponsorship", years: "above your experience" };

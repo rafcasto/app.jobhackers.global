@@ -41,7 +41,7 @@ test("experience_filter: labels by default, hides above band only when asked; un
 });
 
 test("skip_tiers: read from the title; members' words map to upstream's tiers", () => {
-  const cfg = scanFilterConfig({ [JOB_FILTERS_SECTION]: { skipTiers: "Intern\nJunior\nnonsense" } });
+  const cfg = scanFilterConfig({ seniority: { seniority: "Senior" } });
   assert.deepEqual(cfg.skip_tiers, ["intern", "entry"]);
   const v = makeScanFilter(cfg);
   const job = (title: string): ScanJob => ({ title, url: "https://x.example/1", location: "", postedAt: null });

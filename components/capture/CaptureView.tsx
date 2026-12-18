@@ -14,6 +14,8 @@ import { companyFromHost, urlKey } from "@/lib/extension/inbox";
 import type { CaptureJob, CaptureListing, CapturePosting, CaptureResult, InboxItem, InboxRequest, InboxResponse, TrackCompanyResponse } from "@/lib/extension/contract";
 import { EmptyState, fmtDate } from "@/components/pipeline/shared";
 import { appHref } from "@/lib/pipeline/routes";
+import { toSearchArchetypes, type SearchProfile } from "@/lib/search/expand";
+import { titleMatchFor } from "@/lib/discover/scanInput";
 
 // /capture — where a shared link lands (the PWA's share target), and a paste-a-link page in its own right. The server
 // reads the page and the member gets the extension's choices: Inbox, Evaluate, Track this company. Rows already on the
@@ -33,8 +35,9 @@ export default function CaptureView() {
   const [notes, setNotes] = useState<Record<string, string>>({});
 
   const onTracker = (u: string) => p.applications.find((a) => a.url && urlKey(a.url) === urlKey(u))?.id ?? null;
-  const include = (workbook?.roles?.keywords ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
-  const exclude = (workbook?.roles?.exclude ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
+  // A listing's roles match the archetypes (Targets › Target roles), as the scan's do — the Primary role until any are read.
+  const { data: searchProfile } = useLiveDoc<SearchProfile>(user?.uid ? paths.searchProfile(user.uid) : null);
+  const match = useMemo(() => titleMatchFor(workbook, toSearchArchetypes(searchProfile)), [workbook, searchProfile]);
 
   async function api<T>(path: string, body: unknown): Promise<T> {
     const token = await user!.getIdToken();
@@ -46,7 +49,7 @@ export default function CaptureView() {
   async function read(target = url) {
     if (!user || !target.trim()) return;
     setReading(true); setError(null); setResult(null);
-    try { setResult(await api<CaptureResult>("/api/capture", { url: target.trim(), include, exclude })); }
+    try { setResult(await api<CaptureResult>("/api/capture", { url: target.trim(), ...match })); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't read that page."); }
     finally { setReading(false); }
   }
@@ -69,7 +72,7 @@ export default function CaptureView() {
     try {
       const name = r.board?.slug && !/\//.test(r.board.slug) ? r.board.slug : companyFromHost(r.url);
       const t = await api<TrackCompanyResponse>("/api/extension/track-company", { name, url: r.url });
-      setNotes((n) => ({ ...n, track: t.added ? `Tracked as “${t.line}” — the scan will cover it.` : "Already in Companies & boards." }));
+      setNotes((n) => ({ ...n, track: t.added ? `Tracked as “${t.line}” — the scan will cover it.` : "Already in Target companies." }));
     } catch (e) { setNotes((n) => ({ ...n, track: `✕ ${e instanceof Error ? e.message : "Couldn't track it."}` })); }
     finally { setBusy(null); }
   }
@@ -119,7 +122,7 @@ export default function CaptureView() {
           <section className="space-y-3" aria-label="Roles on the page">
             <div className="card space-y-2 p-6">
               <h2 className="font-display text-lg font-semibold text-jh-ink">{r.title || "Open roles"}</h2>
-              <p className="text-sm text-jh-mute">{r.total} role{r.total === 1 ? "" : "s"} on this page{r.next ? " · there's a next page" : ""}{include.length || exclude.length ? ` · ${r.matched} match your titles` : ""}.</p>
+              <p className="text-sm text-jh-mute">{r.total} role{r.total === 1 ? "" : "s"} on this page{r.next ? " · there's a next page" : ""}{match.archetypes.length || match.include.length ? ` · ${r.matched} match your titles` : ""}.</p>
               <div className="flex flex-wrap items-center gap-3">
                 {fresh.length > 1 && <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox(fresh.map((j) => itemFromJob(r, j)), "all")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "all" ? "Adding…" : `Add all ${fresh.length} matching to inbox`}</button>}
                 <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => track(r)}>{r.board ? `Track this company (${r.board.label})` : "Track this careers page"}</button>

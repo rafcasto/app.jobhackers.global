@@ -1,3 +1,4 @@
-import ScheduledScansView from "@/components/pipeline/ScheduledScansView";
-// career-ops' web Scheduled scans: a daily server-side scan, opt-in per member.
-export default function Page() { return <ScheduledScansView />; }
+import { redirect } from "next/navigation";
+
+// Schedule & scoring moved under Profile › Target companies.
+export default function Page() { redirect("/profile/target-companies?section=schedule"); }
