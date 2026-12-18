@@ -5,6 +5,8 @@ import { parseTracked, urlKey } from "@/lib/extension/inbox";
 import { trackedCompaniesText } from "@/lib/discover/starter";
 import { searchProfileFor } from "@/lib/server/searchProfile";
 import { toSearchArchetypes } from "@/lib/search/expand";
+import { titleMatchFor } from "@/lib/discover/scanInput";
+import type { Workbook } from "@/lib/pipeline/types";
 
 export const runtime = "nodejs";
 // The archetypes come from a cache; when the member's text changed since, this read re-reads it (one Haiku call).
@@ -31,8 +33,8 @@ export async function GET(req: Request) {
     for (const d of apps.docs) { const u = d.get("url"); if (typeof u === "string" && u.trim()) tracker.push({ key: urlKey(u), id: d.id }); }
     const out: MeResponse = {
       v: CONTRACT_VERSION, email: user.email,
-      keywords: { include: lines(w.roles?.keywords), exclude: lines(w.roles?.exclude) },
-      archetypes: toSearchArchetypes(profile),
+      // Titles match the archetypes; the keywords are only the Primary role, until any archetype is read (never the retired Title filter).
+      ...(() => { const m = titleMatchFor(w as Workbook, toSearchArchetypes(profile)); return { keywords: { include: m.include, exclude: m.exclude }, archetypes: m.archetypes }; })(),
       tracker: tracker.slice(0, 5000),
       trackedCompanies: parseTracked(trackedCompaniesText(w.tracked?.companies, { reserve: lines(w.watchlist?.urls).length }).text).filter((c) => c.url),
       watchlist: lines(w.watchlist?.urls),

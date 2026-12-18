@@ -55,9 +55,8 @@ test("a scan runs at most SEEK_SEARCHES_MAX searches and says how many wait", ()
   assert.equal(r.dropped, 6 - SEEK_SEARCHES_MAX);
 });
 
-test("the scan input carries the searches, or null when there are none", () => {
-  assert.equal(scanInputFor({}).seek, null);
-  assert.deepEqual(scanInputFor(wb({ keywords: "data analyst", cities: "Wellington" })).seek, { searches: [{ site: "nz", keyword: "data analyst", location: "Wellington" }] });
+test("SEEK is retired from the scan: the scan input carries no SEEK searches", () => {
+  assert.equal("seek" in scanInputFor(wb({ keywords: "data analyst", cities: "Wellington" })), false);
 });
 
 test("names and URLs: upstream's SEO path, page 1", () => {

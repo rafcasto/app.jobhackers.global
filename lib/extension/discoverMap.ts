@@ -5,16 +5,15 @@ import type { DiscoverBoard, DiscoverResult } from "../../app/api/discover/route
 import type { ScanBoardResult, ScanProgress } from "./contract";
 import { isSeekSearchUrl } from "../discover/seekSearches";
 import { jobFields } from "../discover/boardJob";
-import type { TitleWidener } from "../discover/titleOverrides";
 
 export const IN_BROWSER = "your browser";
 
-function board(b: ScanBoardResult, widen?: TitleWidener | null): DiscoverBoard {
+function board(b: ScanBoardResult): DiscoverBoard {
   // Read through its public feed (by the server, for the extension's scan), or scraped in a tab.
   const atsLabel = b.api ? b.api.label : b.board ? `${b.board.label}, read in your browser` : isSeekSearchUrl(b.url) ? "SEEK, read in your browser" : IN_BROWSER;
   const base = { name: b.name, url: b.url, ats: b.board?.ats ?? (b.api ? null : ("page" as const)), atsLabel, ...(b.api?.provider ? { provider: b.api.provider } : {}), note: b.note, total: b.total, matched: b.matched };
   switch (b.status) {
-    case "ok": { const jobs = b.jobs.filter((j) => j.matches || !!widen?.(j.title, j.company, isSeekSearchUrl(b.url) ? undefined : b.name)).map(({ id, title, url, location, postedAt, company, salary, workplaceType, employmentType }) => ({ id, title, url, location, postedAt, ...(company ? { company } : {}), ...jobFields({ salary, workplaceType, employmentType }) })); return { ...base, matched: jobs.length, status: "ok", jobs }; }
+    case "ok": { const jobs = b.jobs.filter((j) => j.matches).map(({ id, title, url, location, postedAt, company, salary, workplaceType, employmentType }) => ({ id, title, url, location, postedAt, ...(company ? { company } : {}), ...jobFields({ salary, workplaceType, employmentType }) })); return { ...base, matched: jobs.length, status: "ok", jobs }; }
     case "permission": return { ...base, status: "unsupported", error: "the extension needs your OK to read this site — open it, My boards, Allow", jobs: [] };
     case "cancelled": return { ...base, status: "error", error: b.error ?? "cancelled", jobs: [] };
     case "error": return { ...base, status: "error", error: b.error ?? "couldn't read the board", jobs: [] };
@@ -22,9 +21,8 @@ function board(b: ScanBoardResult, widen?: TitleWidener | null): DiscoverBoard {
   }
 }
 
-/** `widen`: portals.yml title_filter_overrides (lib/discover/titleOverrides.ts) — a job the title filter missed is kept when its company's extra keywords match. */
-export function discoverResultFromScan(p: ScanProgress, widen?: TitleWidener | null): DiscoverResult {
-  return { boards: p.boards.map((b) => board(b, widen)), scannedAt: p.finishedAt ?? p.startedAt };
+export function discoverResultFromScan(p: ScanProgress): DiscoverResult {
+  return { boards: p.boards.map((b) => board(b)), scannedAt: p.finishedAt ?? p.startedAt };
 }
 
 // ---- The latest scan, kept — users/{uid}/discover/lastScan, whichever engine read the boards ----

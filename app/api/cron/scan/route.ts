@@ -3,6 +3,8 @@ import { readMember } from "@/lib/server/triage";
 import { runScan } from "@/lib/server/scan";
 import { scoreRoles } from "@/lib/server/scoreRoles";
 import { scanInputFor, scanRoles } from "@/lib/discover/scanInput";
+import { searchProfileFor } from "@/lib/server/searchProfile";
+import { toSearchArchetypes } from "@/lib/search/expand";
 import { isDue, localNow } from "@/lib/discover/schedule";
 import { SCORE_BATCH, SCORE_PER_SCAN } from "@/lib/discover/candidates";
 import { compactScan } from "@/lib/extension/discoverMap";
@@ -34,8 +36,10 @@ export async function GET(req: Request) {
     let summary: string;
     try {
       const [{ workbook }, seen] = await Promise.all([readMember(uid), db.doc(`users/${uid}/discover/seen`).get()]);
-      const input = scanInputFor(workbook);
-      if (!input.boards.length && !input.jobBoards.length) summary = "Nothing to scan — add tracked companies or job boards under Find jobs › Companies & boards.";
+      // Titles are matched against the member's archetypes, as on the page; a failure to read them leaves the Primary role.
+      const sp = await searchProfileFor(uid, workbook, profile.email ?? null).catch(() => null);
+      const input = scanInputFor(workbook, toSearchArchetypes(sp));
+      if (!input.boards.length && !input.jobBoards.length) summary = "Nothing to scan — add tracked companies or job boards under Profile › Target companies.";
       else {
         const result = await runScan(input);
         await db.doc(`users/${uid}/discover/lastScan`).set(compactScan(result, "server") as unknown as Record<string, unknown>);

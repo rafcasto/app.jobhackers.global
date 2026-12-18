@@ -16,7 +16,7 @@ const ITEMS: { path: string; label: string; page: string; href: string; missing:
   { path: "cv.md", label: "We fill your profile from it. You approve each change.", page: "Import your CV & LinkedIn", href: "/intake", missing: (w) => !w?.["master-cv"]?.cv?.trim() },
   { path: "config/profile.yml", label: "Roles, level, pay, location", page: "Set your targets", href: "/profile/targets", missing: (w) => !w?.roles?.role?.trim() && !w?.roles?.archetypes?.trim() },
   { path: "modes/_profile.md", label: "How you introduce yourself", page: "Write your headline & story", href: "/profile/narrative", missing: (w) => !w?.headline?.headline?.trim() && !w?.story?.story?.trim() },
-  { path: "portals.yml", label: "So Find jobs has somewhere to look", page: "Add companies to watch", href: "/portals?section=tracked", missing: (w) => !w?.tracked },
+  { path: "portals.yml", label: "So Find jobs has somewhere to look", page: "Add companies to watch", href: "/profile/target-companies?section=tracked", missing: (w) => !w?.tracked },
 ];
 
 /** doctor's `missing`, read off the workbook. */

@@ -14,7 +14,8 @@ const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().t
 // career-ops' Scheduled scans (web /scheduled-scans), on the server: once a day, at the hour you choose, your portals
 // are scanned — the same scan Explore runs — whether or not a browser is open. With automatic triage the new roles go
 // through triage into your inbox; with manual triage they wait in Explore, unscored. Off by default.
-export default function ScheduledScansView() {
+// Lives under Profile › Target companies (`embedded`: that page already gives the heading).
+export default function ScheduledScansView({ embedded = false }: { embedded?: boolean }) {
   const { user } = useAuth();
   const { data: profile } = useLiveDoc<Profile>(user ? paths.profile(user.uid) : null);
   const s = profile?.scanSchedule ?? null;
@@ -37,7 +38,7 @@ export default function ScheduledScansView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Find jobs" title="Schedule & scoring" intro="We scan on our server, so your browser doesn't need to be open. Off by default." />
+      {!embedded && <PageHeader eyebrow="Profile" title="Schedule & scoring" intro="We scan on our server, so your browser doesn't need to be open. Off by default." />}
       <section className="card space-y-4 p-6" aria-label="Daily scan">
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-1" checked={cur.enabled} onChange={(e) => { setDraft({ ...cur, enabled: e.target.checked }); setSaved(false); }} />

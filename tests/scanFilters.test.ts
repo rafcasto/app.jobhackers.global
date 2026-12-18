@@ -60,12 +60,12 @@ test("posting age: older than the limit is hidden, an undated posting is kept, 0
   assert.equal(off(job("Anywhere", "PM", "2020-01-01")), "pass");
 });
 
-test("skip levels follow Targets live; what the member writes wins; None skips nothing", () => {
+test("skip levels always follow Targets › Level; an old Skip levels value is not read", () => {
   const wb: Workbook = { seniority: { seniority: "Head of" } };
   assert.deepEqual(scanFilterConfig(wb).skip_tiers, ["intern", "entry"]);
   assert.deepEqual(scanFilterConfig(wb).fromTargets, { skip_tiers: true });
-  assert.deepEqual(scanFilterConfig({ ...wb, "job-filters": { skipTiers: "None" } }).skip_tiers, []);
-  assert.deepEqual(scanFilterConfig({ ...wb, "job-filters": { skipTiers: "Intern" } }).skip_tiers, ["intern"]);
+  assert.deepEqual(scanFilterConfig({ ...wb, "job-filters": { skipTiers: "None" } }).skip_tiers, ["intern", "entry"]);
+  assert.deepEqual(scanFilterConfig({ "job-filters": { skipTiers: "Intern" } }).skip_tiers, []);
 });
 
 test("levels below: never mid, nothing on a level with no level word", () => {
@@ -80,6 +80,5 @@ test("levels below: never mid, nothing on a level with no level word", () => {
 test("targetDefaults names what an empty field uses and where it comes from", () => {
   const d = targetDefaults({ location: { city: "Wellington, NZ" }, seniority: { seniority: "Senior" }, salary: { floor: "160,000", currency: "NZD" } });
   assert.equal(d["scan-filters"], undefined);
-  assert.equal(d["job-filters"].skipTiers.value, "Intern\nEntry");
-  assert.equal(d["job-filters"].salaryMin.value, "160,000 NZD");
+  assert.equal(d["job-filters"], undefined); // pay and level are read from Targets directly, nothing to inherit
 });

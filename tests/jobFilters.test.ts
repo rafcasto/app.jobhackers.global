@@ -17,10 +17,10 @@ test("salary: Compensation's minimum and currency are the default floor; a role 
   assert.deepEqual(cfg, { min: 160_000, currency: "NZD", fromCompensation: true });
 });
 
-test("salary: a minimum set here wins, and 0 turns the filter off", () => {
+test("salary: always Targets › Compensation's minimum — an old minimum saved under Target companies is not read", () => {
   const v = verdictFor({ salary: { floor: "160,000", currency: "NZD" }, [JOB_FILTERS_SECTION]: { salaryMin: "100000" } });
-  assert.equal(v(job({ salary: { min: 110_000, max: 130_000, currency: "NZD" } })), "pass");
-  assert.equal(scanFilterConfig({ salary: { floor: "160,000" }, [JOB_FILTERS_SECTION]: { salaryMin: "0" } }).salary_filter, null);
+  assert.equal(v(job({ salary: { min: 110_000, max: 130_000, currency: "NZD" } })), "salary");
+  assert.deepEqual(scanFilterConfig({ salary: { floor: "160,000" }, [JOB_FILTERS_SECTION]: { salaryMin: "0" } }).salary_filter, { min: 160_000, currency: "", fromCompensation: true });
   assert.equal(scanFilterConfig({}).salary_filter, null);
 });
 

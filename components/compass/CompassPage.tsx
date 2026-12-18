@@ -7,7 +7,6 @@ import SectionsPage from "@/components/profile/SectionsPage";
 import type { SectionItem, SectionRow } from "@/components/profile/SectionList";
 import Identity from "@/components/profile/Identity";
 import { deleteField } from "firebase/firestore";
-import Link from "next/link";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
 import { ARTEFACTS_ICON, PAGES, findPage, listCount, sectionHref, sectionState, sectionSummary, sectionsFor, type PageKey } from "@/lib/compass/sections";
 import type { Profile, SectionValues, Workbook } from "@/lib/pipeline/types";
@@ -20,14 +19,16 @@ import { JOB_BOARDS_SECTION, jobBoardNames } from "@/lib/discover/jobBoards";
 import TrueNorthStatement from "./TrueNorthStatement";
 import DiscoverByName from "./DiscoverByName";
 import ArchetypePreview from "./ArchetypePreview";
-import ArchetypeTitles from "./ArchetypeTitles";
 import CvLead from "./CvLead";
 import CoverageCheck from "./CoverageCheck";
-import TitleFilterAudit from "./TitleFilterAudit";
-import { SEEK_SEARCHES_MAX, SEEK_SECTION, seekSearchName, seekSearches } from "@/lib/discover/seekSearches";
-import type { SearchProfile } from "@/lib/search/expand";
+import ScheduledScansView from "@/components/pipeline/ScheduledScansView";
+import { CalendarClock } from "lucide-react";
 import { VOICE_DNA_TEMPLATE } from "@/lib/modes/careerops/voice-dna-template.generated";
 import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
+
+/** Target companies' last section: the daily scan and quick-score mode (profile.scanSchedule / triageMode), not a workbook section. */
+const SCHEDULE_SECTION = "schedule";
+const SCHEDULE_ITEM = { key: SCHEDULE_SECTION, label: "Schedule & scoring", title: "Schedule & scoring", ask: "A daily scan on our server, so your browser doesn't need to be open — and whether new roles get their quick score automatically. Off by default.", icon: CalendarClock };
 
 /** Saving any of these changes what the AI reads the archetypes with (lib/server/searchProfile.ts) — so the cache is refreshed after. */
 const PROFILE_SECTIONS = new Set(["roles", "seniority"]);
@@ -84,7 +85,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
   }, [workbook]);
   // Job boards read as career-ops' default (the template's enabled job_boards) until saved.
   const jobBoardVals = useMemo(() => loading ? workbook?.[JOB_BOARDS_SECTION] : { ...workbook?.[JOB_BOARDS_SECTION], boards: jobBoardNames(workbook).names.join("\n") }, [workbook, loading]);
-  // A section stored in another section's fields (Portals › Title filter lives in roles.keywords / roles.exclude).
+  // A section stored in another section's fields.
   const storedValues = (key: string): SectionValues | undefined => {
     const st = sections.find((x) => x.key === key)?.storedIn;
     if (!st) return undefined;
@@ -93,13 +94,21 @@ export default function CompassPage({ page }: { page: PageKey }) {
   };
   const valuesFor = (key: string) => sections.find((x) => x.key === key)?.storedIn ? storedValues(key) : key === "tracked" ? trackedValues : key === SCAN_FILTERS_SECTION ? (loading ? workbook?.[SCAN_FILTERS_SECTION] : scanFilter.saved) : key === JOB_BOARDS_SECTION ? jobBoardVals : workbook?.[key];
 
-  const items: SectionItem[] = sections.map((s) => ({ key: s.key, label: s.label, title: s.title, ask: s.ask, href: sectionHref(def, s.key), icon: s.icon }));
+  const withSchedule = page === "companies";
+  const items: SectionItem[] = [
+    ...sections.map((s) => ({ key: s.key, label: s.label, title: s.title, ask: s.ask, href: sectionHref(def, s.key), icon: s.icon })),
+    ...(withSchedule ? [{ ...SCHEDULE_ITEM, href: sectionHref(def, SCHEDULE_SECTION) }] : []),
+  ];
   const rows: SectionRow[] = sections.map((s) => {
     const v = s.key === SCAN_FILTERS_SECTION && !loading ? scanFilter.values : valuesFor(s.key);
     const listField = s.fields.find((f) => f.kind === "list");
     const n = listField ? listCount(v, listField.key) : 0;
     return { key: s.key, state: sectionState(s, v), summary: sectionSummary(s, v), count: n ? String(n) : undefined };
   });
+  if (withSchedule) {
+    const sched = profile?.scanSchedule;
+    rows.push({ key: SCHEDULE_SECTION, state: sched?.enabled ? "done" : "empty", summary: sched?.enabled ? `Daily at ${String(sched.hour ?? 7).padStart(2, "0")}:00 · quick score ${profile?.triageMode === "manual" ? "manual" : "automatic"}` : `Daily scan off · quick score ${profile?.triageMode === "manual" ? "manual" : "automatic"}` });
+  }
 
   // After Targets › Target roles (or its context) is saved, the server reads the archetypes text again and the
   // preview under the box follows the cached profile. A failure here is a note, not a failed save.
@@ -127,11 +136,12 @@ export default function CompassPage({ page }: { page: PageKey }) {
 
   const isMaterial = def.group === "materials";
   const GROUP_EYEBROW = { profile: "Profile", search: "Find jobs", materials: "CV & stories" } as const;
+  const hasSection = (key: string) => sections.some((s) => s.key === key) || (withSchedule && key === SCHEDULE_SECTION);
   return (
     <SectionsPage
       id={page}
       backHref={def.href}
-      layout={def.group === "search" ? "rail" : "cards"}
+      layout={page === "companies" || def.group === "search" ? "rail" : "cards"}
       eyebrow={GROUP_EYEBROW[def.group]}
       title={def.title}
       intro={def.intro}
@@ -139,49 +149,19 @@ export default function CompassPage({ page }: { page: PageKey }) {
       lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : page === "companies" ? <div className="space-y-4"><DiscoverByName workbook={workbook ?? null} /><CoverageCheck /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
       items={items}
       rows={rows}
-      active={active && sections.some((s) => s.key === active) ? active : null}
+      active={active && hasSection(active) ? active : null}
       loading={loading}
       parent={isMaterial ? { label: "Profile", href: PAGES.find((p) => p.group === "profile")!.href, mobileOnly: true } : undefined}
       panel={(key) => {
+        if (withSchedule && key === SCHEDULE_SECTION) return <ScheduledScansView embedded />;
         const s = sections.find((x) => x.key === key)!;
         const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null)
           // career-ops' onboarding copies voice-dna.template.md into place; here it is one click, only while the box is empty.
-          : key === "title-filter" ? (f: { key: string }, draft: string) => <><ArchetypeTitles uid={uid} field={f.key} draft={draft} />{f.key === "keywords" ? <TitleFilterAudit uid={uid} draft={draft} /> : null}</>
-          // scan-seek.mjs's pre-flight check, as the member types: a line it would refuse is named here, and left out of scans.
-          : key === SEEK_SECTION ? (f: { key: string }, draft: string) => <SeekPreview uid={uid ?? null} workbook={workbook ?? null} field={f.key} draft={draft} />
           : key === "voice-dna" ? (_f: { key: string }, draft: string) => (!draft.trim() ? <button type="button" onClick={() => void save("voice-dna", { dna: VOICE_DNA_TEMPLATE })} className="btn-secondary btn-sm mt-2">Start from career-ops&rsquo; template</button> : null)
           : undefined;
         return <SectionPanel def={s} values={valuesFor(key)} onSave={(v) => save(key, v)} under={under} inherited={inherited[key]} />;
       }}
     />
-  );
-}
-
-/**
- * Under SEEK's fields, as the member edits: what Explore will search and which of their settings it came from (under the
- * switch), and the custom lines scan-seek.mjs's pre-flight check would refuse (under Custom searches).
- */
-function SeekPreview({ uid, workbook, field, draft }: { uid: string | null; workbook: Workbook | null; field: string; draft: string }) {
-  const { data: sp } = useLiveDoc<SearchProfile>(uid ? paths.searchProfile(uid) : null);
-  const primary = (sp?.archetypes ?? []).filter((a) => a.fit === "primary").map((a) => a.name);
-  const seek = workbook?.[SEEK_SECTION] ?? {};
-  const r = seekSearches({ ...workbook, [SEEK_SECTION]: { ...seek, [field]: draft } }, primary);
-  if (field === "searches") {
-    if (!r.invalid.length) return null;
-    return <div className="mt-2 space-y-1 text-sm">{r.invalid.map((x) => <p key={x.line} className="text-jh-red">“{x.line}” won&rsquo;t run: {x.error}</p>)}</div>;
-  }
-  if (field !== "enabled") return null;
-  if (r.off) return <p className="mt-2 text-sm text-jh-mute">Off — the scan won&rsquo;t search SEEK.</p>;
-  const { basis } = r;
-  if (r.origin === "derived" && !basis.sites.length) return <p className="mt-2 text-sm text-jh-mute">Nothing to search yet: add New Zealand or Australia (or a city there) to your <Link href="/profile/targets?section=location" className="link text-sm">Targets › Location</Link>.</p>;
-  if (r.origin === "derived" && !basis.keywords.length) return <p className="mt-2 text-sm text-jh-mute">Nothing to search yet: add your roles to the <Link href="/portals?section=title-filter" className="link text-sm">Title filter</Link> or <Link href="/profile/targets?section=roles" className="link text-sm">Target roles</Link>.</p>;
-  return (
-    <div className="mt-2 space-y-1 text-sm text-jh-mute">
-      <p>{r.origin === "custom" ? "Your custom searches:" : <>From your {basis.keywordsFrom} and Targets › Location{basis.daterange ? `, listed in the last ${basis.daterange} days` : ""}:</>}</p>
-      <ul className="list-disc pl-5 text-jh-ink">{r.searches.map((x) => <li key={seekSearchName(x)}>{seekSearchName(x)}</li>)}</ul>
-      {r.dropped > 0 && <p>Only the first {SEEK_SEARCHES_MAX} run each scan; {r.dropped} more {r.dropped === 1 ? "waits" : "wait"}.</p>}
-      <p>Runs in your browser through the JobHackers extension.</p>
-    </div>
   );
 }
 

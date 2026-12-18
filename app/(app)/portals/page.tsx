@@ -1,7 +1,7 @@
-import { Suspense } from "react";
-import CompassPage from "@/components/compass/CompassPage";
+import { redirect } from "next/navigation";
 
-// Portals — career-ops' portals.yml: tracked companies, job boards, scan filters.
-export default function Page() {
-  return <Suspense fallback={<p className="text-jh-mute animate-pulse">Loading…</p>}><CompassPage page="companies" /></Suspense>;
+// Portals (Companies & boards) moved under Profile › Target companies; old links and bookmarks land there, section kept.
+export default async function Page({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
+  const { section } = await searchParams;
+  redirect(`/profile/target-companies${section ? `?section=${encodeURIComponent(section)}` : ""}`);
 }

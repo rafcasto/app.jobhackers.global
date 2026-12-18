@@ -1,12 +1,13 @@
-import { BarChart3, CalendarClock, Compass, Files, FolderOpen, Inbox, LayoutDashboard, ListChecks, Plus, Search, Send, Shield, UserRound, Wrench, type LucideProps } from "lucide-react";
+import { BarChart3, Files, FolderOpen, Inbox, LayoutDashboard, ListChecks, Plus, Search, Send, Shield, UserRound, Wrench, type LucideProps } from "lucide-react";
 import type { ComponentType } from "react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { PAGES } from "@/lib/compass/sections";
 
 // The shell's one menu, grouped by what the member is doing: Today, then Find & apply (find jobs → pipeline →
 // follow-ups → analytics), then You (who you are and what you send out). Pages that do the same job share one row
-// and switch with section tabs above the page (Find jobs = Explore · Portals · Scheduled scans), so every page and
-// URL of career-ops' web UI is still here — one click below its row instead of a row of its own.
+// and switch with section tabs above the page (Profile = Narrative · Targets · Target companies · Import), so every page
+// of career-ops' web UI is still here — one click below its row instead of a row of its own. Portals and Scheduled scans
+// live in Target companies now; their old URLs redirect there.
 export const SETTINGS_HREF = "/settings";
 export const SETTINGS_LABEL = "Settings";
 export const TODAY_HREF = "/today";
@@ -36,18 +37,14 @@ const pageTab = (key: string): NavTab => { const p = page(key); return { key: p.
 
 export const NAV: readonly NavSection[] = [
   { key: "today", label: "Today", href: TODAY_HREF, icon: LayoutDashboard },
-  { key: "find", label: "Find jobs", href: EXPLORE_HREF, icon: Search, group: "Find & apply", tabs: [
-    { key: "explore", label: "Matches", href: EXPLORE_HREF, icon: Compass },
-    { key: "portals", label: page("companies").label, href: page("companies").href, icon: page("companies").icon },
-    { key: "scheduled-scans", label: "Schedule & scoring", href: "/scheduled-scans", icon: CalendarClock },
-  ] },
+  { key: "find", label: "Find jobs", href: EXPLORE_HREF, icon: Search, group: "Find & apply" },
   { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, group: "Find & apply" },
   { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send, group: "Find & apply" },
   { key: "analytics", label: "Analytics", href: ANALYTICS_HREF, icon: BarChart3, group: "Find & apply" },
   { key: "profile", label: "Profile", href: page("narrative").href, icon: UserRound, group: "You", tabs: [
-    pageTab("narrative"), pageTab("true-north"),
+    pageTab("narrative"), pageTab("true-north"), pageTab("companies"),
     { key: "intake", label: "Import", href: INTAKE_HREF, icon: Inbox },
-  ], also: ["/profile"] },
+  ], also: ["/profile", "/portals", "/scheduled-scans"] },
   { key: "cv", label: "CV & stories", href: page("master-cv").href, icon: page("master-cv").icon, group: "You", tabs: [
     pageTab("master-cv"), pageTab("story-bank"), pageTab("linkedin"),
   ] },
@@ -75,7 +72,7 @@ export function sectionTabs(pathname: string): { section: NavSection; tabs: (Nav
 }
 
 /** Old page names, kept searchable in the palette after the plain-words rename. */
-const FORMERLY: Record<string, string> = { explore: "Explore", portals: "Portals", "scheduled-scans": "Scheduled scans", intake: "Intake" };
+const FORMERLY: Record<string, string> = { companies: "Portals, Companies & boards, Schedule & scoring", intake: "Intake" };
 
 /** Every destination, for the command palette: each section's pages by their own names, Add a job, Admin, Settings. */
 export function allPages(isAdmin = false): { href: string; label: string }[] {

@@ -2,8 +2,6 @@ import { requireUser, isResponse } from "@/lib/server/auth";
 import { adminDb } from "@/lib/firebase/admin";
 import type { ScanProgress } from "@/lib/extension/contract";
 import { compactScan, discoverResultFromScan, STORED_SCAN_DOC } from "@/lib/extension/discoverMap";
-import { makeTitleWidener, titleOverridesFrom } from "@/lib/discover/titleOverrides";
-import type { Workbook } from "@/lib/pipeline/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -23,10 +21,7 @@ export async function POST(req: Request) {
   if (!body || !Array.isArray(body.boards) || typeof body.startedAt !== "string") return new Response("Send the finished scan.", { status: 400 });
   if (!body.finishedAt) return new Response("Only a finished scan is kept.", { status: 400 });
   const progress: ScanProgress = { id: String(body.id ?? ""), startedAt: body.startedAt, finishedAt: body.finishedAt, boards: body.boards.slice(0, 60), needsPermission: Array.isArray(body.needsPermission) ? body.needsPermission.slice(0, 60) : [] };
-  // Portals › Title filter overrides widen what is kept, as on the page.
-  const workbook = ((await adminDb().doc(`users/${user.uid}/workbook/sections`).get().catch(() => null))?.data() ?? {}) as Workbook;
-  const exclude = (workbook.roles?.exclude ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
-  const stored = compactScan(discoverResultFromScan(progress, makeTitleWidener(titleOverridesFrom(workbook), exclude)), "browser");
+  const stored = compactScan(discoverResultFromScan(progress), "browser");
   try {
     await adminDb().doc(`users/${user.uid}/${STORED_SCAN_DOC}`).set(stored);
     console.info(JSON.stringify({ at: "extension.scan", uid: user.uid, boards: stored.result.boards.length, jobs: stored.result.boards.reduce((n, b) => n + b.jobs.length, 0), truncated: stored.truncated }));

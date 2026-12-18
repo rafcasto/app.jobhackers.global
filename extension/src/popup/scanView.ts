@@ -36,7 +36,7 @@ export async function renderScanView(main: HTMLElement) {
 async function renderStart(main: HTMLElement, boards: ScanBoard[], last: ScanProgress | null) {
   const appOrigin = state.session?.appOrigin ?? "";
   if (boards.length === 0) {
-    main.innerHTML = `<div class="card"><h1>No portals yet</h1><p class="muted">Add companies with their careers URLs under <a href="${appOrigin}/portals?section=tracked" target="_blank" rel="noopener">Portals › Tracked companies</a>. Then scan them from here.</p></div>`;
+    main.innerHTML = `<div class="card"><h1>No portals yet</h1><p class="muted">Add companies with their careers URLs under <a href="${appOrigin}/profile/target-companies?section=tracked" target="_blank" rel="noopener">Portals › Tracked companies</a>. Then scan them from here.</p></div>`;
     return;
   }
   const missing = await missingOrigins(boards);
