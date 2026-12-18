@@ -35,7 +35,7 @@ function sentencesOf(trace: AiTraceChunk[]): string[] {
 // skip roles restricted elsewhere — left to itself it reads the US-heavy open web. seed: Explore asking for a hunt
 // (its "Hunt in …" button), opening the panel with that text.
 export default function AiHunt({ user, workbook, today, known, places = [], seed }: { user: User | null; workbook: Workbook | null; today: string; known: { urls: string[]; companies: string[]; roles: string[] }; places?: string[]; seed?: { text: string; n: number } | null }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [intent, setIntent] = useState("");
   const [local, setLocal] = useState(true);
   const panel = useRef<HTMLElement>(null);
@@ -43,7 +43,8 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
   // A new seed opens the panel with its text (set while rendering, React's pattern for state that follows a prop);
   // the scroll and focus wait for the panel to be drawn.
   const [seedSeen, setSeedSeen] = useState(seed?.n ?? 0);
-  if (seed && seed.n !== seedSeen) { setSeedSeen(seed.n); setOpen(true); setIntent(seed.text); setLocal(true); }
+  // An empty seed only opens the panel (Find jobs' "Hunt with AI" button), keeping what was typed.
+  if (seed && seed.n !== seedSeen) { setSeedSeen(seed.n); setOpen(true); if (seed.text) { setIntent(seed.text); setLocal(true); } }
   useEffect(() => {
     if (!seed) return;
     panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }); field.current?.focus();
@@ -104,7 +105,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
   const notAdded = offers.filter((o) => !added[o.url]);
 
   return (
-    <section ref={panel} className="card scroll-mt-6 p-4" aria-label="AI hunt">
+    <section ref={panel} hidden={!open} className="card scroll-mt-6 p-4" aria-label="AI hunt">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
         <span><span className="flex items-center gap-1.5 font-display text-ui font-semibold text-jh-ink"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Search the web with AI</span><span className="block text-sm text-jh-mute">Describe the role in your own words. The AI searches the public web and shows its reasoning as it goes.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
