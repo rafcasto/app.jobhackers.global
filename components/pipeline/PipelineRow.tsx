@@ -40,9 +40,12 @@ export default function PipelineRow({ app, selected, onToggle, focused, next, sh
   );
   if (!onToggle) return <li>{link}</li>;
   return (
-    <li className={`-mx-3 grid grid-cols-[1.75rem_minmax(0,1fr)] items-center px-3 has-[:focus-visible]:bg-jh-mist ${stripe} ${focused || selected ? "bg-jh-mist" : ""}`}>
-      <input type="checkbox" checked={!!selected} onChange={onToggle} aria-label={`Select ${app.company}, ${app.role}`} />
-      {link}
+    // The stripe sits on a wrapper, not on the <li>: the list's divide-y recolours every <li> border after the first.
+    <li>
+      <div className={`-mx-3 grid grid-cols-[1.75rem_minmax(0,1fr)] items-center px-3 has-[:focus-visible]:bg-jh-mist ${stripe} ${focused || selected ? "bg-jh-mist" : ""}`}>
+        <input type="checkbox" checked={!!selected} onChange={onToggle} aria-label={`Select ${app.company}, ${app.role}`} />
+        {link}
+      </div>
     </li>
   );
 }
