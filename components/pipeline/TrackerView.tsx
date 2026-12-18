@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BadgeCheck, BookmarkPlus, Download, Kanban, List, ListChecks, Plus, Scale, Star, X } from "lucide-react";
+import { BadgeCheck, BookmarkPlus, Download, Kanban, List, ListChecks, Plus, Scale, SlidersHorizontal, Star, X } from "lucide-react";
 import MoreMenu from "@/components/shell/MoreMenu";
 import PageHeader from "@/components/shell/PageHeader";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
@@ -190,26 +190,77 @@ export default function TrackerView() {
     setBulkNote(failed.length ? `${failed.length} not saved: ${failed.join(", ")}` : `Saved as ${STATE_LABEL[state]}.`);
   }
 
-  // Where the active roles come from: shown above the board and on the Active list.
-  const mixCard = mix.total > 0 && (
-    <div className="card p-4" aria-label="Where your active roles come from">
-      <p className="font-display text-sm font-semibold text-jh-ink">Where your {mix.total} active roles come from</p>
-      <div className="mt-3 flex h-2 overflow-hidden rounded-pill bg-jh-mist" role="img" aria-label={`${mix.visible} visible, ${mix.hidden} hidden`}>
+  // Zone 2's status line: where the active roles come from, as one thin bar and one line (the meanings are in the Key).
+  const mixLine = mix.total > 0 && (
+    <div className="space-y-2" aria-label="Where your active roles come from">
+      <div className="flex h-1.5 max-w-sm overflow-hidden rounded-pill bg-jh-mist" role="img" aria-label={`${mix.visible} visible, ${mix.hidden} hidden`}>
         <span className="bg-mkt-vis" style={{ width: `${(mix.visible / mix.total) * 100}%` }} /><span className="bg-mkt-hid" style={{ width: `${(mix.hidden / mix.total) * 100}%` }} />
       </div>
-      <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-jh-body">
-        <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-mkt-vis align-[-1px]" aria-hidden /><span className="font-semibold text-jh-ink">Visible</span> <Mono>{mix.visible}</Mono> · <Mono>{mix.vPast}</Mono> got past Applied <span className="text-jh-mute">· {MARKET_MEANING.visible}</span></span>
-        <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-[3px] bg-mkt-hid align-[-1px]" aria-hidden /><span className="font-semibold text-jh-ink">Hidden</span> <Mono>{mix.hidden}</Mono> · <Mono>{mix.hPast}</Mono> got past Applied <span className="text-jh-mute">· {MARKET_MEANING.hidden}</span></span>
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-jh-mute">
+        <span title={MARKET_MEANING.visible}><span className="mr-1.5 inline-block h-2 w-2 rounded-[2px] bg-mkt-vis align-[0px]" aria-hidden /><span className="text-jh-ink">Visible</span> <Mono>{mix.visible}</Mono> · <Mono>{mix.vPast}</Mono> past Applied</span>
+        <span title={MARKET_MEANING.hidden}><span className="mr-1.5 inline-block h-2 w-2 rounded-[2px] bg-mkt-hid align-[0px]" aria-hidden /><span className="text-jh-ink">Hidden</span> <Mono>{mix.hidden}</Mono> · <Mono>{mix.hPast}</Mono> past Applied</span>
       </p>
     </div>
   );
 
+  // Market and score sit behind one Filters button; the button says how many are on.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersOn = (market !== "all" ? 1 : 0) + (min !== null ? 1 : 0);
+  const filtersButton = (
+    <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} className="btn-secondary btn-sm h-9"><SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Filters{filtersOn ? ` (${filtersOn})` : ""}</button>
+  );
+  const scoreSelect = (
+    <select className="field h-9 w-auto py-0 text-sm" value={min ?? ""} onChange={(e) => setMin(e.target.value ? Number(e.target.value) : null)} aria-label="Minimum score">
+      <option value="">Any score</option>
+      {SCORE_FLOORS.map((f) => <option key={f} value={f}>score ≥ {f}</option>)}
+    </select>
+  );
+  const searchBox = <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role…" aria-label="Search applications" />;
+  const filterPanel = (extra?: ReactNode, n = marketCounts) => (filtersOpen || filtersOn > 0) && (
+    <div className="flex flex-wrap items-center gap-2" aria-label="Filters">
+      {marketSwitch(n)}
+      {scoreSelect}
+      {extra}
+      {filtersOn > 0 && <button type="button" onClick={() => { setMarket("all"); setMin(null); }} className="quiet text-sm">Clear filters</button>}
+    </div>
+  );
+  // Footer: what every status, score and market means (career-ops' legend), one click away.
+  const key = (
+    <details className="group border-t border-jh-line pt-4 text-label text-jh-mute">
+      <summary className="cursor-pointer list-none text-sm text-jh-ink underline-offset-2 hover:underline">Key: statuses, scores and markets</summary>
+      <div className="mt-3 max-w-prose space-y-3">
+        <p><span className="font-medium text-jh-ink">Score</span> is the fit out of 5 from the evaluation report: {scoreLegendSentence() as string}. <span className="font-medium text-jh-ink">No score</span> {NO_SCORE_KEY as string}</p>
+        <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+          {TABS.map((t) => (
+            <div key={t} className="flex gap-2">
+              <dt className="w-24 shrink-0 text-xs font-medium text-jh-ink">{t === "INBOX" ? "Inbox" : tabLabel(t)}</dt>
+              <dd className="min-w-0">{tabMeaning(t) as string}</dd>
+            </div>
+          ))}
+        </dl>
+        <p><span className="font-medium text-jh-ink">Visible market</span> {MARKET_MEANING.visible} · <span className="font-medium text-jh-ink">Hidden market</span> {MARKET_MEANING.hidden}</p>
+      </div>
+    </details>
+  );
+  const shownLine = tab !== "INBOX" && (rows.length !== tabTotal || hiddenHere > 0) && (
+    <p className="flex flex-wrap items-baseline gap-x-3 text-xs text-jh-mute">
+      {rows.length !== tabTotal && <span><Mono>{rows.length}</Mono> of <Mono>{tabTotal}</Mono> shown</span>}
+      {hiddenHere > 0 && (
+        <button type="button" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)} className="link text-xs">
+          {`${showHidden ? "Hide" : "Show"} ${hiddenHere} ${tab === "ALL" ? "closed, skipped, or discarded" : "closed"} ${hiddenHere === 1 ? "posting" : "postings"}`}
+        </button>
+      )}
+    </p>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Zone 1 — header: Add a job; everything else in More. */}
       <PageHeader eyebrow="JobHacking" title="Pipeline" intro={p.loading ? "Your inbox and your tracked applications." : `${inboxCount} in inbox · ${counts.ALL} active`}
         actions={<>
           <MoreMenu items={[
             { key: "compare", label: "Compare roles", icon: Scale, onSelect: () => router.push("/pipeline/compare") },
+            ...(!boardOn ? [{ key: "board", label: "Try the board view", icon: Kanban, onSelect: () => { setBoardOn(true); setLayout("board"); } }] : []),
             ...(tab !== "INBOX" && !isBoard ? [
               { key: "csv", label: rows.length === 1 ? "Download the 1 row shown (CSV)" : `Download the ${rows.length} rows shown (CSV)`, icon: Download, disabled: rows.length === 0, onSelect: downloadCsv },
               { key: "bulk", label: bulk ? "Stop changing rows in bulk" : "Change status or market in bulk", icon: ListChecks, disabled: rows.length === 0, onSelect: () => { setBulk(!bulk); setSelected(new Set()); } },
@@ -219,131 +270,96 @@ export default function TrackerView() {
           <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add a job</button>
         </>} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {isBoard ? <span /> : <Segmented<Group> label="Pipeline" value={group} onChange={pickGroup} items={[
-          { key: "inbox", label: "Inbox", ...(counts.INBOX ? { badge: { n: counts.INBOX } } : {}) },
-          { key: "active", label: "Active", ...(counts.ALL ? { badge: { n: counts.ALL } } : {}) },
-          { key: "closed", label: "Closed", ...(closedTotal ? { badge: { n: closedTotal } } : {}) },
-        ]} />}
-        {boardOn && <Segmented<PipelineLayout> label="Pipeline layout" value={layout} onChange={setLayout} items={[{ key: "list", label: "List", icon: List }, { key: "board", label: "Board", icon: Kanban }]} />}
-      </div>
-      {!boardOn && group === "active" && (
-        <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
-          <p className="text-sm text-jh-mute"><span className="font-semibold text-jh-ink">Try the board view.</span> See your active roles by stage, coloured by visible and hidden market.</p>
-          <button type="button" className="btn-secondary btn-sm" onClick={() => { setBoardOn(true); setLayout("board"); }}>Turn on</button>
+      {/* Zone 2 — where you are, how to narrow it, and one status line. */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {isBoard ? <span /> : <Segmented<Group> label="Pipeline" value={group} onChange={pickGroup} items={[
+            { key: "inbox", label: "Inbox", ...(counts.INBOX ? { badge: { n: counts.INBOX } } : {}) },
+            { key: "active", label: "Active", ...(counts.ALL ? { badge: { n: counts.ALL } } : {}) },
+            { key: "closed", label: "Closed", ...(closedTotal ? { badge: { n: closedTotal } } : {}) },
+          ]} />}
+          {boardOn && <Segmented<PipelineLayout> label="Pipeline layout" value={layout} onChange={setLayout} items={[{ key: "list", label: "List", icon: List }, { key: "board", label: "Board", icon: Kanban }]} />}
         </div>
-      )}
-
-      {isBoard ? <>
-        {mixCard}
-        <div className="flex flex-wrap items-center gap-2">
-          <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role…" aria-label="Search applications" />
-          {marketSwitch({ all: mix.total, visible: mix.visible, hidden: mix.hidden })}
-          <select className="field h-9 w-auto py-0 text-sm" value={min ?? ""} onChange={(e) => setMin(e.target.value ? Number(e.target.value) : null)} aria-label="Minimum score">
-            <option value="">Any score</option>
-            {SCORE_FLOORS.map((f) => <option key={f} value={f}>score ≥ {f}</option>)}
-          </select>
-        </div>
-        {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p>
-          : <PipelineBoard rows={boardRows} onMove={(a, state) => setApplicationStatus(p.uid!, a, state, p.today, "Moved on the board")} />}
-        {inboxCount > 0 && <p className="text-sm text-jh-mute">Not on the board: <button type="button" className="link text-sm" onClick={() => { setLayout("list"); setChosen("INBOX"); }}><Mono>{inboxCount}</Mono> in Inbox</button>, waiting to be evaluated.</p>}
-      </> : <>
-      {group === "active" && mixCard}
-      {tab !== "INBOX" && <>
-        <div className="flex flex-wrap items-center gap-2">
-          <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role…" aria-label="Search applications" />
-          {marketSwitch(marketCounts)}
-          <label className="flex items-center gap-2 text-sm text-jh-mute">Status
+        {isBoard ? <>
+          <div className="flex flex-wrap items-center gap-2">{searchBox}{filtersButton}</div>
+          {filterPanel(undefined, { all: mix.total, visible: mix.visible, hidden: mix.hidden })}
+          {mixLine}
+        </> : tab === "INBOX" ? (
+          (marketCounts.hidden > 0 || market !== "all") && <div className="flex flex-wrap items-center gap-2">{marketSwitch(marketCounts)}</div>
+        ) : <>
+          <div className="flex flex-wrap items-center gap-2">
+            {searchBox}
             <select className="field h-9 w-auto py-0 text-sm" value={tab} onChange={(e) => { setChosen(e.target.value as PipelineTab); setSelected(new Set()); }} aria-label="Status">
               {TABS.filter((t) => groupOf(t) === group).map((t) => <option key={t} value={t}>{tabLabel(t)} ({counts[t] ?? 0})</option>)}
             </select>
-          </label>
-          <select className="field h-9 w-auto py-0 text-sm" value={min ?? ""} onChange={(e) => setMin(e.target.value ? Number(e.target.value) : null)} aria-label="Minimum score">
-            <option value="">Any score</option>
-            {SCORE_FLOORS.map((f) => <option key={f} value={f}>score ≥ {f}</option>)}
-          </select>
-          <MoreMenu label="Saved views" trigger={<><Star className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Saved views</>} items={[
-            ...views.map((v) => ({ key: `open-${v.name}`, label: v.name, onSelect: () => applyView(v) })),
-            { key: "save", label: "Save this view…", icon: BookmarkPlus, onSelect: () => setSavingView(true) },
-            ...views.map((v) => ({ key: `rm-${v.name}`, label: `Remove “${v.name}”`, icon: X, tone: "danger" as const, onSelect: () => setViews(removeView(views, v.name)) })),
-          ]} />
-        </div>
-        {savingView && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-          <input autoFocus className="field h-8 w-40 py-0 text-sm" value={viewName} onChange={(e) => setViewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveView(); } if (e.key === "Escape") setSavingView(false); }} placeholder="View name" aria-label="View name" maxLength={40} />
-          <button type="button" onClick={saveView} className="quiet text-sm">Save view</button>
-          <button type="button" onClick={() => { setSavingView(false); setViewError(null); }} className="quiet text-sm">Cancel</button>
-          {viewError && <span className="text-jh-red">{viewError}</span>}
-          <span className="text-xs text-jh-mute">Saved in this browser only.</span>
+            {filtersButton}
           </div>
-        )}
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <details className="group text-label text-jh-mute">
-            <summary className="flex cursor-pointer list-none items-baseline gap-2 py-1">
-              <span className="min-w-0 flex-1"><span className="font-medium text-jh-ink">{tabLabel(tab)}:</span> {tabMeaning(tab) as string}</span>
-              <span className="shrink-0 text-xs text-jh-ink underline-offset-2 group-open:hidden hover:underline">What do these mean?</span>
-              <span className="hidden shrink-0 text-xs text-jh-ink group-open:inline">Hide key</span>
-            </summary>
-            <div className="mt-1 rounded-sm border border-jh-line px-4 py-3">
-              <p><span className="font-medium text-jh-ink">Score</span> is the fit out of 5 from the evaluation report: {scoreLegendSentence() as string}. <span className="font-medium text-jh-ink">No score</span> {NO_SCORE_KEY as string}</p>
-              <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
-                {TABS.map((t) => (
-                  <div key={t} className="flex gap-2">
-                    <dt className="w-24 shrink-0 text-xs font-medium text-jh-ink">{t === "INBOX" ? "Inbox" : tabLabel(t)}</dt>
-                    <dd className="min-w-0">{tabMeaning(t) as string}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </details>
-          {hiddenHere > 0 && (
-            <button type="button" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)} className="link text-xs">
-              {`${showHidden ? "Hide" : "Show"} ${hiddenHere} ${tab === "ALL" ? "closed, skipped, or discarded" : "closed"} ${hiddenHere === 1 ? "posting" : "postings"}`}
-            </button>
+          {filterPanel(
+            <MoreMenu label="Saved views" trigger={<><Star className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Saved views</>} items={[
+              ...views.map((v) => ({ key: `open-${v.name}`, label: v.name, onSelect: () => applyView(v) })),
+              { key: "save", label: "Save this view…", icon: BookmarkPlus, onSelect: () => setSavingView(true) },
+              ...views.map((v) => ({ key: `rm-${v.name}`, label: `Remove “${v.name}”`, icon: X, tone: "danger" as const, onSelect: () => setViews(removeView(views, v.name)) })),
+            ]} />,
           )}
-        </div>
-      </>}
+          {savingView && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <input autoFocus className="field h-8 w-40 py-0 text-sm" value={viewName} onChange={(e) => setViewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveView(); } if (e.key === "Escape") setSavingView(false); }} placeholder="View name" aria-label="View name" maxLength={40} />
+              <button type="button" onClick={saveView} className="quiet text-sm">Save view</button>
+              <button type="button" onClick={() => { setSavingView(false); setViewError(null); }} className="quiet text-sm">Cancel</button>
+              {viewError && <span className="text-jh-red">{viewError}</span>}
+              <span className="text-xs text-jh-mute">Saved in this browser only.</span>
+            </div>
+          )}
+          {group === "active" && mixLine}
+        </>}
+      </div>
 
-      {tab === "INBOX" ? <>
-        <div className="flex flex-wrap items-center gap-2">{marketSwitch(marketCounts)}</div>
+      {/* Zone 3 + 4 — one notice, then the rows. */}
+      {isBoard ? (
+        <div className="space-y-3">
+          {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p>
+            : <PipelineBoard rows={boardRows} onMove={(a, state) => setApplicationStatus(p.uid!, a, state, p.today, "Moved on the board")} />}
+          {inboxCount > 0 && <p className="text-sm text-jh-mute">Not on the board: <button type="button" className="link text-sm" onClick={() => { setLayout("list"); setChosen("INBOX"); }}><Mono>{inboxCount}</Mono> in Inbox</button>, waiting to be evaluated.</p>}
+        </div>
+      ) : tab === "INBOX" ? (
         <InboxView p={p} review={review} market={market} />
-      </> : <>
-      {bulk && (
-        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-jh-2" role="region" aria-label="Status for selected applications">
-          <span className="text-jh-ink"><Mono>{selectedRows.length}</Mono> selected</span>
-          <select className="field h-8 w-auto py-0 text-sm" defaultValue="" disabled={bulkBusy} onChange={(e) => { if (e.target.value) void setStatusFor(e.target.value as ApplicationState); e.target.value = ""; }} aria-label="Set status…">
-            <option value="" disabled>{bulkBusy ? "Saving…" : "Set status…"}</option>
-            {BULK_STATES.map((s) => <option key={s} value={s}>{STATE_LABEL[s]}</option>)}
-          </select>
-          <select className="field h-8 w-auto py-0 text-sm" defaultValue="" disabled={bulkBusy} onChange={(e) => { if (e.target.value) void setMarketFor(e.target.value as Market); e.target.value = ""; }} aria-label="Set market…">
-            <option value="" disabled>Set market…</option>
-            <option value="visible">Visible market</option>
-            <option value="hidden">Hidden market</option>
-          </select>
-          <button type="button" onClick={() => setSelected(new Set(rows.map((a) => a.id)))} className="quiet text-sm">Select all shown</button>
-          <button type="button" onClick={() => setSelected(new Set())} className="quiet text-sm">Clear</button>
-          <button type="button" onClick={() => { setBulk(false); setSelected(new Set()); }} className="quiet text-sm">Done</button>
-        </div>
-      )}
-      {bulkNote && <p className="text-sm text-jh-mute" role="status">{bulkNote}</p>}
-
-      {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : tracked.length === 0 ? (
-        <div className="card p-6">
-          <EmptyState title="No tracked applications yet" body="Evaluate a posting from your inbox, or paste the one you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<Link href="/pipeline/new" className="btn-secondary btn-sm">Evaluate a posting</Link>} />
-        </div>
-      ) : rows.length === 0 ? (
-        <div className="card p-6"><EmptyState title="Nothing here" body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : market !== "all" && tabRows.length > 0 ? `No ${market} market roles here.` : "No application matches this filter."} /></div>
       ) : (
-        <div className="space-y-2">
-          {rows.length !== tabTotal && <p className="text-xs text-jh-mute"><Mono>{rows.length}</Mono> of <Mono>{tabTotal}</Mono> shown</p>}
-          <ol className="rows card px-4 py-1" aria-label={tabLabel(tab)}>
-            {grouped.flatMap((g) => g.items).map((a) => <PipelineRow key={a.id} app={a} today={p.today} next={nextOf(a)} selected={selected.has(a.id)} onToggle={bulk ? () => toggle(a.id) : undefined} />)}
-          </ol>
+        <div className="space-y-3">
+          {bulk && (
+            <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-jh-2" role="region" aria-label="Status for selected applications">
+              <span className="text-jh-ink"><Mono>{selectedRows.length}</Mono> selected</span>
+              <select className="field h-8 w-auto py-0 text-sm" defaultValue="" disabled={bulkBusy} onChange={(e) => { if (e.target.value) void setStatusFor(e.target.value as ApplicationState); e.target.value = ""; }} aria-label="Set status…">
+                <option value="" disabled>{bulkBusy ? "Saving…" : "Set status…"}</option>
+                {BULK_STATES.map((s) => <option key={s} value={s}>{STATE_LABEL[s]}</option>)}
+              </select>
+              <select className="field h-8 w-auto py-0 text-sm" defaultValue="" disabled={bulkBusy} onChange={(e) => { if (e.target.value) void setMarketFor(e.target.value as Market); e.target.value = ""; }} aria-label="Set market…">
+                <option value="" disabled>Set market…</option>
+                <option value="visible">Visible market</option>
+                <option value="hidden">Hidden market</option>
+              </select>
+              <button type="button" onClick={() => setSelected(new Set(rows.map((a) => a.id)))} className="quiet text-sm">Select all shown</button>
+              <button type="button" onClick={() => setSelected(new Set())} className="quiet text-sm">Clear</button>
+              <button type="button" onClick={() => { setBulk(false); setSelected(new Set()); }} className="quiet text-sm">Done</button>
+            </div>
+          )}
+          {bulkNote && <p className="text-sm text-jh-mute" role="status">{bulkNote}</p>}
+          {shownLine}
+          {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : tracked.length === 0 ? (
+            <div className="card p-6">
+              <EmptyState title="No tracked applications yet" body="Evaluate a posting from your inbox, or paste the one you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<Link href="/pipeline/new" className="btn-secondary btn-sm">Evaluate a posting</Link>} />
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="card p-6"><EmptyState title="Nothing here" body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : market !== "all" && tabRows.length > 0 ? `No ${market} market roles here.` : "No application matches this filter."} /></div>
+          ) : (
+            <ol className="rows card px-4 py-1" aria-label={tabLabel(tab)}>
+              {grouped.flatMap((g) => g.items).map((a) => <PipelineRow key={a.id} app={a} today={p.today} next={nextOf(a)} selected={selected.has(a.id)} onToggle={bulk ? () => toggle(a.id) : undefined} />)}
+            </ol>
+          )}
+          {sweep && !p.loading && rows.length > 0 && <SponsorSweep pipeline={p} apps={rows} />}
         </div>
       )}
-      {sweep && !p.loading && rows.length > 0 && <SponsorSweep pipeline={p} apps={rows} />}
-      </>}
-      </>}
+
+      {!(tab === "INBOX" && !isBoard) && key}
 
       {adding && p.uid && <AddApplicationSheet uid={p.uid} user={p.user} today={p.today} onClose={closeAdding} onAdded={(id) => { addedRef.current = true; router.replace(appHref(id)); }} />}
     </div>
