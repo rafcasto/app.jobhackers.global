@@ -241,7 +241,7 @@ export default function InboxView({ p, review, market = "all" }: { p: ReturnType
           )}
           {passed.length === 0 ? <p className="text-sm text-jh-mute">No matches. Loosen the filters to see more of your inbox.</p> : (
             <ol className="rows card px-4 py-1">{passed.map((a) => (
-              <PipelineRow key={a.id} app={a} today={p.today} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id} />
+              <PipelineRow key={a.id} app={a} today={p.today} showState={false} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id} />
             ))}</ol>
           )}
         </section>
