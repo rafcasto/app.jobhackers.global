@@ -19,8 +19,12 @@ export default function PipelineRow({ app, selected, onToggle, focused, next, sh
   const run = runBadge(app.evaluationRun);
   // The mockup's row: score · company and role, then the market tag and the next step · status · ›. The rest (report
   // number, days in stage, industry, dates) lives on the row's own page.
+  // The market stripe and hover wrap the whole row. A selectable row carries them on the <li>, so its checkbox sits
+  // inside the stripe with the row, not outside it.
+  const stripe = `border-l-[3px] ${marketStripe(app)} rounded-l-none rounded-r-sm transition-colors duration-200 ease-out hover:bg-jh-mist`;
+  const cols = showState ? "grid-cols-[2.5rem_minmax(0,1fr)_auto_auto]" : "grid-cols-[2.5rem_minmax(0,1fr)_auto]";
   const link = (
-    <Link href={appHref(app.id)} className={`row w-full ${showState ? "grid-cols-[2.5rem_minmax(0,1fr)_auto_auto]" : "grid-cols-[2.5rem_minmax(0,1fr)_auto]"} items-center py-3 -mx-3 px-3 text-left rounded-l-none rounded-r-sm border-l-[3px] transition-colors duration-200 ease-out hover:bg-jh-mist focus-visible:bg-jh-mist ${marketStripe(app)} ${focused ? "bg-jh-mist" : ""}`}>
+    <Link href={appHref(app.id)} className={`row w-full ${cols} items-center py-3 text-left ${onToggle ? "" : `-mx-3 px-3 focus-visible:bg-jh-mist ${stripe} ${focused ? "bg-jh-mist" : ""}`}`}>
       <span>{typeof app.score === "number" ? <ScoreMark score={app.score} /> : <TriageMark app={app} />}</span>
       <span className="min-w-0">
         <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{app.company} <span className="font-body text-sm font-normal text-jh-mute">· {app.role}</span></span>
@@ -36,7 +40,7 @@ export default function PipelineRow({ app, selected, onToggle, focused, next, sh
   );
   if (!onToggle) return <li>{link}</li>;
   return (
-    <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-center">
+    <li className={`-mx-3 grid grid-cols-[1.75rem_minmax(0,1fr)] items-center px-3 has-[:focus-visible]:bg-jh-mist ${stripe} ${focused || selected ? "bg-jh-mist" : ""}`}>
       <input type="checkbox" checked={!!selected} onChange={onToggle} aria-label={`Select ${app.company}, ${app.role}`} />
       {link}
     </li>
