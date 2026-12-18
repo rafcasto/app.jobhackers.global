@@ -21,7 +21,7 @@ export default function TrueNorthStatement({ workbook }: { workbook: Workbook | 
       <Navigation className="pointer-events-none absolute -right-14 -top-10 h-60 w-60 text-white/5" strokeWidth={1} aria-hidden />
       <span className="eyebrow text-jh-mute-2">Your target</span>
       <p className="goal-statement mt-3 relative">
-        I&rsquo;m going for a <Blank k="seniority" b={b} /> <Blank k="role" b={b} /> role in <Blank k="industry" b={b} />, based in <Blank k="location" b={b} />, at <Blank k="salary" b={b} />, in a <Blank k="companyType" b={b} />.
+        I&rsquo;m going for a <Blank k="seniority" b={b} /> <Blank k="role" b={b} /> role, based in <Blank k="location" b={b} />, at <Blank k="salary" b={b} />.
       </p>
     </section>
   );

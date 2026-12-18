@@ -1,5 +1,5 @@
 // Reading the member's archetypes — written in their own words under Targets › Target roles — into the structured
-// list the scan matches titles against. One model call per change of the text (or of the title, seniority and industry
+// list the scan matches titles against. One model call per change of the text (or of the title and seniority
 // that give it context), cached by a hash of those inputs; the extension's /me and /api/search/profile both come through
 // `refreshSearchProfile`. Server only: it calls Claude. The Firestore store is handed in (lib/server/searchProfile.ts),
 // so the cache logic, the hash and the fallback run in node under test.
@@ -19,7 +19,7 @@ export const RETRY_AFTER_MS = 60 * 60 * 1000;
 const TEXT_MAX = 6_000, CONTEXT_MAX = 200;
 
 /** What the reading depends on — change any of it and the cache is stale. */
-export interface ProfileInputs { archetypes: string; role?: string; seniority?: string; industry?: string }
+export interface ProfileInputs { archetypes: string; role?: string; seniority?: string }
 
 /** An archetype as the model read it: the matcher's fields plus the level and what a company is buying, for the member to check. */
 export interface ExpandedArchetype extends SearchArchetype { level?: string; buying?: string }
@@ -40,12 +40,12 @@ export interface SearchProfile {
 export interface ProfileStore { read(): Promise<SearchProfile | null>; write(p: SearchProfile): Promise<void> }
 
 const clip = (s: string | undefined, n: number) => (s ?? "").trim().slice(0, n);
-export const normalizeInputs = (i: ProfileInputs): Required<ProfileInputs> => ({ archetypes: clip(i.archetypes, TEXT_MAX), role: clip(i.role, CONTEXT_MAX), seniority: clip(i.seniority, CONTEXT_MAX), industry: clip(i.industry, CONTEXT_MAX) });
+export const normalizeInputs = (i: ProfileInputs): Required<ProfileInputs> => ({ archetypes: clip(i.archetypes, TEXT_MAX), role: clip(i.role, CONTEXT_MAX), seniority: clip(i.seniority, CONTEXT_MAX) });
 
 /** The cache key: the same inputs read the same way. */
 export function profileHash(inputs: ProfileInputs): string {
   const n = normalizeInputs(inputs);
-  return createHash("sha256").update(JSON.stringify([SEARCH_PROFILE_MODEL, n.archetypes, n.role, n.seniority, n.industry])).digest("hex").slice(0, 32);
+  return createHash("sha256").update(JSON.stringify([SEARCH_PROFILE_MODEL, n.archetypes, n.role, n.seniority])).digest("hex").slice(0, 32);
 }
 
 // ---- The fallback: the archetype names alone, from the text's own shape ----
@@ -128,7 +128,7 @@ export type UsageHook = (usage: Anthropic.Usage, model: string, stopReason: stri
 export async function expandArchetypes(inputs: ProfileInputs, onUsage?: UsageHook): Promise<ExpandedArchetype[]> {
   const n = normalizeInputs(inputs);
   if (!anthropicConfigured()) throw new Error("ANTHROPIC_API_KEY is not set");
-  const context = [n.role && `Job title: ${n.role}`, n.seniority && `Seniority: ${n.seniority}`, n.industry && `Industry: ${n.industry}`].filter(Boolean).join("\n");
+  const context = [n.role && `Job title: ${n.role}`, n.seniority && `Seniority: ${n.seniority}`].filter(Boolean).join("\n");
   const client = anthropicClient();
   let message;
   try {

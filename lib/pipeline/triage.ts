@@ -47,7 +47,7 @@ export function triageBrief(wb: Workbook | null | undefined, archetypes: TriageA
 
   return [
     `# ${name} — Triage Brief`, "",
-    "## Identity", `${identity}. ${where ? `Based in ${where}. ` : ""}${rights ? `Work authorization: ${rights}.` : "Work authorization: not stated."}${first(w.industry?.industry) ? ` Target industry: ${first(w.industry?.industry)}.` : ""}`, "",
+    "## Identity", `${identity}. ${where ? `Based in ${where}. ` : ""}${rights ? `Work authorization: ${rights}.` : "Work authorization: not stated."}`, "",
     "## Target Archetypes", "A direct hit scores 4–5; an adjacent title 3; a mismatch 1–2. An analog archetype is a valid target, not a miss.", "",
     "| # | Archetype | What they buy (the member's proof) | Titles it covers |", "|---|---|---|---|", ...archetypeRows, "",
     first(w.roles?.archetypes) ? `In the member's own words:\n${first(w.roles?.archetypes)}` : "", lines(w.roles?.exclude).length ? `Titles that are never a target: ${lines(w.roles?.exclude).join(", ")}` : "", "",

@@ -34,12 +34,6 @@ test("workplace and job type: only roles that say otherwise are hidden", () => {
   assert.deepEqual(scanFilterConfig({ [JOB_FILTERS_SECTION]: { workplace: "nonsense" } }).workplace_filter, null);
 });
 
-test("block_hard drops a place even when a country it names is always allowed", () => {
-  const v = verdictFor({ [SCAN_FILTERS_SECTION]: { countries: "New Zealand", cities: "", block: "", blockHard: "Auckland", maxAgeDays: "0" } });
-  assert.equal(v(job({ location: "Auckland, New Zealand" })), "location");
-  assert.equal(v(job({ location: "Wellington, New Zealand" })), "pass");
-});
-
 test("hidden counts read as one line", () => {
   assert.equal(hiddenLine({ ...noneHidden(), location: 3, salary: 2 }), "3 elsewhere, 2 below your pay floor");
   assert.equal(hiddenLine(noneHidden()), "");

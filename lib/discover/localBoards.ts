@@ -34,7 +34,7 @@ const CATALOG_NAMES = new Map(JOB_BOARD_CATALOG.map((b) => [b.name.toLowerCase()
 /** Every board name LOCAL_BOARDS uses (tests check each is in the catalog). */
 export const LOCAL_BOARD_NAMES = [...new Set(LOCAL_BOARDS.flatMap((g) => g.boards))];
 
-/** The places the member's location filter allows (countries, then cities); empty means "anywhere". */
+/** The places Targets › Location allows (countries, then cities); empty means "anywhere". */
 export function placesOf(filters: ScanFilterConfig): string[] {
   return filters.location_filter?.allow ?? [];
 }

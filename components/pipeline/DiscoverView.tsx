@@ -94,7 +94,7 @@ export default function DiscoverView() {
   // AI hunt's dedup (upstream assembleDedupContext): the pipeline's postings, companies and roles, and the scan's candidates.
   const huntKnown = useMemo(() => ({ urls: [...p.applications.map((a) => a.url ?? ""), ...candidates.map((c) => c.url)].filter(Boolean), companies: [...p.applications.map((a) => a.company), ...candidates.map((c) => c.company)], roles: p.applications.map((a) => a.role) }), [p.applications, candidates]);
   const dismissed = useMemo(() => seen?.dismissed ?? {}, [seen]);
-  // career-ops' location filter and posting-age limit (Portals › Location filter), on whichever engine's result: what
+  // career-ops' location filter (Targets › Location) and posting-age limit (Portals › Posting age), on whichever engine's result: what
   // fails them is counted, not shown — as scan.mjs counts its filtered_location / filtered_age rows. Then dedup as
   // scan.mjs does: the exact URL, then company+role, against the tracker and the scan history (the candidates).
   const filters = useMemo(() => scanFilterConfig(workbook), [workbook]);
@@ -263,7 +263,7 @@ export default function DiscoverView() {
               <Mono className="text-jh-ink">{boards.length}</Mono> careers page{boards.length === 1 ? "" : "s"}{companiesWithoutUrl > 0 && <> · <Mono>{companiesWithoutUrl}</Mono> tracked compan{companiesWithoutUrl === 1 ? "y" : "ies"} without a URL (not scanned)</>}
               {include.length > 0 ? <> · title filter: <span className="text-jh-ink">{include.join(" · ")}</span></> : <> · <Link href="/portals?section=title-filter" className="link text-sm">no title filter</Link> — your archetypes decide</>}
               {exclude.length > 0 && <> · negative: {exclude.join(" · ")}</>}
-              {" · "}<Link href="/portals?section=scan-filters" className="link text-sm">{filters.location_filter?.allow?.length ? `roles in ${filters.location_filter.allow.join(" · ")}` : "roles from anywhere"}</Link>{filters.max_posting_age_days > 0 ? `, posted in the last ${filters.max_posting_age_days} days` : ""}
+              {" · "}<Link href="/profile/targets?section=location" className="link text-sm">{filters.location_filter?.allow?.length ? `roles in ${filters.location_filter.allow.join(" · ")}` : "roles from anywhere"}</Link>{", "}<Link href="/portals?section=scan-filters" className="link text-sm">{filters.max_posting_age_days > 0 ? `posted in the last ${filters.max_posting_age_days} days` : "any posting age"}</Link>
               {hiddenTotal(hidden) > 0 && <> · hidden: {hiddenLine(hidden)}</>}
               {byDescription && <> · <Link href="/portals?section=description-filters" className="link text-sm">description filters</Link> hid {byDescription}</>}
             </p>
@@ -286,7 +286,7 @@ export default function DiscoverView() {
               <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-jh-mute">
                 <MapPin className="h-4 w-4 shrink-0 self-center text-jh-mute" strokeWidth={1.5} aria-hidden />
                 <span>{mostlyElsewhere ? <><Mono className="text-jh-ink">{hidden.location}</Mono> of <Mono>{hidden.location + readable}</Mono> roles were outside {places.join(" · ")}.</> : "No location set, so you're seeing roles from anywhere."}</span>
-                {noPlace && <Link href="/portals?section=scan-filters" className="link text-sm">Set your location</Link>}
+                {noPlace && <Link href="/profile/targets?section=location" className="link text-sm">Set your location</Link>}
                 {mostlyElsewhere && localBoards.length > 0 && boardsAdded.length === 0 && <button type="button" onClick={() => void addLocalBoards()} disabled={addingBoards || !uid} className="link text-sm" title={localBoards.join(", ")}>{addingBoards ? "Adding…" : `Add ${localBoards.length} local job board${localBoards.length === 1 ? "" : "s"}`}</button>}
                 {mostlyElsewhere && <button type="button" onClick={huntHere} className="link text-sm">Hunt in {places[0]}{places.length > 1 ? ` +${places.length - 1}` : ""}</button>}
                 {mostlyElsewhere && <Link href="/portals?section=tracked" className="link text-sm">Edit companies</Link>}

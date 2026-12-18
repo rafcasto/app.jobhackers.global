@@ -31,7 +31,6 @@ const SYSTEM = `${INTAKE_INSTRUCTIONS}
 - Targets from a CV (fill blanks; a target is the member's choice, so never push past what the CV shows):
   - roles.role: the most recent job title, unchanged, medium confidence — note that it is their current title, to change if they're aiming elsewhere.
   - roles.archetypes: only when blank, a short draft in the field's own style — two or three archetypes the career history supports, the main one first, each with its level and the titles it covers — low confidence, noted as a draft read from the career history.
-  - industry.industry and industry.subsectors: the industry most of the recent employers share, and the sub-sectors they name, medium confidence. None when the employers don't say.
   - seniority.seniority: the level word of the most recent title (Senior, Lead, Head of, Director…).
   - work-rights.authorizedIn: only from an explicit statement (citizenship, a visa, "full work rights"), never inferred from where they worked.
   - salary, company-type, boundaries: never from a CV.

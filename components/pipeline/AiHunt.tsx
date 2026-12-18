@@ -31,7 +31,7 @@ function sentencesOf(trace: AiTraceChunk[]): string[] {
 // <<offer:…>> line, read by upstream's own parser (explore-ai.ts, vendored), already-known postings dropped. Every
 // candidate is unverified: Add sends it through the step every new role takes here (liveness, triage) — 3.5 or more
 // lands in the inbox, the rest under Needs review. Nothing is added unless you add it. Costs tokens; the Scan is free.
-// places: the location filter's countries and cities. While "only there" is on, the hunt is told to search there and
+// places: Targets › Location's countries and cities. While "only there" is on, the hunt is told to search there and
 // skip roles restricted elsewhere — left to itself it reads the US-heavy open web. seed: Explore asking for a hunt
 // (its "Hunt in …" button), opening the panel with that text.
 export default function AiHunt({ user, workbook, today, known, places = [], seed }: { user: User | null; workbook: Workbook | null; today: string; known: { urls: string[]; companies: string[]; roles: string[] }; places?: string[]; seed?: { text: string; n: number } | null }) {
@@ -129,10 +129,10 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
                   <input type="checkbox" checked={local} onChange={(e) => setLocal(e.target.checked)} />
                   <span>Only roles in <span className="font-medium text-jh-ink">{places.join(" · ")}</span> or remote from there</span>
                 </label>
-                <Link href="/portals?section=scan-filters" className="link text-xs">Change</Link>
+                <Link href="/profile/targets?section=location" className="link text-xs">Change</Link>
               </>
             ) : (
-              <span className="text-jh-mute">No location set — the hunt leans US unless you name a place. <Link href="/portals?section=scan-filters" className="link text-sm">Set your location</Link></span>
+              <span className="text-jh-mute">No location set — the hunt leans US unless you name a place. <Link href="/profile/targets?section=location" className="link text-sm">Set your location</Link></span>
             )}
           </div>
           <div className="flex flex-wrap gap-2">

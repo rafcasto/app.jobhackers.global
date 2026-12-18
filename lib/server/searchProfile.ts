@@ -9,9 +9,9 @@ type Workbook = Record<string, Record<string, string> | undefined>;
 
 export const searchProfilePath = (uid: string) => `users/${uid}/extension/searchProfile`;
 
-/** The inputs the reading depends on, from the workbook: the archetypes text and the title, seniority and industry around it. */
+/** The inputs the reading depends on, from the workbook: the archetypes text and the title and seniority around it. */
 export function profileInputs(w: Workbook): ProfileInputs {
-  return { archetypes: w.roles?.archetypes ?? "", role: w.roles?.role ?? "", seniority: w.seniority?.seniority ?? "", industry: w.industry?.industry ?? "" };
+  return { archetypes: w.roles?.archetypes ?? "", role: w.roles?.role ?? "", seniority: w.seniority?.seniority ?? "" };
 }
 
 export function profileStore(uid: string): ProfileStore {

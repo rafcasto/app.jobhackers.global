@@ -38,16 +38,15 @@ export function scanInputFor(workbook: Workbook | null | undefined, primaryArche
   };
 }
 
-/** The SEEK searches a scan runs — from the member's roles and Location filter — or null when there are none. */
+/** The SEEK searches a scan runs — from the member's roles and Targets › Location — or null when there are none. */
 function seekInput(workbook: Workbook | null | undefined, primaryArchetypes: string[]) {
   const { searches } = seekSearches(workbook, primaryArchetypes);
   return searches.length ? { searches } : null;
 }
 
-/** The countries a scan judges eligibility against: the scan filters' countries, while the switch is on. */
+/** The countries a scan judges eligibility against: the countries in Targets › Location. */
 export function eligibilityCountries(workbook: Workbook | null | undefined): string[] {
-  const f = scanFilterConfig(workbook);
-  return f.eligibility ? f.location_filter?.always_allow ?? [] : [];
+  return scanFilterConfig(workbook).location_filter?.always_allow ?? [];
 }
 
 /** The key a skipped scan role is remembered under (users/{uid}/discover/seen): FNV-1a of the URL plus its length. */

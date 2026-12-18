@@ -18,8 +18,8 @@ test("written once: each location field falls back on the other", () => {
   assert.equal(homeLocation({}), null);
 });
 
-test("every Targets location's city feeds the scan's cities", () => {
-  const c = scanFilterConfig({ "work-rights": { authorizedIn: "New Zealand\nAustralia" }, location: { city: "Auckland, New Zealand\nSydney, Australia\nRemote" } });
+test("every Targets location feeds the scan: its country and its city", () => {
+  const c = scanFilterConfig({ location: { city: "Auckland, New Zealand\nSydney, Australia\nRemote" } });
   assert.deepEqual(c.location_filter?.allow, ["New Zealand", "Australia", "Auckland", "Sydney"]);
 });
 

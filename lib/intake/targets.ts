@@ -10,7 +10,7 @@ import type { Workbook } from "@/lib/pipeline/types";
 export type SourceKind = "cv" | "linkedin" | "diploma" | "reference" | "ai-export" | "other" | "careerops-cv" | "careerops-digest" | "careerops-profile";
 export interface SourceKindDef { key: SourceKind; label: string; help: string; feeds: string; verbatim?: { section: string; field: string } }
 export const SOURCE_KINDS: SourceKindDef[] = [
-  { key: "cv", label: "CV / résumé", help: ".pdf, .docx, .md or .txt", feeds: "cv.md, candidate, headline, superpowers, proof points, and Targets: primary role, a draft of your archetypes, industry, level, locations" },
+  { key: "cv", label: "CV / résumé", help: ".pdf, .docx, .md or .txt", feeds: "cv.md, candidate, headline, superpowers, proof points, and Targets: primary role, a draft of your archetypes, level, locations" },
   { key: "linkedin", label: "LinkedIn export", help: "Profile → More → Save to PDF", feeds: "LinkedIn headline and About, skills, certifications, location, the LinkedIn URL" },
   { key: "diploma", label: "Diploma or transcript", help: "Verified degree names and dates", feeds: "cv.md › Education" },
   { key: "reference", label: "Reference letter", help: "Referee quotes, competency language", feeds: "Superpowers, Story bank leads" },
@@ -100,7 +100,7 @@ export const INTAKE_QUESTIONS: { q: string; section: string; field: string; step
   { q: "What makes you unique — the superpower other candidates don't have?", section: "competencies", field: "competencies", step: "know-you" },
   { q: "Your best professional achievement — the one you'd lead with", section: "proof", field: "proof", step: "know-you" },
   { q: "Any deal-breakers? (no on-site, no startups under 20 people, no Java shops)", section: "boundaries", field: "never", step: "know-you" },
-  { q: "What kind of work excites you — and what company stage suits you?", section: "company-type", field: "companyType", step: "know-you" },
+  { q: "What culture signals must a posting show? (remote-first, engineering-led, small teams)", section: "company-type", field: "culture", step: "know-you" },
   { q: "Why you're moving, and where you're heading", section: "story", field: "story", step: "know-you" },
   { q: "The role archetypes behind your title — what a company is buying when they hire you", section: "roles", field: "archetypes", step: "know-you" },
 ];
