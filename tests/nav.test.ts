@@ -15,9 +15,9 @@ test("no page drops out: every old destination is in the palette and reachable f
   for (const href of BEFORE.filter((h) => h !== "/settings" && h !== "/workspace")) assert.ok(rows.includes(href) || tabs.includes(href), `${href} has no row or tab`);
 });
 
-test("sidebar: 9 rows for members, Admin only for admins", () => {
-  assert.equal(sidebarItems("").length, 9);
-  assert.equal(sidebarItems("", true).length, 10);
+test("sidebar: 8 rows for members, Admin only for admins", () => {
+  assert.equal(sidebarItems("").length, 8);
+  assert.equal(sidebarItems("", true).length, 9);
   assert.ok(!sidebarItems("").some((i) => i.key === "admin"));
 });
 
@@ -30,8 +30,9 @@ test("a row is active on every page it groups", () => {
   assert.equal(activeKey("/pipeline/abc"), "pipeline");
   assert.equal(activeKey("/intake"), "profile");
   assert.equal(activeKey("/profile/targets"), "profile");
-  assert.equal(activeKey("/story-bank"), "cv");
-  assert.equal(activeKey("/preparation"), "files");
+  assert.equal(activeKey("/story-bank"), "artefacts");
+  assert.equal(activeKey("/preparation"), "artefacts");
+  assert.equal(activeKey("/article-digest"), "artefacts");
   assert.equal(sidebarItems("/today").filter((i) => i.active).length, 1);
 });
 
@@ -44,9 +45,19 @@ test("section tabs show only on grouped pages, with the current one active", () 
   assert.deepEqual(t.tabs.filter((x) => x.active).map((x) => x.label), ["Target companies"]);
 });
 
+test("Artefacts: CV & stories and Files are one row, with the article digest beside them", () => {
+  const t = sectionTabs("/documents")!;
+  assert.equal(t.section.label, "Artefacts");
+  assert.deepEqual(t.tabs.map((x) => x.href), ["/cv", "/story-bank", "/linkedin", "/article-digest", "/documents", "/preparation"]);
+  assert.deepEqual(sectionTabs("/article-digest")!.tabs.filter((x) => x.active).map((x) => x.label), ["Article digest"]);
+  assert.ok(!sectionTabs("/profile/narrative")!.tabs.some((x) => x.href === "/article-digest"));
+  assert.ok(allPages().some((p) => p.href === "/article-digest"));
+});
+
 test("phone: five tabs, Pipeline covers follow-ups and analytics, You covers the materials", () => {
   assert.deepEqual(tabItems("").map((t) => t.key), ["today", "find", "add", "pipeline", "you"]);
   assert.equal(tabItems("/analytics").find((t) => t.active)?.key, "pipeline");
   assert.equal(tabItems("/linkedin").find((t) => t.active)?.key, "you");
+  assert.equal(tabItems("/article-digest").find((t) => t.active)?.key, "you");
   assert.equal(tabItems("/workspace").find((t) => t.active)?.key, "add");
 });

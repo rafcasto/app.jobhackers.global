@@ -147,8 +147,8 @@ export default function PreparationView({ company: requested }: { company: strin
   return (
     <div className="space-y-4">
       <header>
-        <span className="eyebrow">You</span>
-        <h1 className="mt-1 text-3xl">Files</h1>
+        <span className="eyebrow">Artefacts</span>
+        <h1 className="mt-1 text-3xl">Preparation</h1>
         <p className="mt-1 text-jh-mute">Everything you generated: CVs, letters, prep notes.</p>
         <p className="mt-1 text-sm text-jh-mute">Preparation: every draft saved on your applications, as files. Tick a checklist as you prepare.</p>
       </header>

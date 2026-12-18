@@ -1,11 +1,11 @@
 import { BarChart3, Files, FolderOpen, Inbox, LayoutDashboard, ListChecks, Plus, Search, Send, Shield, UserRound, Wrench, type LucideProps } from "lucide-react";
 import type { ComponentType } from "react";
 import type { TabItem } from "@/components/shell/MobileChrome";
-import { PAGES } from "@/lib/compass/sections";
+import { ARTEFACTS_ICON, PAGES } from "@/lib/compass/sections";
 
 // The shell's one menu, grouped by what the member is doing: Today, then Find & apply (find jobs → pipeline →
 // follow-ups → analytics), then You (who you are and what you send out). Pages that do the same job share one row
-// and switch with section tabs above the page (Profile = Narrative · Targets · Target companies · Import), so every page
+// and switch with section tabs above the page (Profile = Narrative · Targets · Target companies · Import; Artefacts = CV · Story bank · LinkedIn · Article digest | Documents · Preparation), so every page
 // of career-ops' web UI is still here — one click below its row instead of a row of its own. Portals and Scheduled scans
 // live in Target companies now; their old URLs redirect there.
 export const SETTINGS_HREF = "/settings";
@@ -24,12 +24,14 @@ export const INTAKE_HREF = "/intake";
 /** career-ops' web Documents (generated CVs, cover letters) and Preparation (/output: every saved draft as a file). */
 export const DOCUMENTS_HREF = "/documents";
 export const PREPARATION_HREF = "/preparation";
+/** CV & stories and Files, one row: your source documents and the files made from them. */
+export const ARTEFACTS_LABEL = "Artefacts";
 
 type Icon = ComponentType<LucideProps>;
 const page = (key: string) => PAGES.find((p) => p.key === key)!;
 
-/** One page inside a section: a section tab, and a command-palette destination. */
-export interface NavTab { key: string; label: string; href: string; icon: Icon }
+/** One page inside a section: a section tab, and a command-palette destination. `groupStart`: a thin divider before it. */
+export interface NavTab { key: string; label: string; href: string; icon: Icon; groupStart?: boolean }
 /** One sidebar row. `tabs` (2+) are the pages it groups; the row is active on any of them. */
 export interface NavSection { key: string; label: string; href: string; icon: Icon; group?: string; tabs?: NavTab[]; also?: string[] }
 
@@ -45,11 +47,10 @@ export const NAV: readonly NavSection[] = [
     pageTab("narrative"), pageTab("true-north"), pageTab("companies"),
     { key: "intake", label: "Import", href: INTAKE_HREF, icon: Inbox },
   ], also: ["/profile", "/portals", "/scheduled-scans"] },
-  { key: "cv", label: "CV & stories", href: page("master-cv").href, icon: page("master-cv").icon, group: "You", tabs: [
-    pageTab("master-cv"), pageTab("story-bank"), pageTab("linkedin"),
-  ] },
-  { key: "files", label: "Files", href: DOCUMENTS_HREF, icon: Files, group: "You", tabs: [
-    { key: "documents", label: "Documents", href: DOCUMENTS_HREF, icon: Files },
+  // Artefacts: what you write once (CV, Story bank, LinkedIn, Article digest), then what the app made from it (Documents, Preparation).
+  { key: "artefacts", label: ARTEFACTS_LABEL, href: page("master-cv").href, icon: ARTEFACTS_ICON, group: "You", tabs: [
+    pageTab("master-cv"), pageTab("story-bank"), pageTab("linkedin"), pageTab("article-digest"),
+    { key: "documents", label: "Documents", href: DOCUMENTS_HREF, icon: Files, groupStart: true },
     { key: "preparation", label: "Preparation", href: PREPARATION_HREF, icon: FolderOpen },
   ] },
   { key: "tools", label: "Career tools", href: "/tools", icon: Wrench, group: "You" },
@@ -72,7 +73,7 @@ export function sectionTabs(pathname: string): { section: NavSection; tabs: (Nav
 }
 
 /** Old page names, kept searchable in the palette after the plain-words rename. */
-const FORMERLY: Record<string, string> = { companies: "Portals, Companies & boards, Schedule & scoring", intake: "Intake" };
+const FORMERLY: Record<string, string> = { companies: "Portals, Companies & boards, Schedule & scoring", intake: "Intake", "master-cv": "CV & stories", documents: "Files", "article-digest": "Narrative" };
 
 /** Every destination, for the command palette: each section's pages by their own names, Add a job, Admin, Settings. */
 export function allPages(isAdmin = false): { href: string; label: string }[] {
@@ -96,7 +97,7 @@ export function tabItems(pathname: string): TabItem[] {
     { key: "find", label: "Find", href: EXPLORE_HREF, icon: Search, active: any("find") },
     { key: "add", label: "Add", href: WORKSPACE_HREF, icon: Plus, active: isActiveHref(WORKSPACE_HREF, pathname) },
     { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, active: any("pipeline", "followups", "analytics") },
-    { key: "you", label: "You", href: page("narrative").href, icon: UserRound, active: any("profile", "cv", "files", "tools") },
+    { key: "you", label: "You", href: page("narrative").href, icon: UserRound, active: any("profile", "artefacts", "tools") },
   ];
 }
 
