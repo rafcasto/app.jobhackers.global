@@ -10,10 +10,10 @@ import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { STATES, STATE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
 import { SCORE_FLOORS, VIEWS_STORAGE_KEY, parseViews, removeView, trackerCsv, trackerCsvFilename, upsertView, type PipelineView } from "@/lib/pipeline/pipelineTools";
-import { TABS, hiddenOnTab, hiddenRows, rowsOnTab, tabCounts, tabFromParam, type PipelineTab } from "@/lib/pipeline/pipelineTabs";
+import { TABS, emptyTabs, hiddenOnTab, hiddenRows, rowsOnTab, tabCounts, tabFromParam, type PipelineTab } from "@/lib/pipeline/pipelineTabs";
 import { NO_SCORE_KEY, scoreLegendSentence, tabMeaning } from "@/lib/pipeline/careerops/web/pipeline-legend.mjs";
 import { useLocalPref } from "@/lib/pipeline/localPref";
-import { EmptyState, Mono } from "./shared";
+import { EmptyState, Mono, SectionHeading } from "./shared";
 import PipelineRow from "./PipelineRow";
 import InboxView, { useInboxCandidates } from "./InboxView";
 import { useAuth } from "@/components/AuthProvider";
@@ -138,8 +138,8 @@ export default function TrackerView() {
   const marketSwitch = (n: { all: number; visible: number; hidden: number }) => (
     <Segmented<MarketFilter> size="sm" label="Market" value={market} onChange={setMarket} items={[
       { key: "all", label: "All", badge: { n: n.all } },
-      { key: "visible", label: "Visible", swatch: "bg-mkt-vis", badge: { n: n.visible } },
-      { key: "hidden", label: "Hidden", swatch: "bg-mkt-hid", badge: { n: n.hidden } },
+      { key: "visible", label: "Visible market", swatch: "bg-mkt-vis", badge: { n: n.visible } },
+      { key: "hidden", label: "Hidden market", swatch: "bg-mkt-hid", badge: { n: n.hidden } },
     ]} />
   );
   const selectedRows = rows.filter((a) => selected.has(a.id));
@@ -197,8 +197,13 @@ export default function TrackerView() {
         <span className="bg-mkt-vis" style={{ width: `${(mix.visible / mix.total) * 100}%` }} /><span className="bg-mkt-hid" style={{ width: `${(mix.hidden / mix.total) * 100}%` }} />
       </div>
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-jh-mute">
-        <span title={MARKET_MEANING.visible}><span className="mr-1.5 inline-block h-2 w-2 rounded-[2px] bg-mkt-vis align-[0px]" aria-hidden /><span className="text-jh-ink">Visible</span> <Mono>{mix.visible}</Mono> · <Mono>{mix.vPast}</Mono> past Applied</span>
-        <span title={MARKET_MEANING.hidden}><span className="mr-1.5 inline-block h-2 w-2 rounded-[2px] bg-mkt-hid align-[0px]" aria-hidden /><span className="text-jh-ink">Hidden</span> <Mono>{mix.hidden}</Mono> · <Mono>{mix.hPast}</Mono> past Applied</span>
+        {(["visible", "hidden"] as const).map((m) => (
+          <span key={m} title={MARKET_MEANING[m]}>
+            <span className={`mr-1.5 inline-block h-2 w-2 rounded-[2px] align-[0px] ${m === "visible" ? "bg-mkt-vis" : "bg-mkt-hid"}`} aria-hidden />
+            <span className="text-jh-ink">{MARKET_LABEL[m]}</span> <Mono className="text-jh-ink">{mix[m]}</Mono>
+            {mix[m === "visible" ? "vPast" : "hPast"] > 0 && <span title="Responded, Assessment, Interview, Offer or Hired"> · <Mono>{mix[m === "visible" ? "vPast" : "hPast"]}</Mono> beyond Applied</span>}
+          </span>
+        ))}
       </p>
     </div>
   );
@@ -227,7 +232,7 @@ export default function TrackerView() {
   // Footer: what every status, score and market means (career-ops' legend), one click away.
   const key = (
     <details className="group border-t border-jh-line pt-4 text-label text-jh-mute">
-      <summary className="cursor-pointer list-none text-sm text-jh-ink underline-offset-2 hover:underline">Key: statuses, scores and markets</summary>
+      <summary className="cursor-pointer list-none text-sm text-jh-ink underline-offset-2 hover:underline">What the statuses, scores and markets mean</summary>
       <div className="mt-3 max-w-prose space-y-3">
         <p><span className="font-medium text-jh-ink">Score</span> is the fit out of 5 from the evaluation report: {scoreLegendSentence() as string}. <span className="font-medium text-jh-ink">No score</span> {NO_SCORE_KEY as string}</p>
         <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
@@ -253,10 +258,37 @@ export default function TrackerView() {
     </p>
   );
 
+  // The career-ops statuses of this group, in view: one chip each with its count. Empty ones fold away
+  // (pipeline-legend emptyStageTabs) behind one link, so every status stays one click away.
+  const [showEmpty, setShowEmpty] = useState(false);
+  const groupTabs = TABS.filter((t) => groupOf(t) === group);
+  const empty = new Set(emptyTabs(counts, tab));
+  const foldedTabs = groupTabs.filter((t) => empty.has(t));
+  const pickTab = (t: PipelineTab) => { setChosen(t); setSelected(new Set()); };
+  const statusChips = (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Status">
+      {groupTabs.filter((t) => showEmpty || !empty.has(t)).map((t) => {
+        const on = t === tab;
+        return (
+          <button key={t} type="button" aria-pressed={on} onClick={() => pickTab(t)} title={tabMeaning(t) as string}
+            className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-sm transition-colors duration-200 ease-out ${on ? "bg-jh-ink text-white" : "bg-jh-mist text-jh-ink hover:bg-jh-line"}`}>
+            {tabLabel(t)}
+            <span className={`font-mono text-xs tabular-nums ${on ? "text-white/70" : "text-jh-mute"}`}>{counts[t] ?? 0}</span>
+          </button>
+        );
+      })}
+      {foldedTabs.length > 0 && (
+        <button type="button" onClick={() => setShowEmpty(!showEmpty)} aria-expanded={showEmpty} className="quiet text-sm">
+          {showEmpty ? "Hide empty" : `+ ${foldedTabs.length} empty`}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-8">
       {/* Zone 1 — header: Add a job; everything else in More. */}
-      <PageHeader eyebrow="JobHacking" title="Pipeline" intro={p.loading ? "Your inbox and your tracked applications." : `${inboxCount} in inbox · ${counts.ALL} active`}
+      <PageHeader eyebrow="JobHacking" title="Pipeline" intro="Every role from first look to offer."
         actions={<>
           <MoreMenu items={[
             { key: "compare", label: "Compare roles", icon: Scale, onSelect: () => router.push("/pipeline/compare") },
@@ -287,11 +319,9 @@ export default function TrackerView() {
         </> : tab === "INBOX" ? (
           (marketCounts.hidden > 0 || market !== "all") && <div className="flex flex-wrap items-center gap-2">{marketSwitch(marketCounts)}</div>
         ) : <>
+          {statusChips}
           <div className="flex flex-wrap items-center gap-2">
             {searchBox}
-            <select className="field h-9 w-auto py-0 text-sm" value={tab} onChange={(e) => { setChosen(e.target.value as PipelineTab); setSelected(new Set()); }} aria-label="Status">
-              {TABS.filter((t) => groupOf(t) === group).map((t) => <option key={t} value={t}>{tabLabel(t)} ({counts[t] ?? 0})</option>)}
-            </select>
             {filtersButton}
           </div>
           {filterPanel(
@@ -351,9 +381,16 @@ export default function TrackerView() {
           ) : rows.length === 0 ? (
             <div className="card p-6"><EmptyState title="Nothing here" body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : market !== "all" && tabRows.length > 0 ? `No ${market} market roles here.` : "No application matches this filter."} /></div>
           ) : (
-            <ol className="rows card px-4 py-1" aria-label={tabLabel(tab)}>
-              {grouped.flatMap((g) => g.items).map((a) => <PipelineRow key={a.id} app={a} today={p.today} next={nextOf(a)} selected={selected.has(a.id)} onToggle={bulk ? () => toggle(a.id) : undefined} />)}
-            </ol>
+            <div className="space-y-6">
+              {grouped.map((g) => (
+                <section key={g.key} className="space-y-2" aria-label={g.label}>
+                  {grouped.length > 1 && <SectionHeading count={g.items.length}>{g.label}</SectionHeading>}
+                  <ol className="rows card px-4 py-1" aria-label={grouped.length > 1 ? g.label : tabLabel(tab)}>
+                    {g.items.map((a) => <PipelineRow key={a.id} app={a} today={p.today} next={nextOf(a)} showState={false} selected={selected.has(a.id)} onToggle={bulk ? () => toggle(a.id) : undefined} />)}
+                  </ol>
+                </section>
+              ))}
+            </div>
           )}
           {sweep && !p.loading && rows.length > 0 && <SponsorSweep pipeline={p} apps={rows} />}
         </div>
