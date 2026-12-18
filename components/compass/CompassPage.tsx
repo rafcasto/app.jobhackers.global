@@ -17,7 +17,6 @@ import { companyFromHost } from "@/lib/extension/inbox";
 import { SCAN_FILTERS_SECTION, scanFilterValues, targetDefaults } from "@/lib/discover/scanFilters";
 import { candidateLocation } from "@/lib/compass/location";
 import { JOB_BOARDS_SECTION, jobBoardNames } from "@/lib/discover/jobBoards";
-import TrueNorthStatement from "./TrueNorthStatement";
 import DiscoverByName from "./DiscoverByName";
 import ArchetypePreview from "./ArchetypePreview";
 import CvLead from "./CvLead";
@@ -145,12 +144,12 @@ export default function CompassPage({ page }: { page: PageKey }) {
     <SectionsPage
       id={page}
       backHref={def.href}
-      layout={page === "companies" || def.group === "search" ? "rail" : "cards"}
+      layout={def.group === "search" ? "rail" : "cards"}
       eyebrow={GROUP_EYEBROW[def.group]}
       title={def.title}
       intro={def.intro}
       identity={!isMaterial ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
-      lead={page === "true-north" ? <TrueNorthStatement workbook={workbook} /> : page === "companies" ? <div className="space-y-4"><DiscoverByName workbook={workbook ?? null} /><CoverageCheck /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
+      lead={page === "companies" ? <div className="space-y-4"><DiscoverByName workbook={workbook ?? null} /><CoverageCheck /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
       items={items}
       rows={rows}
       active={active && hasSection(active) ? active : null}
