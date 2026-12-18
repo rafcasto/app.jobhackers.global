@@ -3,12 +3,14 @@ import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { MAIL_PROVIDERS, type MailProvider, type MailSuggestion, type MailboxSettings, type TouchMail } from "@/lib/mail/types";
-import { companyDomains } from "@/lib/mail/domains";
+import { companyDomains, domainOf } from "@/lib/mail/domains";
 import { buildMatcher, companySearchTerms, isAtsSender, type MatchApp, type MatchContact } from "@/lib/mail/match";
-import { dayIn, displayName } from "@/lib/mail/mime";
+import { attributeApplication } from "@/lib/mail/attribute";
+import { addressOf, dayIn, displayName, type MailAttachment } from "@/lib/mail/mime";
+import { contactAppIds } from "@/lib/pipeline/contacts";
 import type { Application, Contact, Profile, Touch } from "@/lib/pipeline/types";
 import { decrypt, encrypt } from "./crypto";
-import { MailAuthError, PROVIDERS, type InboundMessage, type ScannedMessage, type TokenSet } from "./providers";
+import { MailAuthError, PROVIDERS, type InboundMessage, type ScanQuery, type ScannedMessage, type TokenSet } from "./providers";
 import { isImapCreds, type ImapCreds } from "./imap";
 
 // Where the tokens live and the two jobs that use them: send a message from the member's mailbox and record it as an
@@ -88,6 +90,7 @@ const idFor = (provider: MailProvider, messageId: string) => `mail-${provider}-$
 export interface SendRequest {
   provider: MailProvider; to: string; subject: string; body: string;
   contactId: string; applicationId: string | null; kind: Touch["kind"]; at: string;
+  attachments?: MailAttachment[];
 }
 
 /** Send from the member's mailbox. When the contact already has a mail thread on this provider, the message goes into it. */
@@ -95,16 +98,18 @@ export async function sendAndRecord(uid: string, r: SendRequest): Promise<{ touc
   const db = adminDb();
   const { accessToken, email } = await accessFor(uid, r.provider);
   const prior = r.contactId ? await db.collection(`users/${uid}/touches`).where("contactId", "==", r.contactId).get() : null;
-  const last = prior?.docs.map((d) => d.data() as Touch).filter((t) => t.mail?.provider === r.provider && t.mail.threadId)
+  // The thread for this application: one recruiter on two roles keeps two threads.
+  const last = prior?.docs.map((d) => d.data() as Touch).filter((t) => t.mail?.provider === r.provider && t.mail.threadId && (!r.applicationId || !t.applicationId || t.applicationId === r.applicationId))
     .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0];
   const thread = last?.mail ? { threadId: last.mail.threadId, messageId: last.mail.messageId, rfcId: last.mail.rfcId, subject: last.mail.subject } : null;
-  const sent = await PROVIDERS[r.provider].send(accessToken, { from: email, to: r.to, subject: r.subject, body: r.body, thread });
+  const sent = await PROVIDERS[r.provider].send(accessToken, { from: email, to: r.to, subject: r.subject, body: r.body, thread, attachments: r.attachments });
   const mail: TouchMail = { provider: r.provider, messageId: sent.messageId, threadId: sent.threadId, rfcId: sent.rfcId, subject: sent.subject, from: email, to: r.to };
   // The same id sync would give it, so a sync running alongside can never log this message a second time.
   const ref = db.doc(`users/${uid}/touches/${idFor(r.provider, sent.messageId)}`);
   await ref.set({
     contactId: r.contactId, applicationId: r.applicationId, direction: "out", kind: r.kind, at: r.at, body: r.body, replyType: null,
-    channel: "Email", mail, createdAt: Date.now(),
+    channel: "Email", mail, domain: domainOf(r.to) || null, matchReason: "sent", needsApplication: false,
+    ...(r.attachments?.length ? { attachments: r.attachments.map((a) => a.filename) } : {}), createdAt: Date.now(),
   });
   return { touchId: ref.id, threaded: !!thread };
 }
@@ -118,6 +123,18 @@ const NO_REPLY = /no-?reply|donotreply|notifications?@|mailer-daemon/i;
 /** Applications whose company's mail counts as a reply: applied and later, while the process is alive. */
 const MATCH_STATES = new Set(["applied", "responded", "assessment", "interview", "offer"]);
 const DAY = 86_400_000;
+/** Hidden-market leads (lib/mail/match.ts `lead`): subject words the Gmail search looks for, the first look back, a cap per run. */
+const LEAD_TERMS = ["opportunity", "role", "position", "opening", "hiring", "recruiter", "recruiting", "your profile", "your background", "interview", "vacancy"];
+const LEADS_KEY = "l:v1";
+const LEAD_LOOKBACK_DAYS = 30;
+const LEADS_CAP = 40;
+
+/** acme-robotics.co.uk → "Acme Robotics"; the sender's display name after " at " / " | " wins when it has one. */
+function companyFromDomain(domain: string, fromHeader: string): string {
+  const named = displayName(fromHeader).match(/(?:\bat\b|@|\||·|-)\s*([A-Z][\w&.' ]{1,40})$/);
+  if (named) return named[1].trim();
+  return (domain.split(".")[0] ?? domain).split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+}
 
 export interface SyncResult { found: number; logged: number; suggested: number; checked: number; errors: string[] }
 
@@ -130,7 +147,7 @@ export interface SyncResult { found: number; logged: number; suggested: number; 
  *  Inbound becomes an unclassified reply; outbound the member sent outside the app is logged as a follow-up. The first
  *  time a contact, application or domain is seen, its last 90 days are searched. Ids are deterministic per message,
  *  so running it twice records nothing twice. */
-export async function syncReplies(uid: string): Promise<SyncResult> {
+export async function syncReplies(uid: string, opts: { refetchContactIds?: string[] } = {}): Promise<SyncResult> {
   const db = adminDb();
   const [settingsSnap, profileSnap, contactsSnap, appsSnap] = await Promise.all([
     mailboxDoc(uid).get(), db.doc(`users/${uid}`).get(), db.collection(`users/${uid}/contacts`).get(),
@@ -151,9 +168,13 @@ export async function syncReplies(uid: string): Promise<SyncResult> {
   for (const c of contacts) {
     const a = c.email?.trim().toLowerCase();
     if (!a) continue;
-    byAddressApp.set(`${a}|${c.applicationId ?? ""}`, c.id);
-    if (!NO_REPLY.test(a) && !byAddress.has(a)) byAddress.set(a, { id: c.id, applicationId: c.applicationId ?? null });
+    const ids = contactAppIds(c);
+    for (const id of ids.length ? ids : [""]) byAddressApp.set(`${a}|${id}`, c.id);
+    if (!NO_REPLY.test(a) && !byAddress.has(a)) byAddress.set(a, { id: c.id, applicationId: ids[0] ?? null, applicationIds: ids });
   }
+  // Which application each thread belongs to: the first touch in it that names one.
+  const threadApp = new Map<string, string>();
+  for (const t of [...touches].sort((x, y) => (x.createdAt ?? 0) - (y.createdAt ?? 0))) if (t.mail?.threadId && t.applicationId && !threadApp.has(t.mail.threadId)) threadApp.set(t.mail.threadId, t.applicationId);
   const contactById = new Map(contacts.map((c) => [c.id, c]));
   // Company domains (contacts' addresses, company-hosted postings): per application, or — with none — for suggestions.
   const domains = companyDomains(contacts, apps);
@@ -178,16 +199,25 @@ export async function syncReplies(uid: string): Promise<SyncResult> {
   /** The contact a company email belongs to: the saved one for this sender on this application, else a new one. */
   async function contactFor(m: InboundMessage, from: string, appId: string): Promise<string> {
     const key = `${from}|${appId}`;
-    const existing = byAddressApp.get(key) ?? (isAtsSender(from.split("@")[1] ?? "") ? undefined : byAddress.get(from)?.id);
-    if (existing) return existing;
+    const onApp = byAddressApp.get(key);
+    if (onApp) return onApp;
+    const known = isAtsSender(from.split("@")[1] ?? "") ? undefined : byAddress.get(from);
+    if (known) {
+      // The same person on one more role: link them to it too.
+      const ids = [...new Set([...(known.applicationIds ?? []), appId])];
+      await db.doc(`users/${uid}/contacts/${known.id}`).set({ applicationIds: ids, applicationId: known.applicationId ?? appId }, { merge: true });
+      known.applicationIds = ids;
+      byAddressApp.set(key, known.id);
+      return known.id;
+    }
     const app = appById.get(appId);
     const name = displayName(m.from) || from.split("@")[0];
     const ref = await db.collection(`users/${uid}/contacts`).add({
-      name, company: app?.company ?? "", type: "recruiter", title: "", linkedin: "", email: from, applicationId: appId,
+      name, company: app?.company ?? "", type: "recruiter", title: "", linkedin: "", email: from, applicationId: appId, applicationIds: [appId],
       notes: "Added from your mailbox — they emailed about this application.", source: "mail", createdAt: Date.now(),
     });
     byAddressApp.set(key, ref.id);
-    if (!isAtsSender(from.split("@")[1] ?? "") && !byAddress.has(from)) byAddress.set(from, { id: ref.id, applicationId: appId });
+    if (!isAtsSender(from.split("@")[1] ?? "") && !byAddress.has(from)) byAddress.set(from, { id: ref.id, applicationId: appId, applicationIds: [appId] });
     return ref.id;
   }
 
@@ -198,17 +228,20 @@ export async function syncReplies(uid: string): Promise<SyncResult> {
     try { access = await accessFor(uid, provider); }
     catch (e) { errors.push(`${provider}: ${e instanceof Error ? e.message : "couldn't sign in"}`); continue; }
     const seen = new Set(touches.filter((t) => t.mail?.provider === provider).map((t) => t.mail!.messageId));
-    let mineIn = 0, mineOut = 0;
+    let mineIn = 0, mineOut = 0, leadsThisRun = 0;
 
-    const record = async (m: InboundMessage, direction: "in" | "out", contactId: string, applicationId: string | null, to: string) => {
+    const record = async (m: InboundMessage, direction: "in" | "out", contactId: string, applicationId: string | null, to: string, matchReason: Touch["matchReason"], needsApplication = false) => {
       if (seen.has(m.messageId)) return;
       seen.add(m.messageId);
       if (direction === "out" && markedByHand.has(`${contactId}|${dayIn(m.receivedAt, tz)}`)) return;
       const mail: TouchMail = { provider, messageId: m.messageId, threadId: m.threadId, rfcId: m.rfcId, subject: m.subject, from: m.from, to };
       const kind: Touch["kind"] = direction === "in" ? "reply" : hasOut.has(contactId) ? "followup" : "outreach";
       try {
+        // The other side's domain: the sender for inbound, the first recipient that isn't the member for outbound.
+        const other = direction === "in" ? addressOf(m.from) : to.split(",").map((x) => addressOf(x)).find((x) => x && x !== access.email) ?? "";
         await db.doc(`users/${uid}/touches/${idFor(provider, m.messageId)}`).create({
-          contactId, applicationId, direction, kind, at: dayIn(m.receivedAt, tz), body: m.body.slice(0, 20_000), replyType: null, channel: "Email", mail, createdAt: m.receivedAt,
+          contactId, applicationId, direction, kind, at: dayIn(m.receivedAt, tz), body: m.body.slice(0, 20_000), replyType: null, channel: "Email", mail,
+          domain: other ? domainOf(other) || null : null, matchReason, needsApplication, createdAt: m.receivedAt,
         });
         if (direction === "in") { found++; mineIn++; } else { logged++; mineOut++; hasOut.add(contactId); }
       } catch { /* already recorded */ }
@@ -227,7 +260,7 @@ export async function syncReplies(uid: string): Promise<SyncResult> {
     for (const [threadId, info] of threads) {
       checked++;
       try {
-        for (const m of await PROVIDERS[provider].replies(access.accessToken, threadId, access.email, info.firstOutMs - 60_000)) await record(m, "in", info.contactId, info.applicationId, access.email);
+        for (const m of await PROVIDERS[provider].replies(access.accessToken, threadId, access.email, info.firstOutMs - 60_000)) await record(m, "in", info.contactId, info.applicationId, access.email, "thread");
       } catch (e) {
         errors.push(`${provider}: ${e instanceof Error ? e.message : "a thread couldn't be read"}`);
         if (e instanceof MailAuthError) { authFailed = true; break; }
@@ -235,28 +268,37 @@ export async function syncReplies(uid: string): Promise<SyncResult> {
     }
 
     // 2–4. Mail with contacts and applied-to companies, wherever it started.
-    const match = buildMatcher({ me: access.email, contacts: byAddress, apps: matchApps, suggestDomains });
+    const match = buildMatcher({ me: access.email, contacts: byAddress, apps: matchApps, suggestDomains, leads: provider === "gmail" });
     const names = companySearchTerms(matchApps);
-    const all = { addresses: [...byAddress.keys()], domains: [...new Set([...names.domains, ...suggestDomains.keys()])], phrases: names.phrases };
-    const keysNow = [...all.addresses.map((a) => `a:${a}`), ...matchApps.map((a) => `c:${a.id}`), ...all.domains.map((d) => `d:${d}`)];
+    const all = { addresses: [...byAddress.keys()], domains: [...new Set([...names.domains, ...suggestDomains.keys()])], phrases: names.phrases, subjects: provider === "gmail" ? LEAD_TERMS : [] };
+    const keysNow = [...all.addresses.map((a) => `a:${a}`), ...matchApps.map((a) => `c:${a.id}`), ...all.domains.map((d) => `d:${d}`), ...(all.subjects.length ? [LEADS_KEY] : [])];
     const stored = new Set((((await tokenDoc(uid, provider).get()).data() as { scannedKeys?: string[] } | undefined)?.scannedKeys) ?? []);
+    // "Fetch mail" for chosen contacts: forget their addresses were scanned, so this run searches them over the full look-back.
+    for (const id of opts.refetchContactIds ?? []) { const e = contactById.get(id)?.email?.trim().toLowerCase(); if (e) stored.delete(`a:${e}`); }
     const fresh = keysNow.filter((k) => !stored.has(k));
     let scanOk = !authFailed;
-    const runScan = async (query: typeof all, sinceMs: number) => {
+    const runScan = async (query: ScanQuery, sinceMs: number) => {
       const scanned = await PROVIDERS[provider].scan(access.accessToken, access.email, query, { sinceMs, cap: SCAN_CAP, match, known: seen });
       checked += scanned.length;
       // Oldest first, so a contact's first outbound is "outreach" and the ones after "followup".
       for (const m of [...scanned].sort((a, b) => a.receivedAt - b.receivedAt)) {
         const h = m.hit;
-        if (h.kind === "suggest") { const info = suggestDomains.get(h.domain); if (info && await suggest(uid, provider, m, { company: info.company, applicationId: null }, tz)) suggested++; continue; }
+        if (h.kind === "suggest") { const info = suggestDomains.get(h.domain); if (info && await suggest(uid, provider, m, { company: info.company, applicationId: null, kind: "person" }, tz)) suggested++; continue; }
+        if (h.kind === "lead") { if (leadsThisRun < LEADS_CAP && await suggest(uid, provider, m, { company: companyFromDomain(h.domain, m.from), applicationId: null, kind: "lead" }, tz)) { suggested++; leadsThisRun++; } continue; }
         if (h.kind === "company") {
           if (seen.has(m.messageId)) continue;
           const contactId = await contactFor(m, h.counterpart[0], h.applicationId);
-          await record(m, "in", contactId, h.applicationId, access.email);
+          await record(m, "in", contactId, h.applicationId, access.email, h.reason);
           continue;
         }
         const c = byAddress.get(h.contactAddress);
-        if (c) await record(m, m.direction, c.id, c.applicationId ?? contactById.get(c.id)?.applicationId ?? null, m.direction === "in" ? access.email : h.counterpart.join(", "));
+        if (c) {
+          // A contact on several roles: the thread, then the one role the email names — else the member picks.
+          const ids = c.applicationIds?.length ? c.applicationIds : contactAppIds(contactById.get(c.id) ?? {});
+          const at = attributeApplication({ threadAppId: threadApp.get(m.threadId) ?? null, appIds: ids, apps, subject: m.subject, body: m.body });
+          if (at.applicationId) threadApp.set(m.threadId, at.applicationId);
+          await record(m, m.direction, c.id, at.applicationId, m.direction === "in" ? access.email : h.counterpart.join(", "), at.reason === "none" ? null : at.reason, at.reason === "none");
+        }
       }
     };
     if (scanOk && keysNow.length) {
@@ -271,6 +313,8 @@ export async function syncReplies(uid: string): Promise<SyncResult> {
             domains: [...new Set([...freshNames.domains, ...all.domains.filter((d) => isFresh("d:", d))])],
             phrases: freshNames.phrases,
           }, Date.now() - LOOKBACK_DAYS * DAY);
+          // Leads, the first time: a shorter look back — cold notes older than a month have usually gone stale.
+          if (all.subjects.length && isFresh("", LEADS_KEY)) await runScan({ addresses: [], domains: [], phrases: [], subjects: all.subjects }, Date.now() - LEAD_LOOKBACK_DAYS * DAY);
         }
         // Everything, since the last run.
         if (account.lastSyncAt && stored.size) await runScan(all, account.lastSyncAt - SCAN_OVERLAP_MS);
@@ -286,7 +330,7 @@ export async function syncReplies(uid: string): Promise<SyncResult> {
 
 /** Keep (or refresh) a suggestion for someone at a pipeline company. Returns true when it's new or newly active.
  *  A dismissed or saved suggestion stays as it is — the member already decided. */
-async function suggest(uid: string, provider: MailProvider, m: ScannedMessage, info: { company: string; applicationId: string | null }, tz: string | null): Promise<boolean> {
+async function suggest(uid: string, provider: MailProvider, m: ScannedMessage, info: { company: string; applicationId: string | null; kind: "person" | "lead" }, tz: string | null): Promise<boolean> {
   const email = m.hit.counterpart[0];
   const ref = adminDb().doc(`users/${uid}/mailSuggestions/${createHash("sha1").update(email).digest("hex").slice(0, 24)}`);
   const snap = await ref.get();
@@ -297,7 +341,8 @@ async function suggest(uid: string, provider: MailProvider, m: ScannedMessage, i
   const last: MailSuggestion["last"] = { provider, messageId: m.messageId, threadId: m.threadId, rfcId: m.rfcId, subject: m.subject, body: m.body.slice(0, 8_000), receivedAt: m.receivedAt, at: dayIn(m.receivedAt, tz) };
   const newer = !prev || m.receivedAt >= prev.lastSeenAt;
   await ref.set({
-    email, name: prev?.name || name || email.split("@")[0], domain: email.split("@")[1] ?? "", company: prev?.company || info.company, applicationId: prev?.applicationId ?? info.applicationId,
+    email, name: prev?.name || name || email.split("@")[0], domain: domainOf(email) || (email.split("@")[1] ?? ""), company: prev?.company || info.company, applicationId: prev?.applicationId ?? info.applicationId,
+    kind: prev?.kind === "person" ? "person" : info.kind,
     status: "pending", count: (prev?.count ?? 0) + 1, firstSeenAt: Math.min(prev?.firstSeenAt ?? m.receivedAt, m.receivedAt), lastSeenAt: Math.max(prev?.lastSeenAt ?? 0, m.receivedAt),
     last: newer ? last : prev!.last, messageIds: [...(prev?.messageIds ?? []), m.messageId].slice(-30), createdAt: prev?.createdAt ?? Date.now(),
   });

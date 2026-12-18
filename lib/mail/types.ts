@@ -41,6 +41,10 @@ export interface MailSuggestion {
   company: string;
   applicationId: string | null;
   status: "pending" | "saved" | "dismissed";
+  /** person — someone new at a pipeline company; lead — hiring mail from a company not on the pipeline (hidden market). */
+  kind?: "person" | "lead";
+  /** Set once saved: the contact (and, for a tracked lead, the application) it became. */
+  contactId?: string | null;
   count: number;
   firstSeenAt: number;
   lastSeenAt: number;

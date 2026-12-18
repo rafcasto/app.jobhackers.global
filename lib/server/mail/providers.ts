@@ -3,7 +3,7 @@ import type { MailProvider } from "@/lib/mail/types";
 import { imap } from "./imap";
 import { MailAuthError, type InboundMessage, type ProviderApi, type ScannedMessage, type SentMessage, type TokenSet } from "./base";
 export * from "./base";
-import { addressOf, addressesIn, buildRawMessage, displayName, decodeB64Url, htmlToText, replySubject, stripQuoted } from "@/lib/mail/mime";
+import { addressOf, addressesIn, buildRawMessage, buildRfc822, displayName, decodeB64Url, htmlToText, replySubject, stripQuoted } from "@/lib/mail/mime";
 
 // The two mailbox APIs behind one shape: OAuth (authorize URL, code exchange, refresh), who the mailbox belongs to,
 // send a message (optionally inside an existing thread), and list the messages in a thread that someone else wrote.
@@ -57,11 +57,23 @@ const gmail: ProviderApi = {
   },
   async send(at, m) {
     const subject = m.thread ? replySubject(m.thread.subject || m.subject) : m.subject;
-    const raw = buildRawMessage({ from: m.from, to: m.to, subject, body: m.body, inReplyTo: m.thread?.rfcId ?? null });
-    const sent = await json<{ id: string; threadId: string }>(await fetch(`${GMAIL}/messages/send`, {
-      method: "POST", headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
-      body: JSON.stringify(m.thread ? { raw, threadId: m.thread.threadId } : { raw }),
-    }), "Gmail send");
+    const input = { from: m.from, to: m.to, subject, body: m.body, inReplyTo: m.thread?.rfcId ?? null, attachments: m.attachments };
+    let sent: { id: string; threadId: string };
+    if (m.attachments?.length) {
+      // With files: the upload endpoint (35 MB) — metadata (the thread) and the RFC 822 message as one multipart/related body.
+      const boundary = `jhup-${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+      const meta = JSON.stringify(m.thread ? { threadId: m.thread.threadId } : {});
+      const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: message/rfc822\r\n\r\n${buildRfc822(input)}\r\n--${boundary}--`;
+      sent = await json<{ id: string; threadId: string }>(await fetch("https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart", {
+        method: "POST", headers: { authorization: `Bearer ${at}`, "content-type": `multipart/related; boundary=${boundary}` }, body,
+      }), "Gmail send");
+    } else {
+      const raw = buildRawMessage(input);
+      sent = await json<{ id: string; threadId: string }>(await fetch(`${GMAIL}/messages/send`, {
+        method: "POST", headers: { authorization: `Bearer ${at}`, "content-type": "application/json" },
+        body: JSON.stringify(m.thread ? { raw, threadId: m.thread.threadId } : { raw }),
+      }), "Gmail send");
+    }
     // The Message-ID Gmail stamped, so the next follow-up threads under it in the recipient's mailbox too.
     let rfcId: string | null = null;
     try {
@@ -90,6 +102,8 @@ const gmail: ProviderApi = {
     for (let i = 0; i < query.addresses.length; i += 15) { const g = query.addresses.slice(i, i + 15).join(" OR "); terms.push(`{from:(${g}) to:(${g}) cc:(${g})}`); }
     for (let i = 0; i < query.domains.length; i += 15) terms.push(`from:(${query.domains.slice(i, i + 15).join(" OR ")})`);
     for (let i = 0; i < query.phrases.length; i += 10) { const g = query.phrases.slice(i, i + 10).map(q).join(" OR "); terms.push(`{from:(${g}) subject:(${g})}`); }
+    // Hidden-market leads: hiring words in the subject, mail to the member only (not lists), no promotions or social.
+    if (query.subjects?.length) terms.push(`subject:(${query.subjects.map(q).join(" OR ")}) -category:promotions -category:social -category:forums -label:sent`);
     const ids = new Set<string>();
     const listCap = cap * 4; // candidates: headers are cheap, bodies are fetched only for matches
     for (const term of terms) {

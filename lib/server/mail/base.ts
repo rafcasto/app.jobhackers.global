@@ -7,14 +7,15 @@ export interface TokenSet { accessToken: string; refreshToken?: string | null; e
 export interface SentMessage { messageId: string; threadId: string; rfcId: string | null; subject: string }
 export interface InboundMessage { messageId: string; threadId: string; from: string; subject: string; receivedAt: number; body: string; rfcId: string | null }
 import type { Hit, ScanMeta } from "@/lib/mail/match";
+import type { MailAttachment } from "@/lib/mail/mime";
 export type { Hit, ScanMeta };
 
 /** A message the matcher placed: with a contact, an application, or as a suggestion. */
 export interface ScannedMessage extends InboundMessage { direction: "in" | "out"; hit: Hit }
 /** Server-side search hints (each provider narrows with what its search supports; the matcher decides). */
-export interface ScanQuery { addresses: string[]; domains: string[]; phrases: string[] }
+export interface ScanQuery { addresses: string[]; domains: string[]; phrases: string[]; /** Hiring words to look for in subjects (hidden-market leads). Gmail only. */ subjects?: string[] }
 export interface ScanOptions { sinceMs: number; cap: number; match: (m: ScanMeta) => Hit | null; /** Provider message ids already recorded — skipped before download. */ known: Set<string> }
-export interface SendInput { from: string; to: string; subject: string; body: string; thread?: { threadId: string; messageId: string; rfcId?: string | null; subject?: string | null } | null }
+export interface SendInput { from: string; to: string; subject: string; body: string; attachments?: MailAttachment[]; thread?: { threadId: string; messageId: string; rfcId?: string | null; subject?: string | null } | null }
 
 export interface ProviderApi {
   configured(): boolean;

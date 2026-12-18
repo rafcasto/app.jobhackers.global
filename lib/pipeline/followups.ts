@@ -1,6 +1,7 @@
 import type { Application, CadenceSettings, Contact, StatusEvent, Touch } from "./types";
 import type { ApplicationState } from "./stages";
 import { addDays, daysBetween } from "./cadence";
+import { onApplication } from "./contacts";
 
 // career-ops' follow-up cadence (followup-cadence.mjs), one entry per application — what its web UI's
 // Follow-ups page shows. computeUrgency and computeNextFollowupDate are ported line for line; the inputs map
@@ -127,7 +128,7 @@ export function followupEntries(applications: Application[], touches: Touch[], c
       .sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0));
     const lastFollowupDate = followups[0]?.date ?? null;
     const daysSinceLastFollowup = lastFollowupDate ? daysBetween(lastFollowupDate, today) : null;
-    const mine = contacts.filter((c) => c.applicationId === app.id);
+    const mine = contacts.filter((c) => onApplication(c, app.id));
     let urgency = computeUrgency(cadence, app.state, daysBetween(reachedDate, today), daysSinceLastFollowup, followups.length, mine.some(repliable));
     let nextFollowupDate = computeNextFollowupDate(cadence, app.state, reachedDate, lastFollowupDate, followups.length);
     // A pinned next date wins over the computed cadence (it even revives a cold application) until a follow-up logged after it.

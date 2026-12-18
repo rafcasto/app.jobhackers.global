@@ -19,6 +19,23 @@ Follow-ups can send from the member's own mailbox and pick up replies by itself.
   unless they already pressed "Mark sent" for that contact that day. Classify opens the reply sheet prefilled; saving classifies that touch (no duplicate) and offers the
   tracker move as before. Nothing changes status on its own.
 
+- **Kit › Email** drafts, then sends. The recipient is a contact on the application (link one, or add one, from the sheet).
+  The member edits subject and body, ticks what to attach — the CV PDF and cover letter PDF (printed on the server
+  from the row, like `/api/pdf`) and one file of their own (an assessment, ≤ 3 MB, passed through, never stored) —
+  and presses **Send from Gmail**. Attachments are Gmail-only for now (upload endpoint, multipart). The send is logged
+  on the application's **Comms** with the file names.
+- **Contacts ↔ applications are many-to-many** (`contact.applicationIds`, `applicationId` kept as the first for older
+  readers — lib/pipeline/contacts.ts). Each email belongs to one application (lib/mail/attribute.ts): the thread it's
+  in, else the contact's only role, else the one role or company the subject/body names; otherwise it's kept with
+  `needsApplication` and **Follow-ups › Mail** asks which role.
+- **Every email carries `domain`** (the other side's registrable domain) and `matchReason`. **Follow-ups › Mail**
+  groups all of it by domain; any email can be moved to another role (its contact gets linked too).
+- **Hidden-market leads** (Gmail): hiring words in the subject, from a person (not a shared inbox, not freemail, not
+  bulk mail) at a company not on the pipeline. Kept as `mailSuggestions` with `kind: "lead"` (30 days back the first
+  time, ≤ 40 a run). **Track as opportunity** turns contact email + subject + company into a Hidden-market row with
+  that contact on it, or adds them to an existing role.
+- **Application › Fetch mail** re-searches that role's contacts' addresses over the full 90-day look-back.
+
 ## Data
 
 | Where | What | Who can read |

@@ -13,7 +13,8 @@ import { Mono, SectionHeading, fmtDate } from "./shared";
 // their mail is tracked from then on. Not a contact → dismissed for good.
 export default function MailSuggestions({ pipeline }: { pipeline: Pipeline }) {
   const all = useLiveCollection<MailSuggestion>(pipeline.uid, paths.mailSuggestions, "lastSeenAt");
-  const pending = all.data.filter((s) => s.status === "pending");
+  // Hidden-market leads live under Follow-ups › Mail; this is people at companies already on the pipeline.
+  const pending = all.data.filter((s) => s.status === "pending" && s.kind !== "lead");
   const [adding, setAdding] = useState<MailSuggestion | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!pending.length) return null;
@@ -28,6 +29,7 @@ export default function MailSuggestions({ pipeline }: { pipeline: Pipeline }) {
       await createDoc(paths.touches(pipeline.uid), {
         contactId, applicationId, direction: "in", kind: "reply", at: l.at, body: l.body, replyType: null, channel: "Email",
         mail: { provider: l.provider, messageId: l.messageId, threadId: l.threadId, rfcId: l.rfcId, subject: l.subject, from: s.name ? `${s.name} <${s.email}>` : s.email, to: null },
+        domain: s.domain || null, matchReason: "manual", needsApplication: false,
       });
       await patchDoc(paths.mailSuggestion(pipeline.uid, s.id), { status: "saved", contactId });
     } catch (e) { setError(e instanceof Error ? e.message : "Couldn't record their message."); }

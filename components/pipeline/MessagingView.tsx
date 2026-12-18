@@ -21,9 +21,10 @@ import ComposerSheet from "./ComposerSheet";
 import ContactSheet from "./ContactSheet";
 import ReplySheet from "./ReplySheet";
 import MailSuggestions from "./MailSuggestions";
+import MailView from "./MailView";
 import { LogFollowupSheet, PinNextDateSheet, RetireFollowupSheet } from "./FollowupSheets";
 
-type Tab = "followups" | "replied" | "contacts";
+type Tab = "followups" | "replied" | "mail" | "contacts";
 type Filter = "all" | "overdue" | "cold";
 
 // career-ops' Follow-ups (web /followups, followup-cadence.mjs): one row per active application — Applied,
@@ -65,6 +66,7 @@ export default function MessagingView() {
     contacts: [...p.threads].sort((a, b) => a.contact.company.localeCompare(b.contact.company) || a.contact.name.localeCompare(b.contact.name)),
   }), [p.threads]);
   const never = p.threads.filter((t) => t.status === "none");
+  const unplacedMail = p.touches.filter((t) => t.needsApplication && !t.applicationId).length;
   const due = p.followups.filter(isDue);
   const cold = p.followups.filter((e) => e.urgency === "cold");
   const shown = useMemo(() => {
@@ -77,6 +79,7 @@ export default function MessagingView() {
   const tabs = [
     { key: "followups" as Tab, label: "Due", badge: due.length ? { n: due.length, tone: "alert" as const } : p.followups.length ? { n: p.followups.length } : undefined },
     { key: "replied" as Tab, label: "Replies", badge: lists.replied.length ? { n: lists.replied.length } : undefined },
+    { key: "mail" as Tab, label: "Mail", badge: unplacedMail ? { n: unplacedMail, tone: "alert" as const } : undefined },
     { key: "contacts" as Tab, label: "Contacts", badge: p.contacts.length ? { n: p.contacts.length } : undefined },
   ];
   const draftTo = (e: FollowupEntry) => { const t = p.threads.find((x) => e.contacts.some((c) => c.id === x.contact.id)); if (t) setCompose(t); };
@@ -138,6 +141,7 @@ export default function MessagingView() {
             </section>
           ))}
           {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: linked.length ? "Mail from your contacts shows up by itself — threads you started here or in your own mailbox. Someone not saved as a contact? Paste it with Paste a reply." : "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.mail && <> · {PROVIDER_LABEL[t.lastIn.mail.provider]}</>}{t.lastIn?.replyType ? <> · <span className="pill-neutral">{t.lastIn.replyType}</span></> : t.lastIn?.mail ? <> · <span className="text-jh-red">to classify</span></> : null}{t.lastIn?.body && <span className="block truncate">{t.lastIn.body}</span>}</>} action={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? "Classify" : "Answer")} onAct={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? setReply(t) : setCompose(t))} onOpen={setReply} />}
+          {tab === "mail" && <MailView pipeline={p} />}
           {tab === "contacts" && <WarmIntros pipeline={p} />}
           {tab === "contacts" && (p.contacts.length === 0 ? (
             <div className="card p-6"><EmptyState title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>

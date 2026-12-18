@@ -1,5 +1,6 @@
 import type { Application, CadenceSettings, Contact, Touch } from "./types";
 import { stageOf } from "./stages";
+import { contactAppIds } from "./contacts";
 
 // Follow-up alarms are derived, never stored (docs/UX_RECOMMENDATION.md §4.2):
 //   due = last outbound touch + interval(stage, how many follow-ups so far)
@@ -98,5 +99,6 @@ export function threadFor(contact: Contact, touches: Touch[], application: Appli
 
 export function threadsFor(contacts: Contact[], touches: Touch[], applications: Application[], cadence: CadenceSettings, today = todayISO()): Thread[] {
   const byId = new Map(applications.map((a) => [a.id, a]));
-  return contacts.map((c) => threadFor(c, touches, c.applicationId ? byId.get(c.applicationId) ?? null : null, cadence, today));
+  // A contact on several roles: the thread follows the first one still on the pipeline (each application page shows its own mail).
+  return contacts.map((c) => { const ids = contactAppIds(c); return threadFor(c, touches, ids.map((id) => byId.get(id)).find(Boolean) ?? null, cadence, today); });
 }
