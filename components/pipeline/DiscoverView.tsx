@@ -304,7 +304,7 @@ export default function DiscoverView() {
                       <span className="block truncate font-display text-ui font-semibold text-jh-ink">{r.role}</span>
                       <span className="block truncate text-sm text-jh-mute">{[r.company, r.location, r.postedAt ? `posted ${fmtDate(r.postedAt)}` : ""].filter(Boolean).join(" · ")}</span>
                     </a>
-                    <span className="flex items-center gap-1 transition-opacity duration-150 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                    <span className="flex items-center gap-1 transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
                       <button type="button" onClick={() => scoreRoles([r])} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Quick score</button>
                       <button type="button" onClick={() => dismissRole(r)} className="icon-btn" aria-label={`Skip ${r.company} ${r.role}`} title="Skip — never show again"><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
                     </span>
