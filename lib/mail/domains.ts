@@ -1,5 +1,6 @@
 import type { Application, Contact } from "@/lib/pipeline/types";
 import { isExit } from "@/lib/pipeline/stages";
+import { contactAppIds } from "@/lib/pipeline/contacts";
 
 // Which email domains belong to the companies on the member's pipeline — so mail from someone who isn't a saved
 // contact yet (a new recruiter, a coordinator) can be suggested as one. Two sources: the domains of the contacts the
@@ -42,8 +43,9 @@ export function companyDomains(contacts: Contact[], applications: Application[])
   for (const c of contacts) {
     const d = c.email?.includes("@") ? domainOf(c.email.trim()) : "";
     if (!d || isFreemail(d) || notCompany(d) || out.has(d)) continue;
-    const app = c.applicationId ? active.get(c.applicationId) ?? null : null;
-    if (c.applicationId && !app) continue; // its application is closed
+    const ids = contactAppIds(c);
+    const app = ids.map((id) => active.get(id)).find(Boolean) ?? null;
+    if (ids.length && !app) continue; // every application they're on is closed
     out.set(d, { domain: d, company: app?.company || c.company, applicationId: app?.id ?? null });
   }
   for (const a of active.values()) {

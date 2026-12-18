@@ -47,6 +47,7 @@ import { companySlug } from "@/lib/pipeline/documents";
 import { PREPARATION_HREF } from "@/lib/nav";
 import CompanyLogo from "@/components/shell/CompanyLogo";
 import { runBadge } from "@/lib/pipeline/evaluationRunState";
+import { ApplicationComms, ApplicationContacts } from "./ApplicationPeople";
 
 type Section = "status" | "evaluation" | "kit" | "interview";
 interface Tool { key: DraftKey; slug: string; label: string; body: string }
@@ -307,7 +308,6 @@ function StatusPanel({ app, pipeline, onEdit }: { app: Application; pipeline: Pi
   const [busy, setBusy] = useState(false);
   const changed = state !== app.state;
   const timeline = useMemo(() => pipeline.events.filter((e) => e.applicationId === app.id).sort((a, b) => b.at.localeCompare(a.at) || (b.createdAt ?? 0) - (a.createdAt ?? 0)), [pipeline.events, app.id]);
-  const contacts = useMemo(() => pipeline.contacts.filter((c) => c.applicationId === app.id), [pipeline.contacts, app.id]);
 
   async function saveStatus() {
     if (!changed) return;
@@ -368,12 +368,8 @@ function StatusPanel({ app, pipeline, onEdit }: { app: Application; pipeline: Pi
         )}
       </section>
 
-      {contacts.length > 0 && (
-        <section className="space-y-3" aria-label="Contacts">
-          <SectionHeading count={contacts.length}>People</SectionHeading>
-          <ul className="rows">{contacts.map((c) => <li key={c.id} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="min-w-0"><span className="block truncate font-display text-ui font-semibold text-jh-ink">{c.name}</span><span className="block truncate text-sm text-jh-mute">{c.title}</span></span><span className="pill-neutral">{c.type}</span></li>)}</ul>
-        </section>
-      )}
+      <ApplicationContacts app={app} pipeline={pipeline} />
+      <ApplicationComms app={app} pipeline={pipeline} />
 
       {app.url && (app.state === "discovered" || app.state === "evaluated") && <section className="space-y-3"><SectionHeading>The posting</SectionHeading><ConfirmAtEmployer app={app} pipeline={pipeline} /><SponsorCheck app={app} pipeline={pipeline} /></section>}
       {app.notes && <section className="space-y-3"><SectionHeading>Notes</SectionHeading><p className="fact whitespace-pre-wrap">{app.notes}</p></section>}

@@ -29,22 +29,40 @@ function encodeHeader(v: string): string {
 
 const clean = (v: string) => v.replace(/[\r\n]+/g, " ").trim();
 
-export interface Rfc822Input { from: string; to: string; subject: string; body: string; inReplyTo?: string | null; references?: string | null }
+export interface MailAttachment { filename: string; contentType: string; data: Uint8Array }
+export interface Rfc822Input { from: string; to: string; subject: string; body: string; inReplyTo?: string | null; references?: string | null; attachments?: MailAttachment[] }
 
-/** A plain-text message, base64url-encoded, as Gmail's users.messages.send takes it in `raw`. */
-export function buildRawMessage(m: Rfc822Input): string {
+const b64Lines = (buf: Uint8Array | Buffer) => Buffer.from(buf).toString("base64").replace(/.{76}/g, "$&\r\n");
+/** A filename safe in a header: no quotes, slashes or line breaks; non-ASCII as an RFC 2231 parameter. */
+function fileParam(name: string, key: "name" | "filename"): string {
+  const clean = name.replace(/[\r\n"\\/]+/g, " ").trim().slice(0, 150) || "attachment";
+  return /^[\x20-\x7E]*$/.test(clean) ? `${key}="${clean}"` : `${key}*=UTF-8''${encodeURIComponent(clean)}`;
+}
+
+/** The RFC 822 message: plain text, or multipart/mixed when there are attachments. */
+export function buildRfc822(m: Rfc822Input, boundary = `jh-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`): string {
   const headers = [
     `From: ${clean(m.from)}`,
     `To: ${clean(m.to)}`,
     `Subject: ${encodeHeader(clean(m.subject))}`,
     "MIME-Version: 1.0",
-    'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: base64",
   ];
   if (m.inReplyTo) headers.push(`In-Reply-To: ${clean(m.inReplyTo)}`);
   if (m.references || m.inReplyTo) headers.push(`References: ${clean(m.references || m.inReplyTo || "")}`);
-  const body = Buffer.from(m.body.replace(/\r?\n/g, "\r\n"), "utf8").toString("base64").replace(/.{76}/g, "$&\r\n");
-  return Buffer.from(`${headers.join("\r\n")}\r\n\r\n${body}`, "utf8").toString("base64url");
+  const text = b64Lines(Buffer.from(m.body.replace(/\r?\n/g, "\r\n"), "utf8"));
+  if (!m.attachments?.length) {
+    return `${[...headers, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64"].join("\r\n")}\r\n\r\n${text}`;
+  }
+  const parts = [
+    `--${boundary}\r\nContent-Type: text/plain; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n${text}`,
+    ...m.attachments.map((a) => `--${boundary}\r\nContent-Type: ${clean(a.contentType)}; ${fileParam(a.filename, "name")}\r\nContent-Disposition: attachment; ${fileParam(a.filename, "filename")}\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64Lines(a.data)}`),
+  ];
+  return `${[...headers, `Content-Type: multipart/mixed; boundary="${boundary}"`].join("\r\n")}\r\n\r\n${parts.join("\r\n")}\r\n--${boundary}--\r\n`;
+}
+
+/** The message, base64url-encoded, as Gmail's users.messages.send takes it in `raw`. */
+export function buildRawMessage(m: Rfc822Input): string {
+  return Buffer.from(buildRfc822(m), "utf8").toString("base64url");
 }
 
 /** "Re: " once, never "Re: Re: ". */

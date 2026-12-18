@@ -21,7 +21,7 @@ export default function ContactSheet({ pipeline, onClose, initial, onSaved }: { 
     setBusy(true); setError(null);
     try {
       const app = apps.find((a) => a.id === f.applicationId);
-      const ref = await createDoc(paths.contacts(pipeline.uid), { name: f.name.trim(), company: (f.company || app?.company || "").trim(), type: f.type, title: f.title.trim(), linkedin: f.linkedin.trim(), email: f.email.trim(), applicationId: f.applicationId || null, notes: "" });
+      const ref = await createDoc(paths.contacts(pipeline.uid), { name: f.name.trim(), company: (f.company || app?.company || "").trim(), type: f.type, title: f.title.trim(), linkedin: f.linkedin.trim(), email: f.email.trim(), applicationId: f.applicationId || null, applicationIds: f.applicationId ? [f.applicationId] : [], notes: "" });
       await onSaved?.(ref.id, f.applicationId || null);
       onClose();
     } catch (err) { setError(err instanceof Error ? err.message : "Couldn't save."); setBusy(false); }

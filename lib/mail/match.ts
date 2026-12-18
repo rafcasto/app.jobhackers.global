@@ -7,6 +7,8 @@ import { domainOf, isFreemail, registrableDomain } from "./domains";
 //              display name, or an ATS sender (Greenhouse, Lever…) naming the company. It has to read like hiring
 //              mail (or name the role) and arrive after the member applied, so newsletters and job alerts stay out.
 //   suggest  — inbound from someone at a contact's company domain that no application claims: offer to add them.
+//   lead     — inbound hiring mail from a person at a company not on the pipeline at all (a recruiter's cold note):
+//              a possible hidden-market opportunity, kept for the member to track or dismiss. Only with `leads` on.
 // Job boards' own mail (LinkedIn, Indeed alerts…) never matches a company.
 
 export const ATS_SENDER_DOMAINS = [
@@ -39,7 +41,7 @@ const JOB_SIGNAL = /\b(appl(y|ied|ying|ication)s?|interview\w*|candida\w*|positi
 const label = (domain: string) => registrableDomain(domain).split(".")[0].replace(/-/g, "");
 
 export interface MatchApp { id: string; company: string; role?: string; /** ms — mail before the member applied doesn't count. */ since: number; /** Known company email domains (contacts, company-hosted posting). */ domains: string[] }
-export interface MatchContact { id: string; applicationId: string | null }
+export interface MatchContact { id: string; applicationId: string | null; applicationIds?: string[] }
 export interface MatcherInput {
   me: string;
   /** Saved contacts by lowercased address. */
@@ -47,14 +49,22 @@ export interface MatcherInput {
   apps: MatchApp[];
   /** Contact domains with no application: inbound from a stranger there becomes a suggestion. */
   suggestDomains: Map<string, { company: string }>;
+  /** Look for hiring mail from companies not on the pipeline (hidden-market leads). */
+  leads?: boolean;
 }
 export interface ScanMeta { direction: "in" | "out"; from: string; fromName: string; recipients: string[]; subject: string; snippet: string; receivedAt: number }
 export type Hit =
   | { kind: "contact"; contactAddress: string; counterpart: string[] }
   | { kind: "company"; applicationId: string; counterpart: string[]; reason: "domain" | "name-domain" | "ats" | "sender-name" }
-  | { kind: "suggest"; domain: string; counterpart: string[] };
+  | { kind: "suggest"; domain: string; counterpart: string[] }
+  | { kind: "lead"; domain: string; counterpart: string[] };
 
 const ROBOT = /no-?reply|donotreply|do-not-reply|notifications?@|mailer-daemon|postmaster|bounce/i;
+/** Shared and marketing inboxes: never a person reaching out. */
+const NOT_A_PERSON = /newsletter|news@|marketing@|hello@|info@|team@|support@|digest|updates?@|events?@/i;
+/** A subject that reads like a person reaching out about a job — stricter than JOB_SIGNAL, since nothing else vouches for it. */
+export const LEAD_SUBJECT = /\b(opportunit(y|ies)|role|position|opening|vacanc(y|ies)|hiring|recruit\w*|headhunt\w*|your (profile|background|experience)|career move|job offer|join (our|the) team|interview)\b/i;
+const BULK = /unsubscribe|view (this|it) in your browser|manage (your )?preferences|webinar|% off|sale ends/i;
 const RANK = { domain: 0, "name-domain": 1, ats: 2, "sender-name": 3 } as const;
 
 export function buildMatcher(input: MatcherInput): (m: ScanMeta) => Hit | null {
@@ -91,6 +101,7 @@ export function buildMatcher(input: MatcherInput): (m: ScanMeta) => Hit | null {
 
     const s = input.suggestDomains.get(domain) ?? input.suggestDomains.get(domainOf(from));
     if (s && !ROBOT.test(from)) return { kind: "suggest", domain, counterpart: [from] };
+    if (input.leads && !ROBOT.test(from) && !NOT_A_PERSON.test(from) && !isAtsSender(host) && !isFreemail(domain) && LEAD_SUBJECT.test(m.subject) && !BULK.test(m.snippet)) return { kind: "lead", domain, counterpart: [from] };
     return null;
   };
 }

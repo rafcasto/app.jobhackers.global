@@ -173,7 +173,10 @@ export interface Contact {
   title?: string;
   linkedin?: string;
   email?: string;
+  /** The first application linked — kept for older readers. `applicationIds` is the full list (lib/pipeline/contacts.ts). */
   applicationId?: string | null;
+  /** Every application this person is on: a recruiter can handle more than one role. */
+  applicationIds?: string[];
   notes?: string;
   createdAt?: number;
 }
@@ -196,6 +199,14 @@ export interface Touch {
   contactName?: string;
   /** Sent from, or picked up in, a linked mailbox (lib/mail/types.ts). A picked-up reply arrives with replyType null — unclassified. */
   mail?: TouchMail | null;
+  /** The other side's email domain (acme.com) — every picked-up or sent email carries it, so mail groups by company. */
+  domain?: string | null;
+  /** Why the email landed on this application (lib/mail/attribute.ts), or "manual" when the member moved it. */
+  matchReason?: "thread" | "only" | "named" | "domain" | "name-domain" | "ats" | "sender-name" | "sent" | "manual" | null;
+  /** The contact is on several applications and the email names none of them — the member picks one. */
+  needsApplication?: boolean;
+  /** Files sent with it (names only). */
+  attachments?: string[];
   createdAt?: number;
 }
 

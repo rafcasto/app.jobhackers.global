@@ -32,3 +32,22 @@ export async function htmlToPdf(html: string): Promise<Uint8Array> {
     await browser.close().catch(() => undefined);
   }
 }
+
+/** Several documents → PDFs with one browser (the email's CV and cover letter). */
+export async function htmlsToPdfs(htmls: string[]): Promise<Uint8Array[]> {
+  if (!htmls.length) return [];
+  const browser = await launchChromium();
+  try {
+    const out: Uint8Array[] = [];
+    for (const html of htmls) {
+      const page = await browser.newPage();
+      await page.setContent(html, { waitUntil: "load" });
+      await page.evaluate(() => (document as unknown as { fonts: { ready: Promise<unknown> } }).fonts.ready);
+      out.push(await page.pdf({ printBackground: true, margin: { top: "0", right: "0", bottom: "0", left: "0" }, preferCSSPageSize: true }));
+      await page.close().catch(() => undefined);
+    }
+    return out;
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
