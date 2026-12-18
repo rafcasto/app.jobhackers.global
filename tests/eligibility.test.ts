@@ -32,14 +32,12 @@ test("eligibility: the scan's judge — several countries, US spellings, nothing
   assert.equal(toBoardJob({ title: "Eng", url: "https://x.example/1" })?.restricted, undefined);
 });
 
-test("eligibility: the switch — on by default, off hides nothing and sends no countries", () => {
+test("eligibility: always on, judged against the countries in Targets › Location", () => {
   const job = { title: "Eng", url: "https://x.example/1", location: "", postedAt: null, restricted: "us-based candidates only" };
-  const on = { "scan-filters": { countries: "Spain", cities: "", block: "", maxAgeDays: "0" } };
-  assert.equal(scanFilterConfig(on).eligibility, true);
-  assert.equal(scanFilterConfig({ "work-rights": { authorizedIn: "Spain" } }).eligibility, true);
-  assert.equal(makeScanFilter(scanFilterConfig(on))(job), "eligibility");
-  assert.deepEqual(eligibilityCountries(on), ["Spain"]);
-  const off = { "scan-filters": { ...on["scan-filters"], eligibility: "off" } };
-  assert.equal(makeScanFilter(scanFilterConfig(off))(job), "pass");
-  assert.deepEqual(eligibilityCountries(off), []);
+  const wb = { location: { city: "Madrid, Spain" } };
+  assert.equal(makeScanFilter(scanFilterConfig(wb))(job), "eligibility");
+  assert.deepEqual(eligibilityCountries(wb), ["Spain"]);
+  // An old saved switch no longer turns it off.
+  assert.equal(makeScanFilter(scanFilterConfig({ ...wb, "scan-filters": { eligibility: "off" } }))(job), "eligibility");
+  assert.deepEqual(eligibilityCountries({ "work-rights": { authorizedIn: "Spain" } }), []);
 });

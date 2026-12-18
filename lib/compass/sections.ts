@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Archive, Award, BookOpen, Building2, Contact, Factory, FileText, Filter, IdCard, Languages, Layers, MapPin, Newspaper, Navigation, Quote, Search, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { Archive, Award, Clock, BookOpen, Building2, Contact, FileText, Filter, IdCard, Languages, Layers, MapPin, Newspaper, Navigation, Quote, Search, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
 import { JOB_BOARD_CATALOG } from "../discover/jobBoards";
 import { SEEK_PAGES, SEEK_SEARCHES_MAX } from "../discover/seekSearches";
 import { MARKET_LABELS } from "../modes/careerops/market-labels.generated";
@@ -90,9 +90,6 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "markets", label: "Markets", kind: "list", help: `Optional. One per line, primary first: ${Object.entries(MARKET_LABELS).map(([k, v]) => `${k} (${v})`).join(" · ")} · modes (the global rules, for a market with no set of its own)` },
     ] },
   // ---- Targets — profile.yml target_roles, compensation, location + _profile.md: the gates and dimensions of every score ----
-  { key: "industry", page: "true-north", label: "Target industry", title: "Target industry", icon: Factory, summaryField: "industry",
-    ask: "The industry — and the sub-sectors within it — you want to work in.",
-    fields: [{ key: "industry", label: "Industry", kind: "text", placeholder: "climate-tech SaaS" }, { key: "subsectors", label: "Sub-sectors", kind: "list", help: "One per line." }] },
   { key: "roles", page: "true-north", label: "Target roles", title: "Target roles", icon: Target, summaryField: "role",
     ask: "The job title you're going for and the role archetypes behind it, in your own words. The AI reads them into the titles every scan matches against, and the evaluation scores every posting's archetype fit against them: a direct hit scores 4–5, an adjacent title 3, a mismatch 1–2.",
     fields: [
@@ -124,9 +121,9 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "needsSponsorship", label: "Needs sponsorship?", kind: "text", placeholder: "No" },
       { key: "rights", label: "Visa status", kind: "text", placeholder: "NZ citizen · AU work rights" },
     ] },
-  { key: "company-type", page: "true-north", label: "Company type", title: "Company type", icon: Store, summaryField: "companyType",
-    ask: "Startup, scale-up, multinational, government — the kind of place you do your best work, and the culture signals a posting must show.",
-    fields: [{ key: "companyType", label: "Company type", kind: "text", placeholder: "Scaleup (established)" }, { key: "culture", label: "Culture signals you require", kind: "list", help: "One per line — what a posting must show to pass the culture screen. e.g. “remote-first”, “engineering-led”, “no founder-mode language”" }] },
+  { key: "company-type", page: "true-north", label: "Culture screen", title: "Culture screen", icon: Store, summaryField: "culture",
+    ask: "career-ops' culture_screen.require: the culture signals a posting must show. The evaluation scores its Cultural signals dimension against them.",
+    fields: [{ key: "culture", label: "Culture signals you require", kind: "list", help: "One per line — what a posting must show to pass the culture screen. e.g. “remote-first”, “engineering-led”, “no founder-mode language”" }] },
   { key: "boundaries", page: "true-north", label: "Dealbreakers", title: "Dealbreakers & blacklist", icon: ShieldBan, summaryField: "never",
     ask: "What you refuse. Dealbreakers stop an evaluation before it is scored; companies on the blacklist are never scanned or evaluated.",
     fields: [
@@ -142,9 +139,9 @@ export const SECTIONS: readonly SectionDef[] = [
     ask: "Boards that list many employers' roles — career-ops' job_boards, read by the same providers as your tracked companies. The scan reads up to 10 of them each time; their roles go through the same filters, scoring and inbox rule. Until you save this, career-ops' default is used.",
     fields: [{ key: "boards", label: "Boards", kind: "list", help: `One per line, by name: ${JOB_BOARD_CATALOG.map((b) => b.name).join(" · ")}` }] },
   { key: "seek", page: "companies", label: "SEEK", title: "SEEK", icon: Search, summaryField: "enabled", noIntake: true,
-    ask: `SEEK New Zealand and Australia, for local employers and recruiters with no careers board of their own — career-ops' seek_searches. Nothing to set up: the searches come from your Title filter (or Target roles) and your Location filter — New Zealand or Australia in your countries turns it on, and your cities there become city searches. SEEK blocks requests from our servers, so the JobHackers extension runs them in your browser: up to ${SEEK_SEARCHES_MAX} each scan, the first ${SEEK_PAGES} result pages of each.`,
+    ask: `SEEK New Zealand and Australia, for local employers and recruiters with no careers board of their own — career-ops' seek_searches. Nothing to set up: the searches come from your Title filter (or Target roles) and your Targets › Location — New Zealand or Australia there turns it on, and your cities there become city searches. SEEK blocks requests from our servers, so the JobHackers extension runs them in your browser: up to ${SEEK_SEARCHES_MAX} each scan, the first ${SEEK_PAGES} result pages of each.`,
     fields: [
-      { key: "enabled", label: "Search SEEK", kind: "switch", help: "On: the scan searches SEEK whenever your Location filter includes New Zealand or Australia, or a city there." },
+      { key: "enabled", label: "Search SEEK", kind: "switch", help: "On: the scan searches SEEK whenever your Targets › Location includes New Zealand or Australia, or a city there." },
       { key: "searches", label: "Custom searches (optional)", kind: "list", help: "Only to search for something your title filter doesn't say. One per line: keyword — location (optional), e.g. “data analyst — Wellington”. When set, these replace the automatic searches." },
     ] },
   { key: "title-filter", page: "companies", label: "Title filter", title: "Title filter", icon: Filter, summaryField: "keywords",
@@ -159,15 +156,10 @@ export const SECTIONS: readonly SectionDef[] = [
     fields: [
       { key: "overrides", label: "Overrides", kind: "list", placeholder: "University of Auckland, AUT: Administrator, Coordinator", help: "One per line: companies, a colon, then the extra title words, each list comma-separated. A company is the name on its Tracked companies line, or the employer a job board names — case and punctuation aside." },
     ] },
-  { key: "scan-filters", page: "companies", label: "Location filter & posting age", title: "Location filter & posting age", icon: MapPin, summaryField: "countries",
-    ask: "Where the scan keeps roles from, and how old a posting may be. career-ops' location filter and posting-age limit: roles in your countries always pass, roles in your cities pass, roles in a blocked place are dropped, and a role with no location passes. Leave a field empty and it follows Targets: Countries are your Visa status › Authorized in, Cities your Location city. The age limit is 45 days unless you set it.",
+  { key: "scan-filters", page: "companies", label: "Posting age", title: "Posting age", icon: Clock, summaryField: "maxAgeDays",
+    ask: "career-ops' max_posting_age_days: how old a posting may be. The scan keeps roles from your Targets › Location (and roles with no location); this sets only the age. 45 days unless you set it.",
     fields: [
-      { key: "countries", label: "Countries — always allow", kind: "list", help: "One per line. A role naming one of these passes even if it also names a blocked place. Remote and Hybrid aren't places, so they're left out. Write Anywhere to keep roles from anywhere." },
-      { key: "cities", label: "Cities — allow", kind: "list", help: "One per line, for roles that name only a city. Empty: your Targets Location city, whenever countries are set." },
-      { key: "block", label: "Blocked places — block", kind: "list", help: "One per line. Roles that name only these places are dropped." },
-      { key: "blockHard", label: "Never — block_hard", kind: "list", help: "One per line. Roles naming one of these are dropped even when they also name one of your countries, e.g. a role listed as “New Zealand / Auckland” when you never want Auckland." },
       { key: "maxAgeDays", label: "Max posting age (days)", kind: "text", placeholder: "45", help: "Older postings are hidden; a posting with no date is kept. 0 turns this off." },
-      { key: "eligibility", label: "Hide roles restricted to other countries", kind: "switch", help: "Reads each description for lines like “US-based candidates only” and hides the role when it rules out every country above. Turn off to explore roles you'd need work rights or a visa for. Applies from the next scan." },
     ] },
   { key: "job-filters", page: "companies", label: "Salary, workplace & job type", title: "Salary, workplace & job type", icon: Wallet, summaryField: "workplace", noIntake: true,
     ask: "career-ops' salary_filter, workplace_filter, employment_type_filter and skip_tiers. A role whose posting doesn't say passes each one — only roles that say otherwise are hidden, and the scan counts them. Until you set a minimum here, your Compensation minimum (Targets) is used.",
@@ -233,12 +225,12 @@ export function sectionSummary(def: SectionDef, values: SectionValues | undefine
 export const listCount = (values: SectionValues | undefined, field: string) => (values?.[field] ?? "").split("\n").filter((l) => l.trim()).length;
 
 // ---- The target statement (Targets page): one sentence, one template — never write a second. ----
-export interface TrueNorthBlanks { seniority?: string; role?: string; industry?: string; location?: string; salary?: string; companyType?: string }
+export interface TrueNorthBlanks { seniority?: string; role?: string; location?: string; salary?: string }
 export function trueNorthBlanks(wb: Workbook | null | undefined): TrueNorthBlanks {
   return {
-    seniority: wb?.seniority?.seniority, role: wb?.roles?.role, industry: wb?.industry?.industry,
-    location: targetLocations(wb).join(" or ") || undefined, salary: wb?.salary?.range, companyType: wb?.["company-type"]?.companyType,
+    seniority: wb?.seniority?.seniority, role: wb?.roles?.role,
+    location: targetLocations(wb).join(" or ") || undefined, salary: wb?.salary?.range,
   };
 }
-export const TRUE_NORTH_SECTION: Record<keyof TrueNorthBlanks, string> = { seniority: "seniority", role: "roles", industry: "industry", location: "location", salary: "salary", companyType: "company-type" };
-export const TRUE_NORTH_PLACEHOLDER: Record<keyof TrueNorthBlanks, string> = { seniority: "level", role: "job title", industry: "industry", location: "location", salary: "salary range", companyType: "company type" };
+export const TRUE_NORTH_SECTION: Record<keyof TrueNorthBlanks, string> = { seniority: "seniority", role: "roles", location: "location", salary: "salary" };
+export const TRUE_NORTH_PLACEHOLDER: Record<keyof TrueNorthBlanks, string> = { seniority: "level", role: "job title", location: "location", salary: "salary range" };

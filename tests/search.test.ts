@@ -123,10 +123,10 @@ test("a captured Lever listing labels each matching row with its archetype", () 
 const TEXT = "AI Platform Lead, Head level, my main target: roles like Head of ML Platform, AI Infrastructure Lead. Not sales roles. Solutions Architect, Senior, a backup option: Solutions Engineer, Customer Engineer.";
 
 test("the cache hash changes when the archetypes text changes — or its context — and not otherwise", () => {
-  const h = profileHash({ archetypes: TEXT, role: "Head of Applied AI", seniority: "Head of", industry: "fintech" });
-  assert.equal(profileHash({ archetypes: ` ${TEXT} `, role: "Head of Applied AI", seniority: "Head of", industry: "fintech" }), h);
-  assert.notEqual(profileHash({ archetypes: `${TEXT} Also Developer Advocate.`, role: "Head of Applied AI", seniority: "Head of", industry: "fintech" }), h);
-  assert.notEqual(profileHash({ archetypes: TEXT, role: "CTO", seniority: "Head of", industry: "fintech" }), h);
+  const h = profileHash({ archetypes: TEXT, role: "Head of Applied AI", seniority: "Head of" });
+  assert.equal(profileHash({ archetypes: ` ${TEXT} `, role: "Head of Applied AI", seniority: "Head of" }), h);
+  assert.notEqual(profileHash({ archetypes: `${TEXT} Also Developer Advocate.`, role: "Head of Applied AI", seniority: "Head of" }), h);
+  assert.notEqual(profileHash({ archetypes: TEXT, role: "CTO", seniority: "Head of" }), h);
   assert.notEqual(profileHash({ archetypes: TEXT }), h);
   assert.match(h, /^[0-9a-f]{32}$/);
 });

@@ -7,7 +7,7 @@ import type { ExpandedArchetype, SearchProfile } from "@/lib/search/expand";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-// The profile page calls this after Targets › Target roles (or Seniority, or Target industry) is saved: the archetypes
+// The profile page calls this after Targets › Target roles (or Seniority) is saved: the archetypes
 // text is read again if it changed — one Haiku call, cached in users/{uid}/extension/searchProfile — and the page gets
 // the preview to show under the box. The extension's /me reads the same cache.
 

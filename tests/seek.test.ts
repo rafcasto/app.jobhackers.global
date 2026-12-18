@@ -8,11 +8,11 @@ import { readPostings, type ReadDeps } from "../extension/src/background/readPos
 import type { CaptureResult, ScanProgress } from "../lib/extension/contract";
 import { scanInputFor } from "../lib/discover/scanInput";
 
-// A member's workbook: roles (title filter, primary role), the Location filter, and the SEEK section.
+// A member's workbook: roles (title filter, primary role), Targets › Location (one line per city, then per country), Posting age, and the SEEK section.
 const wb = ({ keywords = "", role = "", countries = "", cities = "", age = "", seek = {} as Record<string, string> } = {}) =>
-  ({ roles: { keywords, role }, "scan-filters": { countries, cities, block: "", maxAgeDays: age, eligibility: "on" }, [SEEK_SECTION]: seek });
+  ({ roles: { keywords, role }, location: { city: [cities, countries].filter(Boolean).join("\n") }, "scan-filters": { maxAgeDays: age }, [SEEK_SECTION]: seek });
 
-test("no SEEK set-up: roles from the title filter, places from the Location filter, age from the posting-age limit", () => {
+test("no SEEK set-up: roles from the title filter, places from Targets › Location, age from the posting-age limit", () => {
   const r = seekSearches(wb({ keywords: "Data Analyst\nBI Developer", countries: "New Zealand", cities: "Wellington\nAuckland", age: "14" }));
   assert.equal(r.origin, "derived");
   assert.deepEqual(r.searches.map(seekSearchName), ["SEEK NZ · Data Analyst — Wellington", "SEEK NZ · Data Analyst — Auckland", "SEEK NZ · BI Developer — Wellington", "SEEK NZ · BI Developer — Auckland"]);

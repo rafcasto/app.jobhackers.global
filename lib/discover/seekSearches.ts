@@ -1,6 +1,6 @@
 // career-ops' `seek_site` + `seek_searches` (portals.yml, read by scan-seek.mjs): keyword searches on SEEK NZ or AU,
 // for employers and recruiters with no public ATS board. The searches come from what the member already set for Explore —
-// title filter (or target roles), Location filter, posting age — with optional custom lines on Portals › SEEK; upstream's
+// title filter (or target roles), Targets › Location, posting age — with optional custom lines on Portals › SEEK; upstream's
 // own URL builder and parser run them (./careerops/seek.mjs, vendored by scripts/sync-careerops.mjs).
 //
 // SEEK sits behind Cloudflare, which challenges requests from datacenter addresses — our server's — and not a member's
@@ -13,7 +13,7 @@
 
 import * as vendored from "./careerops/seek.mjs";
 import type { Workbook } from "../pipeline/types";
-import { scanFilterValues } from "./scanFilters";
+import { scanFilterValues, targetPlaces } from "./scanFilters";
 import type { BoardJob } from "../posting/ats";
 import { hostOf, isSeekSearchUrl } from "./seekUrls";
 import { normalizeWorkplaceType } from "./careerops/upstream/providers/_workplace-type.mjs";
@@ -58,7 +58,7 @@ const parts = (l: string) => l.split(/\s+[—–|]\s+|\s+-\s+/).map((s) => s.tri
 
 export const seekSite = (key: SeekSiteKey): SeekSite => (key === "au" ? SEEK_SITES.au : SEEK_SITES.nz);
 
-/** The country names the member's Location filter may use for each site. */
+/** The country names a Targets location may use for each site. */
 const SITE_COUNTRIES: Record<SeekSiteKey, RegExp> = { nz: /^(new zealand|nz|aotearoa)$/i, au: /^(australia|au)$/i };
 /** Keywords one scan searches: the first few of the member's roles. */
 const KEYWORDS_MAX = 3;
@@ -73,9 +73,9 @@ export interface SeekBasis { keywords: string[]; keywordsFrom: "title filter" | 
 
 /**
  * The searches the member's settings imply — no SEEK-only configuration. Roles: Portals › Title filter positives, else
- * Targets › Primary role and the main-target archetypes. Places: Portals › Location filter — a country SEEK serves
+ * Targets › Primary role and the main-target archetypes. Places: Targets › Location — a country SEEK serves
  * (New Zealand, Australia) picks the site, each city that site knows is a search of its own, and with no such city the
- * whole country is. Posting age becomes upstream's `daterange`. `primaryArchetypes`: the AI-read archetype names, when
+ * whole country is. Portals › Posting age becomes upstream's `daterange`. `primaryArchetypes`: the AI-read archetype names, when
  * the caller has them (users/{uid}/extension/searchProfile).
  */
 export function seekBasis(workbook: Workbook | null | undefined, primaryArchetypes: string[] = []): SeekBasis {
@@ -84,7 +84,7 @@ export function seekBasis(workbook: Workbook | null | undefined, primaryArchetyp
   const fromTargets = [workbook?.roles?.role ?? "", ...primaryArchetypes].map((x) => x.trim()).filter(Boolean);
   const pick = fromTitles.length ? fromTitles : fromTargets;
   const keywords = pick.filter((k, i) => pick.findIndex((x) => x.toLowerCase() === k.toLowerCase()) === i).slice(0, KEYWORDS_MAX);
-  const countries = lines(values.countries), cities = lines(values.cities);
+  const { countries, cities } = targetPlaces(workbook);
   const places: SeekBasis["places"] = [];
   const sites = new Set<SeekSiteKey>();
   for (const site of ["nz", "au"] as const) {

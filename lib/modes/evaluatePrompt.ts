@@ -29,10 +29,10 @@ The JSON after this prompt is the member's profile, CV and story bank (section �
 | \`config/profile.yml\` → \`compensation.target_range\` / \`compensation.minimum\` | \`salary.range\` with \`salary.currency\` / \`salary.floor\` (the walk-away number); \`salary.script\` is their negotiation script |
 | \`config/profile.yml\` → \`location.*\` | \`location.city\` (every place they'd be based, one per line, home first — a posting in any of them is local), \`location.timezone\`, \`location.policy\` (their own remote / hybrid / relocation scoring) |
 | \`config/profile.yml\` → \`location.authorized_in\`, \`location.needs_sponsorship\`, \`location.visa_status\` | \`work-rights.authorizedIn\`, \`work-rights.needsSponsorship\`, \`work-rights.rights\` |
-| \`config/profile.yml\` → \`culture_screen.require\` | \`company-type.culture\`; \`company-type.companyType\` is the stage they target. \`deprioritize_if_absent\` is not set |
+| \`config/profile.yml\` → \`culture_screen.require\` | \`company-type.culture\`. \`deprioritize_if_absent\` is not set |
 | \`config/profile.yml\` → \`dealbreakers\` | \`boundaries.never\` |
 | \`data/blacklist.md\` | \`boundaries.blacklist\` — one company per line as \`Company — reason\`; Scope is company unless a line says \`Scope: domain\`; empty = no gate |
-| \`modes/_profile.md\` → Your Target Roles, archetypes, adaptive framing | \`roles.role\`, \`roles.archetypes\` (name — level — fit — what they buy), \`roles.framing\`; \`industry.*\`. Empty archetypes → classify against the default table and treat a match there as a target |
+| \`modes/_profile.md\` → Your Target Roles, archetypes, adaptive framing | \`roles.role\`, \`roles.archetypes\` (name — level — fit — what they buy), \`roles.framing\`. Empty archetypes → classify against the default table and treat a match there as a target |
 | \`modes/_profile.md\` → seniority and natural level by stage | \`seniority.seniority\`, \`seniority.calibration\` |
 | \`modes/_profile.md\` → narrative | \`story.story\` (the exit narrative), \`headline.headline\` |
 | \`modes/_profile.md\` → red flags | \`boundaries.redFlags\` — the Red flags dimension; soft, never a gate |

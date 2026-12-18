@@ -30,7 +30,7 @@ import { VOICE_DNA_TEMPLATE } from "@/lib/modes/careerops/voice-dna-template.gen
 import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 
 /** Saving any of these changes what the AI reads the archetypes with (lib/server/searchProfile.ts) — so the cache is refreshed after. */
-const PROFILE_SECTIONS = new Set(["roles", "seniority", "industry"]);
+const PROFILE_SECTIONS = new Set(["roles", "seniority"]);
 
 // Every Profile, Portals, CV and Story bank page is this component with a different key: the registry gives it
 // the sections, the workbook gives it the values, SectionsPage gives it the layout.
@@ -173,11 +173,11 @@ function SeekPreview({ uid, workbook, field, draft }: { uid: string | null; work
   if (field !== "enabled") return null;
   if (r.off) return <p className="mt-2 text-sm text-jh-mute">Off — the scan won&rsquo;t search SEEK.</p>;
   const { basis } = r;
-  if (r.origin === "derived" && !basis.sites.length) return <p className="mt-2 text-sm text-jh-mute">Nothing to search yet: add New Zealand or Australia (or a city there) to your <Link href="/portals?section=scan-filters" className="link text-sm">Location filter</Link>.</p>;
+  if (r.origin === "derived" && !basis.sites.length) return <p className="mt-2 text-sm text-jh-mute">Nothing to search yet: add New Zealand or Australia (or a city there) to your <Link href="/profile/targets?section=location" className="link text-sm">Targets › Location</Link>.</p>;
   if (r.origin === "derived" && !basis.keywords.length) return <p className="mt-2 text-sm text-jh-mute">Nothing to search yet: add your roles to the <Link href="/portals?section=title-filter" className="link text-sm">Title filter</Link> or <Link href="/profile/targets?section=roles" className="link text-sm">Target roles</Link>.</p>;
   return (
     <div className="mt-2 space-y-1 text-sm text-jh-mute">
-      <p>{r.origin === "custom" ? "Your custom searches:" : <>From your {basis.keywordsFrom} and Location filter{basis.daterange ? `, listed in the last ${basis.daterange} days` : ""}:</>}</p>
+      <p>{r.origin === "custom" ? "Your custom searches:" : <>From your {basis.keywordsFrom} and Targets › Location{basis.daterange ? `, listed in the last ${basis.daterange} days` : ""}:</>}</p>
       <ul className="list-disc pl-5 text-jh-ink">{r.searches.map((x) => <li key={seekSearchName(x)}>{seekSearchName(x)}</li>)}</ul>
       {r.dropped > 0 && <p>Only the first {SEEK_SEARCHES_MAX} run each scan; {r.dropped} more {r.dropped === 1 ? "waits" : "wait"}.</p>}
       <p>Runs in your browser through the JobHackers extension.</p>

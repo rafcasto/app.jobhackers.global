@@ -61,7 +61,8 @@ Groups "JobHacker Compass", "Artefacts" disappear. Sidebar groups become: *Searc
 | Work rights · Authorised to work in · Need sponsorship | Visa status · Authorized in · Needs sponsorship | `location.visa_status/authorized_in/needs_sponsorship` |
 | Boundaries · Dealbreakers | Dealbreakers | `_shared.md` gates |
 | Do-not-apply companies | Blacklist | `templates/blacklist.example.md` |
-| Target industry, Company type, Culture signals | kept (structured extras feeding the same scores) | — |
+| Target industry, Company type | removed: career-ops' profile has neither (company stage is `seniority.calibration`) | — |
+| Culture signals | Targets › Culture screen (`culture_screen.require`) | — |
 
 ## 4. Portals (was Target companies)
 
@@ -70,7 +71,7 @@ Groups "JobHacker Compass", "Artefacts" disappear. Sidebar groups become: *Searc
 | Tracked companies | Tracked companies (`tracked_companies`) — same |
 | Job boards | Job boards (`job_boards`) — same |
 | Watchlist | fold into Tracked companies (upstream has no separate list) |
-| Scan filters | Title filter + Location filter + Posting age (`title_filter`, `location_filter`, `max_posting_age_days`) |
+| Scan filters | Title filter + Posting age (`title_filter`, `max_posting_age_days`); `location_filter` comes from Targets › Location |
 | Extra title keywords / Always exclude | Title filter — positive / negative (`title_filter.positive/negative`) |
 | Priority companies | Priority companies (`_brief.md` override list) — same |
 
