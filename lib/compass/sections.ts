@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Archive, Award, Clock, BookOpen, Building2, Contact, FileText, IdCard, Languages, Layers, MapPin, Newspaper, Navigation, Quote, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
+import { Archive, Award, Clock, BookOpen, Building2, Contact, FileText, IdCard, Languages, Layers, MapPin, Newspaper, Navigation, Quote, ScrollText, ShieldBan, ShieldCheck, Sparkles, Store, Target, UserRound, Wallet, type LucideProps } from "lucide-react";
 import { JOB_BOARD_CATALOG } from "../discover/jobBoards";
 import { MARKET_LABELS } from "../modes/careerops/market-labels.generated";
 import type { SectionValues, Workbook } from "@/lib/pipeline/types";
@@ -10,7 +10,7 @@ import { targetLocations } from "./location";
 // tailoring (app/api/modes/route.ts) score against them. Everything lives here, in the app —
 // which field feeds which part of the evaluation is in docs/CAREEROPS_MAPPING.md.
 
-export type PageKey = "narrative" | "true-north" | "companies" | "story-bank" | "master-cv" | "linkedin";
+export type PageKey = "narrative" | "true-north" | "companies" | "story-bank" | "master-cv" | "linkedin" | "article-digest";
 /** switch: stored "on" / "off"; empty (never saved) reads as on. */
 export type FieldKind = "text" | "textarea" | "list" | "switch";
 
@@ -48,13 +48,16 @@ export const PAGES: readonly PageDef[] = [
     intro: "Your master CV: the one every tailored CV starts from. A tailored CV only uses facts written here — nothing gets invented past it." },
   { key: "linkedin", group: "materials", label: "LinkedIn", title: "LinkedIn profile", href: "/linkedin", icon: IdCard,
     intro: "The profile a recruiter reads before they reply. Built from your Narrative and Story bank, within LinkedIn's limits." },
+  // Article digest lives with the other source documents (Artefacts); its stored key stays "digest", so nothing that reads it changes.
+  { key: "article-digest", group: "materials", label: "Article digest", title: "Article digest", href: "/article-digest", icon: ScrollText,
+    intro: "The detailed proof behind your proof points, per project: hero metrics, architecture, key decisions and your role. The evaluation quotes it as evidence beside your CV." },
 ];
 export const ARTEFACTS_ICON = Archive;
 export const findPage = (key: string) => PAGES.find((p) => p.key === key);
 export const findPageByHref = (href: string) => PAGES.find((p) => p.href === href);
 
 export const SECTIONS: readonly SectionDef[] = [
-  // ---- Narrative — profile.yml candidate + narrative (headline, exit_story, superpowers, proof_points) + article-digest.md ----
+  // ---- Narrative — profile.yml candidate + narrative (headline, exit_story, superpowers, proof_points). article-digest.md is its own page (Artefacts) but sits here to keep the order. ----
   { key: "contact", page: "narrative", label: "Candidate", title: "Candidate", icon: Contact, summaryField: "name",
     ask: "Your name, phone, email, LinkedIn, location and portfolio — the header of every generated CV and the contact block of every application form.",
     fields: [
@@ -74,7 +77,7 @@ export const SECTIONS: readonly SectionDef[] = [
   { key: "proof", page: "narrative", label: "Proof points", title: "Proof points", icon: Award, summaryField: "proof",
     ask: "Quantified accomplishments with a number in them — the evidence a requirement gets matched against. Exact figures only; a figure not here or in your CV is never claimed.",
     fields: [{ key: "proof", label: "Proof points", kind: "list", help: "One per line: Name — hero metric — URL (optional). e.g. “Eval harness — cut model regressions 40% — github.com/…”" }] },
-  { key: "digest", page: "narrative", label: "Article digest", title: "Article digest", icon: BookOpen, summaryField: "digest",
+  { key: "digest", page: "article-digest", label: "Article digest", title: "Article digest", icon: ScrollText, summaryField: "digest",
     ask: "career-ops' article-digest.md — the detailed proof behind your proof points: per project or case study, the hero metrics with their before and after, the architecture, the key decisions and your role. The evaluation quotes it as evidence beside your CV, and for a project's numbers it wins over the CV; a tailored CV and cover letter may claim what it states. Proof points above stay the one-line summary the inbox triage reads.",
     fields: [{ key: "digest", label: "Article digest (Markdown)", kind: "textarea", rows: 20,
       placeholder: "## IDEXX: QE practice built from scratch\n**Role:** Test Automation Architect · **Date:** 2023-11 – 2025-04\n\n### Hero metrics\n- Releases went from monthly to weekly in 6 months\n\n### Architecture\n- …\n\n### Key decisions\n- …",

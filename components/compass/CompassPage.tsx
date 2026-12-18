@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ARTEFACTS_LABEL } from "@/lib/nav";
 import { useAuth } from "@/components/AuthProvider";
 import SectionsPage from "@/components/profile/SectionsPage";
 import type { SectionItem, SectionRow } from "@/components/profile/SectionList";
@@ -44,6 +45,9 @@ export default function CompassPage({ page }: { page: PageKey }) {
   const { data: workbook, loading } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
   const { data: profile } = useLiveDoc<Profile>(uid ? paths.profile(uid) : null);
   const sections = useMemo(() => sectionsFor(page), [page]);
+  // Article digest moved from Narrative to Artefacts: an old Narrative link to it lands on its new page.
+  const router = useRouter();
+  useEffect(() => { if (page === "narrative" && active === "digest") router.replace("/article-digest?section=digest"); }, [page, active, router]);
 
   // The Top 3 / 10 / 40 tiers became one tracked list. A workbook that still carries the tiers is folded
   // once, best first, and the old keys removed — so a member who ranked companies loses nothing.
@@ -135,7 +139,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
   }
 
   const isMaterial = def.group === "materials";
-  const GROUP_EYEBROW = { profile: "Profile", search: "Find jobs", materials: "CV & stories" } as const;
+  const GROUP_EYEBROW = { profile: "Profile", search: "Find jobs", materials: ARTEFACTS_LABEL } as const;
   const hasSection = (key: string) => sections.some((s) => s.key === key) || (withSchedule && key === SCHEDULE_SECTION);
   return (
     <SectionsPage

@@ -54,7 +54,7 @@ test("cv.md and article-digest.md are copied word for word; _profile.md is left 
 });
 
 test("the digest is a section of its own, read by the modes as article-digest.md", () => {
-  assert.equal(findSection("digest")?.page, "narrative");
+  assert.equal(findSection("digest")?.page, "article-digest");
   assert.match(PROFILE_KEY_LEGEND, /digest\.digest = article-digest\.md/);
   assert.deepEqual(SECTION_SOURCES.digest, ["article-digest.md"]);
 });
