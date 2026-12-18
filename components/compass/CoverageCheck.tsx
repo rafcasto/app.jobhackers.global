@@ -7,7 +7,8 @@ import type { CoverageResponse } from "@/app/api/coverage-check/route";
 
 // career-ops' coverage-check.mjs on Portals: you found a posting by hand — why didn't the scan surface it, and which one
 // Portals change would have? Zero tokens; it proposes and you decide.
-export default function CoverageCheck() {
+/** `bare`: no card chrome — it sits inside a shared card (CompassPage). */
+export default function CoverageCheck({ bare = false }: { bare?: boolean } = {}) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ url: "", company: "", title: "", location: "" });
@@ -29,7 +30,7 @@ export default function CoverageCheck() {
   }
 
   return (
-    <section className="card p-4" aria-label="Coverage check">
+    <section className={bare ? "px-6 py-4" : "card p-4"} aria-label="Coverage check">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
         <span><span className="block font-display text-ui font-semibold text-jh-ink">Found a posting the scan missed?</span><span className="block text-sm text-jh-mute">See why, and the one Target companies change that would have caught it — no AI, nothing changes for you.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />

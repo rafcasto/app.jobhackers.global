@@ -149,7 +149,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
       title={def.title}
       intro={def.intro}
       identity={!isMaterial ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
-      lead={page === "companies" ? <div className="space-y-4"><DiscoverByName workbook={workbook ?? null} /><CoverageCheck /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
+      lead={page === "companies" ? <div className="card divide-y divide-jh-line"><DiscoverByName workbook={workbook ?? null} bare /><CoverageCheck bare /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
       items={items}
       rows={rows}
       active={active && hasSection(active) ? active : null}
