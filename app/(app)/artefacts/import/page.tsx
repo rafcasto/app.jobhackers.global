@@ -1,4 +1,4 @@
 import IntakeView from "@/components/intake/IntakeView";
 
-// Artefacts › Import: cv.md, article-digest.md and any other document (a CV, LinkedIn export, diploma, reference, AI export).
+// Artefacts › Import: career-ops' cv.md and article-digest.md, one slot each — the same upload as True North › Import.
 export default function ArtefactsImportPage() { return <IntakeView variant="artefacts" />; }
