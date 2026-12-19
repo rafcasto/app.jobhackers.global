@@ -39,7 +39,7 @@ export async function GET(req: Request) {
       // Titles are matched against the member's archetypes, as on the page; a failure to read them leaves the Primary role.
       const sp = await searchProfileFor(uid, workbook, profile.email ?? null).catch(() => null);
       const input = scanInputFor(workbook, toSearchArchetypes(sp));
-      if (!input.boards.length && !input.jobBoards.length) summary = "Nothing to scan — add tracked companies or job boards under Profile › Target companies.";
+      if (!input.boards.length && !input.jobBoards.length) summary = "Nothing to scan — add tracked companies or job boards under True North › Target companies.";
       else {
         const result = await runScan(input);
         await db.doc(`users/${uid}/discover/lastScan`).set(compactScan(result, "server") as unknown as Record<string, unknown>);

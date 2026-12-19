@@ -7,7 +7,7 @@ import type { Workbook } from "@/lib/pipeline/types";
 // what intake may fill (every field of every section) and what career-ops' onboarding asks that a
 // document can't answer (the questions, each pointing at the section that holds the answer).
 
-export type SourceKind = "cv" | "linkedin" | "diploma" | "reference" | "ai-export" | "other" | "careerops-cv" | "careerops-digest" | "careerops-profile";
+export type SourceKind = "cv" | "linkedin" | "diploma" | "reference" | "ai-export" | "other" | "careerops-cv" | "careerops-digest" | "careerops-profile" | "careerops-profile-yml" | "careerops-portals";
 export interface SourceKindDef { key: SourceKind; label: string; help: string; feeds: string; verbatim?: { section: string; field: string } }
 export const SOURCE_KINDS: SourceKindDef[] = [
   { key: "cv", label: "CV / résumé", help: ".pdf, .docx, .md or .txt", feeds: "cv.md, candidate, headline, superpowers, proof points, and Targets: primary role, a draft of your archetypes, level, locations" },
@@ -21,18 +21,33 @@ export const SOURCE_KINDS: SourceKindDef[] = [
   { key: "careerops-cv", label: "career-ops cv.md", help: "Your career-ops cv.md", feeds: "CV (copied as-is), plus candidate, headline and the Targets a CV shows", verbatim: { section: "master-cv", field: "cv" } },
   { key: "careerops-digest", label: "career-ops article-digest.md", help: "Your detailed proof points", feeds: "Article digest (copied as-is), plus one-line proof points and superpowers", verbatim: { section: "digest", field: "digest" } },
   { key: "careerops-profile", label: "career-ops _profile.md / archetypes", help: "Archetypes, framing, narrative, proof points", feeds: "Target roles (archetypes with their analog titles, adaptive framing), proof points, superpowers, exit narrative, level, location policy, negotiation scripts" },
+  // Read field by field in the browser (lib/intake/yamlImport.ts), never by the model.
+  { key: "careerops-profile-yml", label: "career-ops profile.yml", help: "Your config/profile.yml", feeds: "Narrative and Targets, key by key" },
+  { key: "careerops-portals", label: "career-ops portals.yml", help: "Your portals.yml", feeds: "Target companies, key by key" },
 ];
+/** The kinds read as YAML in the browser: mapped key by key, never sent to the model. */
+export const YAML_KINDS: readonly SourceKind[] = ["careerops-profile-yml", "careerops-portals"];
 export const findSourceKind = (key: string) => SOURCE_KINDS.find((k) => k.key === key);
 
-/** career-ops' three primary files, in the order its modes read them — the import page's three slots. */
-export const CAREEROPS_FILES: { kind: SourceKind; file: string; what: string }[] = [
+export interface CareerOpsFile { kind: SourceKind; file: string; what: string; template?: string }
+/** True North › Import: the profile and the search — profile.yml, _profile.md, portals.yml. */
+export const PROFILE_FILES: CareerOpsFile[] = [
+  { kind: "careerops-profile-yml", file: "profile.yml", what: "Fills Narrative and Targets, key by key.", template: "/templates/profile.yml" },
+  { kind: "careerops-profile", file: "_profile.md", what: "Archetypes, framing & proof points. Fills only what profile.yml leaves empty." },
+  { kind: "careerops-portals", file: "portals.yml", what: "Fills Target companies, key by key.", template: "/templates/portals.yml" },
+];
+/** Artefacts › Import: the source documents — cv.md and article-digest.md, both copied as-is. */
+export const ARTEFACT_FILES: CareerOpsFile[] = [
   { kind: "careerops-cv", file: "cv.md", what: "Your CV. Copied as-is." },
   { kind: "careerops-digest", file: "article-digest.md", what: "Detailed proof per project. Copied as-is into Article digest." },
-  { kind: "careerops-profile", file: "_profile.md", what: "Archetypes & proof points. Split into Target roles, framing and proof points." },
 ];
+/** Every career-ops slot, on either import page. */
+export const CAREEROPS_FILES: CareerOpsFile[] = [...PROFILE_FILES, ...ARTEFACT_FILES];
 
 /** What a file's name says it is. career-ops' own file names first: "cv.md.docx" is the cv.md, not any CV. */
 export function guessKind(name: string): SourceKind {
+  if (/portals?\.ya?ml/i.test(name)) return "careerops-portals";
+  if (/profile\.ya?ml/i.test(name)) return "careerops-profile-yml";
   if (/article[-_ ]?digest/i.test(name)) return "careerops-digest";
   if (/(^|[^a-z])_?profile\.md|archetype|proof[-_ ]?points/i.test(name)) return "careerops-profile";
   if (/(^|[^a-z])cv\.md/i.test(name)) return "careerops-cv";
@@ -67,6 +82,14 @@ export const INTAKE_TARGETS: IntakeTarget[] = SECTIONS.filter((s) => !s.storedIn
   return s.fields.filter((f) => f.kind !== "switch").map((f) => ({ section: s.key, field: f.key, page: s.page, pageLabel: page.label, sectionLabel: s.label, label: f.label, kind: f.kind, help: f.help, href: sectionHref(page, s.key) }));
 });
 export const findTarget = (section: string, field: string) => INTAKE_TARGETS.find((t) => t.section === section && t.field === field);
+/** Workplace & job type: never read out of a document by the model, but copied key by key from the member's own portals.yml. */
+const YAML_ONLY_TARGETS: IntakeTarget[] = SECTIONS.filter((s) => s.key === "job-filters").flatMap((s) => {
+  const page = findPage(s.page)!;
+  return s.fields.map((f) => ({ section: s.key, field: f.key, page: s.page, pageLabel: page.label, sectionLabel: s.label, label: f.label, kind: f.kind, help: f.help, href: sectionHref(page, s.key) }));
+});
+/** Every field an import may show a proposal for: the model's targets plus the ones only a YAML file fills. */
+export const IMPORT_TARGETS: IntakeTarget[] = [...INTAKE_TARGETS, ...YAML_ONLY_TARGETS];
+export const findImportTarget = (section: string, field: string) => IMPORT_TARGETS.find((t) => t.section === section && t.field === field);
 
 /** The target list as the model sees it: one line per field, with the shape a value must take. */
 export function targetsForPrompt(): string {

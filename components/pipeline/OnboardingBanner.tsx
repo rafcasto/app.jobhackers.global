@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { ARTEFACTS_IMPORT_HREF } from "@/lib/nav";
 import { ArrowRight, Check, X } from "lucide-react";
 import { SETUP_BANNER_KEY, bannerStaysDismissed, setupBannerDismissKey } from "@/lib/shell/careerops/setup-banner.mjs";
 import type { Workbook } from "@/lib/pipeline/types";
@@ -13,7 +14,7 @@ import type { Workbook } from "@/lib/pipeline/types";
 // and Intake reads your documents into proposals for all of them at once.
 
 const ITEMS: { path: string; label: string; page: string; href: string; missing: (w: Workbook | null) => boolean }[] = [
-  { path: "cv.md", label: "We fill your profile from it. You approve each change.", page: "Import your CV & LinkedIn", href: "/intake", missing: (w) => !w?.["master-cv"]?.cv?.trim() },
+  { path: "cv.md", label: "We fill your profile from it. You approve each change.", page: "Import your CV & LinkedIn", href: ARTEFACTS_IMPORT_HREF, missing: (w) => !w?.["master-cv"]?.cv?.trim() },
   { path: "config/profile.yml", label: "Roles, level, pay, location", page: "Set your targets", href: "/profile/targets", missing: (w) => !w?.roles?.role?.trim() && !w?.roles?.archetypes?.trim() },
   { path: "modes/_profile.md", label: "How you introduce yourself", page: "Write your headline & story", href: "/profile/narrative", missing: (w) => !w?.headline?.headline?.trim() && !w?.story?.story?.trim() },
   { path: "portals.yml", label: "So Find jobs has somewhere to look", page: "Add companies to watch", href: "/profile/target-companies?section=tracked", missing: (w) => !w?.tracked },
@@ -70,7 +71,7 @@ export default function OnboardingBanner({ workbook, mailOn = false }: { workboo
           </Link>
         </li>
       </ol>
-      <div className="mt-4"><Link href="/intake" className="btn-primary btn-sm">Import my CV &amp; LinkedIn <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden /></Link></div>
+      <div className="mt-4"><Link href={ARTEFACTS_IMPORT_HREF} className="btn-primary btn-sm">Import my CV &amp; LinkedIn <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden /></Link></div>
     </section>
   );
 }
