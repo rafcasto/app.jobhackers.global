@@ -43,8 +43,7 @@ import RoleChangeRadar from "./RoleChangeRadar";
 import MarketTag from "./MarketTag";
 import MarketSwitch from "./MarketSwitch";
 import { marketOf } from "@/lib/pipeline/market";
-import { companySlug } from "@/lib/pipeline/documents";
-import { PREPARATION_HREF } from "@/lib/nav";
+import { STORY_BANK_HREF } from "@/lib/nav";
 import CompanyLogo from "@/components/shell/CompanyLogo";
 import { runBadge } from "@/lib/pipeline/evaluationRunState";
 import { ApplicationComms, ApplicationContacts } from "./ApplicationPeople";
@@ -159,8 +158,6 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
               <span>discovered {fmtDate(app.discoveredAt)}</span>
               {app.appliedAt && <span>applied {fmtDate(app.appliedAt)}</span>}
               {app.url && <a href={app.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1">posting <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>}
-              {/* upstream: shown with or without a report — preparation files can exist for either. */}
-              <Link href={`${PREPARATION_HREF}?company=${encodeURIComponent(companySlug(app.company))}`} className="quiet">Preparation files</Link>
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <MarketTag app={app} />
@@ -481,6 +478,7 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
       actions={<Mono>{done} of {tools.length} drafted</Mono>}>
       {section === "kit" && !app.report && <p className="fact">Evaluate the posting first — every draft reads the evaluation, and a score under {APPLY_MIN.toFixed(1)} is a reason not to draft at all.</p>}
       {section === "interview" && !app.interviewPrep && <p className="text-sm text-jh-mute">Start with the prep; the mock interviewer and the debrief both read it.</p>}
+      {section === "interview" && <StoryBankCard app={app} pipeline={pipeline} />}
       {section === "kit" && (
         <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0">
@@ -521,6 +519,23 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
       {section === "kit" && <p className="text-sm text-jh-mute">Need LaTeX? <Link href={appHref(app.id, "latex")} className="link text-sm">Export your CV for Overleaf</Link> — a .tex file from your CV or your own .tex.</p>}
       {section === "interview" && <AssessmentsPanel app={app} pipeline={pipeline} />}
     </Panel>
+  );
+}
+
+/** The Story bank, from the Interview section. One bank for every application: interview prep maps this role's questions
+ *  onto it, the debrief adds the stories you told, and the evaluation's Block F drafts role-specific ones you can add. */
+function StoryBankCard({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
+  const { data: workbook } = useLiveDoc<Workbook>(pipeline.uid ? paths.workbook(pipeline.uid) : null);
+  const count = (workbook?.["story-bank"]?.stories ?? "").split(/\n\s*\n/).filter((b) => b.trim()).length;
+  const from = encodeURIComponent(appHref(app.id, "interview"));
+  return (
+    <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="min-w-0">
+        <p className="font-display text-ui font-semibold text-jh-ink">Story bank <Mono className="ml-1">{count} stor{count === 1 ? "y" : "ies"}</Mono></p>
+        <p className="text-sm text-jh-mute">Your STAR+R stories. Interview prep picks which one answers which question for {app.company || "this role"}; the same bank serves every application.</p>
+      </div>
+      <Link href={`${STORY_BANK_HREF}?from=${from}`} className="btn-secondary btn-sm">Open story bank</Link>
+    </div>
   );
 }
 

@@ -1,13 +1,14 @@
-import { BarChart3, Files, FolderOpen, Inbox, LayoutDashboard, ListChecks, Plus, Search, Send, Shield, UserRound, Wrench, type LucideProps } from "lucide-react";
+import { BarChart3, Inbox, LayoutDashboard, ListChecks, Plus, Search, Send, Shield, UserRound, Wrench, type LucideProps } from "lucide-react";
 import type { ComponentType } from "react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { ARTEFACTS_ICON, PAGES } from "@/lib/compass/sections";
 
 // The shell's one menu, grouped by what the member is doing: Today, then Find & apply (find jobs → pipeline →
 // follow-ups → analytics), then You (who you are and what you send out). Pages that do the same job share one row
-// and switch with section tabs above the page (Profile = Narrative · Targets · Target companies · Import; Artefacts = CV · Story bank · LinkedIn · Article digest | Documents · Preparation), so every page
-// of career-ops' web UI is still here — one click below its row instead of a row of its own. Portals and Scheduled scans
-// live in Target companies now; their old URLs redirect there.
+// and switch with section tabs above the page (Profile = Narrative · Targets · Target companies · Import; Artefacts = CV · Article digest).
+// Story bank is reached from each application's Interview section (still one bank, shared by every application); LinkedIn,
+// Documents and Preparation are off the menu but their URLs still work (intake links, Preparation files on an application).
+// Portals and Scheduled scans live in Target companies now; their old URLs redirect there.
 export const SETTINGS_HREF = "/settings";
 export const SETTINGS_LABEL = "Settings";
 export const TODAY_HREF = "/today";
@@ -24,7 +25,11 @@ export const INTAKE_HREF = "/intake";
 /** career-ops' web Documents (generated CVs, cover letters) and Preparation (/output: every saved draft as a file). */
 export const DOCUMENTS_HREF = "/documents";
 export const PREPARATION_HREF = "/preparation";
-/** CV & stories and Files, one row: your source documents and the files made from them. */
+/** Story bank: off the Artefacts tabs, opened from an application's Interview section. One bank for every application. */
+export const STORY_BANK_HREF = "/story-bank";
+/** Pages off the menu whose URLs still work: kept in their old row so the row lights up on them. */
+const HIDDEN_ARTEFACTS = ["/linkedin", DOCUMENTS_HREF, PREPARATION_HREF];
+/** Your source documents, one row: CV and Article digest. */
 export const ARTEFACTS_LABEL = "Artefacts";
 
 type Icon = ComponentType<LucideProps>;
@@ -40,19 +45,17 @@ const pageTab = (key: string): NavTab => { const p = page(key); return { key: p.
 export const NAV: readonly NavSection[] = [
   { key: "today", label: "Today", href: TODAY_HREF, icon: LayoutDashboard },
   { key: "find", label: "Find jobs", href: EXPLORE_HREF, icon: Search, group: "Find & apply" },
-  { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, group: "Find & apply" },
+  { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, group: "Find & apply", also: [STORY_BANK_HREF] },
   { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send, group: "Find & apply" },
   { key: "analytics", label: "Analytics", href: ANALYTICS_HREF, icon: BarChart3, group: "Find & apply" },
   { key: "profile", label: "Profile", href: page("narrative").href, icon: UserRound, group: "You", tabs: [
     pageTab("narrative"), pageTab("true-north"), pageTab("companies"),
     { key: "intake", label: "Import", href: INTAKE_HREF, icon: Inbox },
   ], also: ["/profile", "/portals", "/scheduled-scans"] },
-  // Artefacts: what you write once (CV, Story bank, LinkedIn, Article digest), then what the app made from it (Documents, Preparation).
+  // Artefacts: what you write once — your CV and the article digest behind it.
   { key: "artefacts", label: ARTEFACTS_LABEL, href: page("master-cv").href, icon: ARTEFACTS_ICON, group: "You", tabs: [
-    pageTab("master-cv"), pageTab("story-bank"), pageTab("linkedin"), pageTab("article-digest"),
-    { key: "documents", label: "Documents", href: DOCUMENTS_HREF, icon: Files, groupStart: true },
-    { key: "preparation", label: "Preparation", href: PREPARATION_HREF, icon: FolderOpen },
-  ] },
+    pageTab("master-cv"), pageTab("article-digest"),
+  ], also: HIDDEN_ARTEFACTS },
   { key: "tools", label: "Career tools", href: "/tools", icon: Wrench, group: "You" },
 ];
 const ADMIN: NavSection = { key: "admin", label: "Admin", href: ADMIN_HREF, icon: Shield, group: "Admin" };
@@ -82,6 +85,7 @@ export function allPages(isAdmin = false): { href: string; label: string }[] {
     if (s.tabs) out.push(...s.tabs.map((t) => ({ href: t.href, label: `${t.label === s.label ? t.label : `${t.label} · ${s.label}`}${FORMERLY[t.key] ? ` (${FORMERLY[t.key]})` : ""}` })));
     else out.push({ href: s.href, label: s.label });
   }
+  out.push({ href: STORY_BANK_HREF, label: "Story bank · Interview" });
   out.push({ href: WORKSPACE_HREF, label: `${ADD_JOB_LABEL} · New application` });
   if (isAdmin) out.push({ href: ADMIN_HREF, label: "Admin" });
   out.push({ href: SETTINGS_HREF, label: SETTINGS_LABEL });
