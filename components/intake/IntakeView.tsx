@@ -3,14 +3,13 @@
 import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, Copy, FileText, Upload, X } from "lucide-react";
-import CareerOpsSlots, { useDrop, type SlotState } from "./CareerOpsSlots";
+import { Check, ChevronRight } from "lucide-react";
+import CareerOpsSlots, { type SlotState } from "./CareerOpsSlots";
 import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
 import { EmptyState, Mono, SectionHeading } from "@/components/pipeline/shared";
-import { AI_EXPORT_PROMPT } from "@/lib/intake/aiExportPrompt";
-import { ARTEFACT_FILES, CAREEROPS_FILES, IMPORT_TARGETS, PROFILE_FILES, SOURCE_KINDS, YAML_KINDS, findImportTarget, guessKind, openQuestions, verbatimProposals, type Proposal, type SourceKind } from "@/lib/intake/targets";
+import { ARTEFACT_FILES, CAREEROPS_FILES, IMPORT_TARGETS, PROFILE_FILES, YAML_KINDS, findImportTarget, guessKind, openQuestions, verbatimProposals, type Proposal, type SourceKind } from "@/lib/intake/targets";
 import { YamlImportError, yamlProposals } from "@/lib/intake/yamlImport";
 import { findPage, findSection } from "@/lib/compass/sections";
 import { ARTEFACTS_IMPORT_HREF, ARTEFACTS_LABEL as ARTEFACTS_EYEBROW } from "@/lib/nav";
@@ -21,8 +20,9 @@ import type { Workbook } from "@/lib/pipeline/types";
 // Two pages, one engine, one workbook:
 //   - True North › Import ("profile"): profile.yml and portals.yml, read key by key (lib/intake/yamlImport.ts), and
 //     _profile.md, read by the model only for the fields profile.yml leaves empty.
-//   - Artefacts › Import ("artefacts"): cv.md and article-digest.md (copied as-is) and any other document. Their
-//     Narrative and Targets proposals only fill blanks: profile.yml is the source of truth for those pages.
+//   - Artefacts › Import ("artefacts"): cv.md and article-digest.md (copied as-is). Their Narrative and Targets
+//     proposals only fill blanks: profile.yml is the source of truth for those pages.
+// Both pages upload the same way: one slot per career-ops file, one file per slot (CareerOpsSlots).
 // The one red on this page is whichever step is next: Propose while there are no proposals, Apply once there are.
 
 interface Source { id: string; name: string; kind: SourceKind; text: string; hash: string; seenAt?: string }
@@ -32,7 +32,6 @@ type Draft = Proposal & { key: string; on: boolean; current: string };
 const sha256 = async (text: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 /** The member's saved cv.md as a document: Targets and the rest of the profile are read from it, never cv.md itself. */
 export const SAVED_CV_NAME = "Your saved CV (cv.md)";
-const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 export type IntakeVariant = "profile" | "artefacts";
 /** The pages whose filled fields Artefacts › Import never proposes over (they come from profile.yml). */
@@ -46,19 +45,14 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
   const { data: workbook } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
   const { data: ledger } = useLiveDoc<IntakeState>(uid ? paths.intake(uid) : null);
   const [sources, setSources] = useState<Source[]>([]);
-  // Files being read: a slot's shows in its slot, any other in the documents list.
-  const [reading, setReading] = useState<{ name: string; slot?: SourceKind }[]>([]);
+  // Files being read, each in its slot.
+  const [reading, setReading] = useState<{ name: string; slot: SourceKind }[]>([]);
   const [slotErrors, setSlotErrors] = useState<Partial<Record<SourceKind, string>>>({});
-  const [pasting, setPasting] = useState(false);
-  const [paste, setPaste] = useState({ name: "", kind: "cv" as SourceKind, text: "" });
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [unknown, setUnknown] = useState<string[]>([]);
   const [phase, setPhase] = useState<"idle" | "proposing" | "applying">("idle");
   const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState<{ fields: number; sections: string[] } | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [showPrompt, setShowPrompt] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const questions = useMemo(() => openQuestions(workbook), [workbook]);
 
@@ -71,7 +65,12 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
     });
   }, [ledger]);
   const savedCv = (workbook?.["master-cv"]?.cv ?? "").trim();
-  const addSavedCv = useCallback(() => { if (savedCv) void addSource(SAVED_CV_NAME, "cv", savedCv); }, [savedCv, addSource]);
+  // The saved CV goes into the cv.md slot: copied as-is it changes nothing, and the model reads the rest of the profile from it.
+  const addSavedCv = useCallback(() => {
+    if (!savedCv) return;
+    setSlotErrors((x) => ({ ...x, "careerops-cv": undefined }));
+    void addSource(SAVED_CV_NAME, "careerops-cv", savedCv, true);
+  }, [savedCv, addSource]);
   // ?from=cv — the CV page's "Fill my profile from this CV": the saved cv.md arrives as the first document. An old
   // /intake?from=cv link (True North › Import) goes on to Artefacts › Import, where documents now come in.
   const autoAdded = useRef(false);
@@ -83,42 +82,29 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
     autoAdded.current = true; addSavedCv();
   }, [isProfile, savedCv, addSavedCv]);
 
-  /** `slot`: the file was added to one of career-ops' three slots, so it is that kind, whatever its name says. */
-  async function onFiles(list: FileList | null, slot?: SourceKind) {
-    if (!user || !list?.length) return;
-    setError(null);
-    if (slot) setSlotErrors((x) => ({ ...x, [slot]: undefined }));
-    for (const file of Array.from(list)) {
-      const kind = slot ?? guessKind(file.name);
-      // A career-ops file named as such lands in its slot, even from Add files.
-      const into = slot ?? (isSlotKind(kind) ? kind : undefined);
-      // A career-ops file that belongs on the other import page: say where it goes instead of hiding it in a slot not shown here.
-      if (into && !slotFiles.some((f) => f.kind === into)) {
-        const f = CAREEROPS_FILES.find((x) => x.kind === into)!;
-        setError(`${file.name} looks like your ${f.file}. Add it under ${PROFILE_FILES.includes(f) ? "True North › Import" : "Artefacts › Import"}.`);
-        continue;
-      }
-      setReading((r) => [...r, { name: file.name, slot: into }]);
-      try {
-        const token = await user.getIdToken();
-        const fd = new FormData(); fd.append("file", file);
-        const res = await fetch("/api/intake/extract", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd });
-        if (!res.ok) throw new Error(await res.text());
-        const { text } = (await res.json()) as { text: string };
-        await addSource(file.name, kind, text, !!into);
-      } catch (e) {
-        const msg = e instanceof Error && e.message ? e.message : `Couldn't read ${file.name}.`;
-        if (into) setSlotErrors((x) => ({ ...x, [into]: msg })); else setError(msg);
-      }
-      finally { setReading((r) => r.filter((n) => n.name !== file.name)); }
+  /** A file dropped on one of career-ops' slots is that kind, whatever its name says — unless its name says it's
+   *  a career-ops file that belongs on the other import page: say where it goes instead. */
+  async function onFile(slot: SourceKind, file: File) {
+    if (!user) return;
+    setError(null); setSlotErrors((x) => ({ ...x, [slot]: undefined }));
+    const named = guessKind(file.name);
+    if (isSlotKind(named) && named !== slot && !slotFiles.some((f) => f.kind === named)) {
+      const f = CAREEROPS_FILES.find((x) => x.kind === named)!;
+      setSlotErrors((x) => ({ ...x, [slot]: `${file.name} looks like your ${f.file}. Add it under ${PROFILE_FILES.includes(f) ? "True North › Import" : "Artefacts › Import"}.` }));
+      return;
     }
-    if (fileRef.current) fileRef.current.value = "";
-  }
-
-  async function addPaste() {
-    if (!paste.text.trim()) return;
-    await addSource(paste.name.trim() || `${SOURCE_KINDS.find((k) => k.key === paste.kind)?.label ?? "Pasted"} (pasted)`, paste.kind, paste.text.trim(), isSlotKind(paste.kind));
-    setPaste({ name: "", kind: "cv", text: "" }); setPasting(false);
+    setReading((r) => [...r, { name: file.name, slot }]);
+    try {
+      const token = await user.getIdToken();
+      const fd = new FormData(); fd.append("file", file);
+      const res = await fetch("/api/intake/extract", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: fd });
+      if (!res.ok) throw new Error(await res.text());
+      const { text } = (await res.json()) as { text: string };
+      await addSource(file.name, slot, text, true);
+    } catch (e) {
+      setSlotErrors((x) => ({ ...x, [slot]: e instanceof Error && e.message ? e.message : `Couldn't read ${file.name}.` }));
+    }
+    finally { setReading((r) => r.filter((n) => n.slot !== slot)); }
   }
 
   async function propose() {
@@ -183,18 +169,11 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
     finally { setPhase("idle"); }
   }
 
-  async function copyPrompt() {
-    try { await navigator.clipboard.writeText(AI_EXPORT_PROMPT); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError("Couldn't copy — select the prompt and copy it by hand."); }
-  }
-
   const slotState = useMemo(() => Object.fromEntries(slotFiles.map((f) => {
     const have = sources.find((x) => x.kind === f.kind), rd = reading.find((x) => x.slot === f.kind);
     const st: SlotState = { name: rd?.name ?? have?.name, chars: have?.text.length, reading: !!rd, error: slotErrors[f.kind] ?? null };
     return [f.kind, st];
   })) as Partial<Record<SourceKind, SlotState>>, [slotFiles, sources, reading, slotErrors]);
-  const others = sources.filter((x) => !isSlotKind(x.kind));
-  const othersReading = reading.filter((x) => !x.slot);
-  const anyDrop = useDrop((list) => void onFiles(list));
 
   const chosen = drafts?.filter((d) => d.on && d.value.trim()).length ?? 0;
   const hasDrafts = !!drafts && drafts.length > 0;
@@ -214,76 +193,26 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
     <div className="space-y-10">
       {isProfile
         ? <PageHeader eyebrow="True North" title="Import your career-ops files" intro="profile.yml fills Narrative and Targets, portals.yml fills Target companies, key by key. _profile.md fills only what profile.yml leaves empty. Your CV, article digest and other documents go under Artefacts › Import. Nothing is written until you tick it." />
-        : <PageHeader eyebrow={ARTEFACTS_EYEBROW} title="Import what you already have" intro="Bring in your career-ops cv.md and article-digest.md, or any other document — your CV, your LinkedIn export, a diploma, a reference letter, what an AI assistant remembers about you. Each becomes proposals for your CV, article digest, Story bank and any blank Narrative or Targets field. Your profile.yml goes under True North › Import. Nothing is written until you tick it." />}
+        : <PageHeader eyebrow={ARTEFACTS_EYEBROW} title="Import your career-ops files" intro="cv.md is copied into your CV and article-digest.md into your Article digest, word for word. Your CV also fills any blank Narrative or Targets field. Your profile.yml goes under True North › Import. Nothing is written until you tick it." />}
 
-      {/* ---- 1 · Documents ---- */}
+      {/* ---- 1 · Documents: the same slots on both import pages ---- */}
       <section className="space-y-3" aria-labelledby="in-docs">
         <SectionHeading count={sources.length || undefined}>Documents</SectionHeading>
         <div className="card space-y-4 p-6">
-          <CareerOpsSlots title={isProfile ? "Your career-ops profile and search: add its three files" : "Coming from career-ops? Add its two files"} files={slotFiles} state={slotState}
-            onFile={(kind, file) => { const dt = new DataTransfer(); dt.items.add(file); void onFiles(dt.files, kind); }}
-            onRemove={(kind) => { setSources((all) => all.filter((x) => x.kind !== kind)); setSlotErrors((x) => ({ ...x, [kind]: undefined })); }} />
-
-          {!isProfile && <>
-          <div {...anyDrop.handlers} className={`-mx-3 space-y-3 rounded-md border px-3 py-4 transition-colors duration-200 ease-out ${anyDrop.over ? "border-jh-ink bg-jh-mist" : "border-transparent border-t-jh-line"}`}>
-            <p className="section-label">Or any other document</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.md,.txt,.tex,application/pdf,text/plain,text/markdown" className="sr-only" id="in-file" onChange={(e) => onFiles(e.target.files)} />
-              <label htmlFor="in-file" className="btn-secondary btn-sm cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add files</label>
-              {savedCv && !sources.some((s) => s.name === SAVED_CV_NAME) && <button type="button" onClick={addSavedCv} className="btn-secondary btn-sm"><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Use my saved CV</button>}
-              <button type="button" onClick={() => setPasting((v) => !v)} className="btn-secondary btn-sm" aria-expanded={pasting}><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Paste text</button>
-              <span className="text-sm text-jh-mute">{anyDrop.over ? "Drop to add" : "or drop files here"}</span>
-              <button type="button" onClick={() => setShowPrompt((v) => !v)} className="quiet ml-auto" aria-expanded={showPrompt}>Get an AI assistant&rsquo;s export</button>
-            </div>
-            <p className="max-w-prose text-sm text-jh-mute">Your CV, a LinkedIn export, a diploma, a reference letter. Every slot and button takes .pdf, .docx, .md or .txt up to 8 MB — a Word copy of a Markdown file keeps its headings, lists and tables; a scanned PDF has no text, so paste it instead. Files stay in this tab until you apply.</p>
-          </div>
-
-          {showPrompt && (
-            <div className="space-y-2 rounded-sm bg-jh-mist p-4">
-              <p className="text-sm text-jh-body">Turn on the assistant&rsquo;s memory, open a new chat, paste this prompt, reply <Mono className="text-jh-ink">continue</Mono> until it writes END OF EXPORT. Save the whole answer as one .md or .txt and add it here as an <span className="font-semibold text-jh-ink">AI assistant export</span>. Every line it writes is a lead to confirm, not a fact.</p>
-              <div className="flex items-center gap-3">
-                <button type="button" onClick={copyPrompt} className="btn-secondary btn-sm"><Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {copied ? "Copied" : "Copy the prompt"}</button>
-                <details className="text-sm"><summary className="quiet cursor-pointer">Read it</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs text-jh-body">{AI_EXPORT_PROMPT}</pre></details>
-              </div>
-            </div>
-          )}
-
-          {pasting && (
-            <div className="space-y-3 border-t border-jh-line pt-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div><label className="label" htmlFor="in-pname">Name</label><input id="in-pname" className="field h-11 py-0" value={paste.name} onChange={(e) => setPaste({ ...paste, name: e.target.value })} placeholder="My CV, March" /></div>
-                <div><label className="label" htmlFor="in-pkind">What is it</label><select id="in-pkind" className="field h-11 py-0" value={paste.kind} onChange={(e) => setPaste({ ...paste, kind: e.target.value as SourceKind })}>{SOURCE_KINDS.filter((k) => !isProfileKind(k.key)).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select></div>
-              </div>
-              <div><label className="label" htmlFor="in-ptext">The text</label><textarea id="in-ptext" className="field resize-none text-ui" rows={10} value={paste.text} onChange={(e) => setPaste({ ...paste, text: e.target.value })} placeholder="Paste the whole document." /></div>
-              <div className="flex gap-2"><button type="button" onClick={addPaste} disabled={!paste.text.trim()} className="btn-secondary btn-sm">Add</button><button type="button" onClick={() => setPasting(false)} className="quiet">Cancel</button></div>
-            </div>
-          )}
-
-          {(others.length > 0 || othersReading.length > 0) && (
-            <ol className="rows border-t border-jh-line pt-2" aria-label="Documents added">
-              {othersReading.map((n) => <li key={`r-${n.name}`} className="row grid-cols-[minmax(0,1fr)]"><p role="status" className="truncate text-sm text-jh-mute animate-pulse">Reading {n.name}…</p></li>)}
-              {others.map((s) => (
-                <li key={s.id} className="row grid-cols-[minmax(0,1fr)_auto_auto] items-center">
-                  <div className="min-w-0">
-                    <p className="truncate font-display text-ui font-semibold text-jh-ink">{s.name}</p>
-                    <p className="truncate text-sm text-jh-mute"><Mono>{s.text.length.toLocaleString()}</Mono> characters{s.seenAt && <> · brought in {fmtDay(s.seenAt)} — proposes again only if you run it</>}</p>
-                  </div>
-                  <select aria-label={`What ${s.name} is`} className="field h-9 w-auto py-0 text-sm" value={s.kind} onChange={(e) => setSources((all) => all.map((x) => x.id === s.id ? { ...x, kind: e.target.value as SourceKind } : x))}>{SOURCE_KINDS.filter((k) => !isSlotKind(k.key)).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select>
-                  <button type="button" onClick={() => setSources((all) => all.filter((x) => x.id !== s.id))} className="icon-btn" aria-label={`Remove ${s.name}`}><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
-                </li>
-              ))}
-            </ol>
-          )}
-          </>}
+          <CareerOpsSlots title={isProfile ? "Your career-ops profile and search: add its three files" : "Your career-ops materials: add its two files"} files={slotFiles} state={slotState}
+            onFile={(kind, file) => void onFile(kind, file)}
+            onRemove={(kind) => { setSources((all) => all.filter((x) => x.kind !== kind)); setSlotErrors((x) => ({ ...x, [kind]: undefined })); }}
+            footer={!isProfile && savedCv && !sources.some((s) => s.kind === "careerops-cv") && !reading.some((r) => r.slot === "careerops-cv")
+              ? <p className="text-sm text-jh-mute">Already saved a CV here? <button type="button" onClick={addSavedCv} className="link text-sm">Use my saved CV as cv.md</button></p>
+              : undefined} />
 
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={propose} disabled={sources.length === 0 || phase !== "idle" || reading.length > 0} className={hasDrafts ? "btn-secondary" : "btn-primary"}>
-              {phase === "proposing" ? "Reading your documents…" : hasDrafts ? "Propose again" : sources.length > 1 ? `Propose from ${sources.length} documents` : "Propose from this document"}
+              {phase === "proposing" ? "Reading your files…" : hasDrafts ? "Propose again" : sources.length > 1 ? `Propose from ${sources.length} files` : "Propose from this file"}
             </button>
-            {sources.length === 0 && <p className="text-sm text-jh-mute">Add a document first.</p>}
+            {sources.length === 0 && <p className="text-sm text-jh-mute">Add a file first.</p>}
           </div>
         </div>
-        {!isProfile && <p className="text-xs text-jh-mute">What each kind feeds: {SOURCE_KINDS.filter((k) => k.key !== "other" && !isProfileKind(k.key)).map((k) => `${k.label} → ${k.feeds}`).join(" · ")}.</p>}
       </section>
 
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
@@ -378,13 +307,12 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
           </ol>
         )}
       </section>}
-      {isProfile && <p className="text-sm text-jh-mute">Bringing a CV, article digest or other document? <Link href={ARTEFACTS_IMPORT_HREF} className="link text-sm">Import it under Artefacts</Link>.</p>}
+      {isProfile && <p className="text-sm text-jh-mute">Bringing your cv.md or article-digest.md? <Link href={ARTEFACTS_IMPORT_HREF} className="link text-sm">Import it under Artefacts</Link>.</p>}
     </div>
   );
 }
 
 const isSlotKind = (k: SourceKind) => CAREEROPS_FILES.some((f) => f.kind === k);
-const isProfileKind = (k: SourceKind) => PROFILE_FILES.some((f) => f.kind === k);
 /** Every section.field a YAML source among these sets (a file that doesn't parse sets none). */
 function yamlKeysOf(sources: { name: string; kind: SourceKind; text: string }[]): string[] {
   try { return yamlProposals(sources, null).map((p) => `${p.section}.${p.field}`); } catch { return []; }
