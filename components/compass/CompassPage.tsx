@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ARTEFACTS_LABEL } from "@/lib/nav";
 import { useAuth } from "@/components/AuthProvider";
@@ -138,6 +139,9 @@ export default function CompassPage({ page }: { page: PageKey }) {
   }
 
   const isMaterial = def.group === "materials";
+  // Story bank opens from an application's Interview section: a link back there, and it reads as part of Interview.
+  const from = params.get("from");
+  const backToApp = page === "story-bank" && from?.startsWith("/pipeline/") ? from : null;
   const GROUP_EYEBROW = { profile: "Profile", search: "Find jobs", materials: ARTEFACTS_LABEL } as const;
   const hasSection = (key: string) => sections.some((s) => s.key === key) || (withSchedule && key === SCHEDULE_SECTION);
   return (
@@ -145,16 +149,16 @@ export default function CompassPage({ page }: { page: PageKey }) {
       id={page}
       backHref={def.href}
       layout={def.group === "search" ? "rail" : "cards"}
-      eyebrow={GROUP_EYEBROW[def.group]}
+      eyebrow={page === "story-bank" ? "Interview" : GROUP_EYEBROW[def.group]}
       title={def.title}
       intro={def.intro}
       identity={!isMaterial ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
-      lead={page === "companies" ? <div className="card divide-y divide-jh-line"><DiscoverByName workbook={workbook ?? null} bare /><CoverageCheck bare /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : undefined}
+      lead={page === "companies" ? <div className="card divide-y divide-jh-line"><DiscoverByName workbook={workbook ?? null} bare /><CoverageCheck bare /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : backToApp ? <Link href={backToApp} className="quiet text-sm">← Back to the application</Link> : undefined}
       items={items}
       rows={rows}
       active={active && hasSection(active) ? active : null}
       loading={loading}
-      parent={isMaterial ? { label: "Profile", href: PAGES.find((p) => p.group === "profile")!.href, mobileOnly: true } : undefined}
+      parent={page === "story-bank" ? { label: "Pipeline", href: backToApp ?? "/pipeline", mobileOnly: true } : isMaterial ? { label: "Profile", href: PAGES.find((p) => p.group === "profile")!.href, mobileOnly: true } : undefined}
       panel={(key) => {
         if (withSchedule && key === SCHEDULE_SECTION) return <ScheduledScansView embedded />;
         const s = sections.find((x) => x.key === key)!;

@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { allPages, sectionTabs, sidebarItems, tabItems } from "../lib/nav";
 
 // Every destination the 17-row sidebar had before the regroup — each must still be one click away.
-// Portals and Scheduled scans became Profile › Target companies (their old URLs redirect there).
+// Portals and Scheduled scans became Profile › Target companies (their old URLs redirect there). LinkedIn, Documents and
+// Preparation came off the menu on purpose (URLs still work); Story bank moved to each application's Interview section.
 const BEFORE = ["/today", "/explore", "/pipeline", "/workspace", "/followups", "/profile/target-companies", "/analytics",
-  "/profile/narrative", "/profile/targets", "/story-bank", "/cv", "/linkedin", "/documents", "/preparation", "/intake", "/tools", "/settings"];
+  "/profile/narrative", "/profile/targets", "/cv", "/intake", "/tools", "/settings"];
 
 test("no page drops out: every old destination is in the palette and reachable from a row, a section tab or Add a job", () => {
   const palette = allPages(false).map((p) => p.href);
@@ -30,7 +31,9 @@ test("a row is active on every page it groups", () => {
   assert.equal(activeKey("/pipeline/abc"), "pipeline");
   assert.equal(activeKey("/intake"), "profile");
   assert.equal(activeKey("/profile/targets"), "profile");
-  assert.equal(activeKey("/story-bank"), "artefacts");
+  assert.equal(activeKey("/story-bank"), "pipeline");
+  assert.equal(activeKey("/linkedin"), "artefacts");
+  assert.equal(activeKey("/documents"), "artefacts");
   assert.equal(activeKey("/preparation"), "artefacts");
   assert.equal(activeKey("/article-digest"), "artefacts");
   assert.equal(sidebarItems("/today").filter((i) => i.active).length, 1);
@@ -45,10 +48,12 @@ test("section tabs show only on grouped pages, with the current one active", () 
   assert.deepEqual(t.tabs.filter((x) => x.active).map((x) => x.label), ["Target companies"]);
 });
 
-test("Artefacts: CV & stories and Files are one row, with the article digest beside them", () => {
-  const t = sectionTabs("/documents")!;
+test("Artefacts: CV and Article digest only; Story bank lives under Interview, LinkedIn/Documents/Preparation are off the menu", () => {
+  const t = sectionTabs("/cv")!;
   assert.equal(t.section.label, "Artefacts");
-  assert.deepEqual(t.tabs.map((x) => x.href), ["/cv", "/story-bank", "/linkedin", "/article-digest", "/documents", "/preparation"]);
+  assert.deepEqual(t.tabs.map((x) => x.href), ["/cv", "/article-digest"]);
+  assert.ok(allPages().some((p) => p.href === "/story-bank"), "Story bank stays searchable");
+  for (const h of ["/linkedin", "/documents", "/preparation"]) assert.ok(!allPages().some((p) => p.href === h), `${h} should be off the palette`);
   assert.deepEqual(sectionTabs("/article-digest")!.tabs.filter((x) => x.active).map((x) => x.label), ["Article digest"]);
   assert.ok(!sectionTabs("/profile/narrative")!.tabs.some((x) => x.href === "/article-digest"));
   assert.ok(allPages().some((p) => p.href === "/article-digest"));
