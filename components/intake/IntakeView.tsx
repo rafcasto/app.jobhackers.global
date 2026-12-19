@@ -10,12 +10,19 @@ import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
 import { EmptyState, Mono, SectionHeading } from "@/components/pipeline/shared";
 import { AI_EXPORT_PROMPT } from "@/lib/intake/aiExportPrompt";
-import { CAREEROPS_FILES, INTAKE_TARGETS, SOURCE_KINDS, findTarget, guessKind, openQuestions, verbatimProposals, type Proposal, type SourceKind } from "@/lib/intake/targets";
-import { PAGES, findPage, findSection } from "@/lib/compass/sections";
+import { ARTEFACT_FILES, CAREEROPS_FILES, IMPORT_TARGETS, PROFILE_FILES, SOURCE_KINDS, YAML_KINDS, findImportTarget, guessKind, openQuestions, verbatimProposals, type Proposal, type SourceKind } from "@/lib/intake/targets";
+import { YamlImportError, yamlProposals } from "@/lib/intake/yamlImport";
+import { findPage, findSection } from "@/lib/compass/sections";
+import { ARTEFACTS_IMPORT_HREF, ARTEFACTS_LABEL as ARTEFACTS_EYEBROW } from "@/lib/nav";
 import type { Workbook } from "@/lib/pipeline/types";
 
 // Intake (career-ops' intake mode, on the web): documents in → proposals per profile / CV / story bank field →
 // the member ticks → the workbook is written. Three sections on one page, in the order they happen.
+// Two pages, one engine, one workbook:
+//   - True North › Import ("profile"): profile.yml and portals.yml, read key by key (lib/intake/yamlImport.ts), and
+//     _profile.md, read by the model only for the fields profile.yml leaves empty.
+//   - Artefacts › Import ("artefacts"): cv.md and article-digest.md (copied as-is) and any other document. Their
+//     Narrative and Targets proposals only fill blanks: profile.yml is the source of truth for those pages.
 // The one red on this page is whichever step is next: Propose while there are no proposals, Apply once there are.
 
 interface Source { id: string; name: string; kind: SourceKind; text: string; hash: string; seenAt?: string }
@@ -27,7 +34,13 @@ const sha256 = async (text: string) => Array.from(new Uint8Array(await crypto.su
 export const SAVED_CV_NAME = "Your saved CV (cv.md)";
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
-export default function IntakeView() {
+export type IntakeVariant = "profile" | "artefacts";
+/** The pages whose filled fields Artefacts › Import never proposes over (they come from profile.yml). */
+const YAML_OWNED_PAGES = new Set(["narrative", "true-north"]);
+
+export default function IntakeView({ variant }: { variant: IntakeVariant }) {
+  const isProfile = variant === "profile";
+  const slotFiles = isProfile ? PROFILE_FILES : ARTEFACT_FILES;
   const { user } = useAuth();
   const uid = user?.uid;
   const { data: workbook } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
@@ -59,12 +72,16 @@ export default function IntakeView() {
   }, [ledger]);
   const savedCv = (workbook?.["master-cv"]?.cv ?? "").trim();
   const addSavedCv = useCallback(() => { if (savedCv) void addSource(SAVED_CV_NAME, "cv", savedCv); }, [savedCv, addSource]);
-  // /intake?from=cv — the CV page's "Fill my profile from this CV": the saved cv.md arrives as the first document.
+  // ?from=cv — the CV page's "Fill my profile from this CV": the saved cv.md arrives as the first document. An old
+  // /intake?from=cv link (True North › Import) goes on to Artefacts › Import, where documents now come in.
   const autoAdded = useRef(false);
   useEffect(() => {
-    if (autoAdded.current || !savedCv || new URLSearchParams(window.location.search).get("from") !== "cv") return;
+    if (isProfile && new URLSearchParams(window.location.search).get("from") === "cv") window.location.replace(`${ARTEFACTS_IMPORT_HREF}?from=cv`);
+  }, [isProfile]);
+  useEffect(() => {
+    if (isProfile || autoAdded.current || !savedCv || new URLSearchParams(window.location.search).get("from") !== "cv") return;
     autoAdded.current = true; addSavedCv();
-  }, [savedCv, addSavedCv]);
+  }, [isProfile, savedCv, addSavedCv]);
 
   /** `slot`: the file was added to one of career-ops' three slots, so it is that kind, whatever its name says. */
   async function onFiles(list: FileList | null, slot?: SourceKind) {
@@ -75,6 +92,12 @@ export default function IntakeView() {
       const kind = slot ?? guessKind(file.name);
       // A career-ops file named as such lands in its slot, even from Add files.
       const into = slot ?? (isSlotKind(kind) ? kind : undefined);
+      // A career-ops file that belongs on the other import page: say where it goes instead of hiding it in a slot not shown here.
+      if (into && !slotFiles.some((f) => f.kind === into)) {
+        const f = CAREEROPS_FILES.find((x) => x.kind === into)!;
+        setError(`${file.name} looks like your ${f.file}. Add it under ${PROFILE_FILES.includes(f) ? "True North › Import" : "Artefacts › Import"}.`);
+        continue;
+      }
       setReading((r) => [...r, { name: file.name, slot: into }]);
       try {
         const token = await user.getIdToken();
@@ -101,21 +124,36 @@ export default function IntakeView() {
   async function propose() {
     if (!user || sources.length === 0) return;
     setPhase("proposing"); setError(null); setApplied(null);
-    const order = new Map(INTAKE_TARGETS.map((t, i) => [`${t.section}.${t.field}`, i]));
+    const order = new Map(IMPORT_TARGETS.map((t, i) => [`${t.section}.${t.field}`, i]));
     const toDrafts = (ps: Proposal[]): Draft[] => ps
       .map((p) => { const current = (workbook?.[p.section]?.[p.field] ?? "").trim(); return { ...p, key: `${p.section}.${p.field}`, current, on: !current && p.confidence !== "low" }; })
       .sort((a, b) => (order.get(a.key) ?? 999) - (order.get(b.key) ?? 999));
-    // career-ops' cv.md and article-digest.md are copied word for word, before (and whatever happens to) the model's read.
-    const copied = verbatimProposals(sources, workbook);
+    // career-ops' cv.md and article-digest.md are copied word for word, and profile.yml / portals.yml key by key,
+    // before (and whatever happens to) the model's read.
+    let fromYaml: Proposal[];
+    try { fromYaml = yamlProposals(sources, workbook); }
+    catch (e) { setError(e instanceof YamlImportError ? e.message : "Couldn't read your YAML file."); setPhase("idle"); return; }
+    const copied = [...verbatimProposals(sources, workbook), ...fromYaml];
     const copiedKeys = new Set(copied.map((p) => `${p.section}.${p.field}`));
+    // Everything a YAML file says, even what matches the saved value: the model never proposes over it.
+    const yamlKeys = new Set(yamlKeysOf(sources));
+    const forModel = sources.filter((s) => !YAML_KINDS.includes(s.kind));
+    /** Duplicates dropped: a field the files above already fill, and on Artefacts a filled Narrative / Targets field. */
+    const keep = (p: Proposal) => {
+      const k = `${p.section}.${p.field}`;
+      if (copiedKeys.has(k) || yamlKeys.has(k)) return false;
+      if (!isProfile && YAML_OWNED_PAGES.has(findSection(p.section)?.page ?? "") && (workbook?.[p.section]?.[p.field] ?? "").trim()) return false;
+      return true;
+    };
+    if (forModel.length === 0) { setDrafts(toDrafts(copied)); setUnknown([]); setPhase("idle"); return; }
     try {
       const token = await user.getIdToken();
-      const res = await fetch("/api/intake/propose", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ sources: sources.map(({ name, kind, text }) => ({ name, kind, text })), current: workbook ?? {} }) });
+      const res = await fetch("/api/intake/propose", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ sources: forModel.map(({ name, kind, text }) => ({ name, kind, text })), current: workbook ?? {} }) });
       if (!res.ok) throw new Error(await res.text());
       const data = (await res.json()) as { proposals: Proposal[]; unknown: string[] };
       // cv.md read back into cv.md proposes nothing new: drop it when the saved CV is the only CV in.
       const onlySavedCv = !sources.some((s) => (s.kind === "cv" || s.kind === "careerops-cv") && s.name !== SAVED_CV_NAME) && sources.some((s) => s.name === SAVED_CV_NAME);
-      setDrafts(toDrafts([...copied, ...data.proposals.filter((p) => !copiedKeys.has(`${p.section}.${p.field}`) && !(onlySavedCv && p.section === "master-cv"))]));
+      setDrafts(toDrafts([...copied, ...data.proposals.filter((p) => keep(p) && !(onlySavedCv && p.section === "master-cv"))]));
       setUnknown(data.unknown ?? []);
     } catch (e) {
       setError(`${e instanceof Error ? e.message : "The import didn't complete."}${copied.length ? " The files copied as-is are below." : ""}`);
@@ -149,11 +187,11 @@ export default function IntakeView() {
     try { await navigator.clipboard.writeText(AI_EXPORT_PROMPT); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError("Couldn't copy — select the prompt and copy it by hand."); }
   }
 
-  const slotState = useMemo(() => Object.fromEntries(CAREEROPS_FILES.map((f) => {
+  const slotState = useMemo(() => Object.fromEntries(slotFiles.map((f) => {
     const have = sources.find((x) => x.kind === f.kind), rd = reading.find((x) => x.slot === f.kind);
     const st: SlotState = { name: rd?.name ?? have?.name, chars: have?.text.length, reading: !!rd, error: slotErrors[f.kind] ?? null };
     return [f.kind, st];
-  })) as Partial<Record<SourceKind, SlotState>>, [sources, reading, slotErrors]);
+  })) as Partial<Record<SourceKind, SlotState>>, [slotFiles, sources, reading, slotErrors]);
   const others = sources.filter((x) => !isSlotKind(x.kind));
   const othersReading = reading.filter((x) => !x.slot);
   const anyDrop = useDrop((list) => void onFiles(list));
@@ -164,7 +202,7 @@ export default function IntakeView() {
     if (!drafts) return [];
     const out: { page: string; pageLabel: string; sections: { key: string; label: string; href: string; items: Draft[] }[] }[] = [];
     for (const d of drafts) {
-      const t = findTarget(d.section, d.field)!; const sec = findSection(d.section)!; const page = findPage(sec.page)!;
+      const t = findImportTarget(d.section, d.field)!; const sec = findSection(d.section)!; const page = findPage(sec.page)!;
       let g = out.find((x) => x.page === page.key); if (!g) { g = { page: page.key, pageLabel: page.label, sections: [] }; out.push(g); }
       let s = g.sections.find((x) => x.key === d.section); if (!s) { s = { key: d.section, label: sec.label, href: t.href, items: [] }; g.sections.push(s); }
       s.items.push(d);
@@ -174,16 +212,19 @@ export default function IntakeView() {
 
   return (
     <div className="space-y-10">
-      <PageHeader eyebrow="Profile" title="Import what you already have" intro="Bring in what you already have — your career-ops files, your CV, your LinkedIn export, a diploma, a reference letter, what an AI assistant remembers about you. Each becomes proposals for your Profile, CV and Story bank. Nothing is written until you tick it." />
+      {isProfile
+        ? <PageHeader eyebrow="True North" title="Import your career-ops files" intro="profile.yml fills Narrative and Targets, portals.yml fills Target companies, key by key. _profile.md fills only what profile.yml leaves empty. Your CV, article digest and other documents go under Artefacts › Import. Nothing is written until you tick it." />
+        : <PageHeader eyebrow={ARTEFACTS_EYEBROW} title="Import what you already have" intro="Bring in your career-ops cv.md and article-digest.md, or any other document — your CV, your LinkedIn export, a diploma, a reference letter, what an AI assistant remembers about you. Each becomes proposals for your CV, article digest, Story bank and any blank Narrative or Targets field. Your profile.yml goes under True North › Import. Nothing is written until you tick it." />}
 
       {/* ---- 1 · Documents ---- */}
       <section className="space-y-3" aria-labelledby="in-docs">
         <SectionHeading count={sources.length || undefined}>Documents</SectionHeading>
         <div className="card space-y-4 p-6">
-          <CareerOpsSlots files={CAREEROPS_FILES} state={slotState}
+          <CareerOpsSlots title={isProfile ? "Your career-ops profile and search: add its three files" : "Coming from career-ops? Add its two files"} files={slotFiles} state={slotState}
             onFile={(kind, file) => { const dt = new DataTransfer(); dt.items.add(file); void onFiles(dt.files, kind); }}
             onRemove={(kind) => { setSources((all) => all.filter((x) => x.kind !== kind)); setSlotErrors((x) => ({ ...x, [kind]: undefined })); }} />
 
+          {!isProfile && <>
           <div {...anyDrop.handlers} className={`-mx-3 space-y-3 rounded-md border px-3 py-4 transition-colors duration-200 ease-out ${anyDrop.over ? "border-jh-ink bg-jh-mist" : "border-transparent border-t-jh-line"}`}>
             <p className="section-label">Or any other document</p>
             <div className="flex flex-wrap items-center gap-2">
@@ -211,7 +252,7 @@ export default function IntakeView() {
             <div className="space-y-3 border-t border-jh-line pt-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div><label className="label" htmlFor="in-pname">Name</label><input id="in-pname" className="field h-11 py-0" value={paste.name} onChange={(e) => setPaste({ ...paste, name: e.target.value })} placeholder="My CV, March" /></div>
-                <div><label className="label" htmlFor="in-pkind">What is it</label><select id="in-pkind" className="field h-11 py-0" value={paste.kind} onChange={(e) => setPaste({ ...paste, kind: e.target.value as SourceKind })}>{SOURCE_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select></div>
+                <div><label className="label" htmlFor="in-pkind">What is it</label><select id="in-pkind" className="field h-11 py-0" value={paste.kind} onChange={(e) => setPaste({ ...paste, kind: e.target.value as SourceKind })}>{SOURCE_KINDS.filter((k) => !isProfileKind(k.key)).map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select></div>
               </div>
               <div><label className="label" htmlFor="in-ptext">The text</label><textarea id="in-ptext" className="field resize-none text-ui" rows={10} value={paste.text} onChange={(e) => setPaste({ ...paste, text: e.target.value })} placeholder="Paste the whole document." /></div>
               <div className="flex gap-2"><button type="button" onClick={addPaste} disabled={!paste.text.trim()} className="btn-secondary btn-sm">Add</button><button type="button" onClick={() => setPasting(false)} className="quiet">Cancel</button></div>
@@ -233,6 +274,7 @@ export default function IntakeView() {
               ))}
             </ol>
           )}
+          </>}
 
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={propose} disabled={sources.length === 0 || phase !== "idle" || reading.length > 0} className={hasDrafts ? "btn-secondary" : "btn-primary"}>
@@ -241,7 +283,7 @@ export default function IntakeView() {
             {sources.length === 0 && <p className="text-sm text-jh-mute">Add a document first.</p>}
           </div>
         </div>
-        <p className="text-xs text-jh-mute">What each kind feeds: {SOURCE_KINDS.filter((k) => k.key !== "other").map((k) => `${k.label} → ${k.feeds}`).join(" · ")}.</p>
+        {!isProfile && <p className="text-xs text-jh-mute">What each kind feeds: {SOURCE_KINDS.filter((k) => k.key !== "other" && !isProfileKind(k.key)).map((k) => `${k.label} → ${k.feeds}`).join(" · ")}.</p>}
       </section>
 
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
@@ -268,7 +310,7 @@ export default function IntakeView() {
               </div>
               {grouped.map((g) => (
                 <div key={g.page} className="space-y-3">
-                  <h3 className="text-lg">{PAGES.find((p) => p.key === g.page)?.group === "search" ? "Search" : "Profile"} › {g.pageLabel}</h3>
+                  <h3 className="text-lg">{findPage(g.page)?.group === "materials" ? ARTEFACTS_EYEBROW : "True North"} › {g.pageLabel}</h3>
                   {g.sections.map((s) => (
                     <div key={s.key} className="card p-6">
                       <div className="flex items-baseline justify-between gap-3">
@@ -277,7 +319,7 @@ export default function IntakeView() {
                       </div>
                       <ol className="rows mt-2">
                         {s.items.map((d) => {
-                          const t = findTarget(d.section, d.field)!;
+                          const t = findImportTarget(d.section, d.field)!;
                           const rows = Math.min(16, Math.max(t.kind === "text" ? 1 : 3, d.value.split("\n").length + 1));
                           return (
                             <li key={d.key} className="py-3 first:pt-1 last:pb-1">
@@ -318,8 +360,8 @@ export default function IntakeView() {
         </section>
       )}
 
-      {/* ---- 3 · The questions only you can answer ---- */}
-      <section className="space-y-3" aria-labelledby="in-q">
+      {/* ---- 3 · The questions only you can answer (Artefacts › Import, with the documents that rarely answer them) ---- */}
+      {!isProfile && <section className="space-y-3" aria-labelledby="in-q">
         <SectionHeading count={questions.length || undefined}>{questions.length === 0 ? "Every onboarding question answered" : "What only you can answer"}</SectionHeading>
         <p className="max-w-prose text-sm text-jh-mute">The basics needed to score a posting, then the questions that make the evaluation filter like a recruiter who knows you. A document rarely answers them. Each one opens its section.</p>
         {questions.length > 0 && (
@@ -335,9 +377,15 @@ export default function IntakeView() {
             ))}
           </ol>
         )}
-      </section>
+      </section>}
+      {isProfile && <p className="text-sm text-jh-mute">Bringing a CV, article digest or other document? <Link href={ARTEFACTS_IMPORT_HREF} className="link text-sm">Import it under Artefacts</Link>.</p>}
     </div>
   );
 }
 
 const isSlotKind = (k: SourceKind) => CAREEROPS_FILES.some((f) => f.kind === k);
+const isProfileKind = (k: SourceKind) => PROFILE_FILES.some((f) => f.kind === k);
+/** Every section.field a YAML source among these sets (a file that doesn't parse sets none). */
+function yamlKeysOf(sources: { name: string; kind: SourceKind; text: string }[]): string[] {
+  try { return yamlProposals(sources, null).map((p) => `${p.section}.${p.field}`); } catch { return []; }
+}

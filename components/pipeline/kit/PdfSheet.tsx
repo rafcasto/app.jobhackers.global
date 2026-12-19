@@ -125,7 +125,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
     <Sheet title={`CV PDF — ${app.company}`} eyebrow={`Pipeline · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={busy} footer={footer}
       description="career-ops' pdf mode: your CV tailored to this posting, in the ATS-clean template, rendered to a PDF you download. The tailoring is saved on the row, so the same file downloads again without a new run.">
       <div className="space-y-5">
-        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Profile › CV</span> first — the PDF can only carry what&rsquo;s there.</p>}
+        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › CV</span> first — the PDF can only carry what&rsquo;s there.</p>}
         {!app.tailoredCv && hasMaster && <p className="text-sm text-jh-mute">No tailored CV on this row yet: the payload is tailored straight from your CV. Draft the <span className="font-semibold text-jh-ink">Tailored CV</span> first if you want to review the wording before it becomes a PDF.</p>}
         <div className="flex flex-wrap items-center gap-3">
           <label className="label mb-0" htmlFor="pdf-format">Paper</label>

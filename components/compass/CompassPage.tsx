@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ARTEFACTS_LABEL } from "@/lib/nav";
+import { ARTEFACTS_LABEL, TRUE_NORTH_LABEL } from "@/lib/nav";
 import { useAuth } from "@/components/AuthProvider";
 import SectionsPage from "@/components/profile/SectionsPage";
 import type { SectionItem, SectionRow } from "@/components/profile/SectionList";
@@ -142,7 +142,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
   // Story bank opens from an application's Interview section: a link back there, and it reads as part of Interview.
   const from = params.get("from");
   const backToApp = page === "story-bank" && from?.startsWith("/pipeline/") ? from : null;
-  const GROUP_EYEBROW = { profile: "Profile", search: "Find jobs", materials: ARTEFACTS_LABEL } as const;
+  const GROUP_EYEBROW = { profile: TRUE_NORTH_LABEL, search: "Find jobs", materials: ARTEFACTS_LABEL } as const;
   const hasSection = (key: string) => sections.some((s) => s.key === key) || (withSchedule && key === SCHEDULE_SECTION);
   return (
     <SectionsPage
@@ -158,7 +158,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
       rows={rows}
       active={active && hasSection(active) ? active : null}
       loading={loading}
-      parent={page === "story-bank" ? { label: "Pipeline", href: backToApp ?? "/pipeline", mobileOnly: true } : isMaterial ? { label: "Profile", href: PAGES.find((p) => p.group === "profile")!.href, mobileOnly: true } : undefined}
+      parent={page === "story-bank" ? { label: "Pipeline", href: backToApp ?? "/pipeline", mobileOnly: true } : isMaterial ? { label: TRUE_NORTH_LABEL, href: PAGES.find((p) => p.group === "profile")!.href, mobileOnly: true } : undefined}
       panel={(key) => {
         if (withSchedule && key === SCHEDULE_SECTION) return <ScheduledScansView embedded />;
         const s = sections.find((x) => x.key === key)!;

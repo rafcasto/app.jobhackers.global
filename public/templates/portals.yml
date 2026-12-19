@@ -1,0 +1,26 @@
+# portals.yml — JobHackers True North template (career-ops' portals.yml). Import it under True North › Import:
+# it fills Target companies. Leave a key empty (or delete it) to skip it.
+
+tracked_companies:                        # best first; the scan reads up to 40
+  - name: "Anthropic"
+    careers_url: "https://job-boards.greenhouse.io/anthropic"
+  - name: "Vercel"
+    careers_url: "https://job-boards.greenhouse.io/vercel"
+  - name: "Paused Company"
+    careers_url: "https://jobs.ashbyhq.com/example"
+    enabled: false                        # enabled: false skips an entry
+
+job_boards:                               # by name, as listed on Target companies › Job boards
+  - name: "SolidJobs Sales"
+
+max_posting_age_days: 45                  # 0 turns the age limit off
+
+workplace_filter:
+  allow: ["remote", "hybrid"]             # remote · hybrid · on-site — empty keeps every workplace
+
+employment_type_filter:
+  allow: ["full_time", "contract"]        # full_time · part_time · contract · temporary · internship
+
+priority_companies:                       # surfaced whatever the quick score says
+  - company: "Anthropic"
+    reason: "warm intro via a former colleague"

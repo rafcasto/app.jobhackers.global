@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { ARTEFACTS_IMPORT_HREF } from "@/lib/nav";
 import { Check, ChevronRight } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
@@ -110,7 +111,7 @@ export default function TodayView() {
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : nothing ? (
         <div className="card p-6">
           <EmptyState title={p.applications.length === 0 ? "A clean slate" : "You're all caught up."} body={p.applications.length === 0 ? "Bring in your CV and LinkedIn so your profile fills itself, then paste the first posting you're about to apply to." : "Every follow-up is sent or not yet owed, every reply answered, no fresh matches waiting, every evaluated role at 4.0 or more applied to."}
-            action={p.applications.length === 0 ? <><Link href="/intake" className="btn-primary btn-sm">Import my CV &amp; LinkedIn</Link><Link href="/profile/narrative" className="btn-secondary btn-sm">Open your profile</Link></> : <Link href="/pipeline" className="btn-secondary btn-sm">Open pipeline</Link>} />
+            action={p.applications.length === 0 ? <><Link href={ARTEFACTS_IMPORT_HREF} className="btn-primary btn-sm">Import my CV &amp; LinkedIn</Link><Link href="/profile/narrative" className="btn-secondary btn-sm">Open your True North</Link></> : <Link href="/pipeline" className="btn-secondary btn-sm">Open pipeline</Link>} />
         </div>
       ) : (
         <>

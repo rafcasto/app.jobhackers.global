@@ -1,17 +1,18 @@
 "use client";
 
 import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Check, Circle, Upload, X } from "lucide-react";
+import { Check, Circle, Download, Upload, X } from "lucide-react";
 import { Mono } from "@/components/pipeline/shared";
 import type { SourceKind } from "@/lib/intake/targets";
 
-// career-ops' three files, one slot each: click or drop a file on the slot, see it read, see it in, replace or remove it
+// career-ops' files, one slot each (True North › Import: profile.yml, _profile.md, portals.yml; Artefacts › Import: cv.md,
+// article-digest.md): click or drop a file on the slot, see it read, see it in, replace or remove it
 // there. A slot holds one file. State is a glyph and words, never colour alone (DESIGN_SYSTEM §2.2, §13).
 
-export interface SlotFile { kind: SourceKind; file: string; what: string }
+export interface SlotFile { kind: SourceKind; file: string; what: string; template?: string }
 export interface SlotState { name?: string; chars?: number; reading?: boolean; error?: string | null }
 
-const ACCEPT = ".md,.docx,.txt,.pdf,text/markdown,text/plain,application/pdf";
+const ACCEPT = ".md,.docx,.txt,.pdf,.yml,.yaml,text/markdown,text/plain,application/pdf,application/yaml,text/yaml";
 
 /** Drag-over state for a drop target; `onFiles` gets the dropped files. */
 export function useDrop(onFiles: (files: FileList) => void) {
@@ -33,7 +34,8 @@ export function useDrop(onFiles: (files: FileList) => void) {
   };
 }
 
-export default function CareerOpsSlots({ files, state, onFile, onRemove, footer }: {
+export default function CareerOpsSlots({ title, files, state, onFile, onRemove, footer }: {
+  title: string;
   files: SlotFile[];
   state: Partial<Record<SourceKind, SlotState>>;
   onFile: (kind: SourceKind, file: File) => void;
@@ -44,10 +46,10 @@ export default function CareerOpsSlots({ files, state, onFile, onRemove, footer 
   return (
     <div className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="section-label">Coming from career-ops? Add its three files</p>
+        <p className="section-label">{title}</p>
         <p className="text-sm text-jh-mute" aria-live="polite"><Mono className="text-jh-ink">{added}</Mono> of <Mono>{files.length}</Mono> added</p>
       </div>
-      <ol className="grid gap-3 sm:grid-cols-3" aria-label="career-ops files">
+      <ol className={`grid gap-3 ${files.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`} aria-label="career-ops files">
         {files.map((f) => <Slot key={f.kind} f={f} s={state[f.kind] ?? {}} onFile={(file) => onFile(f.kind, file)} onRemove={() => onRemove(f.kind)} />)}
       </ol>
       {footer}
@@ -71,6 +73,8 @@ function Slot({ f, s, onFile, onRemove }: { f: SlotFile; s: SlotState; onFile: (
           : <Circle className="h-4 w-4 shrink-0 text-jh-mute-2" strokeWidth={1.5} aria-hidden />}
       </div>
       <p className="mt-1 text-sm text-jh-mute">{f.what}</p>
+      {/* Above the empty slot's stretched label, so it stays its own link. */}
+      {f.template && <a href={f.template} download className="quiet relative z-10 mt-2 inline-flex w-fit items-center gap-1 text-xs"><Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Download template</a>}
 
       <div className="mt-auto pt-4">
         {s.reading ? (

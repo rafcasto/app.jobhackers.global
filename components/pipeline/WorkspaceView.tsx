@@ -92,7 +92,7 @@ export default function WorkspaceView() {
     <div className="space-y-6">
       <PageHeader eyebrow="Search" title="New application" intro="Paste a posting and its application questions. Your kit — form answers, cover letter, tailored CV and outreach messages — is drafted from your CV and profile. Edit it here; it is saved only when you mark it applied. Nothing is ever submitted for you." />
 
-      {!hasCv && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Profile › CV</span> first — every draft can only use what&rsquo;s there.</p>}
+      {!hasCv && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › CV</span> first — every draft can only use what&rsquo;s there.</p>}
 
       <section className="card space-y-4 p-6" aria-label="The posting">
         <div>

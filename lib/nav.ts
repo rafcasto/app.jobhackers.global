@@ -5,7 +5,8 @@ import { ARTEFACTS_ICON, PAGES } from "@/lib/compass/sections";
 
 // The shell's one menu, grouped by what the member is doing: Today, then Find & apply (find jobs → pipeline →
 // follow-ups → analytics), then You (who you are and what you send out). Pages that do the same job share one row
-// and switch with section tabs above the page (Profile = Narrative · Targets · Target companies · Import; Artefacts = CV · Article digest).
+// and switch with section tabs above the page (True North = Narrative · Targets · Target companies · Import; Artefacts = CV · Article digest · Import).
+// True North is the row once called Profile: its URLs (/profile/…, /intake) and stored keys are unchanged.
 // Story bank is reached from each application's Interview section (still one bank, shared by every application); LinkedIn,
 // Documents and Preparation are off the menu but their URLs still work (intake links, Preparation files on an application).
 // Portals and Scheduled scans live in Target companies now; their old URLs redirect there.
@@ -20,8 +21,12 @@ export const ADMIN_HREF = "/admin";
 /** New application (career-ops' web workspace) — the sidebar's "Add a job" button and the phone's middle tab. */
 export const WORKSPACE_HREF = "/workspace";
 export const ADD_JOB_LABEL = "Add a job";
-/** Intake: your documents become proposals for the Profile, CV and Story bank (career-ops' intake mode). */
+/** True North › Import: profile.yml, _profile.md and portals.yml become proposals for Narrative, Targets and Target companies. */
 export const INTAKE_HREF = "/intake";
+/** Artefacts › Import: cv.md, article-digest.md and any other document (a CV, LinkedIn export, diploma…) — career-ops' intake mode. */
+export const ARTEFACTS_IMPORT_HREF = "/artefacts/import";
+/** The sidebar row once called Profile. */
+export const TRUE_NORTH_LABEL = "True North";
 /** career-ops' web Documents (generated CVs, cover letters) and Preparation (/output: every saved draft as a file). */
 export const DOCUMENTS_HREF = "/documents";
 export const PREPARATION_HREF = "/preparation";
@@ -29,7 +34,7 @@ export const PREPARATION_HREF = "/preparation";
 export const STORY_BANK_HREF = "/story-bank";
 /** Pages off the menu whose URLs still work: kept in their old row so the row lights up on them. */
 const HIDDEN_ARTEFACTS = ["/linkedin", DOCUMENTS_HREF, PREPARATION_HREF];
-/** Your source documents, one row: CV and Article digest. */
+/** Your source documents, one row: CV, Article digest and their Import. */
 export const ARTEFACTS_LABEL = "Artefacts";
 
 type Icon = ComponentType<LucideProps>;
@@ -48,13 +53,14 @@ export const NAV: readonly NavSection[] = [
   { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, group: "Find & apply", also: [STORY_BANK_HREF] },
   { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send, group: "Find & apply" },
   { key: "analytics", label: "Analytics", href: ANALYTICS_HREF, icon: BarChart3, group: "Find & apply" },
-  { key: "profile", label: "Profile", href: page("narrative").href, icon: UserRound, group: "You", tabs: [
+  { key: "profile", label: TRUE_NORTH_LABEL, href: page("narrative").href, icon: UserRound, group: "You", tabs: [
     pageTab("narrative"), pageTab("true-north"), pageTab("companies"),
     { key: "intake", label: "Import", href: INTAKE_HREF, icon: Inbox },
   ], also: ["/profile", "/portals", "/scheduled-scans"] },
-  // Artefacts: what you write once — your CV and the article digest behind it.
+  // Artefacts: what you write once — your CV and the article digest behind it — and the import that brings them in.
   { key: "artefacts", label: ARTEFACTS_LABEL, href: page("master-cv").href, icon: ARTEFACTS_ICON, group: "You", tabs: [
     pageTab("master-cv"), pageTab("article-digest"),
+    { key: "artefacts-import", label: "Import", href: ARTEFACTS_IMPORT_HREF, icon: Inbox },
   ], also: HIDDEN_ARTEFACTS },
   { key: "tools", label: "Career tools", href: "/tools", icon: Wrench, group: "You" },
 ];
@@ -76,7 +82,7 @@ export function sectionTabs(pathname: string): { section: NavSection; tabs: (Nav
 }
 
 /** Old page names, kept searchable in the palette after the plain-words rename. */
-const FORMERLY: Record<string, string> = { companies: "Portals, Companies & boards, Schedule & scoring", intake: "Intake", "master-cv": "CV & stories", documents: "Files", "article-digest": "Narrative" };
+const FORMERLY: Record<string, string> = { narrative: "Profile", "true-north": "Profile", intake: "Intake, Profile", "artefacts-import": "Import my CV & LinkedIn", companies: "Portals, Companies & boards, Schedule & scoring", "master-cv": "CV & stories", documents: "Files", "article-digest": "Narrative" };
 
 /** Every destination, for the command palette: each section's pages by their own names, Add a job, Admin, Settings. */
 export function allPages(isAdmin = false): { href: string; label: string }[] {

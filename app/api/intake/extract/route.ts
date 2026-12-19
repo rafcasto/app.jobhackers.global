@@ -6,7 +6,7 @@ export const maxDuration = 60;
 
 // Intake, deterministic half (career-ops' intake.mjs): one document in, its text out. Born-digital
 // PDFs carry a text layer; .docx is read as Markdown (headings, lists and tables kept — a cv.md or article-digest.md
-// saved as Word stays parseable); .md / .txt pass through. A scanned PDF
+// saved as Word stays parseable); .md / .txt and career-ops' .yml files (profile.yml, portals.yml) pass through as text. A scanned PDF
 // with no text layer comes back empty and the member is told to paste instead — no OCR, as upstream.
 // Nothing here is stored: the text goes back to the browser, which holds it until the member confirms.
 
@@ -40,10 +40,10 @@ export async function POST(req: Request) {
       const mammoth = await import("mammoth");
       const html = (await mammoth.convertToHtml({ buffer: Buffer.from(bytes) })).value;
       text = htmlToMarkdown(html) || (await mammoth.extractRawText({ buffer: Buffer.from(bytes) })).value;
-    } else if (["md", "txt", "tex", "markdown"].includes(ext) || file.type.startsWith("text/")) {
+    } else if (["md", "txt", "tex", "markdown", "yml", "yaml"].includes(ext) || file.type.startsWith("text/")) {
       text = new TextDecoder("utf-8").decode(bytes);
     } else {
-      return new Response(`${ext ? `.${ext}` : "That file type"} isn't read. Use .pdf, .docx, .md or .txt — or paste the text.`, { status: 415 });
+      return new Response(`${ext ? `.${ext}` : "That file type"} isn't read. Use .pdf, .docx, .md, .txt or .yml — or paste the text.`, { status: 415 });
     }
     text = text.replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
     return Response.json({ name, chars: text.length, text });

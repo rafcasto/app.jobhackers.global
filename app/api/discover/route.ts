@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   try { decoded = await auth.verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
   const body = await req.json().catch(() => null) as { boards?: { name?: string; url?: string }[]; jobBoards?: string[]; countries?: string[] } | null;
   const boards = body?.boards ?? [], jobBoards = body?.jobBoards ?? [];
-  if (!boards.some((b) => typeof b?.url === "string" && b.url.trim()) && !jobBoards.length) return new Response("No careers pages or job boards to scan. Add them under Profile › Target companies.", { status: 400 });
+  if (!boards.some((b) => typeof b?.url === "string" && b.url.trim()) && !jobBoards.length) return new Response("No careers pages or job boards to scan. Add them under True North › Target companies.", { status: 400 });
   const workbook = ((await adminDb().doc(`users/${decoded.uid}/workbook/sections`).get().catch(() => null))?.data() ?? {}) as Workbook;
   // The archetypes as read (cached; re-read once when Target roles changed). A failure leaves the Primary role to match.
   const profile = await searchProfileFor(decoded.uid, workbook, decoded.email ?? null).catch(() => null);

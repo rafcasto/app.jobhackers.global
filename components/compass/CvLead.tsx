@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { ARTEFACTS_IMPORT_HREF } from "@/lib/nav";
 import { GraduationCap, TriangleAlert, Upload } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
@@ -30,7 +31,7 @@ export default function CvLead({ workbook }: { workbook: Workbook | null }) {
           <Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {importing ? "Close upload" : "Upload PDF / TeX"}
         </button>
         {imported && !importing && (
-          <p role="status" className="mt-3 text-sm text-jh-body">CV saved. <Link href="/intake?from=cv" className="link text-sm">Fill your Targets and profile from it</Link> — your role, level and more, each one for you to tick.</p>
+          <p role="status" className="mt-3 text-sm text-jh-body">CV saved. <Link href={`${ARTEFACTS_IMPORT_HREF}?from=cv`} className="link text-sm">Fill your Targets and profile from it</Link> — your role, level and more, each one for you to tick.</p>
         )}
         {importing && user && (
           <section id="cv-import" aria-label="Import CV" className="mt-4">

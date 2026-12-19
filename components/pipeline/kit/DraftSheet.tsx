@@ -83,7 +83,7 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
       footer={<SheetFooter primary={{ label: running ? "Drafting…" : text ? "Draft again" : runLabel, onClick: run, disabled: running || !ready || !hasMaster, busy: running }} secondary={{ label: saved ? "Saved" : "Save to this row", onClick: save, disabled: !text.trim() || running || !dirty }} />}>
       <div className="space-y-5">
         {prelude}
-        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Profile › CV</span> first — every draft can only use what&rsquo;s there.</p>}
+        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › CV</span> first — every draft can only use what&rsquo;s there.</p>}
         {inputs && <section className="space-y-4" aria-label="Your inputs">{inputs}</section>}
         {!ready && notReady && <p className="text-sm text-jh-mute">{notReady}</p>}
         {text && !running && (

@@ -1,0 +1,96 @@
+# profile.yml — JobHackers True North template (career-ops' config/profile.yml, plus a few keys for
+# fields career-ops keeps in modes/_profile.md). Import it under True North › Import: every key below
+# fills one field on Narrative or Targets. Leave a key empty (or delete it) to skip it; a field
+# profile.yml leaves empty is filled from your _profile.md instead.
+#
+# Long text: use a block (the "|" after the key) and indent every line under it. Inside a block you can
+# write anything — colons, quotes, several paragraphs — and it can be as long as you need.
+
+candidate:
+  full_name: "Jane Smith"
+  email: "jane@example.com"
+  phone: "+64 21 000 0000"
+  location: "Auckland, New Zealand"       # where you live now — your CV header
+  linkedin: "linkedin.com/in/janesmith"
+  github: "github.com/janesmith"
+  portfolio_url: "https://janesmith.dev"
+
+narrative:
+  headline: "Head of Applied AI who ships models into production for regulated industries"   # 120 characters max
+  exit_story: |
+    Why you're leaving and where you're heading. This frames every CV summary,
+    cover letter and interview answer.
+  superpowers:                            # three to five
+    - "Turning research prototypes into production systems"
+    - "Building eval-driven release gates"
+  proof_points:                           # each needs a number in it
+    - name: "Eval harness"
+      hero_metric: "cut model regressions 40%"
+      url: "github.com/janesmith/eval-harness"
+
+language:
+  output: "en"                            # en, es, de, fr, pt-BR, zh-CN…
+  markets: []                             # optional, primary first
+
+target_roles:
+  primary: "Head of Applied AI"
+  # Archetypes: one entry per archetype, main target first. Every field but name is optional.
+  archetypes:
+    - name: "AI Platform Lead"
+      level: "Head"
+      fit: "primary"                      # primary = your main target · secondary = a backup option
+      titles: ["Head of ML Platform", "AI Infrastructure Lead", "Staff ML Engineer"]
+      not: ["sales or pre-sales roles"]
+    - name: "Solutions Architect"
+      level: "Senior"
+      fit: "secondary"
+      titles: ["Solutions Engineer", "Customer Engineer", "Forward Deployed Engineer"]
+  # Or, instead of the list above, write your archetypes as a block of text:
+  # archetypes: |
+  #   AI Platform Lead, Head level, my main target: roles like Head of ML Platform, ...
+  adaptive_framing:                       # one per archetype
+    - archetype: "AI Platform Lead"
+      emphasise: "platform ownership and reliability"
+      proof: "Eval harness — cut regressions 40%"
+
+level:
+  natural: "Head of"
+  calibration: |
+    Head of at a scale-up; Director at an enterprise; VP at a seed startup
+
+compensation:
+  target_range: "180,000 – 220,000"
+  currency: "NZD"
+  minimum: "160,000"                      # walk-away: a posting below it fails before it is scored
+  negotiation_scripts: |
+    What you say when the offer comes in low, or they push a location discount.
+
+location:
+  cities:                                 # every place you'd be based, home first
+    - "Auckland, New Zealand"
+    - "Wellington, New Zealand"
+  timezone: "NZST"
+  policy: |
+    Fully remote 5 · hybrid ≤ 2 days 4 · on-site local 3 · relocation only above the top of my range
+  authorized_in:
+    - "New Zealand"
+    - "Australia"
+  needs_sponsorship: false
+  visa_status: "NZ citizen · AU work rights"
+
+culture_screen:
+  require:
+    - "remote-first"
+    - "engineering-led"
+
+dealbreakers:                             # a hard no, not a preference
+  - "5 days on site"
+  - "equity-only comp"
+
+red_flags:                                # wording in a JD that costs a posting points
+  - "rockstar"
+  - "work hard, play hard"
+
+blacklist:
+  - company: "Example Corp"
+    reason: "bad interview experience"
