@@ -171,7 +171,7 @@ export const SECTIONS: readonly SectionDef[] = [
       { key: "forbidden_phrases", label: "Forbidden phrases", kind: "list", help: "One per line. A generated CV containing one is blocked, e.g. “Fortune 500”." },
       { key: "warn_phrases", label: "Warning phrases", kind: "list", help: "One per line. A generated CV containing one gets a warning, e.g. “maybe”." },
     ] },
-  { key: "linkedin-profile", page: "linkedin", label: "Profile", title: "Profile", icon: IdCard, summaryField: "headline",
+  { key: "linkedin-profile", page: "linkedin", label: "Profile", title: "Profile", icon: IdCard, summaryField: "headline", noIntake: true,
     ask: "Headline (220 characters) and About (2,600). The counter turns red only over the limit.",
     fields: [{ key: "headline", label: "Headline", kind: "text", limit: 220 }, { key: "about", label: "About", kind: "textarea", rows: 10, limit: 2600 }, { key: "skills", label: "Top skills", kind: "list", help: "One per line, the pinned three first." }] },
 ];

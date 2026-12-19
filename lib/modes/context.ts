@@ -57,10 +57,12 @@ export const PROFILE_KEY_LEGEND = [
   "story-bank.stories = interview-prep/story-bank.md",
   "voice-dna.dna = voice-dna.md (optional; modes/_writing.md's Voice DNA)",
   "language.output / language.markets = profile.yml language.output / language.modes_dir (one market directory per line, primary first)",
-  "linkedin-profile.* = the LinkedIn profile (no career-ops counterpart)",
 ].join("\n");
 
+/** Sections kept out of every mode's context: the LinkedIn profile is no longer part of the portal (stored data is left as it is). */
+const NOT_SENT = ["linkedin-profile"];
+
 export function contextText(context: Record<string, unknown>, maxChars: number): string {
-  const { json, trimmed } = fitContext(context, maxChars);
+  const { json, trimmed } = fitContext(Object.fromEntries(Object.entries(context ?? {}).filter(([k]) => !NOT_SENT.includes(k))), maxChars);
   return `The member's profile, cv.md and story bank, as JSON (every section is an object of field → text; empty strings are blanks). Key legend — stored key = career-ops name:\n${PROFILE_KEY_LEGEND}\n\n${json}${trimmed.length ? `\n\n(Fields shortened to fit: ${trimmed.join(", ")}.)` : ""}`;
 }

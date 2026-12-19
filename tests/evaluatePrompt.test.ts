@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EVALUATE_INSTRUCTIONS, EVALUATE_PREFACE } from "../lib/modes/evaluatePrompt";
+import { EVALUATE_INSTRUCTIONS, EVALUATE_PREFACE, focusedEvaluateInstructions } from "../lib/modes/evaluatePrompt";
 import { MACHINE_SUMMARY_MD, OFERTA_MD, SAMPLE_REPORT_MD, SHARED_SCORING_MD, SIGNAL_16_MD, UPSTREAM } from "../lib/modes/careerops/upstream.generated";
 
 // The evaluate mode runs career-ops' own text. These pin what the vendored copy must carry (the report contract) and what
@@ -57,5 +57,12 @@ test("the instructions are the preface, then the five upstream texts, the sample
   // What the app does after the model, the preface says once, so the model leaves those parts out.
   for (const s of ["do not write it", "`**PDF:** not generated`", "Archived on this row — the posting as pasted.", "`seniority: \"{Block A's seniority}\"`", "needs_confirmation: posting_closed {url} - share a live posting to evaluate"]) at(s);
   // Every profile section the mode's files map onto is named.
-  for (const s of ["`master-cv.cv`", "`digest.digest`", "`proof.proof`", "`salary.floor`", "`work-rights.authorizedIn`", "`company-type.culture`", "`boundaries.never`", "`boundaries.blacklist`", "`boundaries.redFlags`", "`roles.archetypes`", "`seniority.calibration`", "`story-bank.stories`", "`linkedin-profile.*`"]) at(s);
+  for (const s of ["`master-cv.cv`", "`digest.digest`", "`proof.proof`", "`salary.floor`", "`work-rights.authorizedIn`", "`company-type.culture`", "`boundaries.never`", "`boundaries.blacklist`", "`boundaries.redFlags`", "`roles.archetypes`", "`seniority.calibration`", "`story-bank.stories`"]) at(s);
+  // LinkedIn is out of the portal: no profile input, and Block E drops its LinkedIn changes table.
+  assert.ok(!EVALUATE_PREFACE.includes("`linkedin-profile.*`"));
+  at("Omit the **Top 5 LinkedIn changes** heading");
+})
+
+test("focused evaluation also drops Block E's LinkedIn table", () => {
+  assert.ok(focusedEvaluateInstructions(["customization"])?.includes("the CV changes only — no LinkedIn changes"));
 });

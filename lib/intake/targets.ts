@@ -11,7 +11,7 @@ export type SourceKind = "cv" | "linkedin" | "diploma" | "reference" | "ai-expor
 export interface SourceKindDef { key: SourceKind; label: string; help: string; feeds: string; verbatim?: { section: string; field: string } }
 export const SOURCE_KINDS: SourceKindDef[] = [
   { key: "cv", label: "CV / résumé", help: ".pdf, .docx, .md or .txt", feeds: "cv.md, candidate, headline, superpowers, proof points, and Targets: primary role, a draft of your archetypes, level, locations" },
-  { key: "linkedin", label: "LinkedIn export", help: "Profile → More → Save to PDF", feeds: "LinkedIn headline and About, skills, certifications, location, the LinkedIn URL" },
+  { key: "linkedin", label: "LinkedIn export", help: "Profile → More → Save to PDF", feeds: "Skills, certifications, location, the LinkedIn URL" },
   { key: "diploma", label: "Diploma or transcript", help: "Verified degree names and dates", feeds: "cv.md › Education" },
   { key: "reference", label: "Reference letter", help: "Referee quotes, competency language", feeds: "Superpowers, Story bank leads" },
   { key: "ai-export", label: "AI assistant export", help: "Paste the prompt below into ChatGPT, Gemini or Claude; save its answer here", feeds: "Projects and proof points, skills, constraints, goals — every line a lead to confirm" },

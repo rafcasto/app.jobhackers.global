@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 import { ESSENTIAL_EVALUATION, EVALUATION_OPTIONS, EVALUATION_STORAGE_KEY, FULL_EVALUATION } from "@/lib/modes/careerops/evaluation-options.mjs";
 
 export interface EvaluationOption { id: string; label: string; description: string; words: number }
-export const OPTIONS = EVALUATION_OPTIONS as readonly EvaluationOption[];
+/** Upstream's list, verbatim except "CV and LinkedIn suggestions": the portal leaves LinkedIn out of Block E. */
+export const OPTIONS = (EVALUATION_OPTIONS as readonly EvaluationOption[]).map((o) => (o.id === "customization" ? { ...o, label: "CV suggestions" } : o));
 export const FULL = FULL_EVALUATION as readonly string[];
 export const ESSENTIALS = ESSENTIAL_EVALUATION as readonly string[];
 
