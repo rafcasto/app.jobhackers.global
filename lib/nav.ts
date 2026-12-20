@@ -1,10 +1,11 @@
-import { BarChart3, Inbox, LayoutDashboard, ListChecks, Plus, Search, Send, Shield, UserRound, Wrench, type LucideProps } from "lucide-react";
+import { BadgeCheck, BarChart3, Inbox, Kanban, LayoutDashboard, ListChecks, Mic, Package, Plus, Scale, Search, Send, Shield, UserRound, Wrench, type LucideProps } from "lucide-react";
 import type { ComponentType } from "react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { ARTEFACTS_ICON, PAGES } from "@/lib/compass/sections";
 
-// The shell's one menu, grouped by what the member is doing: Today, then Find & apply (find jobs → pipeline →
-// follow-ups → analytics), then You (who you are and what you send out). Pages that do the same job share one row
+// The shell's one menu, grouped by the applicant flow (docs/ux/APPLICANT_FLOW_PLAN.md): Today, then Find jobs (Triage →
+// Evaluate), Apply (Application kit → Follow-ups), Meet & convince (Interview kit → Close the deal), Funnel (Board →
+// Analytics), then You (who you are and what you send out). No counts on the rows. Pages that do the same job share one row
 // and switch with section tabs above the page (True North = Narrative · Targets · Target companies · Import; Artefacts = CV · Article digest · Import).
 // True North is the row once called Profile: its URLs (/profile/…, /intake) and stored keys are unchanged.
 // Story bank is reached from each application's Interview section (still one bank, shared by every application); LinkedIn,
@@ -14,6 +15,10 @@ export const SETTINGS_HREF = "/settings";
 export const SETTINGS_LABEL = "Settings";
 export const TODAY_HREF = "/today";
 export const EXPLORE_HREF = "/explore";
+export const EVALUATE_HREF = "/evaluate";
+export const APPLY_HREF = "/apply";
+export const INTERVIEW_HREF = "/interview";
+export const CLOSE_HREF = "/close";
 export const PIPELINE_HREF = "/pipeline";
 export const FOLLOWUPS_HREF = "/followups";
 export const ANALYTICS_HREF = "/analytics";
@@ -49,10 +54,15 @@ const pageTab = (key: string): NavTab => { const p = page(key); return { key: p.
 
 export const NAV: readonly NavSection[] = [
   { key: "today", label: "Today", href: TODAY_HREF, icon: LayoutDashboard },
-  { key: "find", label: "Find jobs", href: EXPLORE_HREF, icon: Search, group: "Find & apply" },
-  { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, group: "Find & apply", also: [STORY_BANK_HREF] },
-  { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send, group: "Find & apply" },
-  { key: "analytics", label: "Analytics", href: ANALYTICS_HREF, icon: BarChart3, group: "Find & apply" },
+  { key: "triage", label: "Triage", href: EXPLORE_HREF, icon: Search, group: "Find jobs", also: ["/pipeline/new"] },
+  { key: "evaluate", label: "Evaluate", href: EVALUATE_HREF, icon: Scale, group: "Find jobs", also: ["/pipeline/compare"] },
+  { key: "kit", label: "Application kit", href: APPLY_HREF, icon: Package, group: "Apply" },
+  { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send, group: "Apply" },
+  { key: "interview", label: "Interview kit", href: INTERVIEW_HREF, icon: Mic, group: "Meet & convince", also: [STORY_BANK_HREF] },
+  { key: "close", label: "Close the deal", href: CLOSE_HREF, icon: BadgeCheck, group: "Meet & convince" },
+  // Board also lights on every application page (/pipeline/{id}/…): a deeper `also` elsewhere wins (see activeRow).
+  { key: "board", label: "Board", href: PIPELINE_HREF, icon: Kanban, group: "Funnel" },
+  { key: "analytics", label: "Analytics", href: ANALYTICS_HREF, icon: BarChart3, group: "Funnel" },
   { key: "profile", label: TRUE_NORTH_LABEL, href: page("narrative").href, icon: UserRound, group: "You", tabs: [
     pageTab("narrative"), pageTab("true-north"), pageTab("companies"),
     { key: "intake", label: "Import", href: INTAKE_HREF, icon: Inbox },
@@ -69,9 +79,19 @@ const ADMIN: NavSection = { key: "admin", label: "Admin", href: ADMIN_HREF, icon
 export const isActiveHref = (href: string, pathname: string) => pathname === href || pathname.startsWith(`${href}/`);
 const sectionHrefs = (s: NavSection) => [s.href, ...(s.tabs ?? []).map((t) => t.href), ...(s.also ?? [])];
 const inSection = (s: NavSection, pathname: string) => sectionHrefs(s).some((h) => isActiveHref(h, pathname));
+/** How closely a row matches the path: its longest matching href, or -1. */
+const matchDepth = (s: NavSection, pathname: string) => Math.max(-1, ...sectionHrefs(s).filter((h) => isActiveHref(h, pathname)).map((h) => h.length));
+/** The one row lit for a path: the most specific match (/pipeline/new → Triage, /pipeline/abc → Board), first on a tie. */
+function activeRow(rows: readonly NavSection[], pathname: string): string | null {
+  let best: { key: string; depth: number } | null = null;
+  for (const s of rows) { const d = matchDepth(s, pathname); if (d >= 0 && (!best || d > best.depth)) best = { key: s.key, depth: d }; }
+  return best?.key ?? null;
+}
 
 export function sidebarItems(pathname: string, isAdmin = false): TabItem[] {
-  return [...NAV, ...(isAdmin ? [ADMIN] : [])].map((s) => ({ key: s.key, label: s.label, href: s.href, icon: s.icon, group: s.group, active: inSection(s, pathname) }));
+  const rows = [...NAV, ...(isAdmin ? [ADMIN] : [])];
+  const active = activeRow(rows, pathname);
+  return rows.map((s) => ({ key: s.key, label: s.label, href: s.href, icon: s.icon, group: s.group, active: s.key === active }));
 }
 
 /** The section tabs for the current page, or null when its row holds one page. */
@@ -82,14 +102,14 @@ export function sectionTabs(pathname: string): { section: NavSection; tabs: (Nav
 }
 
 /** Old page names, kept searchable in the palette after the plain-words rename. */
-const FORMERLY: Record<string, string> = { narrative: "Profile", "true-north": "Profile", intake: "Intake, Profile", "artefacts-import": "Import my CV & LinkedIn", companies: "Portals, Companies & boards, Schedule & scoring", "master-cv": "CV & stories", documents: "Files", "article-digest": "Narrative" };
+const FORMERLY: Record<string, string> = { board: "Pipeline", triage: "Find jobs, Explore, Inbox", narrative: "Profile", "true-north": "Profile", intake: "Intake, Profile", "artefacts-import": "Import my CV & LinkedIn", companies: "Portals, Companies & boards, Schedule & scoring", "master-cv": "CV & stories", documents: "Files", "article-digest": "Narrative" };
 
 /** Every destination, for the command palette: each section's pages by their own names, Add a job, Admin, Settings. */
 export function allPages(isAdmin = false): { href: string; label: string }[] {
   const out: { href: string; label: string }[] = [];
   for (const s of NAV) {
     if (s.tabs) out.push(...s.tabs.map((t) => ({ href: t.href, label: `${t.label === s.label ? t.label : `${t.label} · ${s.label}`}${FORMERLY[t.key] ? ` (${FORMERLY[t.key]})` : ""}` })));
-    else out.push({ href: s.href, label: s.label });
+    else out.push({ href: s.href, label: `${s.label}${FORMERLY[s.key] ? ` (${FORMERLY[s.key]})` : ""}` });
   }
   out.push({ href: STORY_BANK_HREF, label: "Story bank · Interview" });
   out.push({ href: WORKSPACE_HREF, label: `${ADD_JOB_LABEL} · New application` });
@@ -98,15 +118,15 @@ export function allPages(isAdmin = false): { href: string; label: string }[] {
   return out;
 }
 
-/** Five tabs on a phone — Today · Find · Add a job · Pipeline · You. */
+/** Five tabs on a phone — Today · Find · Add a job · Funnel · You. The Funnel tab keeps its key, `pipeline`. */
 export function tabItems(pathname: string): TabItem[] {
-  const sec = (k: string) => NAV.find((s) => s.key === k)!;
-  const any = (...keys: string[]) => keys.some((k) => inSection(sec(k), pathname));
+  const active = activeRow(NAV, pathname);
+  const any = (...keys: string[]) => !!active && keys.includes(active);
   return [
     { key: "today", label: "Today", href: TODAY_HREF, icon: LayoutDashboard, active: any("today") },
-    { key: "find", label: "Find", href: EXPLORE_HREF, icon: Search, active: any("find") },
+    { key: "find", label: "Find", href: EXPLORE_HREF, icon: Search, active: any("triage", "evaluate") },
     { key: "add", label: "Add", href: WORKSPACE_HREF, icon: Plus, active: isActiveHref(WORKSPACE_HREF, pathname) },
-    { key: "pipeline", label: "Pipeline", href: PIPELINE_HREF, icon: ListChecks, active: any("pipeline", "followups", "analytics") },
+    { key: "pipeline", label: "Funnel", href: PIPELINE_HREF, icon: ListChecks, active: any("kit", "followups", "interview", "close", "board", "analytics") },
     { key: "you", label: "You", href: page("narrative").href, icon: UserRound, active: any("profile", "artefacts", "tools") },
   ];
 }
