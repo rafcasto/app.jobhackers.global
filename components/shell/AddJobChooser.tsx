@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, FilePlus, Lightbulb, ListPlus, Sparkles } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { useAuth } from "@/components/AuthProvider";
 import { EXPLORE_HREF, PIPELINE_HREF, WORKSPACE_HREF } from "@/lib/nav";
@@ -15,12 +14,16 @@ import { addPitch } from "@/lib/pipeline/pitchWrites";
 // flow that already exists — Evaluate a posting, New application, or the Pipeline's Add application sheet. The fourth,
 // Pitch a role, adds a create-a-role pitch (no posting) to Triage, where Evaluate runs career-ops' gambit.
 const CHOICES = [
-  { href: "/pipeline/new", icon: Sparkles, title: "Evaluate fit", body: "Score a posting against your profile, so you know if it’s worth applying." },
-  { href: WORKSPACE_HREF, icon: FilePlus, title: "Draft my application kit", body: "Form answers, cover letter, tailored CV and outreach messages — New application." },
-  { href: `${PIPELINE_HREF}?${TRACK_PARAM}=1`, icon: ListPlus, title: "Just track it", body: "Add it to your pipeline by hand — a referral, a recruiter’s email, an offline lead. Evaluate later." },
+  { href: "/pipeline/new", title: "Evaluate fit", body: "Score a posting against your profile, so you know if it’s worth applying." },
+  { href: WORKSPACE_HREF, title: "Draft my application kit", body: "Form answers, cover letter, tailored CV and outreach messages — New application." },
+  { href: `${PIPELINE_HREF}?${TRACK_PARAM}=1`, title: "Just track it", body: "Add it to your pipeline by hand — a referral, a recruiter’s email, an offline lead. Evaluate later." },
 ] as const;
 
-const row = "flex w-full items-center gap-3 rounded-sm border border-jh-line bg-white p-4 text-left transition-colors duration-200 ease-out hover:border-jh-line-2 hover:bg-jh-mist/60";
+// The mockup's choice row: title over one line of help, a chevron, no icon.
+const row = "flex w-full items-center gap-3 rounded-sm border border-jh-line bg-white px-4 py-3 text-left transition-colors duration-200 ease-out hover:bg-jh-mist";
+const rowTitle = "block font-display text-sm font-semibold leading-tight text-jh-ink";
+const rowBody = "mt-0.5 block text-xs text-jh-mute";
+const chevron = <span className="shrink-0 text-jh-mute" aria-hidden>›</span>;
 
 export default function AddJobChooser({ onClose }: { onClose: () => void }) {
   const [pitching, setPitching] = useState(false);
@@ -28,26 +31,24 @@ export default function AddJobChooser({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Add a job" description="What do you want to do with it?" onClose={onClose} size="md">
       <ul className="space-y-2">
-        {CHOICES.map(({ href, icon: Icon, title, body }) => (
+        {CHOICES.map(({ href, title, body }) => (
           <li key={href}>
             <Link href={href} onClick={onClose} className={row}>
-              <Icon className="h-5 w-5 shrink-0 text-jh-mute" strokeWidth={1.5} aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block font-display text-ui font-semibold text-jh-ink">{title}</span>
-                <span className="block text-sm text-jh-mute">{body}</span>
+                <span className={rowTitle}>{title}</span>
+                <span className={rowBody}>{body}</span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-jh-mute-2" aria-hidden />
+              {chevron}
             </Link>
           </li>
         ))}
         <li>
           <button type="button" onClick={() => setPitching(true)} className={row}>
-            <Lightbulb className="h-5 w-5 shrink-0 text-jh-mute" strokeWidth={1.5} aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className="block font-display text-ui font-semibold text-jh-ink">Pitch a role (no posting)</span>
-              <span className="block text-sm text-jh-mute">A role a company needs but hasn&rsquo;t posted. Lands in Triage; Evaluate runs the gambit.</span>
+              <span className={rowTitle}>Pitch a role (no posting)</span>
+              <span className={rowBody}>A role a company needs but hasn&rsquo;t posted. Lands in Triage; Evaluate runs the gambit.</span>
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-jh-mute-2" aria-hidden />
+            {chevron}
           </button>
         </li>
       </ul>

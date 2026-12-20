@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Segmented from "@/components/shell/Segmented";
 import { pastApplied } from "@/lib/pipeline/market";
 import PageHeader from "@/components/shell/PageHeader";
+import { flowCrumb } from "@/lib/flow/steps";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { conversionRates, discardTally, funnelCounts, velocity, type Hop, type Rate } from "@/lib/pipeline/funnel";
 import { APPLY_MIN, FUNNEL_STAGES, STAGE_LABEL } from "@/lib/pipeline/stages";
@@ -36,7 +37,7 @@ export default function DashboardView() {
 
   return (
     <div className="space-y-10">
-      <PageHeader eyebrow="JobHacking" title="Analytics" intro="How your search is going, and what to change." />
+      <PageHeader eyebrow={flowCrumb("analytics", "Analytics")} title="Analytics" intro="How your search is going, and what to change." />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : p.applications.length === 0 ? (
         <div className="card p-6"><EmptyState title="Nothing to measure yet" body="Analytics reads your tracker. It fills in as applications move." /></div>

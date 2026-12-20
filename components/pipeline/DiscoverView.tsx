@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, Gauge, MapPin, Plus, Radar, Sparkles, X } from "lucide-react";
+import { ExternalLink, Gauge, MapPin, X } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
 import { mergeDoc, paths, useLiveDoc } from "@/lib/firestore/db";
@@ -27,6 +27,7 @@ import { placeBoards, placesOf } from "@/lib/discover/localBoards";
 import AiHunt from "./AiHunt";
 import InboxView, { useInboxCandidates } from "./InboxView";
 import { openAddJob } from "@/lib/shell/addJob";
+import { SCAN_PARAM, flowCrumb } from "@/lib/flow/steps";
 
 interface Seen { dismissed?: Record<string, string> }
 
@@ -217,6 +218,22 @@ export default function DiscoverView() {
   // While the extension scans, follow along: its progress becomes the result the tabs below already know how to show.
   const browserBusy = engine === "browser" && !!browserScan && !browserScan.finishedAt;
   const inProgress = scanning || browserBusy;
+  // Arriving from Evaluate's "Scan now" (?scan=1): press this page's own Scan once. It waits two seconds first, so the
+  // extension has answered (it pings at 1.5 s) and the scan picks the same engine the button would.
+  const [autoScan, setAutoScan] = useState(false);
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get(SCAN_PARAM) !== "1") return;
+    const t = setTimeout(() => setAutoScan(true), 2_000);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (!autoScan || autoRan.current || workbookLoading || !user) return;
+    autoRan.current = true;
+    // Dropped from the URL, so a reload doesn't scan again.
+    window.history.replaceState(null, "", window.location.pathname);
+    if (!inProgress && (boards.length > 0 || jobBoards.length > 0)) void scan();
+  }, [autoScan, workbookLoading, user, inProgress, boards, jobBoards, scan]);
   useEffect(() => {
     if (!browserBusy) return;
     const t = setInterval(async () => {
@@ -259,25 +276,26 @@ export default function DiscoverView() {
 
   const hunt = () => setHuntSeed((s) => ({ text: "", n: (s?.n ?? 0) + 1 }));
   return (
-    <div className="space-y-8">
+    <div className="max-w-[960px] space-y-6">
       {/* Zone 1 — one primary action (Scan), one secondary (Add a job); the scan's state on one line under them. */}
       <div className="space-y-3">
-        <PageHeader eyebrow="Find jobs" title="Triage" intro="New roles with a quick score. Send the promising ones to a full evaluation; skip the rest."
+        <PageHeader eyebrow={flowCrumb("triage")} title="Triage" intro="New roles with a quick score. Send the promising ones to a full evaluation; skip the rest."
           actions={<>
-            <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="btn-secondary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add a job</button>
-            <button type="button" onClick={scan} disabled={inProgress || nothingToScan} className="btn-primary btn-sm" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}><Radar className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
+            <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="fl-btn">Add a job</button>
+            <button type="button" onClick={scan} disabled={inProgress || nothingToScan} className="fl-btn-primary" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}>{inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
           </>} />
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-jh-mute" role="status">
+        <p className="!mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-jh-mute" role="status">
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${inProgress || scoring ? "animate-pulse bg-jh-warn-dot" : result ? "bg-rb-green-dark" : "bg-jh-mute-2"}`} aria-hidden />
           {progress ? (<>
             <span>Reading in your browser — <Mono className="text-jh-ink">{progress.done}</Mono> of <Mono>{progress.total}</Mono> boards{progress.reading.length ? <> · now {progress.reading.slice(0, 2).join(", ")}</> : null}</span>
-            <button type="button" onClick={() => cancelScan()} className="quiet text-sm">Stop</button>
+            <button type="button" onClick={() => cancelScan()} className="fl-link p-0">Stop</button>
           </>) : scanning ? <span>Scanning your portals…</span>
-          : scoring ? <span><Gauge className="inline h-4 w-4 align-[-3px]" strokeWidth={1.5} aria-hidden /> Quick score — <Mono className="text-jh-ink">{scoring.done}</Mono> of <Mono>{scoring.total}</Mono></span>
-          : <span>{workbookLoading ? "" : nothingToScan ? "Nothing to scan yet" : result ? `Last scan ${fmtDateTime(result.scannedAt)}${engine === "browser" ? " in your browser" : ""}` : "Not scanned yet"}</span>}
+          : scoring ? <span>Quick score — <Mono className="text-jh-ink">{scoring.done}</Mono> of <Mono>{scoring.total}</Mono></span>
+          : <span>{workbookLoading ? "" : nothingToScan ? "Nothing to scan yet" : result ? `Last scan ${fmtDateTime(result.scannedAt)}${engine === "browser" ? " in your browser" : ""} · ${boards.length} compan${boards.length === 1 ? "y" : "ies"}, ${jobBoards.length} job board${jobBoards.length === 1 ? "" : "s"}` : "Not scanned yet"}</span>}
           <span aria-hidden>·</span>
-          <Link href="/profile/target-companies?section=schedule" className="quiet text-sm">Companies &amp; schedule →</Link>
+          <Link href="/profile/target-companies?section=schedule" className="fl-link p-0">Companies &amp; schedule →</Link>
           <span aria-hidden>·</span>
-          <button type="button" onClick={hunt} className="quiet inline-flex items-center gap-1 text-sm"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Hunt with AI</button>
+          <button type="button" onClick={hunt} className="fl-link p-0">Hunt with AI</button>
         </p>
         {notice}
         <AiHunt user={user ?? null} workbook={workbook ?? null} today={p.today} known={huntKnown} places={places} seed={huntSeed} />
@@ -311,7 +329,10 @@ export default function DiscoverView() {
       )}
 
       {/* Zone 4 — the inbox: what passed the quick score, and Needs review. */}
-      <InboxView p={p} review={reviewList} onExplore />
+      <div>
+        <InboxView p={p} review={reviewList} onExplore />
+        <p className="fl-foot">Skip here = skip on the quick score, before you spend a full evaluation. A pitch (Add a job › Pitch a role) lands here too; its Evaluate runs the gambit.</p>
+      </div>
 
       {/* Footer — every explanation and the per-source detail, one click away. */}
       {!workbookLoading && !nothingToScan && (

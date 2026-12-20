@@ -73,6 +73,39 @@
   .rows { @apply divide-y divide-jh-line border-t border-jh-line; }
   .row { @apply grid min-h-[44px] items-start gap-3 py-2; }
 
+  /* ===== Applicant flow (ux-mockup/flow.html v3) =====
+     The mockup's own pieces, used by the shell and the flow pages (Triage, Evaluate, the kits, the Board): one type
+     scale (12 / 14 / 16 / 24), 12px surfaces, small buttons, status chips that carry colour and text together. */
+  .fl-crumb { @apply mb-2 block font-body text-xs font-medium text-jh-mute; }
+  .fl-lede { @apply mt-2 max-w-[62ch] text-base leading-normal text-jh-mute; }
+  .fl-eyebrow { @apply block font-display text-[10px] font-semibold uppercase tracking-[0.08em] text-jh-mute; }
+  .fl-num { @apply font-mono text-xs font-medium tabular-nums text-jh-mute; }
+
+  /* Buttons: primary (filled, the page's main action) / secondary (outlined) / text link. */
+  .fl-btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-jh-line-2 bg-white px-3 py-1.5 font-display text-xs font-semibold leading-normal text-jh-ink shadow-jh-1 transition-colors duration-200 ease-out hover:border-jh-mute-2 disabled:cursor-not-allowed disabled:opacity-60; }
+  .fl-btn-primary { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-jh-red bg-jh-red px-3 py-1.5 font-display text-xs font-semibold leading-normal text-white shadow-jh-1 transition-colors duration-200 ease-out hover:border-jh-red-deep hover:bg-jh-red-deep disabled:cursor-not-allowed disabled:opacity-60; }
+  .fl-link { @apply inline-flex items-center gap-1 whitespace-nowrap px-2 py-1.5 font-display text-xs font-semibold leading-normal text-jh-mute transition-colors duration-200 ease-out hover:text-jh-ink disabled:cursor-not-allowed disabled:opacity-60; }
+
+  /* Status chip: a dot and the word, tinted by status (never colour alone). */
+  .fl-chip { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill bg-jh-mist px-2 py-0.5 font-body text-xs font-medium text-jh-body; }
+  .fl-chip::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; flex-shrink: 0; }
+  .fl-band { @apply inline-flex items-center whitespace-nowrap rounded-pill px-2 py-0.5 font-display text-xs font-semibold; }
+  .fl-verdict { @apply inline-flex items-center whitespace-nowrap rounded-xs px-1.5 py-0.5 font-mono text-xs font-semibold; }
+  .fl-ptag { @apply inline-flex items-center whitespace-nowrap rounded-xs px-1.5 py-0.5 font-display text-[10px] font-semibold uppercase tracking-[0.06em]; color: #6d28d9; background: #f3effe; }
+  .fl-tone-vis { color: #2f5fd0; background: #eaf0fd; }
+  .fl-tone-cyan { color: #0e6a80; background: #e3f4f8; }
+  .fl-tone-violet { color: #6d28d9; background: #f1ecfe; }
+  .fl-tone-amber { color: #92400e; background: #fdf3e2; }
+  .fl-tone-gold { color: #8a5a00; background: #fdf6dc; }
+  .fl-tone-green { color: #2f7a3a; background: #e8f4ea; }
+  .fl-tone-red { color: #c41b1a; background: #fdf1f2; }
+
+  /* A step's tools, the Triage list: rows under hairlines inside one 12px surface. */
+  .fl-tools { @apply overflow-hidden rounded-md border border-jh-line bg-white shadow-jh-1; }
+  .fl-tool { @apply flex items-center gap-4 border-t border-jh-line px-4 py-3 first:border-t-0; }
+  .fl-empty { @apply rounded-md border border-dashed border-jh-line-2 bg-white px-6 py-12 text-center text-sm text-jh-mute; }
+  .fl-foot { @apply mt-3 max-w-[72ch] text-xs text-jh-mute; }
+
   /* Stat row (Dashboard): the label recedes, the value leads. */
   .stat-value { @apply font-display font-semibold text-3xl leading-none text-jh-ink tabular-nums; }
   /* The funnel count — one of the two large-type moments. */

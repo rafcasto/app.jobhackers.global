@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Inbox, Layers, RotateCw, X } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { createDoc, mergeDoc, patchDoc, paths, useLiveCollection, useLiveDoc } from "@/lib/firestore/db";
 import type { BatchResult } from "@/lib/pipeline/evaluateRun";
@@ -14,13 +14,15 @@ import { daysBetween, todayISO } from "@/lib/pipeline/cadence";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import type { usePipeline } from "@/lib/pipeline/usePipeline";
 import { appHref } from "@/lib/pipeline/routes";
-import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
+import { TRIAGE_PASS_MIN, type TriageVerdict } from "@/lib/pipeline/stages";
 import { AGE_WINDOWS, INBOX_SORT_STORAGE_KEY, SENIORITY_LABEL, SENIORITY_ORDER, parseInboxSort, titleSeniority, type AgeWindow, type InboxSort, type Seniority } from "@/lib/pipeline/pipelineTools";
 import { useLocalPref } from "@/lib/pipeline/localPref";
 import type { DiscoverCandidate } from "@/lib/discover/candidates";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import { marketOf, type Market } from "@/lib/pipeline/market";
-import PipelineRow from "./PipelineRow";
+import MarketTag from "./MarketTag";
+import CompanyLogo from "@/components/shell/CompanyLogo";
+import { runBadge } from "@/lib/pipeline/evaluationRunState";
 import LinkedInPaste from "./LinkedInPaste";
 
 // The Pipeline's inbox — career-ops' data/pipeline.md. Explore's scan feeds it; career-ops' pipeline mode runs
@@ -183,7 +185,13 @@ export default function InboxView({ p, review, market = "all", onExplore = false
 
   if (p.loading) return <p className="text-jh-mute animate-pulse">Loading inbox…</p>;
   if (passedAll.length === 0 && review.length === 0) {
-    return <div className="card p-6"><EmptyState title="Your inbox is empty." body={onExplore ? "Press Scan now to look for new roles — free, no tokens spent. Every new role gets a quick score; those that pass land here." : "Find roles that match your profile — free, no tokens spent. Every new role gets a quick score; those that pass land here."} action={onExplore ? undefined : <Link href="/explore" className="btn-secondary btn-sm">Find roles</Link>} /></div>;
+    if (onExplore) return (
+      <div className="fl-empty">
+        <p className="font-display text-sm font-semibold text-jh-ink">Inbox zero</p>
+        <p className="mt-1 text-xs">Press Scan now to look for new roles. It&rsquo;s free: every new role gets a quick score, and those that pass land here.</p>
+      </div>
+    );
+    return <div className="card p-6"><EmptyState title="Your inbox is empty." body="Find roles that match your profile — free, no tokens spent. Every new role gets a quick score; those that pass land here." action={<Link href="/explore" className="fl-btn">Find roles</Link>} /></div>;
   }
   const chip = (on: boolean) => `rounded-pill px-3 py-1 text-sm transition-colors ${on ? "bg-jh-ink text-white" : "bg-jh-mist text-jh-ink hover:bg-jh-line"}`;
   return (
@@ -191,7 +199,7 @@ export default function InboxView({ p, review, market = "all", onExplore = false
       <LinkedInPaste user={user ?? null} today={p.today} seenUrls={[...p.applications.map((a) => a.url ?? ""), ...review.map((c) => c.url)].filter(Boolean)} />
       {/* Search in view; level, age and sort one click away. */}
       <div className="flex flex-wrap items-center gap-2">
-        <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by company or role…" aria-label="Filter by company or role" />
+        <input type="search" className="field h-8 min-w-[12rem] flex-1 py-0 text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder="Filter by company or role…" aria-label="Filter by company or role" />
         {facetOn && <button type="button" className="quiet text-sm" onClick={() => { setLevels(new Set()); setAge(null); setText(""); }}>Clear</button>}
       </div>
       <details className="space-y-2 text-sm">
@@ -223,8 +231,8 @@ export default function InboxView({ p, review, market = "all", onExplore = false
       {shortRows.length > 0 && (
         <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-jh-2" role="region" aria-label="Shortlist">
           <span className="text-jh-ink">Shortlist · <Mono>{shortRows.length}</Mono></span>
-          <button type="button" onClick={() => runBatch(shortRows.slice(0, BATCH_MAX))} disabled={running} className="btn-secondary btn-sm"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(shortRows.length, BATCH_MAX)}</button>
-          <button type="button" onClick={() => shortRows.forEach((a) => void skipRow(a))} className="btn-secondary btn-sm">Skip selected</button>
+          <button type="button" onClick={() => runBatch(shortRows.slice(0, BATCH_MAX))} disabled={running} className="fl-btn">Evaluate {Math.min(shortRows.length, BATCH_MAX)}</button>
+          <button type="button" onClick={() => shortRows.forEach((a) => void skipRow(a))} className="fl-btn">Skip selected</button>
           <button type="button" onClick={() => setShortlist(new Set())} className="quiet text-sm">Clear</button>
           <span className="text-xs text-jh-mute">One full evaluation each — the only step that spends.</span>
         </div>
@@ -232,7 +240,7 @@ export default function InboxView({ p, review, market = "all", onExplore = false
 
       {passedAll.length > 0 && (
         <section className="space-y-3" aria-label={passedTitle}>
-          <SectionHeading count={passed.length} right={running ? <span className="flex gap-2">{stalled && <button type="button" onClick={() => void batchCall({ action: "resume" })} className="btn-secondary btn-sm">Resume</button>}<button type="button" onClick={() => void batchCall({ action: "stop" })} disabled={batch?.status === "stopping"} className="btn-secondary btn-sm">{batch?.status === "stopping" ? "Stopping after this one…" : "Stop after this one"}</button></span> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="btn-secondary btn-sm" title="career-ops' batch: one full A–H evaluation per row, one after another"><Layers className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Evaluate {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>{passedTitle}</SectionHeading>
+          <SectionHeading count={passed.length} right={running ? <span className="flex gap-2">{stalled && <button type="button" onClick={() => void batchCall({ action: "resume" })} className="fl-btn">Resume</button>}<button type="button" onClick={() => void batchCall({ action: "stop" })} disabled={batch?.status === "stopping"} className="fl-btn">{batch?.status === "stopping" ? "Stopping after this one…" : "Stop after this one"}</button></span> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="fl-btn" title="career-ops' batch: one full A–H evaluation per row, one after another">Evaluate {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>{passedTitle}</SectionHeading>
           {batch && (batch.results.length > 0 || running) && (
             <div className="space-y-1 text-sm" role="status">
               {running
@@ -242,12 +250,9 @@ export default function InboxView({ p, review, market = "all", onExplore = false
             </div>
           )}
           {passed.length === 0 ? <p className="text-sm text-jh-mute">No matches. Loosen the filters to see more of your inbox.</p> : (
-            <ol className="rows card px-4 py-1">{passed.map((a) => (
-              <PipelineRow key={a.id} app={a} today={p.today} showState={false} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id}
-                actions={<>
-                  <button type="button" onClick={() => void skipRow(a)} className="quiet" title="Skip on the quick score — no full evaluation spent. You can undo it.">Skip</button>
-                  <Link href={appHref(a.id, "evaluation", "run")} className="btn-secondary btn-sm">Evaluate</Link>
-                </>} />
+            <ol className="fl-tools">{passed.map((a) => (
+              <TriageRow key={a.id} app={a} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id}
+                onSkip={() => void skipRow(a)} />
             ))}</ol>
           )}
         </section>
@@ -255,26 +260,63 @@ export default function InboxView({ p, review, market = "all", onExplore = false
       {review.length > 0 && (
         <section className="space-y-3" aria-label="Needs review">
           <SectionHeading count={reviewShown.length}>Needs review: under {TRIAGE_PASS_MIN}</SectionHeading>
-          <ol className="rows card px-4 py-1">
+          <ol className="fl-tools">
             {reviewShown.map((c) => (
-              <li key={c.id} className={`row grid-cols-[minmax(0,1fr)_auto] ${focusedId?.kind === "candidate" && focusedId.c.id === c.id ? "bg-jh-mist" : ""}`}>
-                <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                  <span className="block truncate font-display text-ui font-semibold text-jh-ink">{c.role}</span>
-                  <span className="block truncate text-sm text-jh-mute">{[c.company, c.location, c.postedAt ? `posted ${fmtDate(c.postedAt)}` : ""].filter(Boolean).join(" · ")}</span>
-                  <span className="block truncate text-sm">{c.status === "error" ? <span className="text-jh-red">Quick score didn&rsquo;t complete: {c.error}</span> : <><Mono className="text-jh-ink">{c.triage?.score ?? "–"}/5</Mono> <span className="text-jh-mute">{c.triage?.verdict}{c.triage?.reason ? ` — ${c.triage.reason}` : ""}</span></>}</span>
+              <li key={c.id} className={`fl-tool flex-wrap sm:flex-nowrap ${focusedId?.kind === "candidate" && focusedId.c.id === c.id ? "bg-jh-mist" : ""}`}>
+                <CompanyLogo name={c.company} size={32} />
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 rounded-sm">
+                  <span className="block truncate font-display text-sm font-medium leading-tight text-jh-ink">{c.role}</span>
+                  <span className="mt-0.5 block truncate text-xs text-jh-mute">{[c.company, c.location, c.postedAt ? `posted ${fmtDate(c.postedAt)}` : ""].filter(Boolean).join(" · ")}{c.status !== "error" && <> · quick score <span className="font-mono tabular-nums">{c.triage?.score ?? "–"}</span></>}</span>
+                  <span className="mt-0.5 block truncate text-xs text-jh-mute">{c.status === "error" ? <span className="text-jh-red-deep">Quick score didn&rsquo;t complete: {c.error}</span> : c.triage?.reason}</span>
                 </a>
-                <span className="flex items-center gap-1">
-                  {c.status === "error" && <button type="button" onClick={() => retry(c)} disabled={busy === c.id} className="icon-btn" aria-label={`Quick-score ${c.role} again`} title="Run the quick score again"><RotateCw className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>}
-                  <button type="button" onClick={() => keep(c)} disabled={busy === c.id} className="btn-secondary btn-sm"><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === c.id ? "Saving…" : "Save to shortlist"}</button>
-                  <button type="button" onClick={() => skip(c)} className="icon-btn" aria-label={`Skip ${c.company} ${c.role}`} title="Skip — hide from the inbox"><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
-                </span>
+                {c.status !== "error" && c.triage?.verdict && <VerdictTag verdict={c.triage.verdict} />}
+                {c.status === "error" && <button type="button" onClick={() => retry(c)} disabled={busy === c.id} className="icon-btn" aria-label={`Quick-score ${c.role} again`} title="Run the quick score again"><RotateCw className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>}
+                <button type="button" onClick={() => skip(c)} className="fl-link" aria-label={`Skip ${c.company} ${c.role}`} title="Skip — hide from the inbox">Skip</button>
+                <button type="button" onClick={() => keep(c)} disabled={busy === c.id} className="fl-btn">{busy === c.id ? "Saving…" : "Save to shortlist"}</button>
               </li>
             ))}
           </ol>
         </section>
       )}
-      <p className="text-center text-xs text-jh-mute">Save roles worth a look, then score them together — one token spend.</p>
+      <p className="fl-foot">Save roles worth a look, then score them together — one token spend.</p>
     </div>
+  );
+}
+
+const VERDICT_TONE: Record<TriageVerdict, string> = { PASS: "fl-tone-green", MARGINAL: "fl-tone-amber", FAIL: "fl-tone-red", SKIP: "fl-tone-red" };
+/** The quick score's verdict as the mockup's tag: the word in mono on its tint. */
+function VerdictTag({ verdict }: { verdict: TriageVerdict }) {
+  return <span className={`fl-verdict ${VERDICT_TONE[verdict]}`} title={`Quick score: ${verdict}`}>{verdict}</span>;
+}
+
+/** One inbox row, as ux-mockup/flow.html draws Triage: logo · role over "company · quick score" and the one-line reason ·
+ *  the verdict (or the pitch tag) · Skip · Evaluate. The checkbox puts it on the shortlist; the text opens the application. */
+function TriageRow({ app, selected, onToggle, focused, onSkip }: { app: Application; selected: boolean; onToggle: () => void; focused: boolean; onSkip: () => void }) {
+  const pitch = app.source === "gambit";
+  // A server evaluation out of sight (running, a question, a report to review, failed) says so first.
+  const run = runBadge(app.evaluationRun);
+  const quick = pitch ? "no quick score (nothing posted to score)"
+    : app.triage ? <>quick score <span className="font-mono tabular-nums">{app.triage.verdict === "SKIP" ? "skip" : (app.triage.score ?? 0).toFixed(1)}</span></>
+    : app.triageStatus === "pending" ? "quick score running…"
+    : app.triageStatus === "error" ? `quick score didn't run — ${app.triageError ?? "open the row"}`
+    : "not scored yet";
+  const why = pitch ? "Your idea · no posting. Evaluate runs the gambit." : app.triage?.reason;
+  return (
+    <li className={`fl-tool flex-wrap transition-colors duration-200 ease-out has-[:focus-visible]:bg-jh-mist sm:flex-nowrap ${focused || selected ? "bg-jh-mist" : ""}`}>
+      <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${app.company}, ${app.role}`} />
+      <CompanyLogo name={app.company} size={32} />
+      <Link href={appHref(app.id)} className="min-w-0 flex-1 rounded-sm">
+        <span className="block truncate font-display text-sm font-medium leading-tight text-jh-ink">{app.role}</span>
+        <span className="mt-0.5 block truncate text-xs text-jh-mute">{app.company} · {quick}</span>
+        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-jh-mute">
+          <MarketTag app={app} quiet className="shrink-0" />
+          {run ? <span className={`truncate ${run === "Evaluating…" ? "animate-pulse text-jh-ink" : "text-jh-red-deep"}`}>{run}</span> : why && <span className="min-w-0 truncate">{why}</span>}
+        </span>
+      </Link>
+      {pitch ? <span className="fl-ptag">Pitch · no posting</span> : app.triage && <VerdictTag verdict={app.triage.verdict} />}
+      <button type="button" onClick={onSkip} className="fl-link" title="Skip on the quick score — no full evaluation spent. You can undo it.">Skip</button>
+      <Link href={appHref(app.id, "evaluation", "run")} className={app.triage?.verdict === "PASS" ? "fl-btn-primary" : "fl-btn"}>Evaluate</Link>
+    </li>
   );
 }
 

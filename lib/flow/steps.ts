@@ -27,7 +27,8 @@ export const ROUTES = {
 } as const;
 export type RouteKey = keyof typeof ROUTES;
 
-export interface FlowStep { key: string; label: string; intro?: string; sets?: ApplicationState; tools: FlowTool[] }
+/** `heading`: the step's title on the page when it reads longer than its label in the strip. */
+export interface FlowStep { key: string; label: string; heading?: string; intro?: string; sets?: ApplicationState; tools: FlowTool[] }
 /** Which applications a page's picker lists: by status, and for Evaluate / Apply by whether a kit draft exists. */
 export interface Picker { states: readonly ApplicationState[]; kit?: "none" | "started" }
 export type FlowPageKey = "triage" | "evaluate" | "apply" | "followups" | "interview" | "close" | "board" | "analytics";
@@ -54,8 +55,8 @@ export const FLOW: readonly FlowPage[] = [
     { key: "flags", label: "Red flags", intro: "Even if you get the offer, is it a safe place to join?", tools: [iv("red-flags")] },
   ] },
   { key: "close", label: "Close the deal", href: "/close", group: "Meet & convince", states: ["offer"], picker: { states: ["offer"] }, steps: [
-    { key: "negotiate", label: "Negotiate", tools: [iv("salary-gap")] },
-    { key: "contract", label: "Review contract", tools: [iv("offer")] },
+    { key: "negotiate", label: "Negotiate", heading: "Negotiate the deal", tools: [iv("salary-gap")] },
+    { key: "contract", label: "Review contract", heading: "Review the contract", tools: [iv("offer")] },
     { key: "gonogo", label: "Go / No-go", sets: "hired", tools: [route("outcome")] },
   ] },
   { key: "board", label: "Board", href: "/pipeline", group: "Funnel", states: ["evaluated", "speculative", "applied", "responded", "assessment", "interview", "offer", "hired", "rejected", "discarded", "skip"], steps: [] },
@@ -63,6 +64,18 @@ export const FLOW: readonly FlowPage[] = [
 ];
 
 export const flowPage = (key: FlowPageKey): FlowPage => FLOW.find((p) => p.key === key)!;
+
+/** Evaluate's "Scan now" opens Triage with this param set to 1; Triage runs its own scan once and drops the param. */
+export const SCAN_PARAM = "scan";
+
+/** The flow's groups in journey order; a group's number is its place here ("02 Apply"). */
+export const FLOW_GROUPS: readonly string[] = [...new Set(FLOW.map((p) => p.group))];
+/** A page's crumb: its numbered group, then the page or the step in view ("02 Apply › Tailor outreach"). */
+export function flowCrumb(key: FlowPageKey, tail?: string): string {
+  const group = flowPage(key).group;
+  const head = `${String(FLOW_GROUPS.indexOf(group) + 1).padStart(2, "0")} ${group}`;
+  return tail ? `${head} › ${tail}` : head;
+}
 
 /** Fill & submit for a pitch: no form and no checklist — send the package to the decision-maker, then mark it sent. */
 export const PITCH_SUBMIT: FlowStep = { key: "submit", label: "Fill & submit", intro: "A pitch has no form: send it to the decision-maker, then mark it sent.", sets: "speculative", tools: [route("pitch-package"), route("decision-maker")] };
