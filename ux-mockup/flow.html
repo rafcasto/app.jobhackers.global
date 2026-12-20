@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobHackers: applicant-flow IA (mockup v3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Standalone mockup. Not connected to the app; all data is made up. Brand tokens from DESIGN_SYSTEM_JOBHACKING.md.
+   Refactoring UI pass: one spacing scale (4/8/12/16/24/32/48), one type scale (12/14/16/20/24/30),
+   three text greys (ink / body / mute), tinted greys, two shadow levels, one primary action per screen. */
+:root{
+  --red:#e12120;--red-600:#c41b1a;--red-50:#fdf1f2;--red-100:#f6e0e3;
+  --ink:#191c27;--body:#3a3f4d;--mute:#5f6573;--faint:#8a90a0;
+  --paper:#fafbfc;--mist:#f3f5fa;--line:#e6e8ef;--line2:#d4d8e2;
+  --green:#2f7a3a;--green-50:#e8f4ea;--note:#6d28d9;--note-50:#f3effe;--vis:#2f5fd0;--vis-50:#eaf0fd;
+  --amber:#92400e;--amber-50:#fdf3e2;--cyan:#0e6a80;--cyan-50:#e3f4f8;--violet:#6d28d9;--violet-50:#f1ecfe;--gold:#8a5a00;--gold-50:#fdf6dc;
+  --display:Poppins,system-ui,sans-serif;--sans:Roboto,system-ui,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s6:24px;--s8:32px;--s12:48px;
+  --sh-sm:0 1px 2px rgba(17,19,27,.06),0 1px 3px rgba(17,19,27,.04);
+  --sh-lg:0 12px 32px rgba(17,19,27,.12),0 2px 6px rgba(17,19,27,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e9ebf1;color:var(--body);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:2px solid var(--vis);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);color:var(--ink);margin:0;line-height:1.25}
+h1{font-size:24px;font-weight:700}
+h2{font-size:16px;font-weight:600}
+h3{font-size:14px;font-weight:600}
+p{margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--mute)}
+.small{font-size:12px}
+
+/* ---------- mockup chrome (not product) ---------- */
+.mbar{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);padding:var(--s2) var(--s4);background:#11131b;color:#e7e9ef;font:500 12px var(--sans)}
+.mbar b{font:600 14px var(--display);color:#fff}
+.mbar .sp{flex:1}
+.mbar label{color:#a9aebb}
+.mseg{display:inline-flex;background:#262a36;border-radius:8px;padding:2px}
+.mseg button{border:0;background:transparent;color:#c7cad3;padding:4px var(--s2);border-radius:6px;font-size:12px}
+.mseg button[aria-pressed=true]{background:#fff;color:#11131b}
+.mbtn{border:0;border-radius:8px;padding:6px var(--s3);font:600 12px var(--display);background:#262a36;color:#fff}
+.mbtn.test{background:var(--note)}
+.stage{padding:var(--s6) var(--s4) var(--s12);display:flex;justify-content:center;gap:var(--s6);align-items:flex-start}
+.frame{background:var(--paper);border-radius:12px;box-shadow:var(--sh-lg);overflow:hidden;width:min(1240px,100%);height:calc(100vh - 96px);min-height:640px;display:flex}
+.notes{width:320px;flex-shrink:0;position:sticky;top:64px;max-height:calc(100vh - 96px);overflow:auto;background:#fff;border-radius:12px;padding:var(--s4);box-shadow:var(--sh-sm)}
+.notes .hd{font:600 12px var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--note);margin-bottom:var(--s2)}
+.note{border-top:1px solid var(--line);padding:var(--s3) 0;font-size:12px;color:var(--body)}
+.note:first-of-type{border-top:0;padding-top:0}
+.note .t{font:600 14px var(--display);color:var(--ink);margin-bottom:var(--s1)}
+.note .tag{display:inline-block;font:600 10px var(--display);letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:1px 6px;margin-bottom:var(--s1)}
+.tag.q{background:var(--amber-50);color:var(--amber)}
+.tag.h{background:var(--note-50);color:var(--note)}
+.hidenotes .notes{display:none}
+@media (max-width:1100px){.notes{display:none}}
+
+/* ---------- test-mode task banner ---------- */
+.task{position:sticky;top:44px;z-index:40;margin:0 auto;width:min(1240px,calc(100% - 32px));display:none;align-items:center;gap:var(--s4);padding:var(--s3) var(--s4);background:var(--note);color:#fff;border-radius:0 0 12px 12px;box-shadow:var(--sh-lg)}
+.testing .task{display:flex}
+.task .n{font:600 12px var(--display);opacity:.8}
+.task .q{font:600 16px var(--display);flex:1}
+.task button{border:0;border-radius:8px;padding:6px var(--s3);font:600 12px var(--display);background:#fff;color:var(--note)}
+.task button.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+
+/* ---------- product shell ---------- */
+.side{width:240px;flex-shrink:0;background:#fff;border-right:1px solid var(--line);padding:var(--s4) var(--s3);overflow:auto}
+.brand{display:flex;align-items:center;gap:var(--s2);padding:0 var(--s2) var(--s4);font:700 16px var(--display);color:var(--ink)}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--red);display:grid;place-items:center;color:#fff;font:700 14px var(--display)}
+.grp{margin-top:var(--s4)}
+.slabel{display:flex;align-items:center;gap:var(--s2);font:600 10px var(--display);text-transform:uppercase;letter-spacing:.08em;color:var(--faint);padding:0 var(--s2) var(--s1)}
+.slabel .n{font:600 10px var(--mono);color:var(--faint)}
+.nrow{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:32px;padding:0 var(--s2);border:0;border-radius:8px;background:none;text-align:left;font:500 14px var(--display);color:var(--body)}
+.nrow:hover{background:var(--mist);color:var(--ink)}
+.nrow[aria-current=page]{background:var(--red-50);color:var(--red-600);font-weight:600}
+.nrow .c{margin-left:auto;font:500 12px var(--mono);color:var(--mute);min-width:20px;text-align:right}
+.nrow[aria-current=page] .c{color:var(--red-600)}
+.nsub{padding-left:var(--s6);font-size:12px;min-height:28px;color:var(--mute)}
+.nsub[aria-current=page]{background:none;color:var(--red-600)}
+.nsub[aria-current=page]::before{content:"";position:absolute;margin-left:-14px;width:2px;height:16px;border-radius:2px;background:var(--red)}
+.main{flex:1;overflow:auto;padding:var(--s8)}
+.wrap{max-width:960px}
+.crumb{font:500 12px var(--sans);color:var(--mute);margin-bottom:var(--s2)}
+.lede{color:var(--mute);margin-top:var(--s2);max-width:62ch;font-size:16px;line-height:1.5}
+
+/* ---------- step strip ---------- */
+.flow{display:flex;margin:var(--s6) 0;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:var(--sh-sm);overflow:hidden}
+.fstep{flex:1;min-width:0;border:0;border-left:1px solid var(--line);background:none;padding:var(--s3) var(--s4);text-align:left;display:flex;flex-direction:column;gap:2px}
+.fstep:first-child{border-left:0}
+.fstep:hover{background:var(--mist)}
+.fstep .k{font:500 12px var(--mono);color:var(--faint)}
+.fstep .l{font:500 14px var(--display);color:var(--body)}
+.fstep .sets{margin-top:var(--s1)}
+.fstep[aria-current=step]{background:var(--red-50);box-shadow:inset 0 -2px 0 var(--red)}
+.fstep[aria-current=step] .l{color:var(--ink);font-weight:600}
+.fstep.done .k::after{content:" · done";color:var(--green)}
+
+/* ---------- status chips (colour + text, never colour alone) ---------- */
+.st{display:inline-flex;align-items:center;gap:6px;padding:2px var(--s2);border-radius:999px;font:500 12px var(--sans);background:var(--mist);color:var(--body);white-space:nowrap}
+.st::before{content:"";width:6px;height:6px;border-radius:999px;background:currentColor}
+.st.evaluated,.st.speculative{color:var(--vis);background:var(--vis-50)}
+.st.applied{color:var(--cyan);background:var(--cyan-50)}
+.st.responded{color:var(--violet);background:var(--violet-50)}
+.st.assessment{color:var(--amber);background:var(--amber-50)}
+.st.interview{color:var(--gold);background:var(--gold-50)}
+.st.offer,.st.hired{color:var(--green);background:var(--green-50)}
+.st.rejected,.st.discarded,.st.skip{color:var(--red-600);background:var(--red-50)}
+.sets{font:500 12px var(--sans);color:var(--mute);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* ---------- surfaces ---------- */
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:var(--s4);box-shadow:var(--sh-sm)}
+.grid2{display:grid;grid-template-columns:280px 1fr;gap:var(--s6);align-items:start}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s4)}
+.eyebrow{font:600 10px var(--display);text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:var(--s2)}
+.list{padding:var(--s2)}
+.list .eyebrow{padding:var(--s2) var(--s2) 0}
+.list .it{display:flex;gap:var(--s3);align-items:center;padding:var(--s2);border-radius:8px;cursor:pointer}
+.list .it:hover{background:var(--mist)}
+.list .it[aria-current=true]{background:var(--red-50)}
+.co{width:32px;height:32px;border-radius:8px;background:var(--mist);color:var(--ink);display:grid;place-items:center;font:600 12px var(--display);flex-shrink:0;box-shadow:inset 0 0 0 1px var(--line)}
+.co.lg{width:40px;height:40px;font-size:14px}
+.it .meta{flex:1;min-width:0}
+.it .r{font:500 14px var(--display);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .s{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.score{font:600 14px var(--mono);color:var(--ink)}
+.focus{display:flex;gap:var(--s3);align-items:center}
+.focus .meta{flex:1}
+
+/* section groups: 32px between groups, 8px within */
+.sect{margin-top:var(--s8)}
+.sect:first-of-type{margin-top:var(--s6)}
+.sect>.hd{display:flex;align-items:baseline;gap:var(--s2);margin-bottom:var(--s1)}
+.sect>.hd .num{font:500 12px var(--mono);color:var(--faint)}
+.sect>.sub{color:var(--mute);font-size:14px;margin-bottom:var(--s3)}
+.tools{border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:var(--sh-sm);overflow:hidden}
+.tool{display:flex;gap:var(--s4);align-items:center;padding:var(--s3) var(--s4);border-top:1px solid var(--line)}
+.tool:first-child{border-top:0}
+.tool .b{flex:1;min-width:0}
+.tool .b h3{font-weight:500}
+.tool .b .s{font-size:12px;color:var(--mute)}
+.from{display:block;font:500 12px var(--mono);color:var(--note);margin-top:2px}
+.from::before{content:"was · "}
+.hidefrom .from{display:none}
+
+/* buttons: primary (filled, one per screen) / secondary (outlined) / tertiary (text) */
+.btn{border:1px solid var(--line2);background:#fff;color:var(--ink);border-radius:8px;padding:6px var(--s3);font:600 12px var(--display);white-space:nowrap;box-shadow:var(--sh-sm)}
+.btn:hover{border-color:var(--faint)}
+.btn.p{background:var(--red);border-color:var(--red);color:#fff}
+.btn.p:hover{background:var(--red-600)}
+.link{border:0;background:none;padding:6px var(--s2);font:600 12px var(--display);color:var(--mute);white-space:nowrap}
+.link:hover{color:var(--ink)}
+.row{display:flex;gap:var(--s2);align-items:center}
+.verdict{font:600 12px var(--mono);padding:2px 6px;border-radius:4px}
+.PASS{background:var(--green-50);color:var(--green)}.MARGINAL{background:var(--amber-50);color:var(--amber)}.FAIL{background:var(--red-50);color:var(--red-600)}
+.foot{font-size:12px;color:var(--mute);margin-top:var(--s3);max-width:72ch}
+
+/* empty states: centred, one action */
+.empty{border:1px dashed var(--line2);border-radius:12px;padding:var(--s12) var(--s6);color:var(--mute);text-align:center;margin-top:var(--s6);background:#fff}
+.empty h3{margin-bottom:var(--s1)}
+
+/* board */
+.board{display:flex;gap:var(--s3);overflow-x:auto;padding-bottom:var(--s2);margin-top:var(--s6)}
+.col{width:196px;flex-shrink:0;background:var(--mist);border-radius:12px;padding:var(--s2);min-height:380px}
+.col.drop{outline:2px dashed var(--red);outline-offset:-2px;background:var(--red-50)}
+.col .hd{display:flex;justify-content:space-between;align-items:center;padding:var(--s1) var(--s1) 0}
+.col .hd h3{font-size:12px}
+.col .hd .mono{font-size:12px;color:var(--mute)}
+.col .fs{font-size:12px;color:var(--faint);padding:0 var(--s1) var(--s2)}
+.kc{background:#fff;border-radius:8px;padding:var(--s2) var(--s3);margin-bottom:var(--s2);cursor:grab;box-shadow:var(--sh-sm)}
+.kc:hover{box-shadow:0 4px 10px rgba(17,19,27,.10)}
+.kc .r{font:500 14px var(--display);color:var(--ink)}
+.kc .s{font-size:12px;color:var(--mute)}
+.kc.drag{opacity:.4}
+.toast{position:fixed;bottom:var(--s6);left:50%;transform:translateX(-50%);background:#11131b;color:#fff;padding:var(--s2) var(--s4);border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60;box-shadow:var(--sh-lg)}
+.toast.on{opacity:1}
+
+/* tables (status map, test plan) */
+table.t{width:100%;border-collapse:collapse;font-size:14px;margin-top:var(--s3);background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--sh-sm)}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:var(--s2) var(--s3);text-align:left;vertical-align:top}
+table.t th{font:600 10px var(--display);text-transform:uppercase;letter-spacing:.08em;color:var(--faint);background:var(--paper)}
+table.t tr:last-child td{border-bottom:0}
+.pill{display:inline-block;font:600 10px var(--display);letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:2px 6px}
+.pill.hi{background:var(--red-50);color:var(--red-600)}.pill.md{background:var(--amber-50);color:var(--amber)}.pill.lo{background:var(--mist);color:var(--mute)}
+.pill.ok{background:var(--green-50);color:var(--green)}.pill.no{background:var(--red-50);color:var(--red-600)}
+.hyp{border-left:3px solid var(--note);padding:var(--s3) var(--s4);background:#fff;border-radius:0 12px 12px 0;margin-top:var(--s3);box-shadow:var(--sh-sm)}
+.hyp .id{font:600 12px var(--mono);color:var(--note)}
+.hyp p{color:var(--ink);font-size:14px;margin-top:var(--s1)}
+.hyp .sig{font-size:12px;color:var(--mute);margin-top:var(--s2)}
+textarea.out{width:100%;min-height:140px;margin-top:var(--s3);font:12px/1.5 var(--mono);border:1px solid var(--line2);border-radius:8px;padding:var(--s3)}
+
+/* ---------- v3: minimal pass ---------- */
+.fstep.done .k::after{content:none}
+.pagehead{display:flex;align-items:flex-start;gap:var(--s4)}
+.pagehead .grow{flex:1}
+.pagehead .acts{display:flex;gap:var(--s2);padding-top:var(--s6)}
+.scanline{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s4);font-size:12px;color:var(--mute)}
+.scanline .dot{width:6px;height:6px;border-radius:999px;background:var(--green)}
+.why{font-size:12px;color:var(--mute);margin-top:2px}
+.reasons{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);margin-top:var(--s2);font-size:12px}
+.reasons div b{font:600 10px var(--display);letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:2px}
+.reasons .pro b{color:var(--green)}.reasons .con b{color:var(--red-600)}
+.reasons ul{margin:0;padding-left:16px;color:var(--body)}
+.band{font:600 12px var(--display);padding:2px var(--s2);border-radius:999px}
+.band.strong_apply,.band.apply{background:var(--green-50);color:var(--green)}
+.band.maybe{background:var(--amber-50);color:var(--amber)}
+.band.skip{background:var(--red-50);color:var(--red-600)}
+.decide{display:flex;flex-direction:column;align-items:flex-end;gap:var(--s1)}
+.ev{padding:var(--s4)}
+.ev .top{display:flex;gap:var(--s3);align-items:center}
+.ev .top .meta{flex:1}
+.bar{position:relative;height:6px;background:var(--mist);border-radius:999px;margin-top:var(--s2);max-width:260px}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--ink)}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red);text-decoration:none}
+.next{display:flex;justify-content:flex-end;margin-top:var(--s6)}
+.segtabs{display:flex;gap:var(--s1);border-bottom:1px solid var(--line);margin-top:var(--s6)}
+.segtabs button{border:0;background:none;padding:var(--s2) var(--s3);font:500 14px var(--display);color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px}
+.segtabs button[aria-current=true]{color:var(--ink);border-color:var(--red)}
+</style>
+</head>
+<body>
+<div class="mbar">
+  <b>JobHackers · applicant-flow IA · v3</b>
+  <span style="color:#8a90a0">Mockup only · no app code changed · made-up data</span>
+  <span class="sp"></span>
+  <label>Sidebar</label><span class="mseg" id="segSide"><button aria-pressed="true" data-v="pages">A · Pages only</button><button aria-pressed="false" data-v="all">B · All steps</button></span>
+  <label>Notes</label><span class="mseg" id="segNotes"><button aria-pressed="true" data-v="on">On</button><button aria-pressed="false" data-v="off">Off</button></span>
+  <label>"was"</label><span class="mseg" id="segFrom"><button aria-pressed="false" data-v="on">On</button><button aria-pressed="true" data-v="off">Off</button></span>
+  <button class="mbtn" data-go="statusmap">Status map</button>
+  <button class="mbtn" data-go="testplan">Test plan</button>
+  <button class="mbtn test" id="testBtn">Start user test</button>
+</div>
+<div class="task" id="task"></div>
+
+<div class="stage">
+  <div class="frame">
+    <nav class="side" id="side" aria-label="Main"></nav>
+    <main class="main" id="main"></main>
+  </div>
+  <aside class="notes" id="notes"></aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// ---------- Made-up data. The app's 12 canonical states (lib/pipeline/stages.ts), unchanged. ----------
+const LABEL = {discovered:"Inbox",evaluated:"Evaluated",speculative:"Speculative",applied:"Applied",responded:"Responded",assessment:"Assessment",interview:"Interview",offer:"Offer",hired:"Hired",rejected:"Rejected",discarded:"Discarded",skip:"SKIP"};
+const APPLY_MIN = 4.0; // lib/pipeline/stages.ts
+const band = s => s>=4.5?"strong_apply":s>=4.0?"apply":s>=3.0?"maybe":"skip";
+const BAND = {strong_apply:"Strong apply",apply:"Apply",maybe:"Maybe",skip:"Skip"};
+const SEED = [
+  {id:1,co:"Stripe",role:"Senior Product Designer",state:"discovered",score:3.8,verdict:"PASS",why:"Seniority and remote policy match your targets."},
+  {id:2,co:"Notion",role:"Design Lead, Growth",state:"discovered",score:3.2,verdict:"MARGINAL",why:"Growth focus is new for you; level fits."},
+  {id:3,co:"Acme Bank",role:"UX Designer II",state:"discovered",score:2.4,verdict:"FAIL",why:"Below your level; on-site 5 days."},
+  {id:4,co:"Figma",role:"Staff Product Designer",state:"evaluated",score:4.6,pro:["Design-systems depth matches 4 of 5 must-haves","Remote, in your salary band"],con:["Asks for prototyping in code"]},
+  {id:5,co:"Linear",role:"Product Designer",state:"evaluated",score:4.2,kit:true,pro:["Small team, high ownership","B2B SaaS background fits"],con:["Band slightly under your floor"]},
+  {id:18,co:"Intercom",role:"Senior Designer, AI",state:"evaluated",score:3.4,pro:["Strong brand, AI focus"],con:["Hybrid 3 days, outside your target","No AI product work on your CV"]},
+  {id:6,co:"Canva",role:"Principal Designer (pitch)",state:"speculative",score:4.1,kit:true,pro:["Pitch: no posting, your angle"],con:["Unclear headcount"]},
+  {id:7,co:"Atlassian",role:"Senior Designer",state:"applied",score:4.3},
+  {id:8,co:"Shopify",role:"Lead Product Designer",state:"applied",score:4.0},
+  {id:9,co:"Miro",role:"Senior UX Designer",state:"responded",score:4.4},
+  {id:10,co:"Spotify",role:"Product Designer II",state:"responded",score:4.1},
+  {id:11,co:"Airbnb",role:"Staff Designer",state:"interview",score:4.7},
+  {id:12,co:"Xero",role:"Design Manager",state:"assessment",score:4.2},
+  {id:13,co:"Vercel",role:"Senior Designer",state:"offer",score:4.8},
+  {id:14,co:"Canva",role:"Senior Designer",state:"hired",score:4.5},
+  {id:15,co:"Uber",role:"Product Designer",state:"rejected",score:4.0},
+  {id:16,co:"Meta",role:"Content Designer",state:"discarded",score:3.6},
+  {id:17,co:"Oracle",role:"UX Lead",state:"skip",score:2.1},
+];
+let APPS = SEED.map(a=>({...a}));
+let scanned = 0;
+const ini = s => s.split(/\s/).map(w=>w[0]).join("").slice(0,2);
+const chip = s => `<span class="st ${s}">${LABEL[s]}</span>`;
+const inStates = (...ss) => APPS.filter(a=>ss.includes(a.state));
+const from = t => `<span class="from">${t}</span>`;
+
+// ---------- Navigation: top to bottom = the applicant's journey ----------
+// A (default): one row per page; steps live on the page. B: every step also in the sidebar.
+const NAV = [
+  {key:"today",label:"Today"},
+  {group:"Find jobs",n:1,items:[
+    {key:"triage",label:"Triage",count:()=>inStates("discovered").length},
+    {key:"evaluate",label:"Evaluate"}]},
+  {group:"Apply",n:2,items:[
+    {key:"apply",label:"Application kit"},
+    {key:"outreach",label:"Tailor outreach",child:true},{key:"cv",label:"Tailor CV",child:true},{key:"cover",label:"Tailor cover letter",child:true},{key:"submit",label:"Fill & submit",child:true},
+    {key:"followups",label:"Follow-ups",count:()=>inStates("applied").length}]},
+  {group:"Meet & convince",n:3,items:[
+    {key:"interview",label:"Interview kit",count:()=>inStates("responded","assessment","interview").length},
+    {key:"prep",label:"Preparation",child:true},{key:"star",label:"STAR stories",child:true},{key:"debrief",label:"Interview debrief",child:true},{key:"flags",label:"Red flags",child:true},
+    {key:"close",label:"Close the deal",count:()=>inStates("offer").length},
+    {key:"negotiate",label:"Negotiate",child:true},{key:"contract",label:"Review contract",child:true},{key:"gonogo",label:"Go / No-go",child:true}]},
+  {group:"Funnel",n:4,items:[{key:"board",label:"Board"},{key:"analytics",label:"Analytics"}]},
+  {group:"You",n:5,items:[{key:"you",label:"Profile"},{key:"tools",label:"Career tools"}]},
+];
+const PARENT = {outreach:"apply",cv:"apply",cover:"apply",submit:"apply",prep:"interview",star:"interview",debrief:"interview",flags:"interview",negotiate:"close",contract:"close",gonogo:"close"};
+const FIRST = {apply:"outreach",interview:"prep",close:"negotiate"};
+
+let cur = "triage", sideMode = "pages", youTab = "targets", sel = {apply:5, interview:11, close:13};
+
+function renderSide(){
+  const active = PARENT[cur] || cur;
+  let h = `<div class="brand"><span class="logo">J</span>JobHackers</div>`;
+  for(const g of NAV){
+    if(!g.group){ h += `<button class="nrow" data-go="${g.key}" ${cur===g.key?'aria-current="page"':''}>${g.label}</button>`; continue; }
+    h += `<div class="grp"><div class="slabel"><span class="n">0${g.n}</span>${g.group}</div>`;
+    for(const it of g.items){
+      if(it.child && sideMode==="pages") continue;
+      const on = cur===it.key || (!it.child && active===it.key);
+      h += `<button class="nrow ${it.child?"nsub":""}" data-go="${it.key}" ${on?'aria-current="page"':''}>${it.label}${it.count?`<span class="c">${it.count()||""}</span>`:""}</button>`;
+    }
+    h += `</div>`;
+  }
+  h += `<div class="grp"><button class="nrow" style="color:var(--mute)">Settings</button></div>`;
+  document.getElementById("side").innerHTML = h;
+}
+
+// ---------- building blocks ----------
+function flowStrip(steps, at){
+  return `<div class="flow" role="list">${steps.map((s,i)=>`<button role="listitem" class="fstep" ${i===at?'aria-current="step"':''} data-go="${s.key}"><span class="k">0${i+1}</span><span class="l">${s.l}</span>${s.sets?`<span class="sets">${s.sets}</span>`:""}</button>`).join("")}</div>`;
+}
+const nextBtn = (steps, at, last) => at < steps.length-1
+  ? `<div class="next"><button class="btn" data-go="${steps[at+1].key}">Next: ${steps[at+1].l} →</button></div>`
+  : (last?`<div class="next">${last}</div>`:"");
+const KIT = [{key:"outreach",l:"Tailor outreach"},{key:"cv",l:"Tailor CV"},{key:"cover",l:"Tailor cover letter"},{key:"submit",l:"Fill & submit",sets:`→ ${chip("applied")}`}];
+const IV = [{key:"prep",l:"Preparation"},{key:"star",l:"STAR stories"},{key:"debrief",l:"Interview debrief"},{key:"flags",l:"Red flags"}];
+const CLOSE = [{key:"negotiate",l:"Negotiate"},{key:"contract",l:"Review contract"},{key:"gonogo",l:"Go / No-go",sets:`→ ${chip("hired")}`}];
+
+function picker(key, states, title){ return pickerRows(key, inStates(...states), title); }
+function pickerRows(key, rows, title){
+  return `<div class="card list"><div class="eyebrow">${title} · ${rows.length}</div>
+    ${rows.length?rows.map(a=>`<div class="it" data-pick="${key}:${a.id}" ${sel[key]===a.id?'aria-current="true"':''}><span class="co">${ini(a.co)}</span><div class="meta"><div class="r">${a.co}</div><div class="s">${a.role}</div></div>${chip(a.state)}</div>`).join(""):`<p class="small muted" style="padding:8px">Nothing at this stage yet.</p>`}
+  </div>`;
+}
+const focusCard = (a, extra="") => a ? `<div class="card focus"><span class="co lg">${ini(a.co)}</span><div class="meta"><h2>${a.co}</h2><div class="small muted">${a.role} · score <span class="mono">${a.score}</span>/5</div>${extra}</div>${chip(a.state)}</div>` : "";
+const tool = (t,s,f,action) => `<div class="tool"><div class="b"><h3>${t}</h3><div class="s">${s}</div>${f?from(f):""}</div>${action||`<button class="link">Open →</button>`}</div>`;
+const sect = (n,title,sub,tools) => `<div class="sect"><div class="hd"><span class="num">0${n}</span><h2>${title}</h2></div>${sub?`<div class="sub">${sub}</div>`:""}<div class="tools">${tools}</div></div>`;
+const head = (crumb,title,lede) => `<div class="crumb">${crumb}</div><h1>${title}</h1>${lede?`<p class="lede">${lede}</p>`:""}`;
+
+// Find jobs header: Scan is ONE standalone button (as on Explore today); Add a job is the secondary entry point.
+const findHead = (crumb,title,lede) => `<div class="pagehead"><div class="grow">${head(crumb,title,lede)}</div>
+  <div class="acts"><button class="btn" data-act="add" data-t="add">Add a job</button><button class="btn p" data-act="scan" data-t="scan">${scanned?"Scan again":"Scan now"}</button></div></div>
+  <div class="scanline"><span class="dot"></span>${scanned?`Scanned just now · ${scanned} new role${scanned>1?"s":""} added to Triage`:`Last scan 2 h ago · 12 companies, 3 job boards`}<span>·</span><button class="link" style="padding:0" data-go="you" data-t="targets">Companies & schedule →</button></div>`;
+
+// ---------- screens ----------
+const SCREENS = {
+  today:()=>`${head("Today","Today","Unchanged. Same checklist, same “what to do next” across every stage.")}<div class="empty"><h3>Existing Today view</h3><p class="small">Kept as it is now.</p></div>`,
+
+  triage:()=>{const rows=inStates("discovered");return `${findHead("01 Find jobs","Triage","New roles with a quick score. Send the promising ones to a full evaluation; skip the rest.")}
+    <div class="sect"><div class="tools">${rows.length?rows.map(a=>`<div class="tool"><span class="co">${ini(a.co)}</span><div class="b"><h3>${a.role}</h3><div class="s">${a.co} · quick score <span class="mono">${a.score}</span></div><div class="why">${a.why}</div></div><span class="verdict ${a.verdict}">${a.verdict}</span><button class="link" data-act="skip:${a.id}">Skip</button><button class="${a.verdict==="PASS"?"btn p":"btn"}" data-act="eval:${a.id}">Evaluate</button></div>`).join("")
+      :`<div class="empty" style="margin:0;border:0"><h3>Inbox zero</h3><p class="small">Press Scan now to look for new roles.</p></div>`}</div></div>
+    <p class="foot">Skip here = skip on the quick score, before you spend a full evaluation. Writes SKIP, as the Inbox does today. ${from("Find jobs / Explore + Pipeline › Inbox")}</p>`},
+
+  evaluate:()=>{const rows=inStates("evaluated","speculative").filter(a=>!a.kit).sort((a,b)=>b.score-a.score);return `${findHead("01 Find jobs","Evaluate","Full reports. Decide for each role: apply or skip.")}
+    <div class="sect">${rows.length?rows.map(a=>{const b=band(a.score),above=a.score>=APPLY_MIN;return `<div class="card ev" style="margin-top:12px">
+      <div class="top"><span class="co lg">${ini(a.co)}</span><div class="meta"><h2>${a.co} · ${a.role}</h2>
+        <div class="row small muted" style="margin-top:4px"><span class="score">${a.score}</span>/5 <span class="band ${b}">${BAND[b]}</span>${a.state==="speculative"?chip("speculative"):""}<button class="link" style="padding:0 0 0 8px">Full report →</button></div>
+        <div class="bar" title="Apply line ${APPLY_MIN}"><i style="width:${a.score/5*100}%"></i><u style="left:${APPLY_MIN/5*100}%"></u></div></div>
+        <div class="decide"><div class="row"><button class="link" data-act="skip:${a.id}">Skip</button><button class="btn ${above?"p":""}" data-act="toapply:${a.id}">Start application →</button></div><span class="small muted">${above?"Above":"Under"} your ${APPLY_MIN.toFixed(1)} apply line</span></div></div>
+      <div class="reasons"><div class="pro"><b>For · strengths</b><ul>${(a.pro||[]).map(x=>`<li>${x}</li>`).join("")}</ul></div><div class="con"><b>Against · blockers & gaps</b><ul>${(a.con||[]).map(x=>`<li>${x}</li>`).join("")}</ul></div></div></div>`}).join("")
+      :`<div class="empty"><h3>Nothing to decide</h3><p class="small">Evaluate a role from Triage and it lands here.</p></div>`}</div>
+    <p class="foot">Skip here = skip after the full read. Writes SKIP, as “Mark as Skip” on the application page does today. Start application → moves the role to the Application kit (Company research runs first). Status stays Evaluated until you submit. ${from("Application › Evaluation + decision")}</p>`},
+
+  apply:()=>kitScreen(0), outreach:()=>kitScreen(0), cv:()=>kitScreen(1), cover:()=>kitScreen(2), submit:()=>kitScreen(3),
+
+  followups:()=>`${head("02 Apply › Follow-ups","Follow-ups","After you submit: nudges, replies, people writing to you. A reply only suggests a status; you confirm it.")}
+    <div class="sect"><div class="hd"><h2>Reply detected</h2></div><div class="card focus"><span class="co lg">M</span><div class="meta"><h3>Miro · Senior UX Designer</h3><p class="small muted">“We'd love to set up a first call…” · reads as Interview</p><div class="sets" style="margin-top:8px">${chip("responded")} → ${chip("interview")}</div>${from("MailSuggestions")}</div><div class="row"><button class="link">Ignore</button><button class="btn p">Accept</button></div></div></div>
+    ${sect(1,"Waiting on a reply","",inStates("applied").map(a=>`<div class="tool"><span class="co">${ini(a.co)}</span><div class="b"><h3>${a.co} · ${a.role}</h3><div class="s">Applied 9 days ago · no reply</div></div><button class="btn">Draft nudge</button></div>`).join("")||`<div class="tool"><div class="b s">Nobody to chase.</div></div>`)}
+    <p class="foot">${from("/followups")}</p>`,
+
+  interview:()=>ivScreen(0), prep:()=>ivScreen(0), star:()=>ivScreen(1), debrief:()=>ivScreen(2), flags:()=>ivScreen(3),
+  close:()=>closeScreen(0), negotiate:()=>closeScreen(0), contract:()=>closeScreen(1), gonogo:()=>closeScreen(2),
+
+  board:()=>`${head("04 Funnel › Board","Board","Where every application stands. The steps move cards for you; drag one to correct it.")}
+    <div class="board">${[
+      ["evaluated",["evaluated","speculative"],"Find jobs"],["applied",["applied"],"Apply"],["responded",["responded"],"Meet & convince"],["assessment",["assessment"],"Meet & convince"],["interview",["interview"],"Meet & convince"],["offer",["offer"],"Close the deal"],["hired",["hired"],"Close the deal"],["exit",["rejected","discarded"],"Exits"]
+    ].map(([k,ss,sec])=>{const rows=inStates(...ss);return `<div class="col" data-col="${k}"><div class="hd"><h3>${k==="exit"?"Rejected / Discarded":LABEL[k]}</h3><span class="mono">${rows.length}</span></div><div class="fs">${sec}</div>${rows.map(a=>`<div class="kc" draggable="true" data-id="${a.id}"><div class="r">${a.co}</div><div class="s">${a.role}</div>${(k==="exit"||a.state==="speculative")?`<div style="margin-top:4px">${chip(a.state)}</div>`:""}</div>`).join("")}</div>`}).join("")}</div>
+    <p class="foot">Inbox and SKIP stay in Find jobs and never reach the board. Speculative shares the Evaluated column, as today. ${from("/pipeline board view")}</p>`,
+
+  analytics:()=>`${head("04 Funnel › Analytics","Analytics","Same content, now next to the board.")}<div class="empty"><h3>Existing Analytics view</h3>${from("/analytics")}</div>`,
+  you:()=>`${head("05 You","Profile","Unchanged. Where the AI modes get calibrated.")}
+    <div class="segtabs">${[["narrative","Narrative"],["cv","CV"],["targets","Target companies"],["artefacts","Artefacts"]].map(([k,l])=>`<button data-you="${k}" aria-current="${youTab===k}">${l}</button>`).join("")}</div>
+    ${youTab==="targets"?`<div class="tools" style="margin-top:24px">${tool("Tracked companies","12 companies · 3 with new roles","/profile/target-companies?section=tracked")}${tool("Job boards","3 boards","…?section=job-boards")}${tool("Schedule & scoring","Daily scan at 07:00 · auto quick score","…?section=schedule",`<button class="btn">Edit</button>`)}</div><p class="foot">Schedule stays here, under Target companies, as today. Scan settings belong with the companies being scanned.</p>`:`<div class="empty"><h3>Existing profile page</h3></div>`}`,
+  tools:()=>`${head("05 You › Career tools","Career tools","Unchanged.")}<div class="empty"><h3>Existing Tools view</h3></div>`,
+
+  statusmap:()=>`${head("Reference","Status map","All 12 statuses, unchanged, and where each one is set. “Set by” lists only status changes the app already makes.")}
+    <table class="t"><tr><th>Status</th><th>Lives in</th><th>Set by (existing)</th><th>Board column</th></tr>
+    ${[
+      ["discovered","01 Find › Triage","Scan now / Add a job","— (Inbox)"],
+      ["skip","01 Triage (quick) · Evaluate (full)","Inbox Skip · “Mark as Skip” · Evaluate sheet","— (never in funnel)"],
+      ["evaluated","01 Evaluate (no kit draft) → 02 Apply (kit started)","Evaluate sheet","Evaluated"],
+      ["speculative","01 Evaluate → 02 Apply","Create-a-role pitch","Evaluated (shared)"],
+      ["applied","02 Apply › Fill & submit","Apply checklist “I applied”","Applied"],
+      ["responded","02 Follow-ups → 03 Interview kit","Reply suggestion · status select · drag","Responded"],
+      ["assessment","03 Interview kit","Status select · drag","Assessment"],
+      ["interview","03 Interview kit","Reply suggestion · status select · drag","Interview"],
+      ["offer","03 Close the deal","Reply suggestion · status select · drag","Offer"],
+      ["hired","03 Close › Go / No-go","Outcome panel","Hired"],
+      ["rejected","any (exit)","Reply suggestion · Outcome panel · drag","Rejected / Discarded"],
+      ["discarded","any (exit)","Evaluate · Outcome “I withdrew” · drag","Rejected / Discarded"],
+    ].map(r=>`<tr><td>${chip(r[0])}</td><td>${r[1]}</td><td class="muted">${r[2]}</td><td>${r[3]}</td></tr>`).join("")}</table>`,
+
+  testplan:()=>testPlan(),
+  results:()=>resultsScreen(),
+};
+
+function kitScreen(step){
+  const inKit = APPS.filter(x=>["evaluated","speculative"].includes(x.state) && x.kit);
+  const a = inKit.find(x=>x.id===sel.apply) || inKit[0];
+  const S = [
+    ()=>sect(1,"Tailor outreach","Get a person to look at you before you submit.",
+      tool("Company research","What they build, what changed lately, your angle.","Kit › Company research")+
+      tool("Outreach email","Recruiter, referral or cold reach.","Kit › Email")+
+      tool("Warm intros & contacts","Who you know there.","Application › People")),
+    ()=>sect(2,"Tailor CV","Reordered for this posting. Nothing invented.",
+      tool("Tailored CV","Your CV reordered for this posting.","Kit › Tailored CV")+
+      tool("CV Studio / LaTeX","Fine-tune layout and wording.","/pipeline/[id]/cv-studio")+
+      tool("CV PDF","ATS-clean template, ready to download.","Kit › CV PDF")),
+    ()=>sect(3,"Tailor cover letter","You answer four questions, then it writes 350–420 words.",
+      tool("Cover letter","Built from your CV and this posting.","Kit › Cover letter")),
+    ()=>sect(4,"Fill & submit","Answer the form, submit, then mark it applied.",
+      tool("Form answers","Paste the form's questions, get one answer each.","Kit › Form answers")+
+      tool("Apply checklist","Open the posting, attach your files, submit.","/pipeline/[id]/apply")),
+  ];
+  if(!a) return `${head("02 Apply","Application kit")}<div class="empty"><h3>No role picked yet</h3><p class="small" style="margin-bottom:16px">Choose Start application → on an evaluated role.</p><button class="btn p" data-go="evaluate">Go to Evaluate</button></div>`;
+  return `${head("02 Apply › "+KIT[step].l,"Application kit")}
+    ${flowStrip(KIT, step)}
+    <div class="grid2">${pickerRows("apply",inKit,"Applying to")}
+      <div>${focusCard(a,`<button class="link" style="padding-left:0">Open evaluation →</button>`)}${S[step]()}
+      ${nextBtn(KIT, step, `<button class="btn p" data-act="applied:${a.id}">I applied</button>`)}</div></div>`;
+}
+function ivScreen(step){
+  const a = APPS.find(x=>x.id===sel.interview && ["responded","assessment","interview"].includes(x.state)) || inStates("responded","assessment","interview")[0];
+  const S = [
+    ()=>sect(1,"Preparation","Who you'll meet and what each of them is checking.",
+      tool("Interview prep","Interviewers, what they test, likely questions, which story answers which.","Interview › Interview prep")+
+      tool("Prep plan","Time blocks before the interview, sized to your gaps.","Interview › Prep plan")+
+      tool("Practice a round","A mock interview with feedback.","Interview › Practice")+
+      tool("Assessments","Online tests and async screens for this role.","Application › Assessments")),
+    ()=>sect(2,"STAR stories","Match your proof points to the job's requirements; flag the gaps.",
+      tool("Story bank","Your STAR stories, matched to this posting's requirements.","/story-bank")),
+    ()=>sect(3,"Interview debrief","Right after each round.",
+      tool("Debrief a round","What they asked, what landed, the gaps to close next.","Interview › Debrief")),
+    ()=>sect(4,"Red flags","Even if you get the offer, is it a safe place to join?",
+      tool("Red flags","Judged from how the interviewers behaved.","Interview › Red flags")),
+  ];
+  if(!a) return `${head("03 Meet & convince","Interview kit")}<div class="empty"><h3>No conversations yet</h3><p class="small">Roles show up here once a company responds.</p></div>`;
+  return `${head("03 Meet & convince › "+IV[step].l,"Interview kit")}
+    ${flowStrip(IV, step)}
+    <div class="grid2">${picker("interview",["responded","assessment","interview"],"In conversation")}
+      <div>${focusCard(a)}${S[step]()}${nextBtn(IV, step, `<button class="btn" data-go="close">Got an offer? Close the deal →</button>`)}</div></div>`;
+}
+function closeScreen(step){
+  const a = APPS.find(x=>x.id===sel.close && x.state==="offer") || inStates("offer")[0];
+  const S = [
+    ()=>sect(1,"Negotiate the deal","",tool("Salary gap","The offer against your range, your floor and the posted band, plus what to say.","Interview › Salary gap")),
+    ()=>sect(2,"Review the contract","",tool("Offer walk-through","Every clause in plain English, plus questions for your lawyer.","Interview › Offer walk-through")),
+    ()=>sect(3,"Go / No-go","",tool("Outcome","Accept, withdraw, or record a rejection.","Application › Outcome panel"))+
+      `<div class="sets" style="margin-top:8px">Go → ${chip("hired")} · No-go → ${chip("discarded")} · They said no → ${chip("rejected")}</div>`,
+  ];
+  if(!a) return `${head("03 Meet & convince","Close the deal")}<div class="empty"><h3>No offers yet</h3><p class="small">Offers show up here.</p></div>`;
+  return `${head("03 Meet & convince › "+CLOSE[step].l,"Close the deal")}
+    ${flowStrip(CLOSE, step)}
+    <div class="grid2">${picker("close",["offer"],"Offers")}<div>${focusCard(a)}${S[step]()}${nextBtn(CLOSE, step, `<button class="btn p">Decide</button>`)}</div></div>`;
+}
+
+// ---------- Lean UX: assumptions, hypotheses, experiment ----------
+const ASSUMPTIONS = [
+  {id:"A1",t:"Applicants think in stages (find → apply → meet → close), not in board columns.",risk:"hi",unc:"hi"},
+  {id:"A2",t:"A sidebar with one row per page (A) is as easy to use as one listing every step (B), with less to scan.",risk:"md",unc:"hi"},
+  {id:"A3",t:"People find Scan now as a header button on Find jobs, without a Scan page.",risk:"hi",unc:"md"},
+  {id:"A4",t:"People tell the two skips apart: quick skip in Triage, considered skip in Evaluate.",risk:"md",unc:"hi"},
+  {id:"A5",t:"People look for the scan schedule with their target companies (You), not in Find jobs.",risk:"md",unc:"md"},
+  {id:"A6",t:"“Next: … →” at the end of each step is enough to move through a kit without the sidebar.",risk:"md",unc:"md"},
+  {id:"A7",t:"Follow-ups belong under Apply; Assessments under Interview › Preparation.",risk:"lo",unc:"hi"},
+];
+const HYPS = [
+  {id:"H1",a:"A1",t:"We believe active applicants will reach the right tool for their stage on the first click if they navigate by journey section.",sig:"First click in the right section on ≥ 4 of 5 participants for T2–T6."},
+  {id:"H2",a:"A2",t:"We believe first-click success will be the same or better with the pages-only sidebar (A) than with all steps (B).",sig:"Run half the sessions on A, half on B (switch in the top bar). A wins or ties → ship A."},
+  {id:"H3",a:"A3 · A5",t:"We believe people will start a scan from the Find jobs header and look for the schedule under You › Target companies.",sig:"T1 and T7 first-click success ≥ 4 of 5."},
+  {id:"H4",a:"A4",t:"We believe people will skip weak roles in Triage, before spending a full evaluation, when the quick score shows a one-line reason.",sig:"T8: ≥ 4 of 5 skip the FAIL role straight from Triage. In the debrief, each can say why there are two skips."},
+  {id:"H5",a:"A6",t:"We believe people will finish the 4 kit steps using only “Next: … →”.",sig:"T3: ≥ 4 of 5 reach Fill & submit without touching the sidebar."},
+];
+const TASKS = [
+  {q:"Look for new roles at the companies you follow.",ok:["scan","triage"]},
+  {q:"You found a Stripe posting. Decide whether it deserves a full read.",ok:["triage","eval"]},
+  {q:"Prepare and submit your application to Figma.",ok:["evaluate","toapply","apply","outreach"]},
+  {q:"Atlassian hasn't replied in 9 days. Send a nudge.",ok:["followups"]},
+  {q:"Your Airbnb interview is Thursday. Line up your stories.",ok:["interview","star","prep"]},
+  {q:"Vercel made an offer. Check whether the salary is fair.",ok:["close","negotiate"]},
+  {q:"Turn off the daily automatic scan.",ok:["you","targets"]},
+  {q:"The Acme Bank role is clearly not for you. Get rid of it.",ok:["triage","skip"]},
+];
+
+function testPlan(){
+  const lvl = v => `<span class="pill ${v}">${{hi:"High",md:"Med",lo:"Low"}[v]}</span>`;
+  return `${head("Lean UX","Test plan","This reorganization is a bet. Test the riskiest assumptions on this clickable mockup before building: 5 applicants (+5 for the sidebar A/B), 30 minutes each, pass lines set in advance.")}
+    <div class="sect"><div class="hd"><span class="num">01</span><h2>Assumptions</h2></div><div class="sub">High risk + high uncertainty first.</div>
+      <table class="t"><tr><th>ID</th><th>We assume</th><th>Risk</th><th>Uncertainty</th></tr>${ASSUMPTIONS.map(a=>`<tr><td class="mono">${a.id}</td><td>${a.t}</td><td>${lvl(a.risk)}</td><td>${lvl(a.unc)}</td></tr>`).join("")}</table></div>
+    <div class="sect"><div class="hd"><span class="num">02</span><h2>Hypotheses</h2></div><div class="sub">Pass lines fixed before the first session.</div>
+      ${HYPS.map(h=>`<div class="hyp"><span class="id">${h.id}</span> <span class="small muted">tests ${h.a}</span><p>${h.t}</p><div class="sig"><b>Signal:</b> ${h.sig}</div></div>`).join("")}</div>
+    <div class="sect"><div class="hd"><span class="num">03</span><h2>First-click test</h2></div><div class="sub">Press “Start user test”. It records the sidebar variant, first click and time per task.</div>
+      <table class="t"><tr><th>#</th><th>Task (read aloud)</th><th>Pass if first click on</th></tr>${TASKS.map((t,i)=>`<tr><td class="mono">T${i+1}</td><td>${t.q}</td><td class="muted">${t.ok.join(" / ")}</td></tr>`).join("")}</table>
+      <p class="foot">Who: active applicants, at least 2 who use Pipeline daily. PM, dev and designer each watch at least one session. Rule: any task under 4/5 → change the design and retest that task only.</p></div>`;
+}
+
+// ---------- test mode (first-click capture) ----------
+let test = null;
+function startTest(){
+  APPS = SEED.map(a=>({...a})); scanned=0; cur="today"; test={i:0,start:performance.now(),first:null,log:[],variant:sideMode};
+  document.body.classList.add("testing"); document.getElementById("testBtn").textContent="Stop test"; renderTask(); render();
+}
+function stopTest(){ document.body.classList.remove("testing"); document.getElementById("testBtn").textContent="Start user test"; if(test && test.log.length) cur="results"; render(); }
+function renderTask(){
+  document.getElementById("task").innerHTML = `<span class="n">Task ${test.i+1} of ${TASKS.length}</span><span class="q">${TASKS[test.i].q}</span><button class="ghost" id="gaveUp">Gave up</button><button id="done">Done</button>`;
+}
+function logTask(gaveUp){
+  const t = TASKS[test.i], ms = Math.round(performance.now()-test.start);
+  const pass = !gaveUp && !!test.first && t.ok.includes(test.first);
+  test.log.push({task:`T${test.i+1}`,variant:sideMode==="pages"?"A":"B",first:test.first||"(none)",end:cur,pass,gaveUp,secs:(ms/1000).toFixed(1)});
+  test.i++; test.first=null; test.start=performance.now();
+  if(test.i>=TASKS.length) stopTest(); else { cur="today"; renderTask(); render(); }
+}
+function resultsScreen(){
+  if(!test||!test.log.length) return `${head("Lean UX","Session results")}<div class="empty"><h3>No session recorded</h3><p class="small">Press “Start user test” in the top bar.</p></div>`;
+  const csv = ["task,sidebar,first_click,ended_on,pass,gave_up,seconds",...test.log.map(r=>[r.task,r.variant,r.first,r.end,r.pass,r.gaveUp,r.secs].join(","))].join("\n");
+  return `${head("Lean UX","Session results","One participant. Paste the CSV into your sheet; judge each hypothesis once all sessions are in.")}
+    <table class="t"><tr><th>Task</th><th>Sidebar</th><th>First click</th><th>Ended on</th><th>Result</th><th>Time</th></tr>${test.log.map(r=>`<tr><td class="mono">${r.task}</td><td>${r.variant}</td><td>${r.first}</td><td class="muted">${r.end}</td><td><span class="pill ${r.pass?"ok":"no"}">${r.pass?"Pass":r.gaveUp?"Gave up":"Miss"}</span></td><td class="mono">${r.secs}s</td></tr>`).join("")}</table>
+    <textarea class="out" readonly>${csv}</textarea>`;
+}
+
+// ---------- review notes per screen ----------
+const NOTES = {
+  _all:[{t:"Reorganization only",b:"Every screen maps to an existing view (turn on “was” in the top bar). No feature added or removed; the 12 statuses are untouched."}],
+  triage:[{h:"H3",t:"Scan is a button, not a page",b:"Scan now (primary) and Add a job (secondary) sit in the Find jobs header, as Scan now does on Explore today. Results land in the list right below."},
+          {h:"H4",t:"Skip #1: quick skip",b:"On the quick score and a one-line reason, before spending a full evaluation."}],
+  evaluate:[{t:"“New evaluation” removed",b:"It repeated Triage › Evaluate and Add a job. The page is now just the decisions."},
+            {h:"H4",t:"Skip #2: considered skip",b:"After the full report: score against your 4.0 apply line; For = strengths, Against = blockers and gaps, both read from the report's Machine Summary. Start application → or Skip."},
+            {t:"One place at a time",b:"No new status: a role leaves Evaluate when its first kit draft exists (research, CV, letter, answers, email). Start application → drafts Company research, kit step 1."}],
+  apply:[{h:"H5",t:"One step at a time",b:"Only the current step's tools show. “Next: … →” moves you on; the last step ends in “I applied”."},
+         {t:"List on the left is a filter",b:"Evaluated and Speculative roles, the same data as the board."}],
+  followups:[{t:"Under Apply",b:"As you decided. A reply only suggests a status; you confirm it."}],
+  interview:[{q:1,t:"Assessments placement",b:"Sits in Preparation. Task T5 shows whether people look there."}],
+  close:[{t:"Close = offer tools + Outcome",b:"Salary gap → Negotiate · Offer walk-through → Contract · Outcome panel → Go / No-go."}],
+  board:[{t:"A result you can still edit",b:"Each column names the section that feeds it. Dragging still works."}],
+  you:[{h:"H3",t:"Schedule stays in Target companies",b:"Unchanged from today. Find jobs links here with “Companies & schedule →”."}],
+  testplan:[{t:"Why test first",b:"Navigation is cheap to build but costly to undo once people have learned it."}],
+};
+NOTES.outreach=NOTES.cv=NOTES.cover=NOTES.submit=NOTES.apply;
+NOTES.prep=NOTES.star=NOTES.debrief=NOTES.flags=NOTES.interview;
+NOTES.negotiate=NOTES.contract=NOTES.gonogo=NOTES.close;
+function renderNotes(){
+  const ns = [...(NOTES[cur]||[]), ...NOTES._all];
+  document.getElementById("notes").innerHTML = `<div class="hd">Review notes</div>` + ns.map(n=>`<div class="note">${n.q?`<span class="tag q">Open question</span> `:""}${n.h?`<span class="tag h">${n.h}</span>`:""}<div class="t">${n.t}</div><div>${n.b}</div></div>`).join("");
+}
+
+function render(){ renderSide(); document.getElementById("main").innerHTML = `<div class="wrap">${SCREENS[cur]()}</div>`; renderNotes(); wireBoard(); }
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),2400);}
+
+document.addEventListener("click", e=>{
+  if(e.target.id==="testBtn"){ document.body.classList.contains("testing")?stopTest():startTest(); return; }
+  if(e.target.id==="done"){ logTask(false); return; }
+  if(e.target.id==="gaveUp"){ logTask(true); return; }
+  const hit = e.target.closest("[data-go],[data-act],[data-pick],[data-you]");
+  if(hit && test && document.body.classList.contains("testing") && !test.first && hit.closest(".frame")){
+    test.first = hit.dataset.t || hit.dataset.go || (hit.dataset.act||"").split(":")[0] || "pick";
+  }
+  const you = e.target.closest("[data-you]"); if(you){ youTab=you.dataset.you; render(); return; }
+  const pk = e.target.closest("[data-pick]"); if(pk){ const [k,id]=pk.dataset.pick.split(":"); sel[k]=+id; }
+  const go = e.target.closest("[data-go]");
+  if(go){ if(go.dataset.t==="targets") youTab="targets"; cur = go.dataset.go; render(); document.getElementById("main").scrollTop=0; return; }
+  if(pk){ render(); return; }
+  const act = e.target.closest("[data-act]"); if(!act) return;
+  const [k,id]=act.dataset.act.split(":"); const a=APPS.find(x=>x.id==id);
+  if(k==="scan"){ const n=APPS.length+100; APPS.push({id:n,co:"Monzo",role:"Senior Product Designer",state:"discovered",score:3.9,verdict:"PASS",why:"Fintech, remote-first, your level."}); scanned=1; cur="triage"; toast("Scan done · 1 new role in Triage"); render(); return; }
+  if(k==="add"){ toast("Opens the existing Add-a-job chooser (link · JD upload · extension)"); return; }
+  if(!a) return;
+  if(k==="skip"){ a.state="skip"; toast(`${a.co} → SKIP`); }
+  if(k==="eval"){ a.state="evaluated"; a.pro=a.pro||["Matches your seniority"]; a.con=a.con||["Not checked yet"]; toast(`${a.co} → Evaluated · decide on the Evaluate page`); }
+  if(k==="toapply"){ a.kit=true; sel.apply=a.id; cur="outreach"; toast(`${a.co} → Application kit · Company research drafting`); }
+  if(k==="applied"){ a.state="applied"; toast(`${a.co} → Applied · now in Follow-ups`); }
+  render();
+});
+function wireBoard(){
+  let dragId=null;
+  document.querySelectorAll(".kc").forEach(c=>{
+    c.addEventListener("dragstart",()=>{dragId=+c.dataset.id;c.classList.add("drag")});
+    c.addEventListener("dragend",()=>c.classList.remove("drag"));
+  });
+  document.querySelectorAll(".col").forEach(col=>{
+    col.addEventListener("dragover",e=>{e.preventDefault();col.classList.add("drop")});
+    col.addEventListener("dragleave",()=>col.classList.remove("drop"));
+    col.addEventListener("drop",e=>{e.preventDefault();col.classList.remove("drop");const a=APPS.find(x=>x.id===dragId);if(!a)return;
+      const k=col.dataset.col; a.state = k==="exit" ? "discarded" : k; toast(`${a.co} → ${LABEL[a.state]} (manual correction)`); render();});
+  });
+}
+function seg(id,fn){const el=document.getElementById(id);el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;el.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));fn(b.dataset.v);});}
+seg("segNotes",v=>document.body.classList.toggle("hidenotes",v==="off"));
+seg("segFrom",v=>document.body.classList.toggle("hidefrom",v==="off"));
+seg("segSide",v=>{sideMode=v;renderSide();});
+document.body.classList.add("hidefrom");
+render();
+</script>
+</body>
+</html>

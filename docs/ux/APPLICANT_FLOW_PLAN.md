@@ -1,0 +1,249 @@
+# Plan: Applicant-flow navigation (from `ux-mockup/flow.html` v3)
+
+**For:** Claude Code (implementation)
+**Source of truth for look and flow:** `ux-mockup/flow.html` (open it, click through every sidebar row). Where this plan and the mockup differ, this plan wins: it accounts for the real code.
+**Kind of change:** reorganization only. New pages are thin compositions of components that already exist.
+
+---
+
+## 0. Hard rules (read before any code)
+
+1. **No status changes.** `lib/pipeline/stages.ts` is not edited: same 12 states, same labels ("Assessment" stays "Assessment"), same ranks, same `stageOf` / `funnelRank`.
+2. **No feature added or removed.** Every tool, sheet, panel and page reachable today stays reachable (a sidebar row, a section page, the command palette, or its old URL). New pages only *compose* existing components and link into existing routes.
+3. **No new automation.** A step writes a status only where the code already does it today:
+   - Inbox Skip → `skip` (`InboxView`)
+   - Evaluate sheet → `evaluated` / `skip` / `discarded` (`EvaluateSheet`)
+   - "Mark as Skip" → `skip` (`ApplicationPage` ~L123–128)
+   - Apply checklist "I applied" → `applied` (`ApplyChecklistView`)
+   - Outcome panel → `hired` / `rejected` / `discarded` (`OutcomePanel`)
+   - Reply suggestions → `responded` / `interview` / `offer` / `rejected`, only after the user confirms (`MailSuggestions`)
+   - Assessment is set only by the status select or a board drag (as today). Logging a test in `AssessmentsPanel` does **not** change status.
+4. **The board stays editable.** Drag-and-drop in `PipelineBoard` keeps working unchanged.
+5. **No new AI calls, no new Firestore fields, no rules or index changes.**
+6. **Old URLs keep working.** Anything moved gets a redirect in `next.config.ts` or keeps its route.
+7. **Next.js is not the version you know.** Per `AGENTS.md`, read the relevant guide in `node_modules/next/dist/docs/` before adding routes, `redirects()` or `useSearchParams` usage.
+8. **Minimalism (from the mockup):** one primary (red) button per screen, the rest secondary or text links. Show one step at a time, with "Next: … →" at the end of each step. Show a sidebar count only when it's above zero. No new icons beyond the existing lucide set. Use existing design-system classes (`btn-primary`, `btn-secondary`, `card`, `section-label`, `link`, `quiet`, `EmptyState`, `PageHeader`, `SectionTabs`, `Segmented`); do not port the mockup's CSS.
+
+**Gates after every phase (all must pass):**
+
+```bash
+npm run typecheck
+```
+```bash
+npm run lint
+```
+```bash
+npm test
+```
+```bash
+npm run build
+```
+
+Then check it in the browser preview: every changed page loads, the console is clean, and the phase's acceptance checks pass.
+
+---
+
+## 1. Target information architecture
+
+Sidebar, top to bottom. Default is **variant A, "pages only"**: no sub-steps in the sidebar; steps live on the page.
+
+| Group | Row | Route | Built from (existing) |
+|---|---|---|---|
+| — | Today | `/today` | `TodayView`, **unchanged** |
+| 01 Find jobs | Triage | `/explore` | `DiscoverView` header (**Scan now** button) + `InboxView` list |
+| 01 Find jobs | Evaluate | `/evaluate` **(new, thin)** | evaluated + speculative rows; decision buttons reuse existing skip/apply paths |
+| 02 Apply | Application kit | `/apply` **(new, thin)** | picker + step strip; each tool deep-links to `/pipeline/[id]/kit/<slug>` or `/pipeline/[id]/apply` |
+| 02 Apply | Follow-ups | `/followups` | unchanged page, moved group |
+| 03 Meet & convince | Interview kit | `/interview` **(new, thin)** | picker + step strip → `/pipeline/[id]/interview/<slug>`, `/story-bank`, `AssessmentsPanel` |
+| 03 Meet & convince | Close the deal | `/close` **(new, thin)** | picker + step strip → `/pipeline/[id]/interview/salary-gap`, `/offer`, Outcome panel on `/pipeline/[id]` |
+| 04 Funnel | Board | `/pipeline` | `TrackerView`, board layout by default; list layout kept as a toggle |
+| 04 Funnel | Analytics | `/analytics` | unchanged |
+| 05 You | True North · Artefacts · Career tools | unchanged | **unchanged rows, tabs and URLs** (Schedule stays in True North › Target companies) |
+
+Off the sidebar but kept (palette and URL): `/pipeline/new`, `/pipeline/compare`, `/workspace` (Add a job), `/story-bank`, `/scheduled-scans`, `/portals`, `/documents`, `/preparation`, `/linkedin`, `/settings`, `/admin` (admins).
+
+### Step definitions (shared by the pages and their step strips)
+
+| Page | Step | Tools (existing routes) | Status shown on strip |
+|---|---|---|---|
+| Apply | 1 Tailor outreach | kit `research`, kit `email`, People section of `/pipeline/[id]` | — |
+| Apply | 2 Tailor CV | kit `tailored-cv`, `/pipeline/[id]/cv-studio` (+ `latex`), kit `cv-pdf` | — |
+| Apply | 3 Tailor cover letter | kit `cover-letter` | — |
+| Apply | 4 Fill & submit | kit `answers`, `/pipeline/[id]/apply` (checklist with "I applied") | → Applied |
+| Interview | 1 Preparation | interview `prep`, `plan`, `practice`; `AssessmentsPanel` (on `/pipeline/[id]`, anchor) | — |
+| Interview | 2 STAR stories | `/story-bank` | — |
+| Interview | 3 Interview debrief | interview `debrief` | — |
+| Interview | 4 Red flags | interview `red-flags` | — |
+| Close | 1 Negotiate | interview `salary-gap` | — |
+| Close | 2 Review contract | interview `offer` | — |
+| Close | 3 Go / No-go | `OutcomePanel` (on `/pipeline/[id]`, anchor) | → Hired |
+
+Pickers (left list = a filter over `usePipeline().applications`, no new data):
+- Evaluate: `evaluated`/`speculative` **and `!kitStarted(app)`**
+- Apply: `evaluated`/`speculative` **and `kitStarted(app)`**
+
+**One place at a time (decided):** a role is in Evaluate *or* Apply, never both, with no new status and no new field.
+`kitStarted(app)` = any kit draft exists: `research`, `tailoredCv`, `cvPayload`, `coverLetter`, `answers`, `email`, or any non-empty `outreach` value. These are the same fields `ApplicationPage` counts for `kitDone` (~L131). Put the helper in `lib/pipeline/kitTools.ts` next to the moved `KIT`/`INTERVIEW` arrays.
+- Follow-ups: unchanged
+- Interview: `responded`, `assessment`, `interview`
+- Close: `offer`
+
+---
+
+## 2. Phases
+
+Build the pages first and rewire the nav last, so the sidebar never points at a missing page. Each phase ships on its own and leaves the app working.
+
+### Phase 0: Baseline
+- Branch off `main` (e.g. `feat/applicant-flow-ia`).
+- Run all gates and record the results: pre-existing failures are not ours to fix.
+- Read `node_modules/next/dist/docs/` for routing, redirects and search params.
+- Read in full: `lib/nav.ts`, `tests/nav.test.ts`, `components/shell/DesktopChrome.tsx`, `components/shell/MobileChrome.tsx`, `components/shell/CommandPalette.tsx`, `components/pipeline/TrackerView.tsx`, `components/pipeline/DiscoverView.tsx`, `components/pipeline/InboxView.tsx`, `components/pipeline/ApplicationPage.tsx`, `components/pipeline/PipelineBoard.tsx`, `lib/pipeline/boardPref.ts`.
+
+### Phase 1: Shared building blocks (no visible change yet)
+Create in `components/flow/`:
+- `StepStrip.tsx`: a horizontal list of steps (`{ key, label, sets?: ApplicationState }`), current step from `?step=`, `aria-current="step"`. It shows the status chip only where the table above says so.
+- `AppPicker.tsx`: a list of applications filtered by `states`, with the selection in `?id=`. It reuses `CompanyLogo` and the existing status chip, and uses `EmptyState` when there are none.
+- `StepTools.tsx`: rows of `{ label, body, href }` with a quiet "Open →" link. Bodies come from the existing `KIT` / `INTERVIEW` arrays (move them unchanged to a new `lib/pipeline/kitTools.ts`, together with `kitStarted(app)`, and import them back into `ApplicationPage.tsx`; don't duplicate copy. `lib/pipeline/kit.ts` already exists for kit parsing: leave it alone).
+- `NextStep.tsx`: the "Next: <label> →" button, or the final action passed in.
+- `lib/flow/steps.ts`: the step table from §1 as data (page → steps → tool slugs/hrefs). One source for the pages, the tests and the palette.
+
+Extract, with **no change in behaviour**:
+- Pull the "Mark as Skip" write (ApplicationPage ~L126–127: `statusEvents` + `patchDoc`) into `lib/pipeline/skip.ts` as `markSkip(uid, app, today, note)`. Point `ApplicationPage` at it. Evaluate (Phase 2) will reuse it.
+
+Tests: `tests/flowSteps.test.ts`. Every step's tool slug exists in `KIT`/`INTERVIEW` (or is a known route). No slug is listed twice. Every status a step shows is a valid `ApplicationState`.
+
+### Phase 2: Find jobs (Triage + Evaluate)
+**Triage = `/explore`:**
+- Header: `PageHeader` title "Triage", with **Scan now** (primary, the existing `scan` button and its states: "Scanning…", "Scan again", Stop, disabled reasons) and **Add a job** (secondary, opens the existing `AddJobChooser`, same as the sidebar's button today).
+- Under the header: one quiet line, "Last scan … · Companies & schedule →", linking to `/profile/target-companies?section=schedule` (existing).
+- **Do not** show Scheduled scans or Portals cards on this page.
+- Body: render `InboxView` (the same component `TrackerView` uses for `tab === "INBOX"`). Keep DiscoverView's scan details `<details>`, filters and the permission/extension notices, folded below the list.
+- DiscoverView's empty-state link "Open inbox" (`/pipeline?tab=inbox`) now points at the list on the same page.
+- Triage Skip = the existing Inbox skip. Label it "Skip", with a tooltip or helper text along the lines of "Skip on the quick score".
+
+**Evaluate = `/evaluate` (new):**
+- Lists `evaluated` + `speculative` roles **without a kit draft** (`!kitStarted`), highest score first.
+- Each card shows:
+  - the score `/5`
+  - the band (`bandForScore`, `BAND_LABEL`)
+  - a thin bar with the `APPLY_MIN` line
+  - "Above/Under your 4.0 apply line"
+  - one line of facts from `app.summary`: `seniority` · `remote` · `advertised_comp`.
+  - **For / Against (decided):** read from the report with the existing career-ops parser: `scoreLevers(readMachineSummary(app.report))` from `lib/pipeline/careerops/web/machine-summary.mjs` (the same call `ScoreLevers` in `ReportPanels.tsx` makes). **For** = `strengths`. **Against** = `holding` (labelled blocker) + `close` (gaps). Show at most 3 of each, with a "Full report →" link. If the parser returns nothing, show the `summary` facts instead. No new AI output.
+  - Actions:
+    - **Start application →** (`btn-primary` when score ≥ `APPLY_MIN`, otherwise secondary) goes to `/apply?id=<id>&step=outreach&run=research` and opens kit step 1's first tool (Company research), the same run the application page starts at `/pipeline/[id]/kit/research`. When that draft is saved, `kitStarted` becomes true: the role leaves Evaluate and appears in Apply. No status write; the status stays `evaluated` until "I applied".
+    - **Skip** (text link) calls `markSkip` from Phase 1, with the same note format ApplicationPage uses.
+  - If the user starts the application and then cancels before any draft is saved, the role stays in Evaluate. That's correct: nothing was started.
+- No "New evaluation" card. `/pipeline/new` keeps its route and stays reachable from Add a job, Triage's Evaluate button and the palette.
+- Empty state: "Nothing to decide. Evaluate a role from Triage." with a link to `/explore`.
+
+Acceptance: Scan, Stop and Scan again behave exactly as on today's Explore. Inbox Evaluate and Skip work. Evaluate's Skip writes `skip` with a status event. Apply → writes nothing.
+
+### Phase 3: Apply (Application kit)
+- New `app/(app)/apply/page.tsx`. Wrap it in `<Suspense>` (it reads search params, as `pipeline/page.tsx` does).
+- Layout: `AppPicker` (left: `evaluated`/`speculative` with `kitStarted`, plus the role in `?id=` while its first draft runs) and the right column, which holds:
+  - a focus card: company, role, score, "Open evaluation →"
+  - the `StepStrip`
+  - the current step's `StepTools`
+  - `NextStep`
+- **Only the current step's tools show.** The default step is `outreach`.
+- The focus card has a quiet **Skip** text link (the same `markSkip`), so a role can still be dropped from the kit.
+- The last step's final action is the existing `/pipeline/[id]/apply` checklist link, labelled "I applied →". The status write stays inside `ApplyChecklistView`. Don't duplicate it here.
+- Tool links open the existing application page panels (`/pipeline/[id]/kit/<slug>`). The kit's done/total meta on the application page stays as it is.
+- Follow-ups: no code change in this phase. It only moves group in Phase 6.
+
+Acceptance: every KIT tool can be reached from `/apply`, and the CV Studio and LaTeX routes are reachable. A role is never listed on both `/evaluate` and `/apply`. With nothing started, the empty state links to `/evaluate`. A role that already had kit drafts before this change shows in Apply.
+
+### Phase 4: Meet & convince (Interview kit + Close the deal)
+- `app/(app)/interview/page.tsx`: picker states `responded`/`assessment`/`interview`, with the steps from §1. "Assessments" links to `/pipeline/[id]` with an anchor on `AssessmentsPanel`; add an `id` to its wrapper if it has none (markup only). STAR stories links to `/story-bank`. The last step's final action is "Got an offer? Close the deal →" (`/close`).
+- `app/(app)/close/page.tsx`: picker state `offer`. Go / No-go links to `/pipeline/[id]` with an anchor on `OutcomePanel`; add an `id` if needed. The status writes stay in `OutcomePanel`.
+- The focus card notes "Move it forward with the status select or a reply suggestion", linking to the status section of `/pipeline/[id]`. **No status control is added on these pages.**
+
+Acceptance: every INTERVIEW tool (prep, plan, practice, debrief, red-flags, offer, salary-gap) can be reached from `/interview` or `/close`. Story bank and Assessments are reachable.
+
+### Phase 5: Funnel (Board)
+- `/pipeline` opens in **board** layout by default.
+  - Today the board is opt-in (`useBoardOn`, "Try the board view", Settings toggle). Change only the *default*: if the user has never set `jh:pipeline-layout` or the board pref, treat it as board. Keep the List/Board `Segmented` toggle, the Settings toggle and every List feature (tabs, saved views, bulk, sweep, compare, hidden rows).
+  - Board as default is **decided** (§4, D2).
+- The Inbox tab inside `TrackerView` stays working (deep links `?tab=inbox`). Redirect `/pipeline?tab=inbox` to `/explore`, either client-side in TrackerView (`router.replace`) or in `redirects()` with a `has: [{ type: "query", key: "tab", value: "inbox" }]` condition (check that the Next docs support it).
+- Each board column gets a small caption naming its feeding section (Find jobs / Apply / Meet & convince / Close / Exits). Columns, order and drag logic stay unchanged. Inbox and SKIP never show on the board (already the case).
+
+Acceptance: dragging a card between columns writes the same status and event as before. The List layout gives the same result as before.
+
+### Phase 6: Navigation rewire
+`lib/nav.ts`:
+- `NAV` groups and rows as in §1. Keep the `NavSection` shape, and give new rows `href` values for the new routes.
+- Keep `also` on the right rows, so they stay highlighted on their sub-pages:
+  - Triage `also`: `/pipeline/new`
+  - Evaluate `also`: `/pipeline/compare`
+  - Application kit `also`: none. The per-application page `/pipeline/[id]` lights the Board row.
+  - Interview kit `also`: `/story-bank`
+  - Board `also`: `/pipeline/*` (the application page)
+  - You rows: **unchanged** (`also` for `/portals`, `/scheduled-scans`, artefacts hidden pages)
+- Rename the "Find & apply" group. The group labels become `Find jobs`, `Apply`, `Meet & convince`, `Funnel`, `You`.
+- `sidebarItems`, `sectionTabs`, `allPages`: keep their signatures. `allPages` adds `/evaluate`, `/apply`, `/interview`, `/close`, keeps Story bank, Add a job and Settings, and adds `FORMERLY` aliases ("Pipeline" → Board, "Find jobs"/"Explore" → Triage).
+- **No sidebar counts (decided).** Do not add badges to rows.
+- `tabItems` (phone, 5 tabs): Today · Find (`/explore`, active on Triage/Evaluate) · Add (`/workspace`) · **Funnel** (`/pipeline`, active on Apply/Follow-ups/Interview/Close/Board/Analytics) · You. Keep the tab `key` as `pipeline` if tests or analytics read it; only the label changes.
+- `DesktopChrome`: group headings already render from `group`. Check the visual: 16px between groups, 4px within (existing rule).
+- `CommandPalette`: uses `allPages`, so no change beyond the data.
+
+`tests/nav.test.ts`, updated so it **keeps the guarantee** that no old destination drops out:
+- `BEFORE` is unchanged, plus the new routes must be in the palette.
+- The row count assertion becomes **12** for members (Today, Triage, Evaluate, Application kit, Follow-ups, Interview kit, Close the deal, Board, Analytics, True North, Artefacts, Career tools) and 13 with Admin.
+- Active-row assertions: `/explore` → triage, `/evaluate` → evaluate, `/apply` → kit, `/interview` and `/story-bank` → interview, `/close` → close, `/pipeline` and `/pipeline/abc` → board, `/followups` → followups. You assertions are unchanged.
+- Section-tab assertions for True North and Artefacts are unchanged.
+
+### Phase 7: Polish and verification
+- Minimalism pass on the new pages. Check each one:
+  - one primary button per screen
+  - helper text in `text-jh-mute`, body text no wider than 65ch
+  - spacing between groups larger than spacing within them
+  - an empty state on every list
+- Keyboard: step strip and picker reachable with Tab, `aria-current` on the current step or item, visible focus.
+- Phone width: picker stacks above content, step strip scrolls horizontally.
+- Run all gates. Click through in the preview:
+  - Scan
+  - Triage → Evaluate → Apply → (checklist) Applied
+  - Follow-ups reply accept
+  - Interview steps
+  - Close → Outcome → Hired
+  - board drag
+  - every old URL listed in `tests/nav.test.ts` `BEFORE`, plus the redirects
+- Update `docs/` only where a doc describes the old nav (search for "Find & apply").
+
+---
+
+## 3. Files touched (expected)
+
+New: `components/flow/{StepStrip,AppPicker,StepTools,NextStep}.tsx`, `lib/flow/steps.ts`, `lib/pipeline/skip.ts`, `lib/pipeline/kitTools.ts`, `app/(app)/{evaluate,apply,interview,close}/page.tsx`, `tests/flowSteps.test.ts`.
+
+Edited:
+- `lib/nav.ts`, `tests/nav.test.ts`
+- `components/pipeline/DiscoverView.tsx` (header, embed InboxView, drop the inbox link)
+- `components/pipeline/TrackerView.tsx` (layout default, inbox redirect)
+- `components/pipeline/ApplicationPage.tsx` (import KIT/INTERVIEW from `lib/pipeline/kitTools.ts`, use `markSkip`, anchor ids)
+- `components/pipeline/PipelineBoard.tsx` (column captions only)
+- `next.config.ts` (redirects, if used)
+
+Not touched: `lib/pipeline/stages.ts`, `lib/pipeline/careerops/**` (generated, do not edit), Firestore rules/indexes, API routes, extension, Today, profile/You pages.
+
+---
+
+## 4. Decisions (confirmed by the owner)
+
+- **D1. One place at a time.** A role is in Evaluate or Apply, never both. The split is derived from existing kit drafts (`kitStarted`). CTA: **Start application →**, which drafts Company research (kit step 1) and moves the role to Apply. **Skip** is the alternative.
+- **D2. Board is the default** on `/pipeline`. List stays as a toggle.
+- **D3. Phone tab label: "Funnel".**
+- **D4. No sidebar counts.**
+- **D5. For / Against kept**, read from the report's Machine Summary through the existing `scoreLevers` parser (strengths vs blockers + gaps). No new AI output.
+
+If anything else in this plan is unclear while building, stop and ask. Don't guess.
+
+## 5. Out of scope (from the mockup, deliberately not built)
+- Sidebar variant B (all steps) and the mockup's test mode / "was" tags / review notes: these are review tools only.
+- Any automatic status change not listed in §0.3.
+- Renaming any status (including Assessment → Pre-screened).
+
+## 6. Lean UX check (before Phase 6 ships)
+Run the mockup's first-click test (top bar → "Start user test", 8 tasks, at least 5 participants). If a task scores below 4 out of 5, change that part of the nav before merging Phase 6. Phases 1–5 can merge first: they add pages but leave the current nav working (Phase 5's board default is visible on its own).
