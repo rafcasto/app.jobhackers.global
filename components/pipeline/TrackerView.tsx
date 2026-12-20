@@ -30,7 +30,8 @@ import PipelineBoard from "./PipelineBoard";
 
 type MarketFilter = "all" | Market;
 type PipelineLayout = "list" | "board";
-const parseLayout = (raw: string | null): PipelineLayout => (raw === "board" ? "board" : "list");
+/** Board unless the member chose List (the board is the default; Settings › Display can turn it off). */
+const parseLayout = (raw: string | null): PipelineLayout => (raw === "list" ? "list" : "board");
 
 /** Inbox · Active · Closed on top; the status tabs underneath as one Status filter. Every career-ops tab stays reachable. */
 type Group = "inbox" | "active" | "closed";
@@ -62,6 +63,9 @@ export default function TrackerView() {
   // Default: the inbox when something waits there, else ALL.
   const tab: PipelineTab = chosen ?? (inboxCount > 0 ? "INBOX" : "ALL");
   useEffect(() => { if (open) router.replace(appHref(open)); }, [open, router]);
+  // ?tab=inbox — the inbox has its own page now (Triage): old links land there.
+  const inboxLink = !!tabParam && tabFromParam(tabParam) === "INBOX";
+  useEffect(() => { if (inboxLink) router.replace("/explore"); }, [inboxLink, router]);
   // ?add=1 — "Just track it" from the Add a job chooser: open the Add application sheet, then drop the param.
   const trackNow = params.get(TRACK_PARAM) === "1";
   const adding = trackNow;
@@ -75,7 +79,7 @@ export default function TrackerView() {
   // Bulk status and the visa-sponsor sweep open from More; the row checkboxes show only while bulk is on.
   const [bulk, setBulk] = useState(false);
   const [sweep, setSweep] = useState(false);
-  // Visible vs hidden market (lib/pipeline/market.ts), and the opt-in board (off until turned on here or in Settings).
+  // Visible vs hidden market (lib/pipeline/market.ts), and the board (on unless turned off here or in Settings).
   const [market, setMarket] = useState<MarketFilter>("all");
   const boardOn = useBoardOn();
   const [layout, setLayout] = useLocalPref<PipelineLayout>("jh:pipeline-layout", parseLayout, (v) => v);

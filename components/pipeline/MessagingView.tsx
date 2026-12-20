@@ -115,7 +115,7 @@ export default function MessagingView() {
           {tab === "followups" && !p.followupsEnabled ? (
             <div className="card p-6"><EmptyState title="Follow-ups are off" body="You turned follow-ups off in Settings (career-ops' follow_ups.enabled). Your logged follow-ups are kept; turn it back on to see due dates again." action={<Link href="/settings" className="btn-secondary btn-sm">Open Settings</Link>} /></div>
           ) : tab === "followups" && (p.followups.length === 0 && p.retiredFollowups.length === 0 ? (
-            <div className="card p-6"><EmptyState title="Nothing to chase" body="Follow-ups start once an application is Applied. Mark one applied on the Pipeline and its first follow-up date appears here." action={<Link href="/pipeline?tab=tracked" className="btn-secondary btn-sm">Open pipeline</Link>} /></div>
+            <div className="card p-6"><EmptyState title="Nothing to chase" body="Follow-ups start once an application is Applied. Mark one applied on the Pipeline and its first follow-up date appears here." action={<Link href="/pipeline?tab=tracked" className="btn-secondary btn-sm">Open board</Link>} /></div>
           ) : (
             <section className="space-y-3" aria-label="Follow-ups">
               {linked.length > 0 && <MailSuggestions pipeline={p} />}
