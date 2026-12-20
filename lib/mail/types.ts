@@ -2,6 +2,10 @@
 // What the browser sees lives at users/{uid}/settings/mailbox (no secrets). The OAuth tokens live server-side only,
 // encrypted, in the top-level `mailTokens` collection that the Firestore rules close to every client.
 
+// The extension's typecheck reaches this file through lib/pipeline/types.ts and has no Node types (extension/tsconfig.json:
+// "types": ["chrome"]). Declared here so `process.env` reads the same under both configs; Next still inlines the value.
+declare const process: { env: Record<string, string | undefined> };
+
 export const MAIL_PROVIDERS = ["gmail", "outlook", "imap"] as const;
 export type MailProvider = (typeof MAIL_PROVIDERS)[number];
 export const isMailProvider = (v: unknown): v is MailProvider => (MAIL_PROVIDERS as readonly unknown[]).includes(v);
