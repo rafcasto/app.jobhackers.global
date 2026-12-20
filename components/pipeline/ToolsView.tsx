@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import PageHeader from "@/components/shell/PageHeader";
-import { createDoc, paths, useLiveDoc } from "@/lib/firestore/db";
+import { paths, useLiveDoc } from "@/lib/firestore/db";
+import { addPitch } from "@/lib/pipeline/pitchWrites";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { TOOLS } from "@/lib/modes/tools";
 import type { Application, Workbook } from "@/lib/pipeline/types";
@@ -42,11 +43,11 @@ export default function ToolsView() {
     return input || "Run it on my profile and CV.";
   };
 
-  async function trackSpeculative(text: string) {
+  // The pitch lands in Triage (Inbox), as career-ops' gambit has it: Speculative only once it's sent. The drafted text stays on the row.
+  async function trackPitch(text: string) {
     if (!p.uid || !pitch.company.trim()) return;
-    const ref = await createDoc(paths.applications(p.uid), { company: pitch.company.trim(), role: pitch.role.trim() || "Create-a-role pitch", url: "", source: "gambit", market: "hidden", industry: "", score: null, state: "speculative", stateAt: p.today, discoveredAt: p.today, appliedAt: null, discardReason: null, notes: "", email: text, updatedAt: Date.now() });
-    await createDoc(paths.statusEvents(p.uid), { applicationId: ref.id, from: null, to: "speculative", at: p.today, source: "web", note: "Create-a-role pitch (gambit)" });
-    router.push(appHref(ref.id));
+    const id = await addPitch(p.uid, { company: pitch.company, role: pitch.role, today: p.today, email: text });
+    router.push(appHref(id));
   }
 
   return (
@@ -70,7 +71,7 @@ export default function ToolsView() {
                     <div className="flex flex-wrap items-end gap-2">
                       <div><label className="label" htmlFor="g-co">Company</label><input id="g-co" className="field h-9 py-0" value={pitch.company} onChange={(e) => setPitch({ ...pitch, company: e.target.value })} /></div>
                       <div><label className="label" htmlFor="g-ro">Role you pitched</label><input id="g-ro" className="field h-9 py-0" value={pitch.role} onChange={(e) => setPitch({ ...pitch, role: e.target.value })} /></div>
-                      <button type="button" onClick={() => trackSpeculative(text)} disabled={!pitch.company.trim()} className="btn-primary btn-sm">Track as Speculative</button>
+                      <button type="button" onClick={() => trackPitch(text)} disabled={!pitch.company.trim()} className="btn-primary btn-sm">Add to Triage</button>
                     </div>
                   ) : undefined} />}
               </div>

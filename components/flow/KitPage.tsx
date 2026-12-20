@@ -8,7 +8,7 @@ import { EmptyState, StatePill } from "@/components/pipeline/shared";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
-import { currentStep, flowPage, pickRows, resolveTool, type FlowPageKey } from "@/lib/flow/steps";
+import { currentStep, flowPage, pickRows, resolveTool, stepsFor, type FlowPageKey } from "@/lib/flow/steps";
 import AppPicker from "./AppPicker";
 import StepStrip from "./StepStrip";
 import StepTools from "./StepTools";
@@ -35,7 +35,8 @@ export default function KitPage({ page, eyebrow, intro, pickerTitle, empty, incl
   const def = flowPage(page);
   const rows = pickRows(p.applications, def.picker!, include);
   const app = rows.find((a) => a.id === params.get("id")) ?? rows[0] ?? null;
-  const step = currentStep(def.steps, params.get("step"))!;
+  const steps = stepsFor(def, app);
+  const step = currentStep(steps, params.get("step"))!;
   const instead = app && override?.(app, p);
   return (
     <div className="space-y-6">
@@ -43,7 +44,7 @@ export default function KitPage({ page, eyebrow, intro, pickerTitle, empty, incl
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : !app ? (
         <div className="card p-6"><EmptyState {...empty} /></div>
       ) : (<>
-        <StepStrip steps={def.steps} label={`${def.label} steps`} />
+        <StepStrip steps={steps} label={`${def.label} steps`} />
         <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
           <AppPicker applications={p.applications} picker={def.picker!} include={include} title={pickerTitle} empty={empty} />
           <div className="min-w-0 space-y-6">
@@ -61,7 +62,7 @@ export default function KitPage({ page, eyebrow, intro, pickerTitle, empty, incl
             </section>
             {instead || (<>
               <StepTools heading={step.label} intro={step.intro} tools={step.tools.map((t) => resolveTool(t, app.id))} />
-              <NextStep steps={def.steps} final={final(app)} />
+              <NextStep steps={steps} final={final(app)} />
             </>)}
           </div>
         </div>

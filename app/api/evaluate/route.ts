@@ -6,6 +6,7 @@ import { executeEvaluation, startRun } from "@/lib/server/evaluate";
 import { isRunning, type RowEvaluationRun } from "@/lib/pipeline/evaluationRunState";
 import { parseEvaluationOptions } from "@/lib/modes/evaluatePrompt";
 import type { Application } from "@/lib/pipeline/types";
+import { gambitMessage, isPitch } from "@/lib/pipeline/pitch";
 
 export const runtime = "nodejs";
 // The run happens after the response (after()), inside this same limit — lib/pipeline/evaluationRunState.ts RUN_LIMIT_MS
@@ -29,7 +30,6 @@ export async function POST(req: Request) {
   if (!anthropicConfigured()) return new Response("The engine isn't configured yet (ANTHROPIC_API_KEY).", { status: 503 });
   const body = (await req.json().catch(() => null)) as Body | null;
   const message = str(body?.message, 400_000), jd = str(body?.jd, 300_000).trim(), url = str(body?.url, 2_000).trim();
-  if (!message.trim() || !jd) return new Response("Paste or fetch the posting first.", { status: 400 });
   const today = typeof body?.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   let sections: string[] | null = null;
   if (body?.sections != null) {
@@ -46,8 +46,18 @@ export async function POST(req: Request) {
   if (applicationId) {
     const snap = await db.doc(`${base}/applications/${applicationId}`).get();
     if (!snap.exists) return new Response("That row no longer exists.", { status: 404 });
-    if (isRunning((snap.data() as { evaluationRun?: RowEvaluationRun }).evaluationRun, now)) return new Response("This row is already being evaluated. It updates when that run finishes.", { status: 409 });
-  } else {
+    const row = snap.data() as Application;
+    if (isRunning(row.evaluationRun as RowEvaluationRun | undefined, now)) return new Response("This row is already being evaluated. It updates when that run finishes.", { status: 409 });
+    // A pitch (no posting): career-ops' gambit is its evaluation, with the company and the role idea from the row.
+    if (isPitch(row)) {
+      const pitchMessage = gambitMessage(row, today);
+      const runId = await startRun(user.uid, applicationId, { url: "", jd: "", sections: null, autoPipeline: false });
+      after(() => executeEvaluation(user.uid, user.email, runId, applicationId, { message: pitchMessage, url: "", jd: "", today, liveness: null, sections: null, mode: "gambit" }).then(() => undefined));
+      return Response.json({ runId, applicationId });
+    }
+  }
+  if (!message.trim() || !jd) return new Response("Paste or fetch the posting first.", { status: 400 });
+  if (!applicationId) {
     // A posting not yet on the tracker gets its row now, in the inbox, so the run — and a question it may ask — has a home.
     // createdAt is required: the browser lists rows with orderBy("createdAt"), which leaves out a document without it.
     const ref = await db.collection(`${base}/applications`).add({

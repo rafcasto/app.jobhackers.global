@@ -32,6 +32,7 @@ export default function PipelineRow({ app, selected, onToggle, focused, next, sh
         <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{app.company} <span className="font-body text-sm font-normal text-jh-mute">· {app.role}</span></span>
         <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-jh-mute">
           <MarketTag app={app} quiet={!showState} className="max-w-full" />
+          {inbox && app.source === "gambit" && <span className="pill-neutral whitespace-nowrap">Pitch · no posting</span>}
           {run ? <span className={`truncate ${run === "Evaluating…" ? "animate-pulse text-jh-ink" : "text-jh-red"}`}>{run}</span>
             : sub && <span className="min-w-0 truncate">{sub}</span>}
         </span>

@@ -9,6 +9,8 @@ import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import { kitSkipNote, markSkip } from "@/lib/pipeline/skip";
+import { isPitch } from "@/lib/pipeline/pitch";
+import { markPitchSent } from "@/lib/pipeline/pitchWrites";
 import KitPage from "./KitPage";
 import { useFlowParams } from "./useFlowParams";
 
@@ -28,7 +30,26 @@ export default function ApplyView() {
       empty={{ title: "No role picked yet", body: "Choose Start application → on an evaluated role.", action: <Link href="/evaluate" className="btn-secondary btn-sm">Go to Evaluate</Link> }}
       focusExtra={(app, pipeline) => <SkipLink app={app} pipeline={pipeline} />}
       override={(app, pipeline) => running && app.id === wanted ? <SheetInline><ResearchSheet app={app} pipeline={pipeline} onClose={() => router.replace(hrefWith({ run: null }))} /></SheetInline> : null}
-      final={(app) => <Link href={appHref(app.id, "apply")} className="btn-primary btn-sm">I applied →</Link>} />
+      final={(app) => isPitch(app) ? <PitchSent app={app} pipeline={p} /> : <Link href={appHref(app.id, "apply")} className="btn-primary btn-sm">I applied →</Link>} />
+  );
+}
+
+/** "I sent the pitch" → Speculative (career-ops' gambit Step 9). Not Applied; the role leaves the kit once it's sent. */
+function PitchSent({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function sent() {
+    if (!pipeline.uid) return;
+    setBusy(true); setError(null);
+    try { if (!(await markPitchSent(pipeline.uid, app, pipeline.today))) setError("Only an Evaluated pitch can be marked sent."); }
+    catch (e) { setError(e instanceof Error ? e.message : "Couldn't save."); }
+    finally { setBusy(false); }
+  }
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <button type="button" onClick={() => void sent()} disabled={busy || !pipeline.uid} className="btn-primary btn-sm">{busy ? "Saving…" : "I sent the pitch"}</button>
+      {error && <span role="alert" className="text-xs text-jh-red">{error}</span>}
+    </span>
   );
 }
 

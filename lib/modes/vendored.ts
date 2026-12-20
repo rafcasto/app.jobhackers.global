@@ -181,6 +181,24 @@ const NO_SCRIPTS = "- The scripts and files the mode names (doctor.mjs, upskill.
 const tool = (key: Parameters<typeof vendoredMode>[0]["key"], mode: string, map: string, output: string, o: { writing?: boolean; recruiterSide?: boolean } = {}) =>
   vendoredMode({ key, mode, map: `${map}\n${NO_SCRIPTS}`, output, ...o });
 
+/** gambit as the evaluation of a pitch row (Triage › Evaluate on a row with no posting): an unattended server run that
+ *  picks its own role idea, and whose report the portal saves like an evaluation (status from `recommend`). */
+export const GAMBIT_EVALUATE_INSTRUCTIONS = vendoredMode({
+  key: "gambit", mode: "gambit", writing: true,
+  map: `- This run is unattended: it evaluates a pitch the member added to their tracker (a role the company has not posted). The message carries the company, the member's role idea (or none) and any notes. Nobody answers mid-run.
+- Step 0: the profile JSON stands in for _profile.md, cv.md, article-digest.md and profile.yml. Missing sections: use the defaults Step 0 gives, and say which in G0 instead of telling the user before Step 3.
+- Step 0.5: do not stop. Use the company as named; if the name is ambiguous, pick the entity that best fits the role idea and the member's archetypes, and say which in G0, with the others you set aside.
+- Step 1: use web search for the research; there is no Playwright. Cite every source.
+- Step 3: do not stop. Rank the 2–3 theses in Step 2's table and pursue the top-ranked one (the member's role idea, when the evidence supports it). Keep the full table in G0.
+- Step 3b: no script. Leave \`num\` empty in the Machine Summary.
+- Step 5: no PDF, no files. Write the keywords and the tailoring notes in the report; the member drafts the CV and the cover letter from the Application kit.
+- Steps 6–7: the decision-maker and alternates go in the report; write the pitch package (cold email, LinkedIn DM, one-page memo) inline under \`## Documents\`. For a skip, write what Step 9 says and no package.
+- Step 8 as written: \`recommend\` is send, hold or skip. In \`## E) Conviction & Go/No-Go\`, write the three legs first, one bullet each, exactly: \`- (a) Evidenced need — strong: {one line}\`, \`- (b) Strong fit — weak: {one line}\`, \`- (c) Reachable decision-maker — strong: {one line}\` (each strong or weak), then the recommendation.
+- Step 9: the report is your answer. No tracker file, no merge, no set-status: the portal sets Evaluated (send, hold) or SKIP (skip) from \`recommend\`, and Speculative only when the member confirms the pitch was sent.
+${NO_SCRIPTS}`,
+  output: "The gambit report in Markdown, exactly in Step 9's structure: the `# Gambit: {Company} — {Proposed Role}` header lines, the body sections in order, then `## Machine Summary` with its YAML block (every key, `recommend` one of send | hold | skip, `score` the numeric conviction).",
+});
+
 export const TOOL_INSTRUCTIONS: Record<string, string> = {
   titles: tool("titles", "titles", "- Read cv.md and the target roles and archetypes in the profile JSON; the member's message may steer it.", "The mode's suggested titles in Markdown, grouped as it groups them, each with why the CV backs it."),
   upskill: tool("upskill", "upskill", "- The message carries the member's evaluated applications: company, role, score, and each report's gap and requirement sections. That is the pipeline to read across; no liveness checks run.", "The mode's skill-gap analysis and plan, in Markdown."),
@@ -190,7 +208,7 @@ export const TOOL_INSTRUCTIONS: Record<string, string> = {
   expand: tool("expand", "expand", "- Read cv.md, the proof points and the story bank; the message may add context. No GitHub or external evidence is fetched.", "The mode's proposed competencies, in Markdown, each with its evidence and the exact cv.md wording to add, for the member to confirm.", { writing: true }),
   "master-profile": tool("masterProfile", "master-profile", "- The profile JSON is the current master profile; the message may carry sources to check it against.", "The mode's review, in Markdown: what each claim rests on, what is missing, what conflicts."),
   proposal: tool("proposal", "proposal", "- The message carries the gig post. Draft only; never submit.", "The proposal draft in Markdown, then the mode's notes.", { writing: true }),
-  gambit: tool("gambit", "gambit", "- The message carries the company and the idea. No PDF, no tracker write: the member tracks it as Speculative from the page.", "The mode's pitch in Markdown — the message to send and the one-page outline — then the mode's notes.", { writing: true }),
+  gambit: tool("gambit", "gambit", "- The message carries the company and the idea. No PDF, no tracker write: the member adds it to Triage from the page, and it becomes Speculative only once they confirm they sent it.", "The mode's pitch in Markdown — the message to send and the one-page outline — then the mode's notes.", { writing: true }),
   "eu-swe": tool("euSwe", "eu-swe", "- The message carries the posting; advisory only.", "The mode's calibration, in Markdown."),
   ideas: tool("ideas", "ideas", "- The message carries the posting and its evaluation report; the gaps are the report's.", "The mode's ideas, in Markdown."),
   "hm-audit": tool("hmAudit", "pdf/hm-audit", "- The message carries the posting, the evaluation and the tailored CV (Markdown or the PDF payload as JSON). There is no PDF step to sit between.", "The mode's hiring-manager read, in Markdown, ending with the fixes to make.", { recruiterSide: true }),

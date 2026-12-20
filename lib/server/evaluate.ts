@@ -12,8 +12,10 @@ import { contextText } from "../modes/context";
 import { languageBlock } from "../modes/language";
 import { ENGINE_RULES } from "../modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS, focusedEvaluateInstructions } from "../modes/evaluatePrompt";
-import { STOP_NOTE_PREFIX } from "../pipeline/evaluation";
-import { evaluatedNote, evaluatedRow, evaluationOutcome } from "../pipeline/evaluationOutcome";
+import { STOP_NOTE_PREFIX, parseMachineSummary, parseStopNote, summaryForRow } from "../pipeline/evaluation";
+import { STOPPED_HINT, evaluatedNote, evaluatedRow, evaluationOutcome } from "../pipeline/evaluationOutcome";
+import { GAMBIT_EVALUATE_INSTRUCTIONS } from "../modes/vendored";
+import { gambitTarget, hasGambitReport, readRecommend, recommendNote } from "../pipeline/pitch";
 import type { EvaluationRun, EvaluationRunStatus, RowEvaluationRun } from "../pipeline/evaluationRunState";
 import type { BatchResult } from "../pipeline/evaluateRun";
 import type { Application, Workbook } from "../pipeline/types";
@@ -33,6 +35,8 @@ export interface EvaluateInput {
   liveness: Application["liveness"] | null;
   /** Focused evaluation sections; null for the full evaluation. */
   sections: string[] | null;
+  /** "gambit": a pitch row (no posting) — career-ops' gambit runs as its evaluation (lib/pipeline/pitch.ts). */
+  mode?: "gambit";
 }
 
 const runPath = (uid: string, id: string) => `users/${uid}/evaluationRuns/${id}`;
@@ -65,8 +69,9 @@ export async function executeEvaluation(uid: string, email: string | null, runId
   try {
     const workbook = ((await db.doc(`users/${uid}/workbook/sections`).get()).data() ?? {}) as Workbook;
     const model = await modelFor("evaluate");
-    const focused = input.sections ? focusedEvaluateInstructions(input.sections) : null;
-    const useSearch = WEB_SEARCH_ON && (!focused || (input.sections ?? []).includes("research"));
+    const gambit = input.mode === "gambit";
+    const focused = !gambit && input.sections ? focusedEvaluateInstructions(input.sections) : null;
+    const useSearch = WEB_SEARCH_ON && (gambit || !focused || (input.sections ?? []).includes("research"));
     const langBlock = languageBlock(workbook, { markets: true, modeFile: "evaluation" });
     const startedAt = Date.now();
     const stream = anthropicClient().messages.stream({
@@ -74,7 +79,7 @@ export async function executeEvaluation(uid: string, email: string | null, runId
       max_tokens: EVALUATE_MAX_TOKENS,
       output_config: { effort: effortFor(model, "high") },
       system: [
-        { type: "text", text: `${ENGINE_RULES}\n\nTask: ${focused ?? EVALUATE_INSTRUCTIONS}`, cache_control: { type: "ephemeral" } },
+        { type: "text", text: `${ENGINE_RULES}\n\nTask: ${gambit ? GAMBIT_EVALUATE_INSTRUCTIONS : focused ?? EVALUATE_INSTRUCTIONS}`, cache_control: { type: "ephemeral" } },
         ...(langBlock ? [{ type: "text" as const, text: langBlock, cache_control: { type: "ephemeral" as const } }] : []),
         { type: "text", text: contextText(workbook, CONTEXT_CHARS) },
       ],
@@ -93,6 +98,8 @@ export async function executeEvaluation(uid: string, email: string | null, runId
     if (final.stop_reason === "max_tokens") text += `${STOP_NOTE_PREFIX}max_tokens — the output cap (${EVALUATE_MAX_TOKENS} tokens) was reached before the end_`;
     else if (final.stop_reason === "refusal") text += `${STOP_NOTE_PREFIX}refusal — the model declined${final.stop_details?.category ? ` (${final.stop_details.category})` : ""}_`;
     else if (!text.trim()) text += `${STOP_NOTE_PREFIX}no text — the model returned nothing${final.stop_reason ? ` (${final.stop_reason})` : ""}_`;
+
+    if (gambit) return await saveGambit(uid, applicationId, text, input.today, mark);
 
     const out = evaluationOutcome(text, { jd: input.jd, workbook });
     const current = (await row.get()).data() as Application | undefined;
@@ -128,6 +135,32 @@ export async function executeEvaluation(uid: string, email: string | null, runId
     await mark("error", { text, error: message }).catch(() => {});
     return { kind: "error", message };
   }
+}
+
+/** A finished gambit run, saved like an evaluation: the report, the conviction as the score, the summary — and the status
+ *  from `recommend` (send/hold → Evaluated, skip → SKIP) with a status event. Anything off-format waits for review. */
+async function saveGambit(uid: string, applicationId: string, text: string, today: string, mark: (status: EvaluationRunStatus, fields: Partial<EvaluationRun>) => Promise<void>): Promise<BatchResult> {
+  const halted = parseStopNote(text);
+  if (halted || !hasGambitReport(text)) {
+    const message = `${halted ? `The model stopped before finishing: ${halted}.` : "The model returned no gambit report."} ${STOPPED_HINT}`;
+    await mark("error", { text, error: message });
+    return { kind: "error", message };
+  }
+  const summary = parseMachineSummary(text), recommend = readRecommend(text);
+  if (!summary || !recommend) {
+    const reasons = [...(!summary ? ["no Machine Summary"] : []), ...(!recommend ? ["no recommend (send, hold or skip)"] : [])];
+    await mark("review", { text, reasons });
+    return { kind: "review", note: `Report to review — ${reasons.join(", ")}` };
+  }
+  const db = adminDb(), row = db.doc(rowPath(uid, applicationId));
+  const current = (await row.get()).data() as Application | undefined;
+  if (!current) { await mark("review", { text, reasons: ["the row was deleted while it ran"] }); return { kind: "error", message: "The row was deleted while it ran." }; }
+  const to = gambitTarget(current.state, recommend);
+  await row.set({ report: text, score: summary.score, summary: summaryForRow(summary), evaluationScope: "full", evaluationSections: null, ...(to !== current.state ? { state: to, stateAt: today } : {}), updatedAt: Date.now() }, { merge: true });
+  await db.collection(`users/${uid}/statusEvents`).add({ applicationId, from: current.state, to, at: today, source: "mode", note: recommendNote(recommend), createdAt: Date.now() });
+  await ensureReportNumAdmin(uid, applicationId);
+  await mark("done", { text, saved: true, score: summary.score, to });
+  return to === "skip" ? { kind: "skip", note: recommendNote(recommend) } : { kind: "evaluated", score: summary.score, decision: recommendNote(recommend) };
 }
 
 /** lib/pipeline/reportNum.ts on the Admin SDK: the row's number, handed out once from the member's counter. */
