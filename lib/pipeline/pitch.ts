@@ -1,3 +1,5 @@
+import { parse as parseYaml } from "yaml";
+import { machineSummarySection } from "./evaluation";
 import { marketOf } from "./market";
 import type { ApplicationState } from "./stages";
 import type { Application } from "./types";
@@ -55,4 +57,55 @@ export function gambitMessage(row: Pick<Application, "company" | "role" | "notes
     row.notes?.trim() ? `Notes from the member:\n${row.notes.trim().slice(0, 4_000)}` : "",
     row.email?.trim() ? `A pitch the member drafted earlier with the Career tool (context only):\n${row.email.trim().slice(0, 8_000)}` : "",
   ].filter(Boolean).join("\n\n");
+}
+
+// The Evaluate card's For / Against for a pitch, read from the gambit report — no new AI output. gambit's Machine Summary
+// has no strengths or gaps; it has the need (top_gap), the decision-maker, stage and comp, and section E grades the three
+// legs of Step 8's gate. Strong legs read as For, weak ones as Against; a weak evidenced need (a SKIP) is a blocker.
+
+export interface PitchLeg { leg: "a" | "b" | "c"; strong: boolean; text: string }
+const LEG_NAME = { a: "Evidenced need", b: "Fit", c: "Decision-maker" } as const;
+const WEAK = /\b(weak|fail\w*|not|no|missing|unclear|partial\w*|thin|unproven|unknown|none)\b|❌|✗|⚠/i;
+const STRONG = /\b(strong|holds?|pass\w*|yes|met|clear|evidenced|cited|found)\b|✅|✓/i;
+
+/** Section E's three legs, as the instructions ask for them (`- (a) Evidenced need — strong: …`); tolerant of drift. */
+export function pitchLegs(report: string): PitchLeg[] {
+  const e = String(report ?? "").match(/^##[ \t]*E\)[^\n]*\n([\s\S]*?)(?=^##[ \t]|(?![\s\S]))/m)?.[1] ?? "";
+  const out: PitchLeg[] = [];
+  for (const line of e.split("\n")) {
+    const m = line.match(/^\s*(?:[-*]|\d+\.)?\s*(?:\*\*)?\(?([abc])\)\s*(.+)$/i);
+    if (!m) continue;
+    const leg = m[1].toLowerCase() as PitchLeg["leg"];
+    if (out.some((l) => l.leg === leg)) continue;
+    const body = m[2].replace(/\*\*/g, "").trim();
+    const graded = body.match(/[—–:-]\s*(strong|weak)\b\s*[:—–-]?\s*(.*)$/i);
+    const strong = graded ? graded[1].toLowerCase() === "strong" : !WEAK.test(body) && STRONG.test(body);
+    const why = (graded ? graded[2] : body.replace(/^[^—–:]*[—–:]\s*/, "")).trim();
+    out.push({ leg, strong, text: why ? `${LEG_NAME[leg]}: ${why}` : LEG_NAME[leg] });
+  }
+  return out;
+}
+
+/** gambit's own Machine Summary keys (the shared parser drops them). */
+export function pitchSummary(report: string): { topGap: string; decisionMaker: string; stage: string; comp: string } | null {
+  const fence = machineSummarySection(report).match(/```(?:yaml)?\s*\n([\s\S]*?)\n\s*```/)?.[1];
+  if (!fence) return null;
+  let raw: unknown;
+  try { raw = parseYaml(fence, { strict: false, uniqueKeys: false }); } catch { return null; }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const str = (k: string) => (typeof r[k] === "string" || typeof r[k] === "number" ? String(r[k]).trim() : "");
+  return { topGap: str("top_gap"), decisionMaker: str("decision_maker"), stage: str("stage"), comp: str("comp_estimate") };
+}
+
+/** For / Against / facts for a pitch's Evaluate card. Legs win; the summary fills in when a leg wasn't written. */
+export function pitchReasons(report: string): { facts: string[]; pros: string[]; cons: { text: string; blocker: boolean }[] } {
+  const s = pitchSummary(report), legs = pitchLegs(report), recommend = readRecommend(report);
+  const has = (leg: PitchLeg["leg"]) => legs.some((l) => l.leg === leg);
+  const pros = legs.filter((l) => l.strong).map((l) => l.text);
+  const cons = legs.filter((l) => !l.strong).map((l) => ({ text: l.text, blocker: l.leg === "a" }));
+  if (s?.topGap && !has("a") && recommend !== "skip") pros.push(`Need: ${s.topGap}`);
+  if (recommend === "skip" && !has("a")) cons.unshift({ text: "No evidenced need", blocker: true });
+  if (s?.decisionMaker && !has("c")) pros.push(`Decision-maker: ${s.decisionMaker}`);
+  return { facts: [s?.stage, s?.comp].filter((x): x is string => !!x), pros, cons };
 }

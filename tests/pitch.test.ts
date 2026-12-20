@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gambitMessage, gambitTarget, hasGambitReport, isPitch, newPitchRow, pitchSent, readRecommend, recommendNote, recommendStatus } from "../lib/pipeline/pitch";
 import { kitStarted } from "../lib/pipeline/kitTools";
+import { evaluateCard } from "../lib/flow/evaluate";
+import { pitchLegs } from "../lib/pipeline/pitch";
 import { PITCH_SUBMIT, flowPage, pickRows, stepsFor } from "../lib/flow/steps";
 import { STATES, stageOf } from "../lib/pipeline/stages";
 import type { Application } from "../lib/pipeline/types";
@@ -77,4 +79,32 @@ test("gambit's message carries the company and the role idea", () => {
   assert.match(m, /Company: Acme/);
   assert.match(m, /none given/);
   assert.match(gambitMessage({ company: "Acme", role: "Head of DevRel", notes: "Met the CTO" }, "2026-12-20"), /Role idea: Head of DevRel[\s\S]*Met the CTO/);
+});
+
+const withLegs = (legs: string, recommend = "hold") => report(recommend).replace("## Machine Summary", `## E) Conviction & Go/No-Go\n\n${legs}\n\n**Recommendation: ${recommend.toUpperCase()}**\n\n## F) Interview Plan\n\n...\n\n## Machine Summary`).replace("mode: gambit", "stage: Series B\ncomp_estimate: \"$180-220K\"\ntop_gap: \"No developer relations function\"\nmode: gambit");
+
+test("a pitch's Evaluate card: strong legs are For, weak legs Against, stage and comp as facts", () => {
+  const rep = withLegs("- (a) Evidenced need — strong: three cited DX complaints\n- (b) Strong fit — weak: no DevRel title yet\n- (c) Reachable decision-maker — strong: Jo Doe, CTO");
+  const c = evaluateCard({ score: 3.6, report: rep, summary: null, source: "gambit" });
+  assert.equal(c.pitch, true);
+  assert.deepEqual(c.pros, ["Evidenced need: three cited DX complaints", "Decision-maker: Jo Doe, CTO"]);
+  assert.deepEqual(c.cons, [{ text: "Fit: no DevRel title yet", blocker: false }]);
+  assert.deepEqual(c.facts, ["Series B", "$180-220K"]);
+});
+
+test("a weak evidenced need is a blocker; legs in loose markdown still read", () => {
+  const legs = pitchLegs(withLegs("1. **(a) Evidenced need:** ❌ not evidenced — no public signal\n2. **(b) Strong fit:** ✅ strong match\n3. **(c) Reachable decision-maker:** not found", "skip"));
+  assert.deepEqual(legs.map((l) => [l.leg, l.strong]), [["a", false], ["b", true], ["c", false]]);
+  const c = evaluateCard({ score: 1.8, report: withLegs("- (a) Evidenced need — weak: nothing cited", "skip"), summary: null, source: "gambit" });
+  assert.deepEqual(c.cons[0], { text: "Evidenced need: nothing cited", blocker: true });
+});
+
+test("no legs written: the need and the decision-maker from the Machine Summary fill For", () => {
+  const rep = report("send").replace("mode: gambit", "top_gap: \"No developer relations function\"\nmode: gambit");
+  const c = evaluateCard({ score: 4.3, report: rep, summary: null, source: "gambit" });
+  assert.deepEqual(c.pros, ["Need: No developer relations function", "Decision-maker: Jo Doe, CTO"]);
+  assert.deepEqual(c.cons, []);
+  const skip = evaluateCard({ score: 1.5, report: report("skip"), summary: null, source: "gambit" });
+  assert.deepEqual(skip.cons, [{ text: "No evidenced need", blocker: true }]);
+  assert.deepEqual(evaluateCard({ score: null, report: "", summary: null, source: "gambit" }).pros, []);
 });

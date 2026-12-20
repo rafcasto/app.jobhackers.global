@@ -193,7 +193,7 @@ export const GAMBIT_EVALUATE_INSTRUCTIONS = vendoredMode({
 - Step 3b: no script. Leave \`num\` empty in the Machine Summary.
 - Step 5: no PDF, no files. Write the keywords and the tailoring notes in the report; the member drafts the CV and the cover letter from the Application kit.
 - Steps 6–7: the decision-maker and alternates go in the report; write the pitch package (cold email, LinkedIn DM, one-page memo) inline under \`## Documents\`. For a skip, write what Step 9 says and no package.
-- Step 8 as written: \`recommend\` is send, hold or skip.
+- Step 8 as written: \`recommend\` is send, hold or skip. In \`## E) Conviction & Go/No-Go\`, write the three legs first, one bullet each, exactly: \`- (a) Evidenced need — strong: {one line}\`, \`- (b) Strong fit — weak: {one line}\`, \`- (c) Reachable decision-maker — strong: {one line}\` (each strong or weak), then the recommendation.
 - Step 9: the report is your answer. No tracker file, no merge, no set-status: the portal sets Evaluated (send, hold) or SKIP (skip) from \`recommend\`, and Speculative only when the member confirms the pitch was sent.
 ${NO_SCRIPTS}`,
   output: "The gambit report in Markdown, exactly in Step 9's structure: the `# Gambit: {Company} — {Proposed Role}` header lines, the body sections in order, then `## Machine Summary` with its YAML block (every key, `recommend` one of send | hold | skip, `score` the numeric conviction).",
