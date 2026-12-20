@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { Application } from "@/lib/pipeline/types";
@@ -9,7 +10,8 @@ import MarketTag, { marketStripe } from "./MarketTag";
 
 /** One application on the Pipeline — in the inbox (with its triage line) or tracked. Selectable when `onToggle` is given. */
 /** `showState={false}`: the list already names the status above the rows (a status heading or the chosen status). */
-export default function PipelineRow({ app, selected, onToggle, focused, next, showState = true }: { app: Application; today: string; selected?: boolean; onToggle?: () => void; focused?: boolean; next?: string; showState?: boolean }) {
+/** `actions`: buttons beside a selectable row (the inbox's Evaluate · Skip), outside its link. */
+export default function PipelineRow({ app, selected, onToggle, focused, next, showState = true, actions }: { app: Application; today: string; selected?: boolean; onToggle?: () => void; focused?: boolean; next?: string; showState?: boolean; actions?: ReactNode }) {
   const inbox = app.state === "discovered";
   const sub = inbox && app.triage ? `quick score: ${app.triage.reason}`
     : inbox && app.triageStatus === "pending" ? "quick score running…"
@@ -42,9 +44,10 @@ export default function PipelineRow({ app, selected, onToggle, focused, next, sh
   return (
     // The stripe sits on a wrapper, not on the <li>: the list's divide-y recolours every <li> border after the first.
     <li>
-      <div className={`-mx-3 grid grid-cols-[1.75rem_minmax(0,1fr)] items-center px-3 has-[:focus-visible]:bg-jh-mist ${stripe} ${focused || selected ? "bg-jh-mist" : ""}`}>
+      <div className={`-mx-3 grid ${actions ? "grid-cols-[1.75rem_minmax(0,1fr)_auto] gap-x-2" : "grid-cols-[1.75rem_minmax(0,1fr)]"} items-center px-3 has-[:focus-visible]:bg-jh-mist ${stripe} ${focused || selected ? "bg-jh-mist" : ""}`}>
         <input type="checkbox" checked={!!selected} onChange={onToggle} aria-label={`Select ${app.company}, ${app.role}`} />
         {link}
+        {actions && <span className="flex items-center gap-3">{actions}</span>}
       </div>
     </li>
   );

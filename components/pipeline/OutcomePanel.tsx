@@ -41,7 +41,7 @@ export default function OutcomePanel({ app, pipeline }: { app: Application; pipe
   }
 
   return (
-    <section className="space-y-3" aria-label="Outcome">
+    <section id="outcome" className="space-y-3" aria-label="Outcome">
       <SectionHeading count={journal.length || undefined}>Outcome</SectionHeading>
       <form onSubmit={record} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">

@@ -53,7 +53,7 @@ export default function AssessmentsPanel({ app, pipeline: p }: { app: Applicatio
   }
 
   return (
-    <section className="space-y-3 rounded-sm border border-jh-line p-3" aria-label="Assessments and take-homes">
+    <section id="assessments" className="space-y-3 rounded-sm border border-jh-line p-3" aria-label="Assessments and take-homes">
       <div className="flex items-center justify-between gap-3">
         <p className="section-label">Assessments and take-homes</p>
         <button type="button" onClick={() => setOpen(!open)} className="quiet text-sm">{open ? "Cancel" : "Log one"}</button>

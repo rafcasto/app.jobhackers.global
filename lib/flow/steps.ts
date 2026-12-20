@@ -1,0 +1,83 @@
+import type { ApplicationState } from "@/lib/pipeline/stages";
+import type { Application } from "@/lib/pipeline/types";
+import { appHref } from "@/lib/pipeline/routes";
+import { INTERVIEW, KIT, kitStarted } from "@/lib/pipeline/kitTools";
+
+// The applicant flow (docs/ux/APPLICANT_FLOW_PLAN.md §1) as data: page → steps → tools. One source for the flow pages,
+// their tests and the palette. Pages only link into what exists: each tool opens an application-page panel or an
+// existing route. Nothing here writes a status; `sets` only labels the step whose existing tool does.
+
+/** A step's tool: a KIT or INTERVIEW draft on the application page (by slug), or an existing route. */
+export type FlowTool = { kind: "kit"; slug: string } | { kind: "interview"; slug: string } | { kind: "route"; route: RouteKey };
+
+/** Existing routes a step links to, with their own copy. `href` takes the application id. */
+export const ROUTES = {
+  people: { label: "People", body: "The recruiter or hiring manager linked to this role, and your mail with them.", href: (id: string) => appHref(id) },
+  "cv-studio": { label: "CV Studio", body: "Fine-tune the tailored CV's wording against the posting's keywords.", href: (id: string) => appHref(id, "cv-studio") },
+  latex: { label: "LaTeX export", body: "Export your CV for Overleaf — a .tex file from your CV or your own .tex.", href: (id: string) => appHref(id, "latex") },
+  "apply-checklist": { label: "Apply checklist", body: "The posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.", href: (id: string) => appHref(id, "apply") },
+  "story-bank": { label: "Story bank", body: "Your STAR+R stories. Interview prep picks which one answers which question; the same bank serves every application.", href: (id: string) => `/story-bank?from=${encodeURIComponent(appHref(id, "interview"))}` },
+  // AssessmentsPanel renders in the application page's Interview section; OutcomePanel in its Status section.
+  assessments: { label: "Assessments", body: "Got a skills test or a take-home? Log it here — it's its own step, not a status.", href: (id: string) => `${appHref(id, "interview")}#assessments` },
+  outcome: { label: "Outcome", body: "Accept, withdraw, or record a rejection.", href: (id: string) => `${appHref(id)}#outcome` },
+} as const;
+export type RouteKey = keyof typeof ROUTES;
+
+export interface FlowStep { key: string; label: string; intro?: string; sets?: ApplicationState; tools: FlowTool[] }
+/** Which applications a page's picker lists: by status, and for Evaluate / Apply by whether a kit draft exists. */
+export interface Picker { states: readonly ApplicationState[]; kit?: "none" | "started" }
+export type FlowPageKey = "triage" | "evaluate" | "apply" | "followups" | "interview" | "close" | "board" | "analytics";
+export interface FlowPage { key: FlowPageKey; label: string; href: string; group: string; states: readonly ApplicationState[]; picker?: Picker; steps: FlowStep[] }
+
+const kit = (slug: string): FlowTool => ({ kind: "kit", slug });
+const iv = (slug: string): FlowTool => ({ kind: "interview", slug });
+const route = (r: RouteKey): FlowTool => ({ kind: "route", route: r });
+
+export const FLOW: readonly FlowPage[] = [
+  { key: "triage", label: "Triage", href: "/explore", group: "Find jobs", states: ["discovered"], steps: [] },
+  { key: "evaluate", label: "Evaluate", href: "/evaluate", group: "Find jobs", states: ["evaluated"], picker: { states: ["evaluated"], kit: "none" }, steps: [] },
+  { key: "apply", label: "Application kit", href: "/apply", group: "Apply", states: ["evaluated"], picker: { states: ["evaluated"], kit: "started" }, steps: [
+    { key: "outreach", label: "Tailor outreach", intro: "Get a person to look at you before you submit.", tools: [kit("research"), kit("email"), route("people")] },
+    { key: "cv", label: "Tailor CV", intro: "Reordered for this posting. Nothing invented.", tools: [kit("tailored-cv"), route("cv-studio"), route("latex"), kit("cv-pdf")] },
+    { key: "cover", label: "Tailor cover letter", intro: "You answer four questions, then it writes 350–420 words.", tools: [kit("cover-letter")] },
+    { key: "submit", label: "Fill & submit", intro: "Answer the form, submit, then mark it applied.", sets: "applied", tools: [kit("answers"), route("apply-checklist")] },
+  ] },
+  { key: "followups", label: "Follow-ups", href: "/followups", group: "Apply", states: ["applied", "responded", "interview"], steps: [] },
+  { key: "interview", label: "Interview kit", href: "/interview", group: "Meet & convince", states: ["responded", "assessment", "interview"], picker: { states: ["responded", "assessment", "interview"] }, steps: [
+    { key: "prep", label: "Preparation", intro: "Who you'll meet and what each of them is checking.", tools: [iv("prep"), iv("plan"), iv("practice"), route("assessments")] },
+    { key: "star", label: "STAR stories", intro: "Match your proof points to the job's requirements; flag the gaps.", tools: [route("story-bank")] },
+    { key: "debrief", label: "Interview debrief", intro: "Right after each round.", tools: [iv("debrief")] },
+    { key: "flags", label: "Red flags", intro: "Even if you get the offer, is it a safe place to join?", tools: [iv("red-flags")] },
+  ] },
+  { key: "close", label: "Close the deal", href: "/close", group: "Meet & convince", states: ["offer"], picker: { states: ["offer"] }, steps: [
+    { key: "negotiate", label: "Negotiate", tools: [iv("salary-gap")] },
+    { key: "contract", label: "Review contract", tools: [iv("offer")] },
+    { key: "gonogo", label: "Go / No-go", sets: "hired", tools: [route("outcome")] },
+  ] },
+  { key: "board", label: "Board", href: "/pipeline", group: "Funnel", states: ["evaluated", "speculative", "applied", "responded", "assessment", "interview", "offer", "hired", "rejected", "discarded", "skip"], steps: [] },
+  { key: "analytics", label: "Analytics", href: "/analytics", group: "Funnel", states: [], steps: [] },
+];
+
+export const flowPage = (key: FlowPageKey): FlowPage => FLOW.find((p) => p.key === key)!;
+
+/** The step `?step=` names, or the page's first step. */
+export function currentStep(steps: readonly FlowStep[], param: string | null | undefined): FlowStep | undefined {
+  return steps.find((s) => s.key === param) ?? steps[0];
+}
+
+/** One tool as a row: label, body and the link into the application, for one application id. */
+export function resolveTool(tool: FlowTool, id: string): { label: string; body: string; href: string } {
+  if (tool.kind === "route") { const r = ROUTES[tool.route]; return { label: r.label, body: r.body, href: r.href(id) }; }
+  const list = tool.kind === "kit" ? KIT : INTERVIEW;
+  const t = list.find((x) => x.slug === tool.slug);
+  if (!t) throw new Error(`Unknown ${tool.kind} tool: ${tool.slug}`);
+  return { label: t.label, body: t.body, href: appHref(id, tool.kind, t.slug) };
+}
+
+/** A picker's rows: a filter over the pipeline's applications, highest score first. `include` keeps one row in view
+ *  regardless (Apply: the role whose first draft is still running). */
+export function pickRows<A extends Pick<Application, "id" | "state" | "score" | "stateAt"> & Parameters<typeof kitStarted>[0]>(applications: readonly A[], picker: Picker, include?: string | null): A[] {
+  return applications
+    .filter((a) => (include && a.id === include) || (picker.states.includes(a.state) && (!picker.kit || (picker.kit === "started") === kitStarted(a))))
+    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.stateAt ?? "").localeCompare(a.stateAt ?? ""));
+}

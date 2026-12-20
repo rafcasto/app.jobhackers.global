@@ -16,6 +16,11 @@ const EMPTY: Record<BoardColumn, string> = {
   assessment: STATE_DESCRIPTION.assessment, interview: STATE_DESCRIPTION.interview, offer: "Offers land here", hired: STATE_DESCRIPTION.hired,
   closed: "Rejected, Discarded and SKIP land here",
 };
+/** Which flow section feeds each column — a caption only; columns, order and drag are unchanged. */
+const FED_BY: Record<BoardColumn, string> = {
+  evaluated: "Find jobs", applied: "Apply", responded: "Meet & convince", assessment: "Meet & convince", interview: "Meet & convince",
+  offer: "Close the deal", hired: "Close the deal", closed: "Exits",
+};
 const COLLAPSED_KEY = "jh:pipeline-board-collapsed";
 const parseCollapsed = (raw: string | null): BoardColumn[] => { try { const v = JSON.parse(raw ?? "[]"); return Array.isArray(v) ? v.filter((x) => (BOARD_COLUMNS as string[]).includes(x)) : []; } catch { return []; } };
 
@@ -85,7 +90,7 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
             <section key={c} aria-label={`${label}, ${cards.length}`} {...dropProps(c)}
               className={`flex min-h-[22rem] w-[78vw] shrink-0 snap-start flex-col gap-2 rounded-md p-2 transition-colors duration-200 ease-out sm:w-48 lg:w-auto lg:min-w-[10.5rem] lg:flex-1 ${exit ? "border border-dashed border-jh-line-2 bg-white" : "bg-jh-mist"} ${ring}`}>
               <header className="flex items-baseline justify-between gap-2 px-1 pb-1">
-                <h3 className="font-display text-label font-semibold text-jh-ink">{label}</h3>
+                <h3 className="font-display text-label font-semibold text-jh-ink">{label} <span className="block text-xs font-normal text-jh-mute">{FED_BY[c]}</span></h3>
                 <span className="flex items-baseline gap-2"><Mono className="text-xs text-jh-mute">{cards.length}</Mono>
                   <button type="button" onClick={() => toggle(c)} aria-expanded aria-label={`Collapse ${label}`} className="text-xs text-jh-mute hover:text-jh-ink">Hide</button></span>
               </header>

@@ -134,7 +134,7 @@ export default function TodayView() {
           {closing.unparsed.length > 0 && <p className="text-xs text-jh-mute">Couldn&rsquo;t read a closing date: {closing.unparsed.map((u) => `${u.app.company} (“${u.text}” — ${u.reason})`).join("; ")}. Write it as 2026-10-22 or Oct 22, 2026.</p>}
 
           {/* Fresh matches live in the Pipeline inbox: one line here, not a second list. */}
-          <Link href={fresh.length ? "/pipeline?tab=inbox" : "/explore"} className="card flex items-center justify-between gap-3 p-4 transition-colors duration-200 ease-out hover:bg-jh-mist/60">
+          <Link href="/explore" className="card flex items-center justify-between gap-3 p-4 transition-colors duration-200 ease-out hover:bg-jh-mist/60">
             <span className="min-w-0">
               <span className="block font-display text-ui font-semibold text-jh-ink">{fresh.length ? <><Mono>{fresh.length}</Mono> fresh {fresh.length === 1 ? "match" : "matches"} this week</> : "No fresh matches — yet"}</span>
               <span className="block truncate text-sm text-jh-mute">{fresh.length ? `In your Pipeline inbox${fresh[0] ? ` · best: ${fresh[0].company} — ${fresh[0].role}` : ""}` : "Find new roles"}</span>
