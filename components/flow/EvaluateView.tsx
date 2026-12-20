@@ -10,36 +10,21 @@ import { APPLY_MIN, BAND_LABEL, type ScoreBand } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import { evaluateSkipNote, markSkip } from "@/lib/pipeline/skip";
-import { SCAN_PARAM, flowCrumb, flowPage, pickRows } from "@/lib/flow/steps";
-import { paths, useLiveDoc } from "@/lib/firestore/db";
-import type { StoredScan } from "@/lib/extension/discoverMap";
+import { flowCrumb, flowPage, pickRows } from "@/lib/flow/steps";
 import { evaluateCard } from "@/lib/flow/evaluate";
-import { openAddJob } from "@/lib/shell/addJob";
 
 const BAND_TONE: Record<ScoreBand, string> = { strong_apply: "fl-tone-green", apply: "fl-tone-green", maybe: "fl-tone-amber", skip: "fl-tone-red" };
 
 // 01 Find jobs › Evaluate: roles with a full report and no kit draft yet (lib/flow/steps.ts), highest score first.
 // Decide each: Start application → (opens kit step 1, Company research; the role moves to Apply once that draft is
-// saved — no status write) or Skip (the application page's "Mark as Skip"). Nothing here runs a model.
+// saved — no status write) or Skip (the application page's "Mark as Skip"). Nothing here runs a model. The page is
+// only the decisions: scanning and Add a job live on Triage and in the sidebar.
 export default function EvaluateView() {
   const p = usePipeline();
   const rows = pickRows(p.applications, flowPage("evaluate").picker!);
-  // The Find jobs header, as on Triage: the kept scan's time. Scan now opens Triage, which runs its own scan.
-  const { data: stored } = useLiveDoc<StoredScan>(p.uid ? paths.discoverLast(p.uid) : null);
-  const scannedAt = stored?.result?.scannedAt;
   return (
     <div className="max-w-[960px]">
-      <PageHeader eyebrow={flowCrumb("evaluate")} title="Evaluate" intro="Full reports. Decide for each role: apply or skip."
-        actions={<>
-          <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="fl-btn">Add a job</button>
-          <Link href={`/explore?${SCAN_PARAM}=1`} className="fl-btn-primary" title="Opens Triage and scans for new roles">{scannedAt ? "Scan again" : "Scan now"}</Link>
-        </>} />
-      <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-jh-mute">
-        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${scannedAt ? "bg-rb-green-dark" : "bg-jh-mute-2"}`} aria-hidden />
-        <span>{scannedAt ? `Last scan ${new Date(scannedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Not scanned yet"}</span>
-        <span aria-hidden>·</span>
-        <Link href="/profile/target-companies?section=schedule" className="fl-link p-0">Companies &amp; schedule →</Link>
-      </p>
+      <PageHeader eyebrow={flowCrumb("evaluate")} title="Evaluate" intro="Full reports. Decide for each role: apply or skip." />
       {p.loading ? <p className="mt-6 animate-pulse text-sm text-jh-mute">Loading…</p> : rows.length === 0 ? (
         <div className="fl-empty mt-6">
           <p className="font-display text-sm font-semibold text-jh-ink">Nothing to decide</p>
@@ -84,7 +69,6 @@ function Card({ app, uid, today }: { app: Application; uid: string | null | unde
               <span className="absolute -bottom-1 -top-1 w-0.5 bg-jh-red" style={{ left: `${(APPLY_MIN / 5) * 100}%` }} aria-hidden />
             </div>
           )}
-          {c.facts.length > 0 && <p className="mt-2 text-xs text-jh-mute">{c.facts.join(" · ")}</p>}
         </div>
         <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
           <div className="flex items-center gap-2">

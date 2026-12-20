@@ -20,9 +20,8 @@ import { useLocalPref } from "@/lib/pipeline/localPref";
 import type { DiscoverCandidate } from "@/lib/discover/candidates";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
 import { marketOf, type Market } from "@/lib/pipeline/market";
-import MarketTag from "./MarketTag";
 import CompanyLogo from "@/components/shell/CompanyLogo";
-import { runBadge } from "@/lib/pipeline/evaluationRunState";
+import { isEvaluating, runBadge } from "@/lib/pipeline/evaluationRunState";
 import LinkedInPaste from "./LinkedInPaste";
 
 // The Pipeline's inbox — career-ops' data/pipeline.md. Explore's scan feeds it; career-ops' pipeline mode runs
@@ -30,6 +29,9 @@ import LinkedInPaste from "./LinkedInPaste";
 // the rest wait under "Needs review" for you to save to the shortlist or skip. Upstream's inbox tools: facet chips (seniority, age, text —
 // filtering is free), the sort preference, a shortlist you evaluate together, keyboard (j / k move, s saves, x skips,
 // Shift+X skips the checked rows) and an undo for every skip. Nothing is evaluated or discarded on your behalf.
+// A row's own Evaluate hands it to the server (app/api/evaluate, `background`) and returns at once: the row reads
+// "Evaluating…", the bell says when the report is in, and the role is then on the Evaluate page. The rows carry no
+// checkbox (ux-mockup/flow.html): the shortlist is filled with s, or with Save to shortlist under Needs review.
 
 
 export function useInboxCandidates(uid: string | undefined) {
@@ -48,6 +50,8 @@ export default function InboxView({ p, review, market = "all", onExplore = false
   const uid = user?.uid;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Rows whose Evaluate was just pressed, until the server has taken them. */
+  const [starting, setStarting] = useState<Set<string>>(new Set());
   const { data: workbook } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
   // career-ops' batch: evaluate rows one after another, headless, with the unattended gate defaults — on the server
   // (lib/server/evaluateBatch.ts), so the page can be closed. This follows its record.
@@ -147,6 +151,19 @@ export default function InboxView({ p, review, market = "all", onExplore = false
       const res = await fetch("/api/evaluate/batch", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
       if (!res.ok) throw new Error((await res.text()) || `The batch answered ${res.status}.`);
     } catch (e) { setError(e instanceof Error ? e.message : "The batch didn't start."); }
+  }
+  /** One row, in the background: career-ops' unattended evaluation of that row, on the server. The page stays here. */
+  async function evaluateRow(a: Application) {
+    if (!user) return;
+    setError(null); setStarting((s) => new Set(s).add(a.id));
+    try {
+      const token = await user.getIdToken();
+      const scope = loadScope();
+      const res = await fetch("/api/evaluate", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ applicationId: a.id, background: true, today: p.today, sections: isFull(scope) ? null : scope }) });
+      // 409: it is already running — the row says so.
+      if (!res.ok && res.status !== 409) throw new Error((await res.text()) || `The evaluation answered ${res.status}.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "The evaluation didn't start."); }
+    finally { setStarting((s) => { const n = new Set(s); n.delete(a.id); return n; }); }
   }
   async function runBatch(rows: Application[]) {
     if (rows.length === 0) return;
@@ -251,8 +268,8 @@ export default function InboxView({ p, review, market = "all", onExplore = false
           )}
           {passed.length === 0 ? <p className="text-sm text-jh-mute">No matches. Loosen the filters to see more of your inbox.</p> : (
             <ol className="fl-tools">{passed.map((a) => (
-              <TriageRow key={a.id} app={a} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id}
-                onSkip={() => void skipRow(a)} />
+              <TriageRow key={a.id} app={a} selected={shortlist.has(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id}
+                starting={starting.has(a.id)} onSkip={() => void skipRow(a)} onEvaluate={() => void evaluateRow(a)} />
             ))}</ol>
           )}
         </section>
@@ -278,7 +295,7 @@ export default function InboxView({ p, review, market = "all", onExplore = false
           </ol>
         </section>
       )}
-      <p className="fl-foot">Save roles worth a look, then score them together — one token spend.</p>
+      <p className="fl-foot">Evaluate runs in the background: carry on here, and the bell tells you when the report is in. The role is then on the Evaluate page.</p>
     </div>
   );
 }
@@ -290,11 +307,14 @@ function VerdictTag({ verdict }: { verdict: TriageVerdict }) {
 }
 
 /** One inbox row, as ux-mockup/flow.html draws Triage: logo · role over "company · quick score" and the one-line reason ·
- *  the verdict (or the pitch tag) · Skip · Evaluate. The checkbox puts it on the shortlist; the text opens the application. */
-function TriageRow({ app, selected, onToggle, focused, onSkip }: { app: Application; selected: boolean; onToggle: () => void; focused: boolean; onSkip: () => void }) {
+ *  the verdict (or the pitch tag) · Skip · Evaluate. Nothing else on the row. The text opens the application. Evaluate
+ *  runs on the server in the background; a run that needs the member (a question, a report to review) is opened instead. */
+function TriageRow({ app, selected, focused, starting, onSkip, onEvaluate }: { app: Application; selected: boolean; focused: boolean; starting: boolean; onSkip: () => void; onEvaluate: () => void }) {
   const pitch = app.source === "gambit";
-  // A server evaluation out of sight (running, a question, a report to review, failed) says so first.
-  const run = runBadge(app.evaluationRun);
+  const evaluating = starting || isEvaluating(app);
+  // A server evaluation out of sight (a question, a report to review, failed) says so first.
+  const run = evaluating ? null : runBadge(app.evaluationRun);
+  const waiting = run === "Needs your answer" || run === "Report to review";
   const quick = pitch ? "no quick score (nothing posted to score)"
     : app.triage ? <>quick score <span className="font-mono tabular-nums">{app.triage.verdict === "SKIP" ? "skip" : (app.triage.score ?? 0).toFixed(1)}</span></>
     : app.triageStatus === "pending" ? "quick score running…"
@@ -303,19 +323,19 @@ function TriageRow({ app, selected, onToggle, focused, onSkip }: { app: Applicat
   const why = pitch ? "Your idea · no posting. Evaluate runs the gambit." : app.triage?.reason;
   return (
     <li className={`fl-tool flex-wrap transition-colors duration-200 ease-out has-[:focus-visible]:bg-jh-mist sm:flex-nowrap ${focused || selected ? "bg-jh-mist" : ""}`}>
-      <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${app.company}, ${app.role}`} />
       <CompanyLogo name={app.company} size={32} />
       <Link href={appHref(app.id)} className="min-w-0 flex-1 rounded-sm">
         <span className="block truncate font-display text-sm font-medium leading-tight text-jh-ink">{app.role}</span>
         <span className="mt-0.5 block truncate text-xs text-jh-mute">{app.company} · {quick}</span>
-        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-jh-mute">
-          <MarketTag app={app} quiet className="shrink-0" />
-          {run ? <span className={`truncate ${run === "Evaluating…" ? "animate-pulse text-jh-ink" : "text-jh-red-deep"}`}>{run}</span> : why && <span className="min-w-0 truncate">{why}</span>}
-        </span>
+        {evaluating ? <span className="mt-0.5 block truncate text-xs text-jh-ink motion-safe:animate-pulse" role="status">Evaluating in the background. The bell tells you when it&rsquo;s done.</span>
+          : run ? <span className="mt-0.5 block truncate text-xs text-jh-red-deep">{run}</span>
+          : why && <span className="mt-0.5 block truncate text-xs text-jh-mute">{why}</span>}
       </Link>
       {pitch ? <span className="fl-ptag">Pitch · no posting</span> : app.triage && <VerdictTag verdict={app.triage.verdict} />}
-      <button type="button" onClick={onSkip} className="fl-link" title="Skip on the quick score — no full evaluation spent. You can undo it.">Skip</button>
-      <Link href={appHref(app.id, "evaluation", "run")} className={app.triage?.verdict === "PASS" ? "fl-btn-primary" : "fl-btn"}>Evaluate</Link>
+      <button type="button" onClick={onSkip} disabled={evaluating} className="fl-link" title="Skip on the quick score — no full evaluation spent. You can undo it.">Skip</button>
+      {waiting
+        ? <Link href={appHref(app.id, "evaluation", "run")} className="fl-btn">Open</Link>
+        : <button type="button" onClick={onEvaluate} disabled={evaluating} className={app.triage?.verdict === "PASS" ? "fl-btn-primary" : "fl-btn"} title="One full evaluation, run in the background">{evaluating ? "Evaluating…" : "Evaluate"}</button>}
     </li>
   );
 }

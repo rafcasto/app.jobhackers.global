@@ -17,8 +17,9 @@ export type DraftKey = KitKey | "cvPayload" | "research" | "interviewPrep" | "in
 /** Drafts that have a print view (an ATS-clean page the browser saves as PDF). */
 export const PRINTABLE: Partial<Record<DraftKey, "cv" | "cover">> = { tailoredCv: "cv", coverLetter: "cover" };
 
-/** The one shape every kit sheet shares: the member's inputs on top, one Run, the draft streamed below, Copy · Download · Save to this row. */
-export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, inputs, buildAsk, ready = true, notReady, needsMaster = true, prelude, after }: {
+/** The one shape every kit sheet shares: the member's inputs on top, one Run, the draft streamed below, Copy · Download · Save to this row.
+ *  With `autoSave` there is no Save: a finished run (or re-run) is written to the row as it lands. */
+export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, inputs, buildAsk, ready = true, notReady, needsMaster = true, prelude, after, autoSave = false }: {
   app: Application; pipeline: Pipeline; onClose: () => void;
   mode: Mode; saveKey: DraftKey;
   title: string; eyebrow: string; description: string;
@@ -38,6 +39,8 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
   prelude?: ReactNode;
   /** Rendered under the draft once it is complete — an action on what was drafted (the plan's calendar file). */
   after?: (text: string) => ReactNode;
+  /** Save every finished run to the row at once: one button, no "Save to this row" (Company research). */
+  autoSave?: boolean;
 }) {
   const [text, setText] = useState(app[saveKey] ?? "");
   const [running, setRunning] = useState(false);
@@ -54,14 +57,17 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
     setRunning(true); setError(null); setText(""); setSaved(false);
     try {
       const token = await pipeline.user.getIdToken();
-      await runMode({ token, mode, messages: [{ role: "user", content: buildAsk() }], context: workbook ?? {} }, (c) => setText((v) => v + c));
+      let full = "";
+      await runMode({ token, mode, messages: [{ role: "user", content: buildAsk() }], context: workbook ?? {} }, (c) => { full += c; setText((v) => v + c); });
+      // Only a run that finished is saved: one cut off midway leaves the row's last saved draft alone.
+      if (autoSave) await save(full);
     } catch (e) { setError(e instanceof Error ? e.message : "The draft didn't complete."); }
     finally { setRunning(false); }
   }
 
-  async function save() {
-    if (!pipeline.uid || !text.trim()) return;
-    try { await patchDoc(paths.application(pipeline.uid, app.id), { [saveKey]: text }); setSaved(true); setTimeout(() => setSaved(false), 2500); }
+  async function save(draft: string = text) {
+    if (!pipeline.uid || !draft.trim()) return;
+    try { await patchDoc(paths.application(pipeline.uid, app.id), { [saveKey]: draft }); setSaved(true); setTimeout(() => setSaved(false), 2500); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't save."); }
   }
 
@@ -80,7 +86,7 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
   const dirty = text !== savedText && text.trim().length > 0;
   return (
     <Sheet title={title} eyebrow={eyebrow} size="lg" dock="right" onClose={onClose} dirty={running || dirty} description={description}
-      footer={<SheetFooter primary={{ label: running ? "Drafting…" : text ? "Draft again" : runLabel, onClick: run, disabled: running || !ready || !hasMaster, busy: running }} secondary={{ label: saved ? "Saved" : "Save to this row", onClick: save, disabled: !text.trim() || running || !dirty }} />}>
+      footer={<SheetFooter primary={{ label: running ? "Drafting…" : text ? "Draft again" : runLabel, onClick: run, disabled: running || !ready || !hasMaster, busy: running }} secondary={autoSave ? undefined : { label: saved ? "Saved" : "Save to this row", onClick: () => void save(), disabled: !text.trim() || running || !dirty }} />}>
       <div className="space-y-5">
         {prelude}
         {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › CV</span> first — every draft can only use what&rsquo;s there.</p>}
@@ -91,16 +97,17 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
             <button type="button" onClick={copy} className="btn-secondary btn-sm"><Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {copied ? "Copied" : "Copy"}</button>
             <button type="button" onClick={download} className="btn-secondary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download .md</button>
             {printDoc && savedText && !dirty && <Link href={`/print/${app.id}?doc=${printDoc}`} target="_blank" className="btn-secondary btn-sm"><Printer className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Print / PDF</Link>}
-            {printDoc && dirty && <span className="text-sm text-jh-mute">Save to the row to print it.</span>}
+            {printDoc && dirty && !autoSave && <span className="text-sm text-jh-mute">Save to the row to print it.</span>}
             {saved && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved to the row</p>}
-            {!saved && dirty && <p className="text-sm text-jh-mute">Not saved to the row yet.</p>}
+            {!saved && dirty && !autoSave && <p className="text-sm text-jh-mute">Not saved to the row yet.</p>}
+            {!saved && autoSave && !dirty && <p className="text-sm text-jh-mute">Saved to the row</p>}
           </div>
         )}
         <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-blockquote:border-jh-line prose-blockquote:text-jh-ink prose-blockquote:not-italic" aria-live="polite">
           {text ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown> : running ? <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading your documents and the posting…</p> : <p className="text-sm text-jh-mute not-prose">Nothing drafted yet.</p>}
         </div>
         {/* clean-markers.mjs: before it is copied, downloaded or saved. */}
-        {text && !running && <MarkerAudit text={text} onClean={(t) => { setText(t); setSaved(false); }} />}
+        {text && !running && <MarkerAudit text={text} onClean={(t) => { setText(t); setSaved(false); if (autoSave) void save(t); }} />}
         {text && !running && after?.(text)}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </div>

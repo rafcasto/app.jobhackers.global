@@ -24,14 +24,16 @@ export function groupTabs(items: readonly TabItem[]): { group: string | null; it
   return out;
 }
 
-export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, search, action, settingsHref = "/settings", settingsActive = false, settingsLabel = "Settings" }: {
-  items: TabItem[]; onSignOut: () => void; signingOut?: boolean; brand: ReactNode; search?: ReactNode; settingsHref?: string; settingsActive?: boolean;
+export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, bell, search, action, settingsHref = "/settings", settingsActive = false, settingsLabel = "Settings" }: {
+  items: TabItem[]; onSignOut: () => void; signingOut?: boolean; brand: ReactNode; search?: ReactNode;
+  /** The notification bell, at the right of the brand. */
+  bell?: ReactNode; settingsHref?: string; settingsActive?: boolean;
   /** One button under the search (Add a job). Ink, not red: the page keeps the one red button. */
   action?: ReactNode; settingsLabel?: string;
 }) {
   return (
-    <aside className="fixed inset-y-0 flex flex-col border-r border-jh-line bg-white px-3 py-4" style={{ width: DESKTOP_SIDEBAR_WIDTH }} aria-label="Sidebar">
-      <div className="px-2 pb-4">{brand}</div>
+    <aside className="fixed inset-y-0 z-30 flex flex-col border-r border-jh-line bg-white px-3 py-4" style={{ width: DESKTOP_SIDEBAR_WIDTH }} aria-label="Sidebar">
+      <div className="flex items-center justify-between gap-2 pb-4 pl-2">{brand}{bell}</div>
       {search && <div className="mb-3">{search}</div>}
       {action && <div className="mb-4">{action}</div>}
       {/* Grouped rows: a numbered heading ("01 Find jobs") over its rows, 16px between groups, none within. */}

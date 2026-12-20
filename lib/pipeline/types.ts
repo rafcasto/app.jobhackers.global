@@ -87,6 +87,8 @@ export interface Application {
   triage?: Triage | null;
   /** The latest server evaluation of this row (lib/server/evaluate.ts) — for the "Evaluating…" badge and to pick the run up again. */
   evaluationRun?: import("./evaluationRunState").RowEvaluationRun | null;
+  /** When Triage's Evaluate handed this row to the server (app/api/evaluate, `background`): it reads as "Evaluating…" until the run itself starts. */
+  evaluationQueuedAt?: number | null;
   triageStatus?: "pending" | "done" | "error" | null;
   triageError?: string | null;
   /** The tailored CV for this posting (Markdown), when one has been drafted. */
