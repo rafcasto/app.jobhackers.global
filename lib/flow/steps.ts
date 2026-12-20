@@ -17,10 +17,9 @@ export const ROUTES = {
   latex: { label: "LaTeX export", body: "Export your CV for Overleaf — a .tex file from your CV or your own .tex.", href: (id: string) => appHref(id, "latex") },
   "apply-checklist": { label: "Apply checklist", body: "The posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.", href: (id: string) => appHref(id, "apply") },
   "story-bank": { label: "Story bank", body: "Your STAR+R stories. Interview prep picks which one answers which question; the same bank serves every application.", href: (id: string) => `/story-bank?from=${encodeURIComponent(appHref(id, "interview"))}` },
-  // AssessmentsPanel renders in the application page's Interview section (its anchor id comes in Phase 4).
-  assessments: { label: "Assessments", body: "Got a skills test or a take-home? Log it here — it's its own step, not a status.", href: (id: string) => appHref(id, "interview") },
-  // OutcomePanel renders in the application page's Status section (its anchor id comes in Phase 4).
-  outcome: { label: "Outcome", body: "Accept, withdraw, or record a rejection.", href: (id: string) => appHref(id) },
+  // AssessmentsPanel renders in the application page's Interview section; OutcomePanel in its Status section.
+  assessments: { label: "Assessments", body: "Got a skills test or a take-home? Log it here — it's its own step, not a status.", href: (id: string) => `${appHref(id, "interview")}#assessments` },
+  outcome: { label: "Outcome", body: "Accept, withdraw, or record a rejection.", href: (id: string) => `${appHref(id)}#outcome` },
 } as const;
 export type RouteKey = keyof typeof ROUTES;
 

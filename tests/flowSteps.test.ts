@@ -62,6 +62,8 @@ test("tools resolve to the existing application routes", () => {
   assert.equal(resolveTool({ kind: "route", route: "cv-studio" }, "a1").href, "/pipeline/a1/cv-studio");
   assert.equal(resolveTool({ kind: "route", route: "latex" }, "a1").href, "/pipeline/a1/latex");
   assert.match(resolveTool({ kind: "route", route: "story-bank" }, "a1").href, /^\/story-bank\?from=/);
+  assert.equal(resolveTool({ kind: "route", route: "assessments" }, "a1").href, "/pipeline/a1/interview#assessments");
+  assert.equal(resolveTool({ kind: "route", route: "outcome" }, "a1").href, "/pipeline/a1#outcome");
   assert.throws(() => resolveTool({ kind: "kit", slug: "nope" }, "a1"));
 });
 
