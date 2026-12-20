@@ -7,6 +7,7 @@ import MoreMenu from "@/components/shell/MoreMenu";
 import InvitePaste from "./InvitePaste";
 import WarmIntros from "./WarmIntros";
 import PageHeader from "@/components/shell/PageHeader";
+import { flowCrumb } from "@/lib/flow/steps";
 import Segmented from "@/components/shell/Segmented";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import { URGENCY_LABEL, isDue, type FollowupEntry } from "@/lib/pipeline/followups";
@@ -86,7 +87,7 @@ export default function MessagingView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="JobHacking" title="Follow-ups" intro={linked.length ? "Keep your applications alive — a nudge beats silence. Nothing sends until you press Send; mail with your contacts is picked up by itself, wherever it started." : "Keep your applications alive — a nudge beats silence. Drafts only — you press send."}
+      <PageHeader eyebrow={flowCrumb("followups", "Follow-ups")} title="Follow-ups" intro={linked.length ? "Keep your applications alive — a nudge beats silence. Nothing sends until you press Send; mail with your contacts is picked up by itself, wherever it started." : "Keep your applications alive — a nudge beats silence. Drafts only — you press send."}
         actions={<>
           {linked.length > 0 && <button type="button" onClick={checkReplies} disabled={syncing} className="btn-secondary btn-sm" title={`Look for replies in ${linked.map((a) => a.account.email).join(", ")}`}><RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} strokeWidth={1.5} aria-hidden /> {syncing ? "Checking…" : "Check replies"}</button>}
           <MoreMenu items={[

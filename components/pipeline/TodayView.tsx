@@ -104,7 +104,7 @@ export default function TodayView() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="JobHacking" title={name ? `${greet}, ${name}` : greet} intro={summary} />
+      <PageHeader eyebrow="Today" title={name ? `${greet}, ${name}` : greet} intro={summary} />
 
       {!workbookLoading && <OnboardingBanner workbook={workbook} mailOn={connectedAccounts(mailbox).length > 0} />}
 

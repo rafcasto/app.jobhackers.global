@@ -10,10 +10,10 @@ export default function NextStep({ steps, final }: { steps: readonly { key: stri
   const { params, hrefWith } = useFlowParams();
   const at = Math.max(0, steps.findIndex((s) => s.key === params.get("step")));
   const next = steps[at + 1];
-  if (!next) return final ? <div className="flex justify-end">{final}</div> : null;
+  if (!next) return final ? <div className="mt-6 flex justify-end">{final}</div> : null;
   return (
-    <div className="flex justify-end">
-      <Link href={hrefWith({ step: next.key })} className="btn-secondary btn-sm">Next: {next.label} →</Link>
+    <div className="mt-6 flex justify-end">
+      <Link href={hrefWith({ step: next.key })} className="fl-btn">Next: {next.label} →</Link>
     </div>
   );
 }

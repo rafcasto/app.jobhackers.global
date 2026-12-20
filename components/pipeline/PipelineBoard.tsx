@@ -7,8 +7,7 @@ import { appHref } from "@/lib/pipeline/routes";
 import { STATE_DESCRIPTION, STATE_LABEL, type ApplicationState, type ExitState } from "@/lib/pipeline/stages";
 import { BOARD_COLUMNS, BOARD_COLUMN_LABEL, BOARD_EXITS, boardColumnOf, columnState, type BoardColumn } from "@/lib/pipeline/market";
 import { useLocalPref } from "@/lib/pipeline/localPref";
-import CompanyLogo from "@/components/shell/CompanyLogo";
-import { Mono, ScoreMark } from "./shared";
+import { Mono, ScoreMark, StatePill } from "./shared";
 import MarketTag, { marketStripe } from "./MarketTag";
 
 const EMPTY: Record<BoardColumn, string> = {
@@ -74,25 +73,28 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
       </div>
       {note && <p className="text-sm text-jh-mute" role="status">{note}</p>}
 
-      <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 md:mx-0 md:px-0" aria-label="Pipeline board">
+      <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 md:mx-0 md:px-0" aria-label="Board">
         {BOARD_COLUMNS.map((c) => {
           const cards = byColumn.get(c) ?? [];
           const label = BOARD_COLUMN_LABEL[c];
           const exit = c === "closed";
-          const ring = over === c ? "outline-dashed outline-2 -outline-offset-2 outline-jh-line-2 bg-jh-line/50" : "";
+          const ring = over === c ? "outline-dashed outline-2 -outline-offset-2 outline-jh-red !bg-jh-red-tint" : "";
           if (isCollapsed(c)) return (
             <button key={c} type="button" onClick={() => toggle(c)} aria-expanded={false} aria-label={`Show ${label}, ${cards.length}`} {...dropProps(c)}
-              className={`flex w-11 shrink-0 snap-start flex-col items-center rounded-md py-3 transition-colors duration-200 ease-out hover:bg-jh-line/60 ${exit ? "border border-dashed border-jh-line-2 bg-white" : "bg-jh-mist"} ${ring}`}>
-              <span className="font-display text-label font-semibold text-jh-mute [writing-mode:vertical-rl]">{label} <Mono>{cards.length}</Mono></span>
+              className={`flex w-11 shrink-0 snap-start flex-col items-center rounded-md bg-jh-mist py-3 transition-colors duration-200 ease-out hover:bg-jh-line/60 ${ring}`}>
+              <span className="font-display text-xs font-semibold text-jh-mute [writing-mode:vertical-rl]">{label} <Mono>{cards.length}</Mono></span>
             </button>
           );
           return (
             <section key={c} aria-label={`${label}, ${cards.length}`} {...dropProps(c)}
-              className={`flex min-h-[22rem] w-[78vw] shrink-0 snap-start flex-col gap-2 rounded-md p-2 transition-colors duration-200 ease-out sm:w-48 lg:w-auto lg:min-w-[10.5rem] lg:flex-1 ${exit ? "border border-dashed border-jh-line-2 bg-white" : "bg-jh-mist"} ${ring}`}>
-              <header className="flex items-baseline justify-between gap-2 px-1 pb-1">
-                <h3 className="font-display text-label font-semibold text-jh-ink">{label} <span className="block text-xs font-normal text-jh-mute">{FED_BY[c]}</span></h3>
-                <span className="flex items-baseline gap-2"><Mono className="text-xs text-jh-mute">{cards.length}</Mono>
-                  <button type="button" onClick={() => toggle(c)} aria-expanded aria-label={`Collapse ${label}`} className="text-xs text-jh-mute hover:text-jh-ink">Hide</button></span>
+              className={`flex min-h-[380px] w-[78vw] shrink-0 snap-start flex-col gap-2 rounded-md bg-jh-mist p-2 transition-colors duration-200 ease-out sm:w-[196px] ${ring}`}>
+              <header className="px-1 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-xs font-semibold leading-tight text-jh-ink">{label}</h3>
+                  <span className="flex items-baseline gap-2"><Mono className="text-xs text-jh-mute">{cards.length}</Mono>
+                    <button type="button" onClick={() => toggle(c)} aria-expanded aria-label={`Collapse ${label}`} className="text-xs text-jh-mute hover:text-jh-ink">Hide</button></span>
+                </div>
+                <p className="text-xs text-jh-mute">{FED_BY[c]}</p>
               </header>
 
               {exit && exitFor && (
@@ -109,7 +111,7 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
                 </div>
               )}
 
-              {cards.length === 0 ? <p className="rounded-sm border border-dashed border-jh-line-2 px-2 py-4 text-center text-xs text-jh-mute">{EMPTY[c]}</p>
+              {cards.length === 0 ? <p className="px-1 py-2 text-xs text-jh-mute">{EMPTY[c]}</p>
                 : cards.map((a) => {
                   const showState = exit || (c === "evaluated" && a.state !== "evaluated");
                   return (
@@ -117,11 +119,11 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
                       onDragStart={(e) => { e.dataTransfer.setData("text/plain", a.id); e.dataTransfer.effectAllowed = "move"; setDragId(a.id); }}
                       onDragEnd={() => { setDragId(null); setOver(null); }}
                       title="Drag to change status · click to open"
-                      className={`block cursor-grab rounded-sm border border-jh-line border-l-4 ${marketStripe(a)} bg-white p-3 shadow-sm transition-[box-shadow,opacity] duration-200 ease-out hover:shadow-jh-2 ${dragId === a.id || busy === a.id ? "opacity-50" : ""} ${exit ? "bg-jh-paper" : ""}`}>
-                      <span className="flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-jh-ink"><CompanyLogo name={a.company} size={16} /><span className="truncate">{a.company}</span></span>
-                      <span className="mt-0.5 block text-sm leading-snug text-jh-body">{a.role}</span>
-                      <span className="mt-2 flex min-w-0 items-center justify-between gap-2"><MarketTag app={a} />{typeof a.score === "number" && <ScoreMark score={a.score} />}</span>
-                      {showState && <span className="mt-2 inline-block rounded-pill bg-jh-mist px-2 py-0.5 text-xs text-jh-ink">{STATE_LABEL[a.state]}</span>}
+                      className={`block cursor-grab rounded-sm border-l-[3px] ${marketStripe(a)} bg-white px-3 py-2 shadow-jh-1 transition-[box-shadow,opacity] duration-200 ease-out hover:shadow-jh-2 ${dragId === a.id || busy === a.id ? "opacity-40" : ""}`}>
+                      <span className="block truncate font-display text-sm font-medium text-jh-ink">{a.company}</span>
+                      <span className="block text-xs leading-snug text-jh-mute">{a.role}</span>
+                      <span className="mt-1 flex min-w-0 items-center justify-between gap-2"><MarketTag app={a} quiet />{typeof a.score === "number" && <ScoreMark score={a.score} />}</span>
+                      {showState && <span className="mt-1 block"><StatePill state={a.state} /></span>}
                     </Link>
                   );
                 })}
@@ -129,7 +131,7 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
           );
         })}
       </div>
-      <p className="text-xs text-jh-mute">Drag a card to change its status. A drop on Closed asks why. On a phone, open the card and change the status there.</p>
+      <p className="fl-foot">Inbox and SKIP stay in Find jobs and never reach the board. Drag a card to change its status. A drop on Closed asks why. On a phone, open the card and change the status there.</p>
     </div>
   );
 }

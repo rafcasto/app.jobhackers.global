@@ -26,11 +26,11 @@ export default function ApplyView() {
   // The role whose first draft runs stays listed (and picked) until it's saved — or the run is closed.
   const include = running && wanted && p.applications.some((a) => a.id === wanted && a.state === "evaluated") ? wanted : null;
   return (
-    <KitPage page="apply" eyebrow="Apply" intro="Tailor and send, one step at a time. Everything here is a draft you copy out." pickerTitle="Applying to" include={include}
-      empty={{ title: "No role picked yet", body: "Choose Start application → on an evaluated role.", action: <Link href="/evaluate" className="btn-secondary btn-sm">Go to Evaluate</Link> }}
+    <KitPage page="apply" pickerTitle="Applying to" include={include}
+      empty={{ title: "No role picked yet", body: "Choose Start application → on an evaluated role.", action: <Link href="/evaluate" className="fl-btn-primary">Go to Evaluate</Link> }}
       focusExtra={(app, pipeline) => <SkipLink app={app} pipeline={pipeline} />}
       override={(app, pipeline) => running && app.id === wanted ? <SheetInline><ResearchSheet app={app} pipeline={pipeline} onClose={() => router.replace(hrefWith({ run: null }))} /></SheetInline> : null}
-      final={(app) => isPitch(app) ? <PitchSent app={app} pipeline={p} /> : <Link href={appHref(app.id, "apply")} className="btn-primary btn-sm">I applied →</Link>} />
+      final={(app) => isPitch(app) ? <PitchSent app={app} pipeline={p} /> : <Link href={appHref(app.id, "apply")} className="fl-btn-primary">I applied →</Link>} />
   );
 }
 
@@ -47,7 +47,7 @@ function PitchSent({ app, pipeline }: { app: Application; pipeline: Pipeline }) 
   }
   return (
     <span className="flex flex-col items-end gap-1">
-      <button type="button" onClick={() => void sent()} disabled={busy || !pipeline.uid} className="btn-primary btn-sm">{busy ? "Saving…" : "I sent the pitch"}</button>
+      <button type="button" onClick={() => void sent()} disabled={busy || !pipeline.uid} className="fl-btn-primary">{busy ? "Saving…" : "I sent the pitch"}</button>
       {error && <span role="alert" className="text-xs text-jh-red">{error}</span>}
     </span>
   );
@@ -63,5 +63,5 @@ function SkipLink({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
   }
   return skipping
     ? <ConfirmBand text={`Mark ${app.company} as Skip? You can change the status later.`} confirmLabel="Mark as Skip" cancelLabel="Keep it" onConfirm={skip} onCancel={() => setSkipping(false)} busy={busy} />
-    : <button type="button" onClick={() => setSkipping(true)} disabled={busy || !pipeline.uid} className="quiet text-sm">Skip this role</button>;
+    : <button type="button" onClick={() => setSkipping(true)} disabled={busy || !pipeline.uid} className="fl-link pl-0">Skip this role</button>;
 }

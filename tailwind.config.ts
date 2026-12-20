@@ -12,6 +12,10 @@ const config: Config = {
           ink: "#191c27",
           body: "#3a3f4d", // default body text; the only grey that passes 4.5:1 on the blue-grey tint
           "red-soft": "#f6e0e3",
+          // The applicant-flow mockup's two extra reds (ux-mockup/flow.html): the tint under a current row or step, and
+          // the deeper red its text and the primary button's hover use.
+          "red-tint": "#fdf1f2",
+          "red-deep": "#c41b1a",
           paper: "#fafafa",
           mist: "#f3f5fa",
           line: "#e6e8ef",

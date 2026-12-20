@@ -52,7 +52,7 @@ export default function ToolsView() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="You" title="Career tools" intro="Each tool reads your profile and CV and answers in one go. Anything it proposes for your CV is yours to confirm and paste in." />
+      <PageHeader eyebrow="05 You › Career tools" title="Career tools" intro="Each tool reads your profile and CV and answers in one go. Anything it proposes for your CV is yours to confirm and paste in." />
       {grouped.map((g) => (
       <section key={g.key} className="space-y-3" aria-labelledby={`tools-${g.key}`}>
         <h2 id={`tools-${g.key}`} className="section-label flex items-baseline gap-2">{g.label} <span className="font-mono text-xs font-normal normal-case tracking-normal text-jh-mute">{g.tools.length}</span></h2>

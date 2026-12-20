@@ -35,9 +35,14 @@ export function TriageMark({ app }: { app: Pick<Application, "triage" | "triageS
   return <span className="font-mono text-xs text-jh-mute tabular-nums" aria-label="Not scored">—</span>;
 }
 
+/** A status's tint (ux-mockup/flow.html): always with its dot and its word, never colour alone. Inbox stays neutral. */
+const STATE_TONE: Record<ApplicationState, string> = {
+  discovered: "", evaluated: "fl-tone-vis", speculative: "fl-tone-vis", applied: "fl-tone-cyan", responded: "fl-tone-violet",
+  assessment: "fl-tone-amber", interview: "fl-tone-gold", offer: "fl-tone-green", hired: "fl-tone-green",
+  rejected: "fl-tone-red", discarded: "fl-tone-red", skip: "fl-tone-red",
+};
 export function StatePill({ state }: { state: ApplicationState }) {
-  // The pill is a qualifier, not a verdict: neutral for every state, red for none.
-  return <span className="pill-neutral whitespace-nowrap">{STATE_LABEL[state]}</span>;
+  return <span className={`fl-chip ${STATE_TONE[state]}`}>{STATE_LABEL[state]}</span>;
 }
 
 export function Mono({ children, className = "", title }: { children: ReactNode; className?: string; title?: string }) {

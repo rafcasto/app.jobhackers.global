@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { BadgeCheck, BookmarkPlus, Download, Kanban, List, ListChecks, Plus, Scale, SlidersHorizontal, Star, X } from "lucide-react";
 import MoreMenu from "@/components/shell/MoreMenu";
 import PageHeader from "@/components/shell/PageHeader";
+import { flowCrumb } from "@/lib/flow/steps";
 import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { STATES, STATE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
@@ -292,7 +293,7 @@ export default function TrackerView() {
   return (
     <div className="space-y-8">
       {/* Zone 1 — header: Add a job; everything else in More. */}
-      <PageHeader eyebrow="JobHacking" title="Pipeline" intro="Every role from first look to offer."
+      <PageHeader eyebrow={flowCrumb("board", "Board")} title="Board" intro="Where every application stands. The steps move cards for you; drag one to correct it."
         actions={<>
           <MoreMenu items={[
             { key: "compare", label: "Compare roles", icon: Scale, onSelect: () => router.push("/pipeline/compare") },
