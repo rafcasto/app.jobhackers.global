@@ -5,8 +5,9 @@ import { allPages, sectionTabs, sidebarItems, tabItems } from "../lib/nav";
 // Every destination the 17-row sidebar had before the regroup — each must still be one click away.
 // Portals and Scheduled scans became True North › Target companies (their old URLs redirect there). LinkedIn, Documents and
 // Preparation came off the menu on purpose (URLs still work); Story bank moved to each application's Interview section.
+// Career tools (/tools) is hidden on purpose: its URL works, but it has no row and no palette entry.
 const BEFORE = ["/today", "/explore", "/pipeline", "/workspace", "/followups", "/profile/target-companies", "/analytics",
-  "/profile/narrative", "/profile/targets", "/cv", "/intake", "/tools", "/settings"];
+  "/profile/narrative", "/profile/targets", "/cv", "/intake", "/settings"];
 
 test("no page drops out: every old destination is in the palette and reachable from a row, a section tab or Add a job", () => {
   const palette = allPages(false).map((p) => p.href);
@@ -18,9 +19,10 @@ test("no page drops out: every old destination is in the palette and reachable f
   for (const href of ["/evaluate", "/apply", "/interview", "/close"]) { assert.ok(palette.includes(href), `${href} missing from the palette`); assert.ok(rows.includes(href), `${href} has no row`); }
 });
 
-test("sidebar: 12 rows for members, Admin only for admins", () => {
-  assert.deepEqual(sidebarItems("").map((i) => i.label), ["Today", "Triage", "Evaluate", "Application kit", "Follow-ups", "Interview kit", "Close the deal", "Board", "Analytics", "True North", "Artefacts", "Career tools"]);
-  assert.equal(sidebarItems("", true).length, 13);
+test("sidebar: 11 rows for members, Admin only for admins; Career tools is hidden", () => {
+  assert.deepEqual(sidebarItems("").map((i) => i.label), ["Today", "Triage", "Evaluate", "Application kit", "Follow-ups", "Interview kit", "Close the deal", "Board", "Analytics", "True North", "Artefacts"]);
+  assert.equal(sidebarItems("", true).length, 12);
+  assert.ok(!allPages(true).some((p) => p.href === "/tools"), "Career tools should be off the palette");
   assert.ok(!sidebarItems("").some((i) => i.key === "admin"));
 });
 

@@ -49,3 +49,46 @@ export function runBadge(r: RowEvaluationRun | null | undefined, now = Date.now(
   if (s === "error" && r && now - r.updatedAt > 24 * 3_600_000) return null;
   return s === "running" ? "Evaluating…" : s === "gate" ? "Needs your answer" : s === "review" ? "Report to review" : s === "error" ? "Evaluation failed" : null;
 }
+
+/** Triage's background Evaluate reads the posting before its run starts; this long after the hand-over a row with no run yet is no longer "queued". */
+export const QUEUE_LIMIT_MS = 90_000;
+type Queued = { evaluationQueuedAt?: number | null; evaluationRun?: Pick<RowEvaluationRun, "status" | "startedAt"> | null };
+
+/** Handed to the server and not started yet: the posting is being fetched and checked. */
+export function isQueued(row: Queued, now = Date.now()): boolean {
+  const at = row.evaluationQueuedAt;
+  if (!at || now - at > QUEUE_LIMIT_MS) return false;
+  return !row.evaluationRun || row.evaluationRun.startedAt < at;
+}
+/** Out of the member's hands: queued or running. A second Evaluate on the row waits. */
+export const isEvaluating = (row: Queued, now = Date.now()) => isQueued(row, now) || isRunning(row.evaluationRun, now);
+
+// ---- The bell: what the server evaluations came to, read off the rows (no extra collection). ----
+
+export type EvaluationNoticeKind = "running" | "evaluated" | "closed" | "skipped" | "gate" | "review" | "error";
+export interface EvaluationNotice { id: string; kind: EvaluationNoticeKind; at: number; company: string; role: string; score: number | null }
+type NoticeRow = Queued & { id: string; company: string; role: string; state: string; score?: number | null; evaluationRun?: RowEvaluationRun | null };
+
+/** A finished run stays in the bell this long. */
+export const NOTICE_DAYS = 7;
+
+/** One row's notice, or null when it has no evaluation worth telling: still going first, then what it came to. */
+export function evaluationNotice(row: NoticeRow, now = Date.now()): EvaluationNotice | null {
+  const base = { id: row.id, company: row.company, role: row.role, score: typeof row.score === "number" ? row.score : null };
+  if (isQueued(row, now)) return { ...base, kind: "running", at: row.evaluationQueuedAt! };
+  const run = row.evaluationRun, status = effectiveStatus(run, now);
+  if (!run || !status) return null;
+  if (status === "running") return { ...base, kind: "running", at: run.startedAt };
+  if (now - run.updatedAt > NOTICE_DAYS * 24 * 3_600_000) return null;
+  if (status !== "done") return { ...base, kind: status, at: run.updatedAt };
+  // Done: the row's own status says what the run decided (Evaluated, or an unattended Skip / closed posting).
+  return { ...base, kind: row.state === "discarded" ? "closed" : row.state === "skip" ? "skipped" : "evaluated", at: run.updatedAt };
+}
+
+/** The bell's list: runs still going first, then the latest outcomes. */
+export function evaluationNotices(rows: readonly NoticeRow[], now = Date.now()): EvaluationNotice[] {
+  return rows.map((r) => evaluationNotice(r, now)).filter((n): n is EvaluationNotice => !!n)
+    .sort((a, b) => (a.kind === "running" ? 0 : 1) - (b.kind === "running" ? 0 : 1) || b.at - a.at);
+}
+/** Outcomes the member hasn't opened the bell on yet. */
+export const unreadNotices = (notices: readonly EvaluationNotice[], seenAt: number) => notices.filter((n) => n.kind !== "running" && n.at > seenAt).length;

@@ -20,8 +20,10 @@ export interface TabItem {
   onSelect?: () => void;
 }
 
-export function MobileHeader({ onSignOut, signingOut = false, brand, settingsHref = "/settings", settingsActive = false }: {
+export function MobileHeader({ onSignOut, signingOut = false, brand, bell, settingsHref = "/settings", settingsActive = false }: {
   onSignOut: () => void; signingOut?: boolean; brand: ReactNode; settingsHref?: string; settingsActive?: boolean;
+  /** The notification bell, first in the right slot. */
+  bell?: ReactNode;
 }) {
   // Right slot: icon-only 44×44 targets — with text labels the cluster would fight the brand on a 390px screen.
   const iconCls = (active: boolean) => `flex items-center justify-center h-11 w-11 rounded-sm transition-colors duration-200 ease-out ${active ? "text-jh-red" : "text-jh-mute hover:text-jh-ink"}`;
@@ -30,6 +32,7 @@ export function MobileHeader({ onSignOut, signingOut = false, brand, settingsHre
       {brand}
       {/* 12px between the two so a thumb aimed at Settings doesn't sign out. */}
       <div className="flex items-center gap-3" aria-label="Account">
+        {bell}
         <Link href={settingsHref} aria-label="Settings" aria-current={settingsActive ? "page" : undefined} className={iconCls(settingsActive)}>
           <Settings className="h-5 w-5" strokeWidth={1.5} aria-hidden />
         </Link>

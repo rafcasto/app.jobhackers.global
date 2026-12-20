@@ -1,4 +1,4 @@
-import { BadgeCheck, BarChart3, Inbox, Kanban, LayoutDashboard, ListChecks, Mic, Package, Plus, Scale, Search, Send, Shield, UserRound, Wrench, type LucideProps } from "lucide-react";
+import { BadgeCheck, BarChart3, Inbox, Kanban, LayoutDashboard, ListChecks, Mic, Package, Plus, Scale, Search, Send, Shield, UserRound, type LucideProps } from "lucide-react";
 import type { ComponentType } from "react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { ARTEFACTS_ICON, PAGES } from "@/lib/compass/sections";
@@ -11,6 +11,7 @@ import { ARTEFACTS_ICON, PAGES } from "@/lib/compass/sections";
 // Story bank is reached from each application's Interview section (still one bank, shared by every application); LinkedIn,
 // Documents and Preparation are off the menu but their URLs still work (intake links, Preparation files on an application).
 // Portals and Scheduled scans live in Target companies now; their old URLs redirect there.
+// Career tools (/tools) is hidden: no row, no palette entry. The page still opens by its URL.
 export const SETTINGS_HREF = "/settings";
 export const SETTINGS_LABEL = "Settings";
 export const TODAY_HREF = "/today";
@@ -72,7 +73,6 @@ export const NAV: readonly NavSection[] = [
     pageTab("master-cv"), pageTab("article-digest"),
     { key: "artefacts-import", label: "Import", href: ARTEFACTS_IMPORT_HREF, icon: Inbox },
   ], also: HIDDEN_ARTEFACTS },
-  { key: "tools", label: "Career tools", href: "/tools", icon: Wrench, group: "You" },
 ];
 const ADMIN: NavSection = { key: "admin", label: "Admin", href: ADMIN_HREF, icon: Shield, group: "Admin" };
 
@@ -127,7 +127,7 @@ export function tabItems(pathname: string): TabItem[] {
     { key: "find", label: "Find", href: EXPLORE_HREF, icon: Search, active: any("triage", "evaluate") },
     { key: "add", label: "Add", href: WORKSPACE_HREF, icon: Plus, active: isActiveHref(WORKSPACE_HREF, pathname) },
     { key: "pipeline", label: "Funnel", href: PIPELINE_HREF, icon: ListChecks, active: any("kit", "followups", "interview", "close", "board", "analytics") },
-    { key: "you", label: "You", href: page("narrative").href, icon: UserRound, active: any("profile", "artefacts", "tools") },
+    { key: "you", label: "You", href: page("narrative").href, icon: UserRound, active: any("profile", "artefacts") },
   ];
 }
 

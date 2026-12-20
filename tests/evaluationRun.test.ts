@@ -91,3 +91,39 @@ test("the company the member types reaches the evaluation, over the row's placeh
   const none = evaluationAsk({ today: "2026-12-17", url: "", jd: "x", priors: [], history: [], existing: { company: "Unknown company", role: "Unknown role" } as never });
   assert.doesNotMatch(none, /as the member gave it/);
 });
+
+test("Triage's background Evaluate: a row is queued until its run starts, and evaluating until it ends", async () => {
+  const { QUEUE_LIMIT_MS, isEvaluating, isQueued } = await import("../lib/pipeline/evaluationRunState");
+  const now = 1_000_000_000;
+  assert.equal(isQueued({}, now), false);
+  assert.equal(isQueued({ evaluationQueuedAt: now - 5_000 }, now), true);
+  // An older run on the row doesn't hide the new hand-over; the run it started does.
+  assert.equal(isQueued({ evaluationQueuedAt: now - 5_000, evaluationRun: { status: "error", startedAt: now - 60_000 } }, now), true);
+  assert.equal(isQueued({ evaluationQueuedAt: now - 5_000, evaluationRun: { status: "running", startedAt: now - 1_000 } }, now), false);
+  assert.equal(isEvaluating({ evaluationQueuedAt: now - 5_000, evaluationRun: { status: "running", startedAt: now - 1_000 } }, now), true);
+  // A hand-over that never became a run stops reading as queued.
+  assert.equal(isEvaluating({ evaluationQueuedAt: now - QUEUE_LIMIT_MS - 1 }, now), false);
+});
+
+test("the bell: runs still going first, then what each came to; unread is what finished since it was opened", async () => {
+  const { NOTICE_DAYS, evaluationNotices, unreadNotices } = await import("../lib/pipeline/evaluationRunState");
+  const now = 2_000_000_000, min = 60_000;
+  const row = (id: string, state: string, run: { status: "running" | "done" | "review" | "gate" | "error"; startedAt: number; updatedAt: number } | null, extra: object = {}) =>
+    ({ id, company: `Co ${id}`, role: "Engineer", state, score: 4.2, evaluationRun: run ? { id: `r${id}`, ...run } : null, ...extra });
+  const notices = evaluationNotices([
+    row("none", "discovered", null),
+    row("done", "evaluated", { status: "done", startedAt: now - 10 * min, updatedAt: now - 8 * min }),
+    row("skip", "skip", { status: "done", startedAt: now - 7 * min, updatedAt: now - 6 * min }),
+    row("closed", "discarded", { status: "done", startedAt: now - 5 * min, updatedAt: now - 5 * min }),
+    row("gate", "discovered", { status: "gate", startedAt: now - 4 * min, updatedAt: now - 3 * min }),
+    row("old", "evaluated", { status: "done", startedAt: 0, updatedAt: now - (NOTICE_DAYS + 1) * 24 * 60 * min }),
+    row("cut", "discovered", { status: "running", startedAt: now - RUN_LIMIT_MS - min, updatedAt: now - RUN_LIMIT_MS - min }),
+    row("going", "discovered", { status: "running", startedAt: now - min, updatedAt: now - min }),
+    row("queued", "discovered", null, { evaluationQueuedAt: now - 2_000 }),
+  ], now);
+  assert.deepEqual(notices.map((n) => `${n.id}:${n.kind}`), ["queued:running", "going:running", "gate:gate", "closed:closed", "skip:skipped", "cut:error", "done:evaluated"]);
+  assert.equal(notices.find((n) => n.id === "done")!.score, 4.2);
+  assert.equal(unreadNotices(notices, 0), 5);
+  assert.equal(unreadNotices(notices, now - 4 * min), 1);
+  assert.equal(unreadNotices(notices, now), 0);
+});

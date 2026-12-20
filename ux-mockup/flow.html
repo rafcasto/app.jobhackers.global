@@ -227,6 +227,24 @@ textarea.out{width:100%;min-height:140px;margin-top:var(--s3);font:12px/1.5 var(
 .choice.new{border-color:var(--note)}
 .field{width:100%;border:1px solid var(--line2);border-radius:8px;padding:var(--s2) var(--s3);font:14px var(--sans);margin-top:var(--s1)}
 .lbl{font:600 12px var(--display);color:var(--ink);margin-top:var(--s4);display:block}
+/* notification bell (sidebar, beside the brand) */
+.brand .sp{flex:1}
+.bell{position:relative;border:0;background:none;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--mute)}
+.bell:hover{background:var(--mist);color:var(--ink)}
+.bell .n{position:absolute;top:2px;right:2px;min-width:16px;height:16px;border-radius:999px;background:var(--red);color:#fff;font:600 10px/16px var(--mono);text-align:center;padding:0 4px}
+.bell .dot{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:999px;background:var(--amber)}
+.bellpanel{position:absolute;left:12px;top:56px;width:320px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-lg);z-index:30;overflow:hidden}
+.bellpanel .eyebrow{padding:var(--s3) var(--s4);margin:0;border-bottom:1px solid var(--line)}
+.bellpanel .bi{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:var(--s3) var(--s4)}
+.bellpanel .bi:first-of-type{border-top:0}
+.bellpanel .bi:hover{background:var(--mist)}
+.bellpanel .bi .r{font:500 14px var(--display);color:var(--ink)}
+.bellpanel .bi .s{font-size:12px;color:var(--green)}
+.bellpanel .bi.run .s{color:var(--mute)}
+.bellpanel .none{padding:var(--s6) var(--s4);text-align:center;font-size:12px;color:var(--mute)}
+.frame{position:relative}
+.evaluating{color:var(--ink)}
+.btn:disabled,.link:disabled{opacity:.6;cursor:not-allowed}
 .ptag{font:600 10px var(--display);letter-spacing:.06em;text-transform:uppercase;background:var(--note-50);color:var(--note);border-radius:4px;padding:2px 6px;white-space:nowrap}
 </style>
 </head>
@@ -284,6 +302,9 @@ const SEED = [
 ];
 let APPS = SEED.map(a=>({...a}));
 let scanned = 0;
+// Background evaluations: EVALS = finished ones (newest first), bellOpen = the panel, unread = not opened yet.
+let EVALS = [], bellOpen = false, unread = 0;
+const EVAL_MS = 4000;
 const ini = s => s.split(/\s/).map(w=>w[0]).join("").slice(0,2);
 const chip = s => `<span class="st ${s}">${LABEL[s]}</span>`;
 const inStates = (...ss) => APPS.filter(a=>ss.includes(a.state));
@@ -306,7 +327,7 @@ const NAV = [
     {key:"close",label:"Close the deal",count:()=>inStates("offer").length},
     {key:"negotiate",label:"Negotiate",child:true},{key:"contract",label:"Review contract",child:true},{key:"gonogo",label:"Go / No-go",child:true}]},
   {group:"Funnel",n:4,items:[{key:"board",label:"Board"},{key:"analytics",label:"Analytics"}]},
-  {group:"You",n:5,items:[{key:"you",label:"Profile"},{key:"tools",label:"Career tools"}]},
+  {group:"You",n:5,items:[{key:"you",label:"Profile"}]}, // Career tools is hidden: off the menu, its page kept.
 ];
 const PARENT = {outreach:"apply",cv:"apply",cover:"apply",submit:"apply",prep:"interview",star:"interview",debrief:"interview",flags:"interview",negotiate:"close",contract:"close",gonogo:"close"};
 const FIRST = {apply:"outreach",interview:"prep",close:"negotiate"};
@@ -315,7 +336,9 @@ let cur = "triage", sideMode = "pages", youTab = "targets", sel = {apply:5, inte
 
 function renderSide(){
   const active = PARENT[cur] || cur;
-  let h = `<div class="brand"><span class="logo">J</span>JobHackers</div>`;
+  const going = APPS.filter(a=>a.evaluating);
+  let h = `<div class="brand"><span class="logo">J</span>JobHackers<span class="sp"></span><button class="bell" data-act="bell" data-t="bell" aria-label="Notifications" aria-expanded="${bellOpen}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>${unread?`<span class="n">${unread}</span>`:going.length?`<span class="dot"></span>`:""}</button></div>`;
+  if(bellOpen) h += `<div class="bellpanel" role="region" aria-label="Notifications"><div class="eyebrow">Evaluations</div>${going.map(a=>`<button class="bi run" data-go="triage"><div class="r">${a.co} · ${a.role}</div><div class="s">Evaluating…</div></button>`).join("")}${EVALS.map(n=>`<button class="bi" data-go="evaluate"><div class="r">${n.co} · ${n.role}</div><div class="s">Evaluated · ${n.score}/5. Decide on Evaluate →</div></button>`).join("")}${going.length+EVALS.length?"":`<div class="none">Nothing yet. Press Evaluate on a role in Triage: it runs in the background and you’ll hear here when it’s done.</div>`}</div>`;
   for(const g of NAV){
     if(!g.group){ h += `<button class="nrow" data-go="${g.key}" ${cur===g.key?'aria-current="page"':''}>${g.label}</button>`; continue; }
     h += `<div class="grp"><div class="slabel"><span class="n">0${g.n}</span>${g.group}</div>`;
@@ -352,23 +375,25 @@ const tool = (t,s,f,action) => `<div class="tool"><div class="b"><h3>${t}</h3><d
 const sect = (n,title,sub,tools) => `<div class="sect"><div class="hd"><span class="num">0${n}</span><h2>${title}</h2></div>${sub?`<div class="sub">${sub}</div>`:""}<div class="tools">${tools}</div></div>`;
 const head = (crumb,title,lede) => `<div class="crumb">${crumb}</div><h1>${title}</h1>${lede?`<p class="lede">${lede}</p>`:""}`;
 
-// Find jobs header: Scan is ONE standalone button (as on Explore today); Add a job is the secondary entry point.
+// Triage header: Scan is ONE standalone button (as on Explore today); Add a job is the secondary entry point.
+// Evaluate has neither: it is only the decisions.
 const findHead = (crumb,title,lede) => `<div class="pagehead"><div class="grow">${head(crumb,title,lede)}</div>
   <div class="acts"><button class="btn" data-act="add" data-t="add">Add a job</button><button class="btn p" data-act="scan" data-t="scan">${scanned?"Scan again":"Scan now"}</button></div></div>
   <div class="scanline"><span class="dot"></span>${scanned?`Scanned just now · ${scanned} new role${scanned>1?"s":""} added to Triage`:`Last scan 2 h ago · 12 companies, 3 job boards`}<span>·</span><button class="link" style="padding:0" data-go="you" data-t="targets">Companies & schedule →</button></div>`;
 
 // ---------- screens ----------
+const EVALUATING = "Evaluating in the background. The bell tells you when it’s done.";
 const SCREENS = {
   today:()=>`${head("Today","Today","Unchanged. Same checklist, same “what to do next” across every stage.")}<div class="empty"><h3>Existing Today view</h3><p class="small">Kept as it is now.</p></div>`,
 
   triage:()=>{const rows=inStates("discovered");return `${findHead("01 Find jobs","Triage","New roles with a quick score. Send the promising ones to a full evaluation; skip the rest.")}
     <div class="sect"><div class="tools">${rows.length?rows.map(a=>a.pitch
-      ?`<div class="tool"><span class="co">${ini(a.co)}</span><div class="b"><h3>${a.role}</h3><div class="s">${a.co} · no quick score (nothing posted to score)</div><div class="why">${a.why}</div></div><span class="ptag">Pitch · no posting</span><button class="link" data-act="skip:${a.id}">Skip</button><button class="btn" data-act="eval:${a.id}">Evaluate</button></div>`
-      :`<div class="tool"><span class="co">${ini(a.co)}</span><div class="b"><h3>${a.role}</h3><div class="s">${a.co} · quick score <span class="mono">${a.score}</span></div><div class="why">${a.why}</div></div><span class="verdict ${a.verdict}">${a.verdict}</span><button class="link" data-act="skip:${a.id}">Skip</button><button class="${a.verdict==="PASS"?"btn p":"btn"}" data-act="eval:${a.id}">Evaluate</button></div>`).join("")
+      ?`<div class="tool"><span class="co">${ini(a.co)}</span><div class="b"><h3>${a.role}</h3><div class="s">${a.co} · no quick score (nothing posted to score)</div><div class="why ${a.evaluating?"evaluating":""}">${a.evaluating?EVALUATING:a.why}</div></div><span class="ptag">Pitch · no posting</span><button class="link" data-act="skip:${a.id}" ${a.evaluating?"disabled":""}>Skip</button><button class="btn" data-act="eval:${a.id}" ${a.evaluating?"disabled":""}>${a.evaluating?"Evaluating…":"Evaluate"}</button></div>`
+      :`<div class="tool"><span class="co">${ini(a.co)}</span><div class="b"><h3>${a.role}</h3><div class="s">${a.co} · quick score <span class="mono">${a.score}</span></div><div class="why ${a.evaluating?"evaluating":""}">${a.evaluating?EVALUATING:a.why}</div></div><span class="verdict ${a.verdict}">${a.verdict}</span><button class="link" data-act="skip:${a.id}" ${a.evaluating?"disabled":""}>Skip</button><button class="${a.verdict==="PASS"?"btn p":"btn"}" data-act="eval:${a.id}" ${a.evaluating?"disabled":""}>${a.evaluating?"Evaluating…":"Evaluate"}</button></div>`).join("")
       :`<div class="empty" style="margin:0;border:0"><h3>Inbox zero</h3><p class="small">Press Scan now to look for new roles.</p></div>`}</div></div>
-    <p class="foot">Skip here = skip on the quick score, before you spend a full evaluation. Writes SKIP, as the Inbox does today. A pitch (Add a job › Pitch a role) lands here too; its Evaluate runs the gambit. ${from("Find jobs / Explore + Pipeline › Inbox")}</p>`},
+    <p class="foot">Skip here = skip on the quick score, before you spend a full evaluation. Writes SKIP, as the Inbox does today. A pitch (Add a job › Pitch a role) lands here too; its Evaluate runs the gambit. Evaluate runs in the background: carry on here, and the bell tells you when the report is in. ${from("Find jobs / Explore + Pipeline › Inbox")}</p>`},
 
-  evaluate:()=>{const rows=inStates("evaluated").filter(a=>!a.kit).sort((a,b)=>b.score-a.score);return `${findHead("01 Find jobs","Evaluate","Full reports. Decide for each role: apply or skip.")}
+  evaluate:()=>{const rows=inStates("evaluated").filter(a=>!a.kit).sort((a,b)=>b.score-a.score);return `${head("01 Find jobs","Evaluate","Full reports. Decide for each role: apply or skip.")}
     <div class="sect">${rows.length?rows.map(a=>{const b=band(a.score),above=a.score>=APPLY_MIN;return `<div class="card ev" style="margin-top:12px">
       <div class="top"><span class="co lg">${ini(a.co)}</span><div class="meta"><h2>${a.co} · ${a.role}</h2>
         <div class="row small muted" style="margin-top:4px">${a.pitch?`<span class="ptag">Pitch</span> conviction `:""}<span class="score">${a.score}</span>/5 <span class="band ${b}">${BAND[b]}</span><button class="link" style="padding:0 0 0 8px">Full report →</button></div>
@@ -554,9 +579,10 @@ function resultsScreen(){
 // ---------- review notes per screen ----------
 const NOTES = {
   _all:[{t:"Reorganization only",b:"Every screen maps to an existing view (turn on “was” in the top bar). No feature added or removed; the 12 statuses are untouched."}],
-  triage:[{t:"Pitches land here too",b:"Add a job › Pitch a role (no posting) adds a row with an empty URL. No quick score. Evaluate runs career-ops’ gambit: send/hold → Evaluated, skip → SKIP."},{h:"H3",t:"Scan is a button, not a page",b:"Scan now (primary) and Add a job (secondary) sit in the Find jobs header, as Scan now does on Explore today. Results land in the list right below."},
+  triage:[{t:"Evaluate runs in the background",b:"Pressing Evaluate hands the role to the server and leaves you on Triage. The row reads “Evaluating…”. When the report is in, the bell (beside the brand) shows a count; its entry opens the Evaluate page, where the role now is."},{t:"Pitches land here too",b:"Add a job › Pitch a role (no posting) adds a row with an empty URL. No quick score. Evaluate runs career-ops’ gambit: send/hold → Evaluated, skip → SKIP."},{h:"H3",t:"Scan is a button, not a page",b:"Scan now (primary) and Add a job (secondary) sit in the Find jobs header, as Scan now does on Explore today. Results land in the list right below."},
           {h:"H4",t:"Skip #1: quick skip",b:"On the quick score and a one-line reason, before spending a full evaluation."}],
   evaluate:[{t:"“New evaluation” removed",b:"It repeated Triage › Evaluate and Add a job. The page is now just the decisions."},
+            {t:"No Add a job, no Scan now",b:"Both live on Triage (Add a job is also in the sidebar). Evaluate has no header buttons and no scan line."},
             {h:"H4",t:"Skip #2: considered skip",b:"After the full report: score against your 4.0 apply line; For = strengths, Against = blockers and gaps, both read from the report's Machine Summary. Start application → or Skip."},
             {t:"One place at a time",b:"No new status: a role leaves Evaluate when its first kit draft exists (research, CV, letter, answers, email). Start application → drafts Company research, kit step 1."}],
   apply:[{t:"Pitches end differently",b:"For a pitch, Fill & submit is the pitch package, and the last button is “I sent the pitch” → Speculative. career-ops never sets Speculative before the pitch is sent."},{h:"H5",t:"One step at a time",b:"Only the current step's tools show. “Next: … →” moves you on; the last step ends in “I applied”."},
@@ -605,11 +631,12 @@ document.addEventListener("click", e=>{
   const you = e.target.closest("[data-you]"); if(you){ youTab=you.dataset.you; render(); return; }
   const pk = e.target.closest("[data-pick]"); if(pk){ const [k,id]=pk.dataset.pick.split(":"); sel[k]=+id; }
   const go = e.target.closest("[data-go]");
-  if(go){ if(go.dataset.t==="targets") youTab="targets"; cur = go.dataset.go; render(); document.getElementById("main").scrollTop=0; return; }
+  if(go){ if(go.dataset.t==="targets") youTab="targets"; bellOpen=false; cur = go.dataset.go; render(); document.getElementById("main").scrollTop=0; return; }
   if(pk){ render(); return; }
   const act = e.target.closest("[data-act]"); if(!act) return;
   const [k,id]=act.dataset.act.split(":"); const a=APPS.find(x=>x.id==id);
   if(k==="scan"){ const n=APPS.length+100; APPS.push({id:n,co:"Monzo",role:"Senior Product Designer",state:"discovered",score:3.9,verdict:"PASS",why:"Fintech, remote-first, your level."}); scanned=1; cur="triage"; toast("Scan done · 1 new role in Triage"); render(); return; }
+  if(k==="bell"){ bellOpen=!bellOpen; if(bellOpen) unread=0; render(); return; }
   if(k==="add"){ openChooser(); return; }
   if(k==="close-sheet"){ closeChooser(); return; }
   if(k==="pitchform"){ pitchForm(); return; }
@@ -617,8 +644,14 @@ document.addEventListener("click", e=>{
   if(k==="choice"){ closeChooser(); toast("Opens the existing flow for this choice"); return; }
   if(!a) return;
   if(k==="skip"){ a.state="skip"; toast(`${a.co} → SKIP`); }
-  if(k==="eval" && a.pitch){ a.state="evaluated"; a.score=4.3; a.pro=["Evidenced need (G0 thesis)","CV covers the synthetic role"]; a.con=["Decision-maker to confirm"]; toast(`${a.co}: gambit report · recommend send → Evaluated`); render(); return; }
-  if(k==="eval"){ a.state="evaluated"; a.pro=a.pro||["Matches your seniority"]; a.con=a.con||["Not checked yet"]; toast(`${a.co} → Evaluated · decide on the Evaluate page`); }
+  // Evaluate runs in the background (the server job): the row says so, you stay on Triage, the bell tells you when it's done.
+  if(k==="eval"){ if(a.evaluating) return; a.evaluating=true; toast(`${a.co}: evaluating in the background`); render();
+    setTimeout(()=>{ a.evaluating=false; a.state="evaluated";
+      if(a.pitch){ a.score=4.3; a.pro=["Evidenced need (G0 thesis)","CV covers the synthetic role"]; a.con=["Decision-maker to confirm"]; }
+      else { a.pro=a.pro||["Matches your seniority"]; a.con=a.con||["Not checked yet"]; }
+      EVALS.unshift({co:a.co,role:a.role,score:a.score}); if(!bellOpen) unread++;
+      toast(`${a.co} evaluated · see the bell`); render(); }, EVAL_MS);
+    return; }
   if(k==="toapply"){ a.kit=true; sel.apply=a.id; cur="outreach"; toast(`${a.co} → Application kit · Company research drafting`); }
   if(k==="applied"){ a.state="applied"; toast(`${a.co} → Applied · now in Follow-ups`); }
   if(k==="sent"){ a.state="speculative"; toast(`${a.co} → Speculative · pitch sent, waiting for a reply`); }

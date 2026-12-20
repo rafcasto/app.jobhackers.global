@@ -3,7 +3,9 @@ import { anthropicConfigured } from "@/lib/anthropic/client";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireUser, isResponse } from "@/lib/server/auth";
 import { executeEvaluation, startRun } from "@/lib/server/evaluate";
-import { isRunning, type RowEvaluationRun } from "@/lib/pipeline/evaluationRunState";
+import { evaluateRowOnServer } from "@/lib/server/evaluateBatch";
+import { isEvaluating, isRunning, type EvaluationRun, type RowEvaluationRun } from "@/lib/pipeline/evaluationRunState";
+import type { BatchResult } from "@/lib/pipeline/evaluateRun";
 import { parseEvaluationOptions } from "@/lib/modes/evaluatePrompt";
 import type { Application } from "@/lib/pipeline/types";
 import { gambitMessage, isPitch } from "@/lib/pipeline/pitch";
@@ -17,9 +19,15 @@ export const maxDuration = 300;
 // mode (built by the sheet), the posting, today, the liveness read, the focused sections (or none), and either the row
 // to evaluate (`applicationId`) or the new row to create for a posting not yet on the tracker (`newRow`). Answers
 // { runId, applicationId }; the browser follows `users/{uid}/evaluationRuns/{runId}`.
+//
+// `background: true` with an `applicationId` (Triage's Evaluate): no message from the browser — the server evaluates the
+// row end to end as career-ops' batch does one row (lib/server/evaluateBatch.ts evaluateRowOnServer: fetch and liveness,
+// the evaluation, the unattended gate defaults). Answers { applicationId, queued: true } at once; the row carries
+// `evaluationQueuedAt` until its run starts, then `evaluationRun` as always. The bell reads the outcome off the row.
 
 interface Body {
   message?: unknown; url?: unknown; jd?: unknown; today?: unknown; liveness?: unknown; sections?: unknown; autoPipeline?: unknown;
+  background?: unknown;
   applicationId?: unknown; newRow?: { company?: unknown; role?: unknown; source?: unknown; market?: unknown };
 }
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -43,6 +51,31 @@ export async function POST(req: Request) {
   const base = `users/${user.uid}`;
   let applicationId = typeof body?.applicationId === "string" ? body.applicationId : "";
   const now = Date.now();
+  if (applicationId && body?.background === true) {
+    const rowRef = db.doc(`${base}/applications/${applicationId}`);
+    const snap = await rowRef.get();
+    if (!snap.exists) return new Response("That row no longer exists.", { status: 404 });
+    if (isEvaluating(snap.data() as Application, now)) return new Response("This row is already being evaluated. It updates when that run finishes.", { status: 409 });
+    await rowRef.set({ evaluationQueuedAt: now }, { merge: true });
+    const id = applicationId;
+    after(async () => {
+      let result: BatchResult;
+      try { result = await evaluateRowOnServer(user.uid, user.email, id, { today, sections }); }
+      catch (e) { result = { kind: "error", message: e instanceof Error ? e.message : "The evaluation didn't complete." }; }
+      // An outcome reached before any run started (no posting text, a closed posting) gets a run of its own, so the row
+      // stops reading as queued and the bell can say what happened.
+      const row = (await rowRef.get()).data() as Application | undefined;
+      const started = !!row?.evaluationRun && row.evaluationRun.startedAt >= now;
+      if (!row || started || (result.kind !== "error" && result.kind !== "closed")) { await rowRef.update({ evaluationQueuedAt: null }).catch(() => {}); return; }
+      const at = Date.now();
+      const run: EvaluationRun = result.kind === "error"
+        ? { status: "error", applicationId: id, startedAt: now, updatedAt: at, text: "", error: result.message }
+        : { status: "done", applicationId: id, startedAt: now, updatedAt: at, text: `Posting closed — ${result.evidence}`, saved: false, to: "discarded" };
+      const ref = await db.collection(`${base}/evaluationRuns`).add(run);
+      await rowRef.set({ evaluationQueuedAt: null, evaluationRun: { id: ref.id, status: run.status, startedAt: now, updatedAt: at } satisfies RowEvaluationRun }, { merge: true });
+    });
+    return Response.json({ applicationId, queued: true });
+  }
   if (applicationId) {
     const snap = await db.doc(`${base}/applications/${applicationId}`).get();
     if (!snap.exists) return new Response("That row no longer exists.", { status: 404 });
