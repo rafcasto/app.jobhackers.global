@@ -19,7 +19,7 @@ export default function StepStrip({ steps, label = "Steps" }: { steps: readonly 
           return (
             <li key={s.key} className="min-w-[9rem] flex-1">
               <Link href={hrefWith({ step: s.key })} aria-current={on ? "step" : undefined}
-                className={`flex h-full flex-col gap-0.5 px-4 py-3 transition-colors duration-200 ease-out border-b-2 ${on ? "border-jh-red bg-jh-red-soft" : "border-transparent hover:bg-jh-mist"}`}>
+                className={`flex h-full flex-col gap-0.5 px-4 py-3 focus-visible:-outline-offset-4 transition-colors duration-200 ease-out border-b-2 ${on ? "border-jh-red bg-jh-red-soft" : "border-transparent hover:bg-jh-mist"}`}>
                 <span className="font-mono text-xs text-jh-mute">{String(i + 1).padStart(2, "0")}</span>
                 <span className={`font-display text-sm ${on ? "font-semibold text-jh-ink" : "font-medium text-jh-body"}`}>{s.label}</span>
                 {s.sets && <span className="mt-1 text-xs text-jh-mute">→ <span className="pill-neutral whitespace-nowrap">{STATE_LABEL[s.sets]}</span></span>}

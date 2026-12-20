@@ -20,6 +20,8 @@ import { evaluateCard } from "@/lib/flow/evaluate";
 export default function EvaluateView() {
   const p = usePipeline();
   const rows = pickRows(p.applications, flowPage("evaluate").picker!);
+  // One red button per screen: the top-scoring role at or above the apply line (rows are highest score first).
+  const lead = rows.find((a) => typeof a.score === "number" && a.score >= APPLY_MIN)?.id;
   return (
     <div className="space-y-8">
       <PageHeader eyebrow="Find jobs" title="Evaluate" intro="Full reports. Decide for each role: apply or skip." />
@@ -27,14 +29,14 @@ export default function EvaluateView() {
         <div className="card p-6"><EmptyState title="Nothing to decide." body="Evaluate a role from Triage." action={<Link href="/explore" className="btn-secondary btn-sm">Go to Triage</Link>} /></div>
       ) : (
         <ol className="space-y-4" aria-label="Evaluated roles">
-          {rows.map((a) => <li key={a.id}><Card app={a} uid={p.uid} today={p.today} /></li>)}
+          {rows.map((a) => <li key={a.id}><Card app={a} uid={p.uid} today={p.today} primary={a.id === lead} /></li>)}
         </ol>
       )}
     </div>
   );
 }
 
-function Card({ app, uid, today }: { app: Application; uid: string | null | undefined; today: string }) {
+function Card({ app, uid, today, primary }: { app: Application; uid: string | null | undefined; today: string; primary: boolean }) {
   const c = evaluateCard(app);
   const [skipping, setSkipping] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,7 +72,7 @@ function Card({ app, uid, today }: { app: Application; uid: string | null | unde
         <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
           <div className="flex items-center gap-3">
             <button type="button" onClick={() => setSkipping(true)} disabled={busy || !uid} className="quiet">Skip</button>
-            <Link href={start} className={`${c.aboveLine ? "btn-primary" : "btn-secondary"} btn-sm`}>Start application →</Link>
+            <Link href={start} className={`${primary ? "btn-primary" : "btn-secondary"} btn-sm`}>Start application →</Link>
           </div>
           <span className="text-xs text-jh-mute">{c.aboveLine ? "Above" : "Under"} your {APPLY_MIN.toFixed(1)} apply line</span>
         </div>
