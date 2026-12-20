@@ -108,7 +108,7 @@ test("pitches: stageOf and funnelRank unchanged, and no flow step sets Speculati
   assert.equal(stageOf("speculative"), "evaluated");
   assert.equal(funnelRank("speculative"), 0);
   assert.deepEqual(STATES.map((s) => stageOf(s)), ["discovered", "evaluated", "evaluated", "applied", "responded", "assessment", "interview", "offer", "hired", null, null, null]);
-  // Speculative is written only once a pitch is sent; nothing in the flow writes it before that step exists (Phase 8).
+  // Speculative is written only once a pitch is sent: only the pitch variant of Fill & submit names it (tests/pitch.test.ts).
   assert.ok(!steps.some((s) => s.step.sets === "speculative"));
   assert.ok(!FLOW.some((p) => p.picker?.states.includes("speculative")), "a sent pitch is never on Evaluate or Apply");
 });

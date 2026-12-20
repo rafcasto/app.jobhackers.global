@@ -2,6 +2,7 @@ import type { ApplicationState } from "@/lib/pipeline/stages";
 import type { Application } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import { INTERVIEW, KIT, kitStarted } from "@/lib/pipeline/kitTools";
+import { isPitch } from "@/lib/pipeline/pitch";
 
 // The applicant flow (docs/ux/APPLICANT_FLOW_PLAN.md §1) as data: page → steps → tools. One source for the flow pages,
 // their tests and the palette. Pages only link into what exists: each tool opens an application-page panel or an
@@ -20,6 +21,9 @@ export const ROUTES = {
   // AssessmentsPanel renders in the application page's Interview section; OutcomePanel in its Status section.
   assessments: { label: "Assessments", body: "Got a skills test or a take-home? Log it here — it's its own step, not a status.", href: (id: string) => `${appHref(id, "interview")}#assessments` },
   outcome: { label: "Outcome", body: "Accept, withdraw, or record a rejection.", href: (id: string) => `${appHref(id)}#outcome` },
+  // A pitch's step 4: the gambit report holds the package (cold email, LinkedIn DM, one-page memo) and the decision-maker.
+  "pitch-package": { label: "Pitch package", body: "Cold email, LinkedIn message and a one-page memo, from the gambit report.", href: (id: string) => appHref(id, "evaluation") },
+  "decision-maker": { label: "Decision-maker", body: "Who can create the role, named in the gambit report. Link them under People to send from here.", href: (id: string) => appHref(id) },
 } as const;
 export type RouteKey = keyof typeof ROUTES;
 
@@ -59,6 +63,15 @@ export const FLOW: readonly FlowPage[] = [
 ];
 
 export const flowPage = (key: FlowPageKey): FlowPage => FLOW.find((p) => p.key === key)!;
+
+/** Fill & submit for a pitch: no form and no checklist — send the package to the decision-maker, then mark it sent. */
+export const PITCH_SUBMIT: FlowStep = { key: "submit", label: "Fill & submit", intro: "A pitch has no form: send it to the decision-maker, then mark it sent.", sets: "speculative", tools: [route("pitch-package"), route("decision-maker")] };
+
+/** A page's steps for one application: the Application kit swaps step 4 for a pitch (career-ops' gambit). */
+export function stepsFor(page: FlowPage, app: Pick<Application, "source"> | null): FlowStep[] {
+  if (page.key !== "apply" || !isPitch(app)) return page.steps;
+  return page.steps.map((s) => (s.key === "submit" ? PITCH_SUBMIT : s));
+}
 
 /** The step `?step=` names, or the page's first step. */
 export function currentStep(steps: readonly FlowStep[], param: string | null | undefined): FlowStep | undefined {

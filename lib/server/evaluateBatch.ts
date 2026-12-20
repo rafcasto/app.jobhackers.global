@@ -7,6 +7,7 @@ import { adminDb } from "../firebase/admin";
 import { fetchPosting } from "./postingFetch";
 import { executeEvaluation, startRun } from "./evaluate";
 import { evaluationAsk, priorRows } from "../pipeline/evaluationAsk";
+import { gambitMessage, isPitch } from "../pipeline/pitch";
 import { priorContactLines } from "../pipeline/evaluation";
 import { isRunning } from "../pipeline/evaluationRunState";
 import { BATCH_DOC, type BatchRow, type EvaluationBatch } from "../pipeline/evaluationBatch";
@@ -24,6 +25,11 @@ export async function evaluateRowOnServer(uid: string, email: string | null, app
   if (!snap.exists) return { kind: "error", message: "The row no longer exists." };
   const app = { id: snap.id, ...(snap.data() as Omit<Application, "id">) } as Application;
   if (isRunning(app.evaluationRun)) return { kind: "error", message: "Already being evaluated." };
+  // A pitch has no posting to fetch: career-ops' gambit runs as its evaluation, unattended.
+  if (isPitch(app)) {
+    const runId = await startRun(uid, appId, { url: "", jd: "", sections: null, autoPipeline: false });
+    return executeEvaluation(uid, email, runId, appId, { message: gambitMessage(app, o.today), url: "", jd: "", today: o.today, liveness: null, sections: null, mode: "gambit" }, { headless: true });
+  }
 
   let jd = (app.jd ?? "").trim();
   let fetched: PostingFetch | null = null;

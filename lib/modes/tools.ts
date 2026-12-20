@@ -30,7 +30,7 @@ export const TOOLS: readonly ToolDef[] = [
     input: { label: "Sources (optional)", placeholder: "Paste anything to check your profile against: an old CV, a bio, a performance review." } },
   { id: "proposal", mode: "proposal", label: "Freelance proposal", scope: "general", description: "An Upwork-style proposal draft for a gig post. Nothing is submitted.",
     input: { label: "The job post", placeholder: "Paste the gig post.", required: true } },
-  { id: "gambit", mode: "gambit", label: "Create-a-role pitch", scope: "general", description: "Pitch a role a company hasn't posted. Track it as Speculative once you send it.",
+  { id: "gambit", mode: "gambit", label: "Create-a-role pitch", scope: "general", description: "Pitch a role a company hasn't posted. Add it to Triage; it becomes Speculative once you send it.",
     input: { label: "Company and idea", placeholder: "Company, what you'd do for them, who you'd write to, and why now.", required: true } },
   { id: "interview", mode: "interview", label: "Interview me for my CV", scope: "general", conversation: true, description: "One question at a time about your targets, achievements and metrics — then the exact changes to your CV and profile, for you to approve and paste in." },
   { id: "eu-swe", mode: "eu-swe", label: "EU software-engineering calibration", scope: "general", description: "Advisory calibration for a European software-engineering application.",
