@@ -51,7 +51,7 @@ Sidebar, top to bottom. Default is **variant A, "pages only"**: no sub-steps in 
 |---|---|---|---|
 | — | Today | `/today` | `TodayView`, **unchanged** |
 | 01 Find jobs | Triage | `/explore` | `DiscoverView` header (**Scan now** button) + `InboxView` list |
-| 01 Find jobs | Evaluate | `/evaluate` **(new, thin)** | evaluated + speculative rows; decision buttons reuse existing skip/apply paths |
+| 01 Find jobs | Evaluate | `/evaluate` **(new, thin)** | `evaluated` rows with no kit draft; Start application → / Skip reuse existing paths |
 | 02 Apply | Application kit | `/apply` **(new, thin)** | picker + step strip; each tool deep-links to `/pipeline/[id]/kit/<slug>` or `/pipeline/[id]/apply` |
 | 02 Apply | Follow-ups | `/followups` | unchanged page, moved group |
 | 03 Meet & convince | Interview kit | `/interview` **(new, thin)** | picker + step strip → `/pipeline/[id]/interview/<slug>`, `/story-bank`, `AssessmentsPanel` |
@@ -60,33 +60,60 @@ Sidebar, top to bottom. Default is **variant A, "pages only"**: no sub-steps in 
 | 04 Funnel | Analytics | `/analytics` | unchanged |
 | 05 You | True North · Artefacts · Career tools | unchanged | **unchanged rows, tabs and URLs** (Schedule stays in True North › Target companies) |
 
-Off the sidebar but kept (palette and URL): `/pipeline/new`, `/pipeline/compare`, `/workspace` (Add a job), `/story-bank`, `/scheduled-scans`, `/portals`, `/documents`, `/preparation`, `/linkedin`, `/settings`, `/admin` (admins).
+Kept outside the sidebar, unchanged, still reachable by URL and the palette:
+- **Add a job:** the sidebar's **Add a job** button (`AppShell`, opens `AddJobChooser`) **stays**. It is also the secondary button in the Triage header and the phone's Add tab.
+- **Find jobs:** `/pipeline/new`, `/pipeline/compare`, `/workspace`, `/capture`
+- **Application page:** `/pipeline/[id]/*` (status, evaluation, kit, interview, edit, `apply`, `cv-studio`, `latex`)
+- **Interview:** `/story-bank`
+- **You:** `/scheduled-scans`, `/portals`, `/profile/*`, `/intake`, `/cv`, `/article-digest`, `/artefacts/import`, `/linkedin`, `/documents`, `/preparation`, `/tools`
+- **Other:** `/extension/connect`, `/settings`, `/admin` (admins), `/print`
 
-### Step definitions (shared by the pages and their step strips)
+### Journey map (every page, every status)
 
-| Page | Step | Tools (existing routes) | Status shown on strip |
-|---|---|---|---|
-| Apply | 1 Tailor outreach | kit `research`, kit `email`, People section of `/pipeline/[id]` | — |
-| Apply | 2 Tailor CV | kit `tailored-cv`, `/pipeline/[id]/cv-studio` (+ `latex`), kit `cv-pdf` | — |
-| Apply | 3 Tailor cover letter | kit `cover-letter` | — |
-| Apply | 4 Fill & submit | kit `answers`, `/pipeline/[id]/apply` (checklist with "I applied") | → Applied |
-| Interview | 1 Preparation | interview `prep`, `plan`, `practice`; `AssessmentsPanel` (on `/pipeline/[id]`, anchor) | — |
-| Interview | 2 STAR stories | `/story-bank` | — |
-| Interview | 3 Interview debrief | interview `debrief` | — |
-| Interview | 4 Red flags | interview `red-flags` | — |
-| Close | 1 Negotiate | interview `salary-gap` | — |
-| Close | 2 Review contract | interview `offer` | — |
-| Close | 3 Go / No-go | `OutcomePanel` (on `/pipeline/[id]`, anchor) | → Hired |
+Each status's "Set by" uses only status changes that exist today. Pages without steps (Triage, Evaluate, Follow-ups, Board) have no step strip.
 
-Pickers (left list = a filter over `usePipeline().applications`, no new data):
-- Evaluate: `evaluated`/`speculative` **and `!kitStarted(app)`**
-- Apply: `evaluated`/`speculative` **and `kitStarted(app)`**
+| # | Page | Steps (tools → existing routes) | Statuses listed here | How each status is set (existing) |
+|---|---|---|---|---|
+| 01 | **Triage** `/explore` | Header: **Scan now** (primary), **Add a job** (secondary). List: `InboxView`, including its "Needs review" group (MARGINAL/FAIL) and shortlist save. Per row: **Evaluate** (opens `EvaluateSheet`) · **Skip** | Inbox (`discovered`) | Scan now / Add a job / extension capture → Inbox · Skip → SKIP (`InboxView`) · Evaluate → Evaluated / SKIP / Discarded (`EvaluateSheet`) |
+| 01 | **Evaluate** `/evaluate` | Per card: score, band, apply line, For / Against, "Full report →". **Start application →** · **Skip** | Evaluated (no kit draft) | Start application → no status change (role moves to Apply when its first draft saves) · Skip → SKIP (`markSkip`, as ApplicationPage "Mark as Skip") |
+| 02 | **Application kit** `/apply` | 1 Tailor outreach: kit `research`, kit `email`, People section · 2 Tailor CV: kit `tailored-cv`, `cv-studio` (+ `latex`), kit `cv-pdf` · 3 Tailor cover letter: kit `cover-letter` · 4 Fill & submit: kit `answers`, `/pipeline/[id]/apply` | Evaluated (kit started) · Speculative | "I applied" in the apply checklist → Applied (`ApplyChecklistView`) · Skip link → SKIP (`markSkip`) |
+| 02 | **Follow-ups** `/followups` | Unchanged `MessagingView`: nudges, replies, people writing to you | Applied · Responded · Interview (thank-you), cross-stage by design, as today | Reply suggestion, confirmed by the user → Responded / Interview / Offer / Rejected (`MailSuggestions`) |
+| 03 | **Interview kit** `/interview` | 1 Preparation: interview `prep`, `plan`, `practice`; `AssessmentsPanel` (anchor on `/pipeline/[id]`) · 2 STAR stories: `/story-bank` · 3 Interview debrief: interview `debrief` · 4 Red flags: interview `red-flags` | Responded · Assessment · Interview | Status select on `/pipeline/[id]` or board drag → Assessment / Interview / Offer / Rejected · Reply suggestion → Interview / Offer / Rejected. Logging a test in `AssessmentsPanel` does **not** change status. |
+| 03 | **Close the deal** `/close` | 1 Negotiate: interview `salary-gap` · 2 Review contract: interview `offer` · 3 Go / No-go: `OutcomePanel` (anchor on `/pipeline/[id]`) | Offer | `OutcomePanel` → Hired / Rejected / Discarded ("I withdrew") |
+| 04 | **Board** `/pipeline` | Columns: Evaluated (incl. Speculative) · Applied · Responded · Assessment · Interview · Offer · Hired · Rejected / Discarded | All in-funnel states + exits | Drag between columns (`PipelineBoard`) · status select · bulk status (List layout) |
+| 04 | **Analytics** `/analytics` | Unchanged | (reads all) | none |
+| 05 | **You** | Unchanged | — | none |
 
-**One place at a time (decided):** a role is in Evaluate *or* Apply, never both, with no new status and no new field.
-`kitStarted(app)` = any kit draft exists: `research`, `tailoredCv`, `cvPayload`, `coverLetter`, `answers`, `email`, or any non-empty `outreach` value. These are the same fields `ApplicationPage` counts for `kitDone` (~L131). Put the helper in `lib/pipeline/kitTools.ts` next to the moved `KIT`/`INTERVIEW` arrays.
-- Follow-ups: unchanged
+**Status coverage check (all 12):**
+
+| Status | Where it shows |
+|---|---|
+| Inbox | Triage |
+| SKIP | Hidden: the Board's List layout "show closed/skipped" (as today) |
+| Evaluated | Evaluate, or the Application kit once a kit draft exists |
+| Speculative | Application kit (see below) |
+| Applied | Follow-ups |
+| Responded | Interview kit and Follow-ups |
+| Assessment | Interview kit |
+| Interview | Interview kit and Follow-ups (thank-you) |
+| Offer | Close the deal |
+| Hired | Board |
+| Rejected | Board |
+| Discarded | Board |
+
+**Pickers** (left list = a filter over `usePipeline().applications`, no new data):
+- Evaluate: `evaluated` **and `!kitStarted(app)`**
+- Apply: (`evaluated` **and `kitStarted(app)`**) or `speculative`, plus the role in `?id=` while its first draft runs
 - Interview: `responded`, `assessment`, `interview`
 - Close: `offer`
+- Follow-ups: unchanged
+
+**One place at a time (decided, D1):** a role is in Evaluate *or* Apply, never both, with no new status and no new field.
+`kitStarted(app)` = any kit draft exists: `research`, `tailoredCv`, `cvPayload`, `coverLetter`, `answers`, `email`, or any non-empty `outreach` value. These are the same fields `ApplicationPage` counts for `kitDone` (~L131). Put the helper in `lib/pipeline/kitTools.ts` next to the moved `KIT`/`INTERVIEW` arrays.
+
+**Speculative roles go straight to Apply.** Career tools' create-a-role pitch (`ToolsView` ~L47) creates them with an `email` draft and no score. There is nothing to evaluate, and the pitch email *is* the outreach, so they skip Evaluate. That's consistent with `kitStarted`.
+
+**Existing "next step" on the application page stays.** For roles above the apply line it still says "Tailor my CV". Drafting it also counts as `kitStarted`, so the role moves to Apply either way.
 
 ---
 
@@ -98,7 +125,7 @@ Build the pages first and rewire the nav last, so the sidebar never points at a 
 - Branch off `main` (e.g. `feat/applicant-flow-ia`).
 - Run all gates and record the results: pre-existing failures are not ours to fix.
 - Read `node_modules/next/dist/docs/` for routing, redirects and search params.
-- Read in full: `lib/nav.ts`, `tests/nav.test.ts`, `components/shell/DesktopChrome.tsx`, `components/shell/MobileChrome.tsx`, `components/shell/CommandPalette.tsx`, `components/pipeline/TrackerView.tsx`, `components/pipeline/DiscoverView.tsx`, `components/pipeline/InboxView.tsx`, `components/pipeline/ApplicationPage.tsx`, `components/pipeline/PipelineBoard.tsx`, `lib/pipeline/boardPref.ts`.
+- Read in full: `lib/nav.ts`, `tests/nav.test.ts`, `components/shell/DesktopChrome.tsx`, `components/shell/MobileChrome.tsx`, `components/shell/CommandPalette.tsx`, `components/pipeline/TrackerView.tsx`, `components/pipeline/DiscoverView.tsx`, `components/pipeline/InboxView.tsx`, `components/pipeline/ApplicationPage.tsx`, `components/pipeline/PipelineBoard.tsx`, `lib/pipeline/boardPref.ts`, `components/AppShell.tsx`, `components/pipeline/MessagingView.tsx`, `components/pipeline/ToolsView.tsx`, `components/pipeline/TodayView.tsx`.
 
 ### Phase 1: Shared building blocks (no visible change yet)
 Create in `components/flow/`:
@@ -111,7 +138,13 @@ Create in `components/flow/`:
 Extract, with **no change in behaviour**:
 - Pull the "Mark as Skip" write (ApplicationPage ~L126–127: `statusEvents` + `patchDoc`) into `lib/pipeline/skip.ts` as `markSkip(uid, app, today, note)`. Point `ApplicationPage` at it. Evaluate (Phase 2) will reuse it.
 
-Tests: `tests/flowSteps.test.ts`. Every step's tool slug exists in `KIT`/`INTERVIEW` (or is a known route). No slug is listed twice. Every status a step shows is a valid `ApplicationState`.
+Tests: `tests/flowSteps.test.ts`:
+- Every step's tool slug exists in `KIT`/`INTERVIEW` (or is a known route).
+- No slug is listed twice.
+- Every status a step shows is a valid `ApplicationState`.
+- Every `KIT` and `INTERVIEW` tool appears in exactly one step.
+- Every one of the 12 `STATES` is listed on at least one page of the journey map data (`lib/flow/steps.ts`).
+- `kitStarted`: no drafts → false; any one draft field → true; a `speculative` role from a pitch → true.
 
 ### Phase 2: Find jobs (Triage + Evaluate)
 **Triage = `/explore`:**
@@ -119,11 +152,17 @@ Tests: `tests/flowSteps.test.ts`. Every step's tool slug exists in `KIT`/`INTERV
 - Under the header: one quiet line, "Last scan … · Companies & schedule →", linking to `/profile/target-companies?section=schedule` (existing).
 - **Do not** show Scheduled scans or Portals cards on this page.
 - Body: render `InboxView` (the same component `TrackerView` uses for `tab === "INBOX"`). Keep DiscoverView's scan details `<details>`, filters and the permission/extension notices, folded below the list.
-- DiscoverView's empty-state link "Open inbox" (`/pipeline?tab=inbox`) now points at the list on the same page.
+- Point every in-app link to the inbox at `/explore`, not only DiscoverView's (the redirect in Phase 5 is only a safety net):
+  - `DiscoverView.tsx` ~L285 and ~L294
+  - `AiHunt.tsx` ~L187
+  - `CompareView.tsx` ~L59
+  - `TodayView.tsx` ~L137 (the Today *link target* only; Today's content and layout stay unchanged)
+- `InboxView`'s empty state links to `/explore`, which is now its own page. When it's embedded on `/explore`, replace that link with a hint to press Scan now (pass a prop; keep the old link when it's rendered elsewhere).
+- Keep `LinkedInPaste`, search, filters, keyboard focus and the "Needs review" section of `InboxView` working as they are.
 - Triage Skip = the existing Inbox skip. Label it "Skip", with a tooltip or helper text along the lines of "Skip on the quick score".
 
 **Evaluate = `/evaluate` (new):**
-- Lists `evaluated` + `speculative` roles **without a kit draft** (`!kitStarted`), highest score first.
+- Lists `evaluated` roles **without a kit draft** (`!kitStarted`), highest score first. Speculative roles never show here (see §1).
 - Each card shows:
   - the score `/5`
   - the band (`bandForScore`, `BAND_LABEL`)
@@ -142,7 +181,7 @@ Acceptance: Scan, Stop and Scan again behave exactly as on today's Explore. Inbo
 
 ### Phase 3: Apply (Application kit)
 - New `app/(app)/apply/page.tsx`. Wrap it in `<Suspense>` (it reads search params, as `pipeline/page.tsx` does).
-- Layout: `AppPicker` (left: `evaluated`/`speculative` with `kitStarted`, plus the role in `?id=` while its first draft runs) and the right column, which holds:
+- Layout: `AppPicker` (left: the Apply picker from §1) and the right column, which holds:
   - a focus card: company, role, score, "Open evaluation →"
   - the `StepStrip`
   - the current step's `StepTools`
@@ -164,7 +203,11 @@ Acceptance: every INTERVIEW tool (prep, plan, practice, debrief, red-flags, offe
 
 ### Phase 5: Funnel (Board)
 - `/pipeline` opens in **board** layout by default.
-  - Today the board is opt-in (`useBoardOn`, "Try the board view", Settings toggle). Change only the *default*: if the user has never set `jh:pipeline-layout` or the board pref, treat it as board. Keep the List/Board `Segmented` toggle, the Settings toggle and every List feature (tabs, saved views, bulk, sweep, compare, hidden rows).
+  - Today the board is opt-in. Change only the *defaults*, in two places:
+    - `lib/pipeline/boardPref.ts`: `read()` returns `localStorage.getItem(BOARD_KEY) !== "off"` (unset counts as on), and the server snapshot returns `true`. Update the file comment. A user who explicitly turned it off keeps it off.
+    - `TrackerView.tsx` ~L33: `parseLayout` returns `"list"` only when the stored value is `"list"`; otherwise `"board"`.
+  - Keep the List/Board `Segmented` toggle, the Settings › Display toggle and every List feature (tabs, saved views, bulk status, sponsor sweep, compare, hidden/closed rows, market filter). The "Try the board view" menu item disappears naturally once the board is on.
+  - Links to `/pipeline?tab=tracked` (`CompareView`, `MessagingView` "Open pipeline") still work. Relabel only the visible text "Open pipeline" → "Open board".
   - Board as default is **decided** (§4, D2).
 - The Inbox tab inside `TrackerView` stays working (deep links `?tab=inbox`). Redirect `/pipeline?tab=inbox` to `/explore`, either client-side in TrackerView (`router.replace`) or in `redirects()` with a `has: [{ type: "query", key: "tab", value: "inbox" }]` condition (check that the Next docs support it).
 - Each board column gets a small caption naming its feeding section (Find jobs / Apply / Meet & convince / Close / Exits). Columns, order and drag logic stay unchanged. Inbox and SKIP never show on the board (already the case).
@@ -204,7 +247,11 @@ Acceptance: dragging a card between columns writes the same status and event as 
 - Phone width: picker stacks above content, step strip scrolls horizontally.
 - Run all gates. Click through in the preview:
   - Scan
-  - Triage → Evaluate → Apply → (checklist) Applied
+  - Triage → Evaluate → Start application (role leaves Evaluate when research saves) → Apply → (checklist) Applied
+  - Skip from Triage and from Evaluate (both write SKIP and a status event)
+  - a create-a-role pitch from Career tools appears in Apply, not Evaluate
+  - board opens by default for a new browser; a browser with the board explicitly off stays on List
+  - sidebar Add a job button still opens the chooser
   - Follow-ups reply accept
   - Interview steps
   - Close → Outcome → Hired
@@ -220,7 +267,10 @@ New: `components/flow/{StepStrip,AppPicker,StepTools,NextStep}.tsx`, `lib/flow/s
 
 Edited:
 - `lib/nav.ts`, `tests/nav.test.ts`
-- `components/pipeline/DiscoverView.tsx` (header, embed InboxView, drop the inbox link)
+- `components/pipeline/DiscoverView.tsx` (header, embed InboxView, inbox links → `/explore`)
+- `components/pipeline/InboxView.tsx` (empty-state link prop only)
+- `components/pipeline/AiHunt.tsx`, `CompareView.tsx`, `TodayView.tsx` (inbox link targets only), `MessagingView.tsx` ("Open pipeline" → "Open board" text)
+- `lib/pipeline/boardPref.ts` (default on)
 - `components/pipeline/TrackerView.tsx` (layout default, inbox redirect)
 - `components/pipeline/ApplicationPage.tsx` (import KIT/INTERVIEW from `lib/pipeline/kitTools.ts`, use `markSkip`, anchor ids)
 - `components/pipeline/PipelineBoard.tsx` (column captions only)
