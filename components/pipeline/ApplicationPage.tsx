@@ -30,6 +30,8 @@ import { ConfirmBand, Sheet, SheetFooter, SheetInline } from "@/components/track
 import Segmented from "@/components/shell/Segmented";
 import OutcomePanel from "./OutcomePanel";
 import { OUTREACH_FIELDS } from "@/lib/pipeline/kit";
+import { INTERVIEW, KIT, type KitTool } from "@/lib/pipeline/kitTools";
+import { markSkip, skipNote } from "@/lib/pipeline/skip";
 import { createDoc, mergeDoc, patchDoc, paths, removeDoc, useLiveDoc } from "@/lib/firestore/db";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
@@ -49,28 +51,7 @@ import { runBadge } from "@/lib/pipeline/evaluationRunState";
 import { ApplicationComms, ApplicationContacts } from "./ApplicationPeople";
 
 type Section = "status" | "evaluation" | "kit" | "interview";
-interface Tool { key: DraftKey; slug: string; label: string; body: string }
-
-// The application kit: what career-ops drafts for one posting once it scores — in the order you need them.
-const KIT: Tool[] = [
-  { key: "research", slug: "research", label: "Company research", body: "What they build, what moved lately, how engineering works, who they're up against — and your angle." },
-  { key: "tailoredCv", slug: "tailored-cv", label: "Tailored CV", body: "Your CV reordered for this posting — nothing added." },
-  { key: "cvPayload", slug: "cv-pdf", label: "CV PDF", body: "career-ops' PDF: the tailored CV in the ATS-clean template, rendered and downloaded." },
-  { key: "coverLetter", slug: "cover-letter", label: "Cover letter", body: "Four answers from you, then 350–420 words from your CV." },
-  { key: "answers", slug: "answers", label: "Form answers", body: "Paste the form's questions; get one answer each, ready to paste." },
-  { key: "email", slug: "email", label: "Email", body: "To a recruiter, a referral, a cold reach, or when something broke." },
-];
-// The interview and offer stages — career-ops' interview suite and offer-prep, in the order they happen.
-const INTERVIEW: Tool[] = [
-  { key: "interviewPrep", slug: "prep", label: "Interview prep", body: "Who you'll meet, what each is checking, the questions with your answers, which story answers which." },
-  { key: "interviewPlan", slug: "plan", label: "Prep plan", body: "Time blocks from now to the interview, sized to your gaps — and a calendar file to import them." },
-  { key: "practice", slug: "practice", label: "Practice a round", body: "A mock interview, one question at a time, feedback after each answer." },
-  { key: "debrief", slug: "debrief", label: "Debrief a round", body: "What was asked, what landed, the gaps to close before the next one." },
-  { key: "redFlags", slug: "red-flags", label: "Red flags", body: "Even if you win — is the company safe to join? From how the interviewers behaved." },
-  { key: "offerPrep", slug: "offer", label: "Offer walk-through", body: "Every clause in plain English, the questions for your lawyer, the items to raise." },
-  { key: "salaryGap", slug: "salary-gap", label: "Salary gap", body: "The offer against your range, your floor and the posted band — and what to say." },
-];
-
+type Tool = KitTool;
 
 // One application, one page. The overview sections (status, the evaluation, the kit, the interview suite) sit
 // beside a section list; every long task — evaluating, tailoring the CV, each draft — opens IN the page's work
@@ -122,9 +103,8 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
     : !isExit(app.state)
     ? { title: "Skip this one?", why: `Scored ${scoreTxt}, under your ${APPLY_MIN.toFixed(1)} apply line. You can change the status later.`, label: "Mark as Skip", icon: null, onClick: () => setSkipping(true) }
     : null;
-  async function markSkip() {
-    await createDoc(paths.statusEvents(uid), { applicationId: app.id, from: app.state, to: "skip", at: pipeline.today, source: "web", note: `Scored ${app.score?.toFixed(1) ?? "—"} — under the ${APPLY_MIN.toFixed(1)} apply line` });
-    await patchDoc(paths.application(uid, app.id), { state: "skip", stateAt: pipeline.today });
+  async function skip() {
+    await markSkip(uid, app, pipeline.today, skipNote(app.score));
     setSkipping(false);
   }
 
@@ -188,7 +168,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
         </section>
       )}
 
-      {skipping && <ConfirmBand text={`Mark ${app.company} as Skip? It scored under ${APPLY_MIN.toFixed(1)}. You can change the status later.`} confirmLabel="Mark as Skip" cancelLabel="Keep it" onConfirm={markSkip} onCancel={() => setSkipping(false)} />}
+      {skipping && <ConfirmBand text={`Mark ${app.company} as Skip? It scored under ${APPLY_MIN.toFixed(1)}. You can change the status later.`} confirmLabel="Mark as Skip" cancelLabel="Keep it" onConfirm={skip} onCancel={() => setSkipping(false)} />}
 
       <FirstPass app={app} pipeline={pipeline} />
 
