@@ -111,3 +111,35 @@ test("pitches: stageOf and funnelRank unchanged, and no flow step sets Speculati
   assert.ok(!FLOW.some((p) => p.picker?.states.includes("speculative")), "a sent pitch is never on Evaluate or Apply");
 });
 
+
+test("Evaluate card: For = strengths, Against = blockers then gaps, at most three; facts from the summary", async () => {
+  const { evaluateCard } = await import("../lib/flow/evaluate");
+  const bare = evaluateCard({ score: 3.2, report: "", summary: { seniority: "Senior", remote: "Remote", advertised_comp: null } as Application["summary"], source: "scan" });
+  assert.deepEqual(bare.pros, []);
+  assert.deepEqual(bare.cons, []);
+  assert.deepEqual(bare.facts, ["Senior", "Remote"]);
+  assert.equal(bare.aboveLine, false);
+  assert.equal(bare.band, "maybe");
+  assert.equal(bare.pitch, false);
+  assert.equal(evaluateCard({ score: 4.0, source: "gambit" }).aboveLine, true);
+  assert.equal(evaluateCard({ score: 4.0, source: "gambit" }).pitch, true);
+  assert.equal(evaluateCard({ score: null }).band, null);
+});
+
+test("Evaluate card reads For / Against from the report's Machine Summary", async () => {
+  const { evaluateCard } = await import("../lib/flow/evaluate");
+  const report = "# Eval\n\n## Machine Summary\n\n```yaml\narchetype: \"Platform\"\nscore: 4.2\ntop_strengths:\n  - \"Kubernetes at scale\"\n  - \"Led a platform team\"\n  - \"Go\"\n  - \"Fourth\"\nhard_stops:\n  - \"US-only residency\"\nsoft_gaps:\n  - \"Terraform\"\n  - \"Rust\"\n  - \"Kafka\"\n```\n";
+  const c = evaluateCard({ score: 4.2, report });
+  assert.deepEqual(c.pros, ["Kubernetes at scale", "Led a platform team", "Go"]);
+  assert.deepEqual(c.cons, [{ text: "US-only residency", blocker: true }, { text: "Terraform", blocker: false }, { text: "Rust", blocker: false }]);
+  assert.equal(c.band, "apply");
+});
+
+test("Skip notes: the application page's format under the apply line; Evaluate names itself at or above it", async () => {
+  const { evaluateSkipNote, skipNote } = await import("../lib/pipeline/skipNote");
+  assert.equal(skipNote(3.4), "Scored 3.4 — under the 4.0 apply line");
+  assert.equal(skipNote(null), "Scored — — under the 4.0 apply line");
+  assert.equal(evaluateSkipNote(3.9), "Scored 3.9 — under the 4.0 apply line");
+  assert.equal(evaluateSkipNote(4.0), "Skipped from Evaluate — scored 4.0");
+  assert.equal(evaluateSkipNote(4.6), "Skipped from Evaluate — scored 4.6");
+});

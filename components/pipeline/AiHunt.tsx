@@ -184,7 +184,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
                   </ul>
                   <div className="flex flex-wrap items-center gap-3">
                     {notAdded.length > 1 && !hunting && <button type="button" onClick={() => void add(notAdded)} className="btn-secondary btn-sm">Add all {notAdded.length}</button>}
-                    <span className="text-xs text-jh-mute">Every candidate is unverified. Adding runs the posting check and a quick score, one small AI call each — 3.5 or more lands in your <Link href="/pipeline?tab=inbox" className="link text-xs">inbox</Link>, the rest under Needs review.</span>
+                    <span className="text-xs text-jh-mute">Every candidate is unverified. Adding runs the posting check and a quick score, one small AI call each — 3.5 or more lands in your <Link href="/explore" className="link text-xs">inbox</Link>, the rest under Needs review.</span>
                   </div>
                 </>
               )}

@@ -56,7 +56,7 @@ export default function CompareView() {
         actions={<Link href="/pipeline?tab=tracked" className="quiet">Pipeline</Link>} />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : evaluated.length < 2 ? (
-        <div className="card p-6"><EmptyState title="Nothing to compare yet" body="Compare needs at least two evaluated applications. Evaluate a posting from your inbox first." action={<Link href="/pipeline?tab=inbox" className="btn-secondary btn-sm">Open inbox</Link>} /></div>
+        <div className="card p-6"><EmptyState title="Nothing to compare yet" body="Compare needs at least two evaluated applications. Evaluate a posting from your inbox first." action={<Link href="/explore" className="btn-secondary btn-sm">Open inbox</Link>} /></div>
       ) : (
         <>
           <section className="space-y-3" aria-label="Choose applications">

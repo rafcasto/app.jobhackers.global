@@ -13,6 +13,7 @@ import { isFull, loadScope } from "@/lib/pipeline/evaluationScope";
 import { daysBetween, todayISO } from "@/lib/pipeline/cadence";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import type { usePipeline } from "@/lib/pipeline/usePipeline";
+import { appHref } from "@/lib/pipeline/routes";
 import { TRIAGE_PASS_MIN } from "@/lib/pipeline/stages";
 import { AGE_WINDOWS, INBOX_SORT_STORAGE_KEY, SENIORITY_LABEL, SENIORITY_ORDER, parseInboxSort, titleSeniority, type AgeWindow, type InboxSort, type Seniority } from "@/lib/pipeline/pipelineTools";
 import { useLocalPref } from "@/lib/pipeline/localPref";
@@ -39,7 +40,8 @@ export function useInboxCandidates(uid: string | undefined) {
 type Skipped = { kind: "row"; app: Application } | { kind: "candidate"; c: DiscoverCandidate };
 
 /** `market`: the Pipeline's Visible · Hidden switch. Needs-review roles come from scans, so they are all visible. */
-export default function InboxView({ p, review, market = "all" }: { p: ReturnType<typeof usePipeline>; review: DiscoverCandidate[]; market?: "all" | Market }) {
+/** `onExplore`: rendered on /explore itself, so the empty state points at that page's Scan now instead of linking to it. */
+export default function InboxView({ p, review, market = "all", onExplore = false }: { p: ReturnType<typeof usePipeline>; review: DiscoverCandidate[]; market?: "all" | Market; onExplore?: boolean }) {
   const { user } = useAuth();
   const uid = user?.uid;
   const [busy, setBusy] = useState<string | null>(null);
@@ -181,7 +183,7 @@ export default function InboxView({ p, review, market = "all" }: { p: ReturnType
 
   if (p.loading) return <p className="text-jh-mute animate-pulse">Loading inbox…</p>;
   if (passedAll.length === 0 && review.length === 0) {
-    return <div className="card p-6"><EmptyState title="Your inbox is empty." body="Find roles that match your profile — free, no tokens spent. Every new role gets a quick score; those that pass land here." action={<Link href="/explore" className="btn-secondary btn-sm">Find roles</Link>} /></div>;
+    return <div className="card p-6"><EmptyState title="Your inbox is empty." body={onExplore ? "Press Scan now to look for new roles — free, no tokens spent. Every new role gets a quick score; those that pass land here." : "Find roles that match your profile — free, no tokens spent. Every new role gets a quick score; those that pass land here."} action={onExplore ? undefined : <Link href="/explore" className="btn-secondary btn-sm">Find roles</Link>} /></div>;
   }
   const chip = (on: boolean) => `rounded-pill px-3 py-1 text-sm transition-colors ${on ? "bg-jh-ink text-white" : "bg-jh-mist text-jh-ink hover:bg-jh-line"}`;
   return (
@@ -241,7 +243,11 @@ export default function InboxView({ p, review, market = "all" }: { p: ReturnType
           )}
           {passed.length === 0 ? <p className="text-sm text-jh-mute">No matches. Loosen the filters to see more of your inbox.</p> : (
             <ol className="rows card px-4 py-1">{passed.map((a) => (
-              <PipelineRow key={a.id} app={a} today={p.today} showState={false} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id} />
+              <PipelineRow key={a.id} app={a} today={p.today} showState={false} selected={shortlist.has(a.id)} onToggle={() => toggleShort(a.id)} focused={focusedId?.kind === "row" && focusedId.app.id === a.id}
+                actions={<>
+                  <button type="button" onClick={() => void skipRow(a)} className="quiet" title="Skip on the quick score — no full evaluation spent. You can undo it.">Skip</button>
+                  <Link href={appHref(a.id, "evaluation", "run")} className="btn-secondary btn-sm">Evaluate</Link>
+                </>} />
             ))}</ol>
           )}
         </section>
