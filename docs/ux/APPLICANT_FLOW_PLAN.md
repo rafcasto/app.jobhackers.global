@@ -20,9 +20,11 @@
    - Assessment is set only by the status select or a board drag (as today). Logging a test in `AssessmentsPanel` does **not** change status.
 4. **The board stays editable.** Drag-and-drop in `PipelineBoard` keeps working unchanged.
 5. **No new AI calls, no new Firestore fields, no rules or index changes.**
+
+   **The one approved exception is D6, Pitch a role (Phase 8).** It changes how a pitch enters the flow and when it becomes Speculative, to match career-ops. It is the only place rules 2, 3 and 5 are relaxed, and only as far as Phase 8 says.
 6. **Old URLs keep working.** Anything moved gets a redirect in `next.config.ts` or keeps its route.
 7. **Next.js is not the version you know.** Per `AGENTS.md`, read the relevant guide in `node_modules/next/dist/docs/` before adding routes, `redirects()` or `useSearchParams` usage.
-8. **Minimalism (from the mockup):** one primary (red) button per screen, the rest secondary or text links. Show one step at a time, with "Next: … →" at the end of each step. Show a sidebar count only when it's above zero. No new icons beyond the existing lucide set. Use existing design-system classes (`btn-primary`, `btn-secondary`, `card`, `section-label`, `link`, `quiet`, `EmptyState`, `PageHeader`, `SectionTabs`, `Segmented`); do not port the mockup's CSS.
+8. **Minimalism (from the mockup):** one primary (red) button per screen, the rest secondary or text links. Show one step at a time, with "Next: … →" at the end of each step. No sidebar counts (D4). No new icons beyond the existing lucide set. Use existing design-system classes (`btn-primary`, `btn-secondary`, `card`, `section-label`, `link`, `quiet`, `EmptyState`, `PageHeader`, `SectionTabs`, `Segmented`); do not port the mockup's CSS.
 
 **Gates after every phase (all must pass):**
 
@@ -74,13 +76,13 @@ Each status's "Set by" uses only status changes that exist today. Pages without 
 
 | # | Page | Steps (tools → existing routes) | Statuses listed here | How each status is set (existing) |
 |---|---|---|---|---|
-| 01 | **Triage** `/explore` | Header: **Scan now** (primary), **Add a job** (secondary). List: `InboxView`, including its "Needs review" group (MARGINAL/FAIL) and shortlist save. Per row: **Evaluate** (opens `EvaluateSheet`) · **Skip** | Inbox (`discovered`) | Scan now / Add a job / extension capture → Inbox · Skip → SKIP (`InboxView`) · Evaluate → Evaluated / SKIP / Discarded (`EvaluateSheet`) |
-| 01 | **Evaluate** `/evaluate` | Per card: score, band, apply line, For / Against, "Full report →". **Start application →** · **Skip** | Evaluated (no kit draft) | Start application → no status change (role moves to Apply when its first draft saves) · Skip → SKIP (`markSkip`, as ApplicationPage "Mark as Skip") |
-| 02 | **Application kit** `/apply` | 1 Tailor outreach: kit `research`, kit `email`, People section · 2 Tailor CV: kit `tailored-cv`, `cv-studio` (+ `latex`), kit `cv-pdf` · 3 Tailor cover letter: kit `cover-letter` · 4 Fill & submit: kit `answers`, `/pipeline/[id]/apply` | Evaluated (kit started) · Speculative | "I applied" in the apply checklist → Applied (`ApplyChecklistView`) · Skip link → SKIP (`markSkip`) |
+| 01 | **Triage** `/explore` | Header: **Scan now** (primary), **Add a job** (secondary). List: `InboxView`, including its "Needs review" group (MARGINAL/FAIL) and shortlist save. Per row: **Evaluate** (opens `EvaluateSheet`) · **Skip** | Inbox (`discovered`) | Scan now / Add a job / extension capture → Inbox · **Add a job › Pitch a role** → Inbox (pitch row, no URL, no quick score; Phase 8) · Skip → SKIP (`InboxView`) · Evaluate → Evaluated / SKIP / Discarded (`EvaluateSheet`); on a pitch row Evaluate runs **gambit**: `recommend` send/hold → Evaluated, skip → SKIP |
+| 01 | **Evaluate** `/evaluate` | Per card: score (conviction for a pitch), band, apply line, For / Against, "Full report →". **Start application →** · **Skip** | Evaluated (no kit draft), postings and pitches | Start application → no status change (role moves to Apply when its first draft saves) · Skip → SKIP (`markSkip`, as ApplicationPage "Mark as Skip") |
+| 02 | **Application kit** `/apply` | 1 Tailor outreach: kit `research`, kit `email`, People section · 2 Tailor CV: kit `tailored-cv`, `cv-studio` (+ `latex`), kit `cv-pdf` · 3 Tailor cover letter: kit `cover-letter` · 4 Fill & submit: kit `answers`, `/pipeline/[id]/apply`; **for a pitch:** the pitch package (cold email, LinkedIn message, memo) and the decision-maker | Evaluated (kit started) | "I applied" in the apply checklist → Applied (`ApplyChecklistView`) · **for a pitch: "I sent the pitch" → Speculative** (Phase 8) · Skip link → SKIP (`markSkip`) |
 | 02 | **Follow-ups** `/followups` | Unchanged `MessagingView`: nudges, replies, people writing to you | Applied · Responded · Interview (thank-you), cross-stage by design, as today | Reply suggestion, confirmed by the user → Responded / Interview / Offer / Rejected (`MailSuggestions`) |
 | 03 | **Interview kit** `/interview` | 1 Preparation: interview `prep`, `plan`, `practice`; `AssessmentsPanel` (anchor on `/pipeline/[id]`) · 2 STAR stories: `/story-bank` · 3 Interview debrief: interview `debrief` · 4 Red flags: interview `red-flags` | Responded · Assessment · Interview | Status select on `/pipeline/[id]` or board drag → Assessment / Interview / Offer / Rejected · Reply suggestion → Interview / Offer / Rejected. Logging a test in `AssessmentsPanel` does **not** change status. |
 | 03 | **Close the deal** `/close` | 1 Negotiate: interview `salary-gap` · 2 Review contract: interview `offer` · 3 Go / No-go: `OutcomePanel` (anchor on `/pipeline/[id]`) | Offer | `OutcomePanel` → Hired / Rejected / Discarded ("I withdrew") |
-| 04 | **Board** `/pipeline` | Columns: Evaluated (incl. Speculative) · Applied · Responded · Assessment · Interview · Offer · Hired · Rejected / Discarded | All in-funnel states + exits | Drag between columns (`PipelineBoard`) · status select · bulk status (List layout) |
+| 04 | **Board** `/pipeline` | Columns: Evaluated (incl. Speculative, as today: see Known gaps) · Applied · Responded · Assessment · Interview · Offer · Hired · Rejected / Discarded | All in-funnel states + exits | Drag between columns (`PipelineBoard`) · status select · bulk status (List layout) |
 | 04 | **Analytics** `/analytics` | Unchanged | (reads all) | none |
 | 05 | **You** | Unchanged | — | none |
 
@@ -91,7 +93,7 @@ Each status's "Set by" uses only status changes that exist today. Pages without 
 | Inbox | Triage |
 | SKIP | Hidden: the Board's List layout "show closed/skipped" (as today) |
 | Evaluated | Evaluate, or the Application kit once a kit draft exists |
-| Speculative | Application kit (see below) |
+| Speculative | Board (Evaluated column, as today). It's a sent pitch waiting for a reply; it leaves Apply when sent. |
 | Applied | Follow-ups |
 | Responded | Interview kit and Follow-ups |
 | Assessment | Interview kit |
@@ -103,7 +105,7 @@ Each status's "Set by" uses only status changes that exist today. Pages without 
 
 **Pickers** (left list = a filter over `usePipeline().applications`, no new data):
 - Evaluate: `evaluated` **and `!kitStarted(app)`**
-- Apply: (`evaluated` **and `kitStarted(app)`**) or `speculative`, plus the role in `?id=` while its first draft runs
+- Apply: `evaluated` **and `kitStarted(app)`** (postings and pitches), plus the role in `?id=` while its first draft runs
 - Interview: `responded`, `assessment`, `interview`
 - Close: `offer`
 - Follow-ups: unchanged
@@ -111,7 +113,12 @@ Each status's "Set by" uses only status changes that exist today. Pages without 
 **One place at a time (decided, D1):** a role is in Evaluate *or* Apply, never both, with no new status and no new field.
 `kitStarted(app)` = any kit draft exists: `research`, `tailoredCv`, `cvPayload`, `coverLetter`, `answers`, `email`, or any non-empty `outreach` value. These are the same fields `ApplicationPage` counts for `kitDone` (~L131). Put the helper in `lib/pipeline/kitTools.ts` next to the moved `KIT`/`INTERVIEW` arrays.
 
-**Speculative roles go straight to Apply.** Career tools' create-a-role pitch (`ToolsView` ~L47) creates them with an `email` draft and no score. There is nothing to evaluate, and the pitch email *is* the outreach, so they skip Evaluate. That's consistent with `kitStarted`.
+**Speculative follows career-ops** (`templates/states.yml`: "Create-a-role pitch in flight (no posting); pre-response"; aliases `spec`, `gambit`; `modes/gambit.md` Step 9).
+- A pitch is a role the company has **not posted**. It is not a referral: a referral is a contact type (`internal-referral`), and a referred job with a posting follows the normal path.
+- The gambit report sets **Evaluated** (`recommend: send` or `hold`) or **SKIP** (`skip`).
+- **Speculative is written only once the candidate confirms the pitch was sent** ("never write `Speculative` for a pitch that has not been sent").
+- Speculative is outside the funnel (`funnelStageRank` = 0) and outside the follow-up cadence.
+- Pitch lifecycle in the new flow: **Triage** (Inbox) → **Evaluate** (gambit, Evaluated/SKIP) → **Application kit** → **"I sent the pitch"** → Speculative → a reply moves it to Responded / Interview as usual.
 
 **Existing "next step" on the application page stays.** For roles above the apply line it still says "Tailor my CV". Drafting it also counts as `kitStarted`, so the role moves to Apply either way.
 
@@ -144,7 +151,8 @@ Tests: `tests/flowSteps.test.ts`:
 - Every status a step shows is a valid `ApplicationState`.
 - Every `KIT` and `INTERVIEW` tool appears in exactly one step.
 - Every one of the 12 `STATES` is listed on at least one page of the journey map data (`lib/flow/steps.ts`).
-- `kitStarted`: no drafts → false; any one draft field → true; a `speculative` role from a pitch → true.
+- `kitStarted`: no drafts → false; any one draft field → true.
+- Pitch rows: `stageOf` is unchanged; a pitch is never `speculative` before "I sent the pitch".
 
 ### Phase 2: Find jobs (Triage + Evaluate)
 **Triage = `/explore`:**
@@ -162,7 +170,7 @@ Tests: `tests/flowSteps.test.ts`:
 - Triage Skip = the existing Inbox skip. Label it "Skip", with a tooltip or helper text along the lines of "Skip on the quick score".
 
 **Evaluate = `/evaluate` (new):**
-- Lists `evaluated` roles **without a kit draft** (`!kitStarted`), highest score first. Speculative roles never show here (see §1).
+- Lists `evaluated` roles **without a kit draft** (`!kitStarted`), highest score first. This includes evaluated pitches, which show a "Pitch" tag and "conviction" next to the score. Speculative roles never show here: they've been sent.
 - Each card shows:
   - the score `/5`
   - the band (`bandForScore`, `BAND_LABEL`)
@@ -259,6 +267,50 @@ Acceptance: dragging a card between columns writes the same status and event as 
   - every old URL listed in `tests/nav.test.ts` `BEFORE`, plus the redirects
 - Update `docs/` only where a doc describes the old nav (search for "Find & apply").
 
+### Phase 8: Pitch a role (gambit), D6, the approved behaviour change
+Goal: a create-a-role pitch enters through **Triage**, like any job, and follows career-ops' gambit lifecycle.
+Needs Phases 2 and 3 merged first. Ship it as its own PR.
+
+**Verify first** (read before coding; if any answer is "no", stop and ask the owner):
+- The vendored `gambit` mode (`lib/modes/careerops/modes.generated.ts`, wrapper in `lib/modes/vendored.ts` L193) is run today as a Career tool through `/api/modes` and only returns the pitch text ("No PDF, no tracker write").
+- The server evaluation (`lib/server/evaluate.ts`, `executeEvaluation`) can run with gambit instructions instead of `EVALUATE_INSTRUCTIONS`, and save `report` + `score` the same way.
+- `parseMachineSummary` (`lib/pipeline/careerops/web/...`, used by `summaryForRow`) reads the gambit Machine Summary (`score`, `recommend`, `legitimacy: "N/A (speculative)"`, `mode: gambit`). If it drops `recommend`, read it in the app layer; do **not** edit generated careerops files.
+
+**Build:**
+1. **Add a job chooser** (`components/shell/AddJobChooser.tsx`): add a 4th choice, **"Pitch a role (no posting)"**: "A role a company needs but hasn't posted. Lands in Triage; Evaluate runs the gambit." It opens a small sheet asking for Company and Role idea, then creates the row:
+   - `state: "discovered"`, `source: "gambit"`, `url: ""` (career-ops: the URL stays empty, it's the dedup key), `score: null`, `market` as `marketOf` already gives for `gambit` ("Your pitch")
+   - a status event `null → discovered` with note "Create-a-role pitch (gambit)"
+   - it then goes to `/explore`
+   - The existing three choices are unchanged.
+2. **Triage:** pitch rows (`source === "gambit"`) show a "Pitch · no posting" tag, **no quick score** and no triage call (nothing posted to score). Evaluate and Skip work as on any row.
+3. **Evaluate on a pitch row** runs the gambit mode as the evaluation:
+   - Save `report` (the gambit report with its Machine Summary), `score` = conviction, and `summary`.
+   - Status from `recommend`: `send`/`hold` → **Evaluated**, `skip` → **SKIP**, with a status event (`source: "mode"`, note "gambit: recommend {x}").
+   - Reuse the existing run state and badge (`evaluationRun`), so "Evaluating…" works the same.
+4. **Evaluate page:** pitch cards show a "Pitch" tag and "conviction". For / Against comes from `scoreLevers`, falling back to the summary facts if the parser returns nothing for a gambit summary.
+5. **Application kit, step 4 for a pitch:**
+   - Show the pitch package (the Career tool's pitch output for this row, or a link that runs it with company and role pre-filled) and the decision-maker (People section). No form answers or apply checklist.
+   - The final button is **"I sent the pitch"** → `speculative`, with a status event (`source: "web"`, note "Pitch sent (gambit)"). It does **not** set `applied` or `appliedAt`.
+   - The step strip shows "→ Speculative" on step 4 for pitches.
+6. **Career tools › Create-a-role pitch** stays (nothing removed). Its "track it" button (`ToolsView.tsx` ~L45–49 `trackSpeculative`) now creates the row as **`discovered`** (lands in Triage) instead of `speculative`, so it matches career-ops and the new entry. Keep its drafted text (`email`) on the row.
+7. **Existing `speculative` rows** are left as they are. No migration.
+
+**Tests** (`tests/pitch.test.ts`):
+- the gambit `recommend` → status mapping (send/hold → evaluated, skip → skip)
+- a pitch row is never written as `speculative` before "I sent the pitch"
+- a pitch row has `url: ""` and no quick score
+- `kitStarted` works for pitch rows
+
+**Acceptance:**
+- Add a job › Pitch a role → the row appears in Triage.
+- Evaluate → gambit report, conviction score, Evaluated (or SKIP).
+- Start application → kit → "I sent the pitch" → Speculative, shown on the board.
+- A reply suggestion can then move it to Responded or Interview.
+
+### Known gaps from career-ops (not fixed here; separate change)
+- `stageOf` (`lib/pipeline/stages.ts`) groups `speculative` with `evaluated`, so Speculative shows in the board's Evaluated column. career-ops shows it as its own branch ("Speculative pitch").
+- `nextStepFor` (`lib/pipeline/nextStep.ts` ~L13) treats `speculative` like `evaluated` ("Next: evaluate it" / "tailor your CV"). For a sent pitch, career-ops' next step is waiting for or chasing a reply.
+
 ---
 
 ## 3. Files touched (expected)
@@ -275,6 +327,7 @@ Edited:
 - `components/pipeline/ApplicationPage.tsx` (import KIT/INTERVIEW from `lib/pipeline/kitTools.ts`, use `markSkip`, anchor ids)
 - `components/pipeline/PipelineBoard.tsx` (column captions only)
 - `next.config.ts` (redirects, if used)
+- Phase 8: `components/shell/AddJobChooser.tsx`, `components/pipeline/ToolsView.tsx` (`trackSpeculative` → `discovered`), `components/pipeline/InboxView.tsx` (pitch tag, no quick score), the evaluate run path (`lib/server/evaluate.ts` and its caller) for gambit rows, `tests/pitch.test.ts`
 
 Not touched: `lib/pipeline/stages.ts`, `lib/pipeline/careerops/**` (generated, do not edit), Firestore rules/indexes, API routes, extension, Today, profile/You pages.
 
@@ -287,13 +340,15 @@ Not touched: `lib/pipeline/stages.ts`, `lib/pipeline/careerops/**` (generated, d
 - **D3. Phone tab label: "Funnel".**
 - **D4. No sidebar counts.**
 - **D5. For / Against kept**, read from the report's Machine Summary through the existing `scoreLevers` parser (strengths vs blockers + gaps). No new AI output.
+- **D6. Pitch a role (gambit) enters through Triage.** Add a job › Pitch a role → Triage (Inbox) → Evaluate (gambit) → Evaluated/SKIP → Application kit → "I sent the pitch" → Speculative. This follows career-ops: Speculative only after the pitch is sent. It is the one approved behaviour change (Phase 8).
 
 If anything else in this plan is unclear while building, stop and ask. Don't guess.
 
 ## 5. Out of scope (from the mockup, deliberately not built)
 - Sidebar variant B (all steps) and the mockup's test mode / "was" tags / review notes: these are review tools only.
-- Any automatic status change not listed in §0.3.
+- Any automatic status change not listed in §0.3 or Phase 8.
+- The Known gaps from career-ops (board grouping and next-step text for Speculative).
 - Renaming any status (including Assessment → Pre-screened).
 
 ## 6. Lean UX check (before Phase 6 ships)
-Run the mockup's first-click test (top bar → "Start user test", 8 tasks, at least 5 participants). If a task scores below 4 out of 5, change that part of the nav before merging Phase 6. Phases 1–5 can merge first: they add pages but leave the current nav working (Phase 5's board default is visible on its own).
+Run the mockup's first-click test (top bar → "Start user test", 9 tasks, at least 5 participants). If a task scores below 4 out of 5, change that part of the nav before merging Phase 6. Phases 1–5 can merge first: they add pages but leave the current nav working (Phase 5's board default is visible on its own).
