@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobHackers: leaner UX (interactive mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Tokens copied from DESIGN_SYSTEM_JOBHACKING.md so the mockup reads as the real product. */
+:root{
+  --red:#e12120;--red-hover:#8a0016;--red-soft:#f6e0e3;--ink:#191c27;--body:#3a3f4d;--paper:#fafafa;--mist:#f3f5fa;
+  --line:#e6e8ef;--line2:#d4d8e2;--mute:#6b7280;--mute2:#9aa0ad;--green:#2f7a3a;--note:#6d28d9;--note-soft:#ede9fe;--vis:#2f5fd0;--vis-soft:#e8eefc;--hid:#d97706;--hid-soft:#fdf0dc;--hid-ink:#92400e;
+  --display:Poppins,system-ui,sans-serif;--sans:Roboto,system-ui,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e9ebf1;color:var(--body);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+h1,h2,h3{font-family:var(--display);color:var(--ink);margin:0;line-height:1.2;text-wrap:balance}
+h1{font-size:30px;font-weight:700}
+h2{font-size:18px;font-weight:600}
+h3{font-size:15px;font-weight:600}
+p{margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ---------- Mockup chrome (not part of the product) ---------- */
+.mbar{position:sticky;top:0;z-index:100;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 16px;background:#11131b;color:#fff;font:500 13px var(--sans)}
+.mbar b{font-family:var(--display);font-weight:600}
+.mbar .sp{flex:1}
+.mseg{display:inline-flex;background:#262a36;border-radius:8px;padding:2px}
+.mseg button{border:0;background:transparent;color:#c7cad3;padding:6px 10px;border-radius:6px;font-size:12px}
+.mseg button[aria-pressed=true]{background:#fff;color:#11131b}
+.mlink{background:var(--note);color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:500}
+.stage{padding:24px 16px 64px;display:flex;justify-content:center;gap:20px;align-items:flex-start}
+.frame{background:var(--paper);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 20px 40px rgba(17,19,27,.12);overflow:hidden;position:relative;width:min(1280px,100%);height:calc(100vh - 110px);min-height:640px;display:flex}
+.phone .frame{width:390px;height:780px;min-height:0;border-radius:36px;border:10px solid #11131b}
+.notes{width:320px;flex-shrink:0;position:sticky;top:72px;max-height:calc(100vh - 110px);overflow:auto;background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.notes h2{font-size:15px;color:var(--note);display:flex;align-items:center;gap:8px}
+.note{border-top:1px solid var(--line);padding:12px 0;font-size:13px}
+.note:first-of-type{border-top:0}
+.note .t{display:flex;gap:8px;align-items:flex-start;font-family:var(--display);font-weight:600;color:var(--ink);font-size:14px}
+.note dl{margin:8px 0 0;display:grid;grid-template-columns:44px 1fr;gap:4px 8px}
+.note dt{color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+.note dd{margin:0}
+.note .why{color:var(--note);font-size:12px;margin-top:6px}
+.pin{display:none;flex-shrink:0;width:20px;height:20px;border-radius:999px;background:var(--note);color:#fff;font:600 11px/20px var(--display);text-align:center;vertical-align:middle;margin:0 4px;box-shadow:0 0 0 3px var(--note-soft)}
+.shownotes .pin{display:inline-block}
+@media (max-width:1100px){.notes{display:none}}
+
+/* ---------- Product shell ---------- */
+.side{width:232px;flex-shrink:0;background:#fff;border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;overflow:auto}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 20px;font:700 15px var(--display);color:var(--ink)}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--red);display:grid;place-items:center;color:#fff;font:700 14px var(--display)}
+.grp{margin-top:16px}
+.grp:first-of-type{margin-top:0}
+.slabel{font:600 12px var(--display);text-transform:uppercase;letter-spacing:.08em;color:var(--mute);padding:0 12px 4px}
+.nrow{display:flex;align-items:center;gap:12px;width:100%;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:none;text-align:left;font:600 14px var(--display);color:var(--mute);margin-top:4px}
+.nrow:hover{background:var(--mist);color:var(--ink)}
+.nrow[aria-current=page]{background:var(--red-soft);color:var(--red)}
+.nrow .cnt{margin-left:auto;font:500 12px var(--mono);color:var(--mute)}
+.nrow .cnt.alert{color:#fff;background:var(--red);border-radius:999px;padding:0 7px}
+.side .foot{margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
+.searchbox{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--mute);font-size:13px;margin-bottom:12px}
+.searchbox kbd{margin-left:auto;font:500 11px var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.main{flex:1;overflow:auto;position:relative}
+.wrap{max-width:1040px;margin:0 auto;padding:40px 48px 64px}
+.phone .wrap{padding:20px 20px 96px}
+.mhead{display:none;position:sticky;top:0;z-index:5;height:56px;align-items:center;justify-content:space-between;padding:0 8px 0 16px;background:#fff;border-bottom:1px solid var(--line)}
+.phone .mhead{display:flex}
+.phone .side{display:none}
+.tabbar{display:none;position:absolute;bottom:0;left:0;right:0;height:64px;background:#fff;border-top:1px solid var(--line);z-index:10}
+.phone .tabbar{display:flex}
+.tab{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 11px var(--display);color:var(--mute)}
+.tab[aria-current=page]{color:var(--red)}
+.tab.add span.circle{width:44px;height:44px;border-radius:999px;background:var(--ink);color:#fff;display:grid;place-items:center;margin-top:-18px;box-shadow:0 4px 10px rgba(25,28,39,.25)}
+
+/* ---------- Components ---------- */
+.ph{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;margin-bottom:24px}
+.phone .ph{flex-direction:column}
+.ph .intro{margin-top:6px;color:var(--mute);font-size:14px;max-width:62ch}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:8px;font:600 14px var(--display);border:1px solid transparent;white-space:nowrap}
+.btn-p{background:var(--red);color:#fff}.btn-p:hover{background:var(--red-hover)}
+.btn-s{background:#fff;color:var(--ink);border-color:var(--line2)}.btn-s:hover{background:var(--mist)}
+.btn-ink{background:var(--ink);color:#fff}
+.btn-t{background:none;color:var(--ink);padding:0 8px}.btn-t:hover{background:var(--mist)}
+.btn-sm{min-height:32px;padding:0 10px;font-size:13px}
+.btn-block{width:100%;justify-content:center}
+.icon-btn{width:36px;height:36px;display:inline-grid;place-items:center;border:0;background:none;border-radius:8px;color:var(--mute)}
+.icon-btn:hover{background:var(--mist);color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(25,28,39,.04)}
+.pad{padding:20px}
+.seg{display:inline-flex;background:var(--mist);border-radius:8px;padding:3px;gap:2px;max-width:100%;overflow:auto}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:6px;font:600 13px var(--display);color:var(--mute);white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(25,28,39,.08)}
+.seg .b{font:500 11px var(--mono);color:var(--mute)}
+.seg .b.alert{color:#fff;background:var(--red);border-radius:999px;padding:0 6px}
+.seg.sm button{padding:4px 10px;font-size:12px}
+.rows{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.rows .row:first-child{border-top:0}
+.row.click{cursor:pointer;margin:0 -12px;padding:12px;border-radius:8px}
+.row.click:hover{background:var(--mist)}
+.row.mk-visible{box-shadow:inset 3px 0 0 var(--vis);border-radius:0 8px 8px 0}
+.row.mk-hidden{box-shadow:inset 3px 0 0 var(--hid);border-radius:0 8px 8px 0}
+.rmeta{display:flex;gap:8px;align-items:center;min-width:0}
+.rmeta>.mtag{flex-shrink:0;max-width:45%}
+.phone .rmeta{flex-wrap:wrap;gap:4px 8px}.phone .rmeta>.mtag{max-width:100%}
+.rt{font:600 15px var(--display);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt span{font:400 14px var(--sans);color:var(--mute)}
+.rl{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{display:inline-flex;align-items:center;gap:4px;font:600 11px var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.tag.red{color:var(--red)}
+.pill{display:inline-flex;align-items:center;font:500 12px var(--sans);padding:2px 8px;border-radius:999px;background:var(--mist);color:var(--ink);white-space:nowrap}
+.score{font:600 14px var(--mono);color:var(--ink);width:36px;text-align:right}
+.score.low{color:var(--mute)}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:32px 0 8px}
+.sechead .slabel{padding:0}
+.sechead .slabel .mono{margin-left:6px}
+.sechead a,.lnk{color:var(--ink);font-size:13px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;cursor:pointer;background:none;border:0;padding:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.phone .grid2,.phone .grid3{grid-template-columns:1fr}
+/* Board view */
+.kb{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;margin-top:16px}
+.kcol{flex:1 0 168px;min-width:0;background:var(--mist);border-radius:12px;padding:12px 8px;display:flex;flex-direction:column;gap:8px;min-height:360px;transition:background .15s}
+.kcol.over{background:#e9ecf5;outline:2px dashed var(--line2);outline-offset:-2px}
+.khead{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 4px;font:600 13px var(--display);color:var(--ink)}
+.khead .mono{color:var(--mute);font-size:12px;font-weight:500}
+.kcard{background:#fff;border:1px solid var(--line);border-left:4px solid var(--vis);border-radius:8px;padding:12px;cursor:grab;box-shadow:0 1px 2px rgba(25,28,39,.04);transition:box-shadow .15s,opacity .15s}
+.kcard:hover{box-shadow:0 4px 12px rgba(25,28,39,.08)}
+.kcard.m-hidden{border-left-color:var(--hid)}
+.kcard.dragging{opacity:.4}
+.kt{font:600 14px/1.3 var(--display);color:var(--ink)}
+.kr{font-size:13px;line-height:1.35;color:var(--body);margin-top:2px}
+.kmeta{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;min-width:0}
+.kmeta .mono{font-size:12px;color:var(--mute)}
+.mtag{display:inline-flex;gap:4px;align-items:center;font:500 11px var(--sans);padding:2px 8px;border-radius:999px;background:var(--vis-soft);color:var(--vis);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mtag.m-hidden{background:var(--hid-soft);color:var(--hid-ink)}
+.mtag svg{flex-shrink:0}
+.knext{font-size:12px;line-height:1.4;color:var(--mute);margin-top:8px}
+.kempty{border:1px dashed var(--line2);border-radius:8px;padding:16px 8px;font-size:12px;color:var(--mute2);text-align:center}
+.mbar{display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--mist);margin-top:12px}
+.mbar i{display:block;height:100%}
+.legend{display:flex;gap:24px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--body)}
+.legend b{color:var(--ink);font-weight:600}
+.sq{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:-1px}
+.phone .kb{scroll-snap-type:x mandatory}.phone .kcol{flex-basis:82%;scroll-snap-align:start}
+.kcol.exit{background:#fff;border:1px dashed var(--line2)}
+.kcol.slim{flex:0 0 44px;padding:12px 4px;align-items:center;cursor:pointer}
+.kcol.slim:hover{background:#e9ecf5}
+.kcol.exit.slim:hover{background:var(--mist)}
+.kcollapse{font-size:12px;font-weight:500;color:var(--mute)}
+.phone .kcol.slim{flex-basis:44px}
+.kcol.slim .vlabel{writing-mode:vertical-rl;font:600 13px var(--display);color:var(--mute);display:flex;gap:8px;align-items:center}
+.kcard.closed{background:var(--paper);opacity:.8}
+.kcard.closed .kt{color:var(--body)}
+.xpick{background:#fff;border:1px solid var(--line2);border-radius:8px;padding:12px;box-shadow:0 10px 15px rgba(25,28,39,.1)}
+.xpick button.opt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 10px;margin-top:8px;font:600 13px var(--display);color:var(--ink)}
+.xpick button.opt:hover{border-color:var(--line2);background:var(--mist)}
+.xpick button.opt span{display:block;font:400 12px var(--sans);color:var(--mute);margin-top:2px}
+.phone .grid4{grid-template-columns:repeat(2,1fr)}
+.kpi .v{font:600 30px/1.1 var(--display);color:var(--ink)}
+.kpi .l{font:500 13px var(--sans);color:var(--mute);margin-top:4px}
+.kpi .c{font-size:12px;color:var(--mute2);margin-top:2px}
+.bar{height:8px;border-radius:999px;background:var(--mist);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:999px}
+.field{width:100%;border:1px solid var(--line2);border-radius:8px;padding:10px 12px;font:15px var(--sans);color:var(--ink);background:#fff}
+.field:focus{outline:2px solid var(--ink);outline-offset:-1px}
+.label{display:block;font:500 13px var(--sans);color:var(--mute);margin-bottom:6px}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 8px}
+.toolbar .field{width:auto;flex:1;min-width:160px;padding:7px 12px;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:#fff;border-radius:8px;padding:6px 10px;font:500 13px var(--sans);color:var(--ink)}
+.check{width:20px;height:20px;border-radius:999px;display:inline-grid;place-items:center;flex-shrink:0}
+.check.done{background:var(--green);color:#fff}
+.check.half{border:2px dashed var(--mute)}
+.check.todo{border:2px solid var(--line2)}
+.next{background:var(--ink);color:#fff;border-radius:12px;padding:20px;display:flex;gap:16px;align-items:center;justify-content:space-between}
+.phone .next{flex-direction:column;align-items:flex-start}
+.next .eb{font:600 12px var(--display);text-transform:uppercase;letter-spacing:.08em;color:var(--mute2)}
+.next h2{color:#fff;margin-top:4px}
+.next p{color:rgba(255,255,255,.7);font-size:14px;margin-top:4px}
+.progress{display:flex;gap:4px}
+.progress i{flex:1;height:6px;border-radius:999px;background:var(--line)}
+.progress i.on{background:var(--green)}
+.empty{text-align:center;padding:40px 20px}
+.empty p{color:var(--mute);margin-top:6px}
+.disc{margin-top:8px;font-size:13px;color:var(--mute)}
+.disc summary{cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;list-style:none}
+.disc[open] summary{margin-bottom:6px}
+.fade{animation:fade .35s ease-out forwards}
+@keyframes fade{to{opacity:0;transform:translateX(16px)}}
+
+/* Sheet */
+.scrim{position:absolute;inset:0;background:rgba(17,19,27,.4);z-index:30;display:flex;justify-content:flex-end}
+.sheet{width:min(520px,100%);height:100%;background:#fff;box-shadow:0 20px 25px rgba(0,0,0,.15);display:flex;flex-direction:column}
+.phone .scrim{align-items:flex-end}
+.phone .sheet{height:92%;border-radius:20px 20px 0 0}
+.sheet header{padding:20px 24px 12px;display:flex;justify-content:space-between;align-items:flex-start}
+.sheet .body{padding:0 24px;flex:1;overflow:auto}
+.sheet footer{padding:16px 24px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:#fff;border:1px solid var(--line2);border-radius:12px;padding:14px;margin-top:8px}
+.opt[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.opt .radio{width:18px;height:18px;border-radius:999px;border:2px solid var(--line2);flex-shrink:0;margin-top:2px}
+.opt[aria-pressed=true] .radio{border:6px solid var(--ink)}
+.opt b{font:600 14px var(--display);color:var(--ink);display:block}
+.opt small{font-size:13px;color:var(--mute)}
+.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:50;box-shadow:0 10px 15px rgba(0,0,0,.15);max-width:90%}
+.phone .toast{bottom:80px}
+.menu{position:absolute;right:0;top:40px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 15px rgba(0,0,0,.1);padding:4px;z-index:20;min-width:200px}
+.menu button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;padding:8px 10px;border-radius:6px;text-align:left;font-size:14px;color:var(--ink)}
+.menu button:hover{background:var(--mist)}
+.rel{position:relative}
+
+/* Report page */
+.report{max-width:860px}
+.report h2{margin:32px 0 8px;font-size:20px}
+.report p,.report li{color:var(--body)}
+.report ol,.report ul{padding-left:20px}
+.report li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.scorebig{font:700 36px var(--display);color:var(--ink)}
+.oldnav .nrow{min-height:32px;font-size:13px}
+.glogo{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;font:700 16px var(--display);color:var(--ink);background:#fff;flex-shrink:0}
+.facts{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
+.facts li{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--body)}
+.facts li svg{color:var(--green);flex-shrink:0;margin-top:2px}
+.alertline{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--red-soft);background:#fff;border-left:3px solid var(--red);border-radius:8px;padding:12px 16px;margin-bottom:16px}
+.modal{position:absolute;inset:0;background:rgba(17,19,27,.45);z-index:40;display:grid;place-items:center;padding:16px}
+.modal .box{background:#fff;border-radius:12px;max-width:440px;width:100%;box-shadow:0 20px 25px rgba(0,0,0,.15);overflow:hidden}
+.modal .box .hd{padding:20px 24px 8px}.modal .box .bd{padding:0 24px 16px}.modal .box .ft{padding:16px 24px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.sim{font:600 11px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--note);background:var(--note-soft);border-radius:4px;padding:2px 6px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+/* All data below is made up. Nothing connects to the real app. */
+const ICONS={
+ today:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+ find:'<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+ pipeline:'<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+ followups:'<path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9 22 2"/>',
+ analytics:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+ profile:'<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+ cvs:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+ files:'<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
+ tools:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+ settings:'<path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M1 14h6"/><path d="M9 8h6"/><path d="M17 16h6"/>',
+ plus:'<path d="M12 5v14"/><path d="M5 12h14"/>',
+ search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+ chev:'<path d="m9 18 6-6-6-6"/>',
+ x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
+ spark:'<path d="M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9z"/>',
+ more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+ bulb:'<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+ logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+ radar:'<path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/>',
+ upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+ book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+ cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+ inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+ scale:'<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+ mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+ useradd:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/>',
+ copy:'<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+ lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+};
+const ic=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
+const pin=n=>`<span class="pin" title="Change ${n}: see notes">${n}</span>`;
+
+const S={screen:'today',nav:'new',device:'desktop',notes:true,tabs:{find:'matches',pipeline:'active',followups:'due',profile:'narrative',cvs:'cv',files:'documents',app:'kit',fu:'all',an:'overview',pview:'list',mkt:'all'},board:false,collapsed:new Set(),exitPick:null,
+  sheet:false,mode:'evaluate',mail:'off',gstep:null,composer:null,suggest:true,done:new Set(),app:'northwind',menu:null,toast:'',setup:2};
+
+/* ---------- Navigation ---------- */
+const NAV=[
+ {group:null,items:[['today','Today','today',{n:5,alert:true}]]},
+ {group:'Find & apply',items:[['find','Find jobs','find',{n:12}],['pipeline','Pipeline','pipeline'],['followups','Follow-ups','followups',{n:2,alert:true}],['analytics','Analytics','analytics']]},
+ {group:'You',items:[['profile','Profile','profile'],['cvs','CV & stories','cvs'],['files','Files','files'],['tools','Career tools','tools']]},
+];
+/* The 17 rows the sidebar has today, each with where it lives in the proposal. */
+const OLD=[
+ {group:null,items:[['Today','today',null,'Today']]},
+ {group:'Search',items:[['Explore','find','matches','Find jobs › Matches'],['Scheduled scans','find','schedule','Find jobs › Schedule'],['Pipeline','pipeline','active','Pipeline'],['New application','#sheet','kit','“Add a job” › Draft my application kit'],['Follow-ups','followups','due','Follow-ups'],['Portals','find','companies','Find jobs › Companies & boards'],['Analytics','analytics',null,'Analytics']]},
+ {group:'Profile',items:[['Narrative','profile','narrative','Profile › Narrative'],['Targets','profile','targets','Profile › Targets']]},
+ {group:'Materials',items:[['Story bank','cvs','stories','CV & stories › Story bank'],['CV','cvs','cv','CV & stories › CV'],['LinkedIn','cvs','linkedin','CV & stories › LinkedIn'],['Documents','files','documents','Files › Documents'],['Preparation','files','prep','Files › Preparation'],['Intake','profile','import','Profile › Import'],['Career tools','tools',null,'Career tools']]},
+];
+const TABKEY={find:'find',pipeline:'pipeline',followups:'followups',profile:'profile',cvs:'cvs',files:'files'};
+
+/* ---------- Data (fictional) ---------- */
+const QUEUE=[
+ {id:'q1',kind:'Follow-up',urgent:true,when:'2 days overdue',title:'Harbour Bank',sub:'Senior Data Scientist · applied 9 days ago, not chased yet',act:'Draft',alt:'Log sent'},
+ {id:'q2',kind:'Reply',urgent:true,when:'Today',title:'Mere Tane, Fernleaf Health',sub:'Replied yesterday · wants to book an interview',act:'Answer',mail:true},
+ {id:'q3',kind:'Take-home',urgent:true,when:'31 h left',title:'Tui Robotics',sub:'ML system design · HackerRank',act:'Open'},
+ {id:'q4',kind:'Closing soon',when:'2 days',title:'Kiwi Analytics',sub:'Analytics Lead · scored 4.4 · not applied yet',act:'Apply'},
+ {id:'q5',kind:'Decide',when:'',title:'Pohutukawa AI',sub:'Head of Applied AI · scored 4.2 · applied or skip?',act:'Review'},
+ {id:'q6',kind:'Follow-up',when:'Due today',title:'Moa Energy',sub:'Data Platform Manager · 1 follow-up, last one 7 days ago',act:'Draft',alt:'Log sent'},
+ {id:'q7',kind:'Re-score',when:'',title:'Waka Logistics',sub:'Scored before you changed your CV on 12 Dec',act:'Re-score'},
+];
+const APPS=[
+ {id:'northwind',co:'Northwind Labs',role:'Head of Applied AI',stage:'Interview',score:4.6,next:'Panel interview Thu 18 Dec. Prep plan not started',grp:'active'},
+ {id:'fernleaf',co:'Fernleaf Health',role:'Lead ML Engineer',stage:'Responded',score:4.3,next:'Answer Mere’s reply',grp:'active'},
+ {id:'tui',co:'Tui Robotics',role:'Staff Data Scientist',stage:'Assessment',score:4.1,next:'Take-home due in 31 h',grp:'active'},
+ {id:'harbour',co:'Harbour Bank',role:'Senior Data Scientist',stage:'Applied',score:3.9,next:'Follow-up 2 days overdue',grp:'active'},
+ {id:'moa',co:'Moa Energy',role:'Data Platform Manager',stage:'Applied',score:3.8,next:'Follow-up due today',grp:'active'},
+ {id:'kiwi',co:'Kiwi Analytics',role:'Analytics Lead',stage:'Evaluated',score:4.4,next:'Closes in 2 days. Tailor CV',grp:'active'},
+ {id:'pohu',co:'Pohutukawa AI',role:'Head of Applied AI',stage:'Evaluated',score:4.2,next:'Decide: apply or skip',grp:'active'},
+ {id:'waka',co:'Waka Logistics',role:'ML Platform Lead',stage:'Evaluated',score:3.4,next:'Re-score since CV changed',grp:'active'},
+ {id:'i1',co:'Kauri Cloud',role:'Principal Data Scientist',stage:'Inbox',score:null,triage:4.0,next:'Passed quick score',grp:'inbox'},
+ {id:'i2',co:'Rata Retail',role:'Head of Data',stage:'Inbox',score:null,triage:3.6,next:'Needs review',grp:'inbox'},
+ {id:'i3',co:'Kea Games',role:'ML Engineering Manager',stage:'Inbox',score:null,triage:3.9,next:'Passed quick score',grp:'inbox'},
+ {id:'c1',co:'Totara Insurance',role:'Lead Data Scientist',stage:'Rejected',score:3.7,next:'Reason: seniority',grp:'closed'},
+ {id:'c2',co:'Weta Studio',role:'AI Lead',stage:'SKIP',score:2.8,next:'Reason: on-site only',grp:'closed'},
+ {id:'c3',co:'Kawakawa Media',role:'Data Science Manager',stage:'Discarded',score:3.9,next:'Posting closed before you applied',grp:'closed'},
+];
+/* Market: where each role came from. Derived from the source the app already saves on each row
+   (board / portal / scan = visible; referral, intro, contact, speculative pitch = hidden). */
+APPS.push({id:'kowhai',co:'Kōwhai Power',role:'Head of Data Science',stage:'Speculative',score:null,next:'Pitch sent to the CTO 4 days ago. Nudge Fri',grp:'active'});
+APPS.push({id:'harakeke',co:'Harakeke Labs',role:'ML Lead (not advertised)',stage:'Responded',score:4.0,next:'Coffee chat booked Wed 17 Dec',grp:'active'});
+const SRC={northwind:['hidden','Intro · Aroha Ngata'],fernleaf:['hidden','Referral · Mere Tane'],kowhai:['hidden','Your pitch · no posting'],harakeke:['hidden','Meetup contact'],tui:['visible','Lever'],harbour:['visible','Workday'],moa:['visible','Company site'],kiwi:['visible','SEEK'],pohu:['visible','Greenhouse'],waka:['visible','LinkedIn alert'],i1:['visible','Greenhouse'],i2:['visible','SEEK'],i3:['visible','Ashby'],c1:['visible','Company site'],c3:['visible','SEEK'],c2:['hidden','Recruiter you know']};
+APPS.forEach(a=>{const m=SRC[a.id]||['visible','Job board'];a.mkt=m[0];a.src=m[1];});
+const MKT={visible:{label:'Visible market',what:'Job boards, company portals, scans',ic:'radar'},hidden:{label:'Hidden market',what:'Referrals, intros, contacts, your own pitches',ic:'useradd'}};
+/* Columns = career-ops stages, in its order (lib/pipeline/stages.ts STAGES minus our Inbox; stageOf() puts Speculative under Evaluated). Exits (Rejected, Discarded, SKIP) stay off the board. */
+const COLS=[['evaluated','Evaluated',['Evaluated','Speculative'],'Evaluated with a report, waiting for your decision'],['applied','Applied',['Applied'],'Applications you sent'],['responded','Responded',['Responded'],'The company replied, not yet an interview'],['assessment','Assessment',['Assessment'],'Online tests and take-homes'],['interview','Interview',['Interview'],'Interview rounds in progress'],['offer','Offer',['Offer'],'Offers land here'],['hired','Hired',['Hired'],'Offer accepted. Job landed']];
+/* Exits: career-ops TERMINAL_EXITS. Shown in a last, quieter Closed column. */
+const EXITS=[['Rejected','Rejected by the company'],['Discarded','Discarded by you, or the posting closed'],['SKIP','Doesn\u2019t fit. Don\u2019t apply']];
+const mktSeg=l=>seg('mkt',[['all','All',l.length],['visible','<i class="sq" style="background:var(--vis)"></i>Visible',l.filter(a=>a.mkt==='visible').length],['hidden','<i class="sq" style="background:var(--hid)"></i>Hidden',l.filter(a=>a.mkt==='hidden').length]],'sm');
+const MATCHES=[['Kauri Cloud','Principal Data Scientist','Greenhouse · Auckland'],['Rimu Payments','Head of ML','Lever · Remote NZ'],['Kea Games','ML Engineering Manager','Ashby · Wellington'],['Nikau Energy','Data Science Lead','Workable · Auckland'],['Tōtara Health','Applied AI Lead','SEEK · Auckland'],['Ponga Bank','AI Platform Lead','Workday · Sydney']];
+
+/* ---------- Notes per screen ---------- */
+const NOTES={
+ today:[
+  [1,'One ranked to-do list, not 7 sections','Up to 7 stacked sections (follow-ups, take-homes, closing soon, replies, matches, decisions, re-score), each with its own heading and empty-state line.','One list ordered by urgency. Each row has a type tag, one main action and a Done. Empty types simply don’t appear.','Hierarchy: when everything has a heading, nothing stands out. Lean: the outcome is “I cleared my day”, not “I read 7 lists”.'],
+  [2,'Summary line replaces the date paragraph','“Monday 15 December, your action queue for today, in one place.”','“5 things need you today. 3 are urgent.” Shown under the greeting.','Lead with the value, not the label (Refactoring UI §1).'],
+  [3,'Setup checklist with progress','Banner text names internal files (“career-ops works best…”, “No YAML to edit”) plus 5 buttons.','A 4-step checklist with a progress bar and one primary “Import my CV & LinkedIn”. Each step opens its page.','Plain words, a visible finish line, one clear first step.'],
+  [4,'New matches become one link','A full section of up to 5 match rows.','One compact row: “12 new matches in your inbox → Pipeline › Inbox”, the place they already live.','Keeps Today about doing, not browsing.'],
+ ],
+ find:[
+  [5,'AI Hunt stays, but quieter','A large AI search box on Explore.','A card at the top of Matches. Its button is secondary, so Scan now stays the one red button.','Two ways to find roles. Only one is the main action.'],
+  [1,'Explore + Portals + Scheduled scans = one page','3 sidebar rows that all set up or run the same scan.','“Find jobs” with three tabs: Matches · Companies & boards · Schedule.','The member’s goal is “find roles”. Split by goal, not by config file.'],
+  [2,'One red button','Scan now, Set your location, Add local job boards and Triage could all be red at once.','Only “Scan now” is red. Tips are a single quiet note line with a text link.','Your own design-system rule: one red button per screen.'],
+  [3,'“Triage” → “Quick score”','Jargon from career-ops (“Keyword match: not yet scored”, “Triage 12”).','“Quick score 12”, plus a short “What’s a quick score?” disclosure.','Speak the member’s language (Nielsen #2).'],
+  [4,'One-line intro','A 3-sentence intro about tokens, careers pages and job boards.','One line. Details live in a “How scanning works” disclosure.','Start with too little text and add. Long intros don’t get read.'],
+ ],
+ pipeline:[
+  [5,'The inbox keeps its tools','Inbox: paste LinkedIn alerts, “Score N” (full evaluation one by one, with stop), and “Needs review”.','All 3 are still in the Inbox tab. Visa sponsor sweep moves to More.','Moving things isn’t removing them.'],
+  [1,'3 entry points become 1','“Compare”, “Add application” and “Evaluate a posting” in the header, plus “New application” in the sidebar.','One red “Add a job” button. It opens a sheet that asks what you want: evaluate, draft the kit, or just track it.','People start from “I have a job link”, not from knowing which of 3 tools to pick.'],
+  [2,'Calm tabs','UPPERCASE tabs, one per status (INBOX · ALL · EVALUATED · APPLIED · RESPONDED …), plus an explainer bar.','Sentence-case tabs Inbox · Active · Closed. Each status is still one click away in the Status filter.','Fewer, bigger choices. Nothing removed.'],
+  [3,'Each row says what’s next','Row shows company, role, stage and date.','Row adds a “next step” line (e.g. “Follow-up 2 days overdue”).','The list answers “what do I do?” without opening each one.'],
+  [6,'Board view, opt-in','Only a list. Status changes happen inside each application.','An optional Board. Off by default: turn it on from the Pipeline or Settings › Display, then switch List · Board. Drag a card to another column to change its status. It’s the same status change as today.','Some people think in stages, some in lists. Let them choose, and don’t force a second way on everyone.'],
+  [7,'Colour shows where the role came from','Each row saves a source, but the app never shows it.','Blue stripe and tag = visible market (job boards, company portals, scans). Amber = hidden market (referrals, intros, contacts, your own pitches). Every tag also has an icon and words, so colour is never the only signal.','Many roles are filled through people. When members see the split, they network more instead of only applying.'],
+  [8,'One column per career-ops stage','12 statuses, each a tab of its own.','7 columns, in career-ops’ order: Evaluated · Applied · Responded · Assessment · Interview · Offer · Hired. Speculative pitches sit under Evaluated with a tag, as the app groups them today. A last, quieter Closed column shows the exits (Rejected, Discarded, SKIP), each card tagged. Every column, Closed included, can be hidden to a thin strip with its count. “Collapse empty” and “Collapse all / Expand all” sit above the board. Dropping a card there asks which exit. Inbox stays one link away.','Dragging a card sets exactly one stage, with no guessing. The board scrolls sideways when it needs to.'],
+  [9,'Market mix in one line','Nothing.','One thin bar shows the share of active roles from each market and how many got past Applied. A filter shows All · Visible · Hidden.','One number that changes behaviour beats a chart nobody opens.'],
+  [10,'Market shows in the list too','Nothing told you where a role came from.','Each row gets the same stripe as the board: blue for visible, amber for hidden. The amber is lighter, so in grayscale blue reads dark and amber reads light. Each row also has a tag with an icon and the source (“Lever”, “Referral · Mere Tane”). A Visible · Hidden filter, which also works as the legend, sits in the toolbar and is shared with the board.','One code for one idea, wherever the role appears. Colour is never the only signal.'],
+  [4,'Rarely-used actions go into “More”','Download CSV, Compare, saved views and bulk status each have their own button.','A “More” menu holds Compare, Download CSV and bulk status. Saved views stay a chip.','Secondary actions shouldn’t compete with the main one.'],
+ ],
+ app:[
+  [4,'Everything from today’s application page is still here','Apply checklist, CV Studio, LaTeX, outcome, assessments, posting checks, people, notes, edit/delete.','The Apply checklist leads the kit tab. Each other tool has a row or link in the tab where you’d look for it.','The page gets calmer without losing anything.'],
+  [1,'“Next step” gets its own card','The next-step button sits beside the title, with the same weight as the meta.','A dark card under the title: what’s next, why, one button.','The most important thing on the page should look it.'],
+  [2,'Progress you can read at a glance','Segmented control: Status · Evaluation · Kit 2/6 · Interview 0/7.','Same 4 sections. Kit and Interview show their tools as a checklist with ✓ / ◐ / ○.','Uses the design system’s own state icons. Nothing new.'],
+  [3,'“Kit” → “Application kit”','“Kit” alone doesn’t say what’s inside.','The tab says “Application kit”, and each tool gets one line of help.','Labels should be clear even without the surrounding page.'],
+ ],
+ followups:[
+  [4,'Offer email connect where it pays off','You only found the mailbox link under Config › Email.','A one-line card on Follow-ups while email isn’t connected. There’s also a hint inside the draft sheet and an optional setup step on Today.','Show the offer when the member feels the pain (copying and logging by hand), not in a settings page.'],
+  [5,'New people writing to you','Shown above the tabs once a mailbox is linked.','Same list, inside the Due tab, with Add contact / Not a contact. The source is spelled out (“found in your email…”).','Keeps everything that needs action in one place.'],
+  [6,'The draft sheet sends from your email','Footer: “Send from my email” + “Mark sent (sent elsewhere)”, or Copy + Mark sent with no mailbox.','The same two modes. With no email connected, a quiet hint says you could send from here. Sending logs the follow-up and clears it from Today.','The primary button names exactly what happens (“Send from my email”).'],
+  [1,'Filter is a small segmented control, not red buttons','ALL / OVERDUE / COLD in caps. The active one is a red btn-primary.','A small grey segmented control. Red stays for “overdue” only.','Matches your own red budget (red = primary action or a real problem).'],
+  [2,'3 header buttons → 1 + menu','Check replies · Paste a reply · Add contact.','“Add contact” is primary. “Check replies” is secondary. “Paste a reply” goes in More.','One clear primary action.'],
+  [3,'Row icons get labels in a menu','4 controls per row: Draft, Log, a calendar icon, a bell-off icon.','Draft and Log stay. “Pin date” and “Stop following up” move to the row’s ⋯ menu with text labels.','Icons with no label make people guess (Nielsen #6).'],
+ ],
+ profile:[
+  [1,'Narrative + Targets + Intake on one page','3 sidebar rows (Intake was under Materials).','“Profile” with tabs Narrative · Targets · Import. Import is also the first step of the setup checklist.','Everything about you lives in one place.'],
+  [2,'Completeness you can see','A list of sections.','Each section card shows ✓ / ◐ / ○ and a one-line summary, with a progress bar at the top.','Shows the finish line, which gets people to finish.'],
+ ],
+ cvs:[[1,'CV, Story bank and LinkedIn are one page','3 rows under “Materials”.','“CV & stories” with 3 tabs. The CV still opens first.','These are the raw material every tailored output is built from, so they belong together.']],
+ files:[[1,'Documents + Preparation = Files','2 rows, each with its own hand-made header (no PageHeader).','“Files” with Documents · Preparation tabs, using the shared header.','Consistent headers on every page, and one place to look for anything you generated.']],
+ tools:[[1,'Group the tools by goal','A flat list of career-ops modes (“the other modes”).','The same 11 tools in 3 groups: Position yourself (4) · Grow (5) · Pitch (2). Each card says in one line what you get.','Chunking: small groups are easier to scan than a list of 11.']],
+ analytics:[[1,'Short headings, captions underneath','“Rates that matter: response, interview and offer use Applied as the denominator.”','Heading “Rates”, with the explanation as a small grey caption. The key number on each tile is big.','Labels support the data. They shouldn’t compete with it.']],
+ settings:[[1,'“Config” → “Settings”','“Config” sounds like a developer tool.','“Settings”, in the sidebar footer as before.','Use the word people already know.'],
+  [2,'Email first, one provider (for now)','Config › Email listed two sign-in providers and an IMAP/SMTP form, below “You” and the cadence settings.','Email is the first card and shows one provider: status, one button, “sends” pill. The other options stay in the code behind a flag, ready to turn back on.','One clear choice beats three. Email is the setting that does the most for members, so it goes first.'],
+  [3,'The privacy paragraph becomes 3 checks','One long grey paragraph covering sending, reading, hourly checks, 3 months back, app passwords, revoking.','3 short lines with ticks: we only send when you press Send, we only read what’s needed, you can disconnect any time. The full policy is one link away.','The provider’s permission screen will say “read your email”. Our own promise has to be easy to read before that.']],
+ report:[],
+};
+
+/* ---------- Helpers ---------- */
+const ph=(title,intro,acts='',p='')=>`<div class="ph"><div><h1>${title}${p}</h1>${intro?`<p class="intro">${intro}</p>`:''}</div>${acts?`<div class="acts">${acts}</div>`:''}</div>`;
+const seg=(key,items,cls='')=>`<div class="seg ${cls}" role="group">${items.map(([k,l,b,alert])=>`<button aria-pressed="${S.tabs[key]===k}" data-tab="${key}:${k}">${l}${b!=null?`<span class="b ${alert?'alert':''}">${b}</span>`:''}</button>`).join('')}</div>`;
+const sec=(label,count,right='')=>`<div class="sechead"><p class="slabel">${label}${count!=null?`<span class="mono">${count}</span>`:''}</p>${right}</div>`;
+const scoreEl=s=>s==null?'<span class="score low">–</span>':`<span class="score ${s<4?'low':''}">${s.toFixed(1)}</span>`;
+
+/* ---------- Email (one provider shown for now; the rest stay in the app's code) ---------- */
+const MAILBOX='sam@example.com';
+const gOn=()=>S.mail==='on';
+const gStatus=()=>S.mail==='on'?`${MAILBOX} · replies checked 10:14 today`:S.mail==='expired'?`<span style="color:var(--red)">${MAILBOX} · access expired, replies aren\u2019t being checked</span>`:'Your work or personal email';
+const gAlert=()=>S.mail==='expired'?`<div class="alertline"><div style="display:flex;gap:12px;align-items:center">${ic('mail',18)}<div><div class="rt" style="font-size:14px">Email needs reconnecting</div><div class="rl">Replies aren\u2019t being checked and Send is paused.</div></div></div><button class="btn btn-p btn-sm" data-act="gconnect">Reconnect</button></div>`:'';
+
+/* ---------- Screens ---------- */
+function today(){
+  const left=QUEUE.filter(q=>!S.done.has(q.id));
+  const urgent=left.filter(q=>q.urgent).length;
+  const setup=[['Import your CV & LinkedIn','We fill your profile from them. You approve each change.',true],['Set your targets','Roles, level, pay, location',true],['Add companies to watch','So Find jobs has somewhere to look',false],['Write your headline & story','How you introduce yourself',false],['Connect your email (optional)','Send follow-ups from your address and catch replies',S.mail!=='off']];
+  const doneSteps=setup.filter(s=>s[2]).length;const STEPGO={Import:'profile:import',Set:'profile:targets',Add:'find:companies',Write:'profile:narrative',Connect:'settings'};
+  return `${ph('Good morning, Sam',left.length?`${left.length} thing${left.length>1?'s':''} need you today.${urgent?` <b style="color:var(--ink)">${urgent} urgent.</b>`:''}`:'You’re all caught up.','', pin(2))}
+  ${gAlert()}
+  <div class="card pad" style="margin-bottom:8px">${pin(3)}
+    <div style="display:flex;justify-content:space-between;gap:16px;align-items:baseline;flex-wrap:wrap"><h2>Finish setting up</h2><span class="mono" style="font-size:13px;color:var(--mute)">${doneSteps} of ${setup.length} done</span></div>
+    <div class="progress" style="margin:12px 0 4px">${setup.map(s=>`<i class="${s[2]?'on':''}"></i>`).join('')}</div>
+    <ul class="rows">${setup.map(([t,d,ok])=>`<li class="row click" data-go="${STEPGO[t.split(' ')[0]]}"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="check ${ok?'done':'todo'}">${ok?ic('check',12):''}</span><div style="min-width:0"><div class="rt" style="${ok?'color:var(--mute);text-decoration:line-through':''}">${t}</div><div class="rl">${d}</div></div></div>${ic('chev',16)}</li>`).join('')}</ul>
+  </div>
+  ${sec('To do',left.length,'')} ${pin(1)}
+  ${left.length?`<ol class="rows card" style="padding:4px 16px">${left.map(q=>`<li class="row" id="${q.id}">
+    <div style="min-width:0"><div class="tag ${q.urgent?'red':''}">${q.kind}${q.when?` · ${q.when}`:''}</div><div class="rt">${q.title}</div><div class="rl">${q.sub}${q.mail&&gOn()?' · found in your email':''}</div></div>
+    <div class="acts"><button class="btn btn-s btn-sm" data-act="${q.act==='Draft'||q.act==='Answer'?'compose:'+q.id:'toast:'+q.act+': this opens the same sheet or page as today'}">${q.act}</button>${q.alt?`<button class="btn btn-t btn-sm" data-act="done:${q.id}">${q.alt}</button>`:`<button class="icon-btn" title="Mark done" aria-label="Mark done" data-act="done:${q.id}">${ic('check',18)}</button>`}</div></li>`).join('')}</ol>`
+   :`<div class="card empty"><h2>You’re all caught up</h2><p>Nothing to chase, answer or decide. Nice.</p><div style="margin-top:16px"><button class="btn btn-s btn-sm" data-go="find">Find new roles</button></div></div>`}
+  <div class="card pad" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer" data-go="pipeline:inbox">${pin(4)}
+    <div><div class="rt">12 new matches in your inbox this week</div><div class="rl">From your last scan, Sunday 14 Dec · open Pipeline › Inbox</div></div>${ic('chev',18)}</div>`;
+}
+
+function find(){
+  const t=S.tabs.find;
+  let body='';
+  if(t==='matches') body=`
+   <div class="card pad" style="margin-top:16px">${pin(5)}<div class="rt">Search the web with AI</div><div class="rl" style="white-space:normal">Describe the role in your own words. The AI searches the public web and shows its reasoning as it goes.</div>
+    <div style="display:flex;gap:8px;margin-top:12px"><input class="field" style="padding:7px 12px;font-size:14px" placeholder="e.g. Applied AI leadership roles at NZ climate-tech scale-ups"><button class="btn btn-s" data-act="toast:AI hunt streams candidates here, same as today">${ic('spark',16)} Hunt</button></div></div>
+   <p class="rl" style="margin-top:16px;white-space:normal">${ic('inbox',14)} Last scan: <b style="color:var(--ink)">9</b> passed the quick score · <b style="color:var(--ink)">3</b> need review · 2 closed and dropped. <button class="lnk" data-go="pipeline:inbox">Open Pipeline inbox</button></p>
+   <p class="disc" style="margin:16px 0 0;display:flex;gap:8px;align-items:center">${ic('bulb',16)} 4 of 12 matches are outside Auckland. <button class="lnk" data-go="find:companies">Set your location</button></p>
+   ${sec('Not yet scored',12,`<button class="btn btn-s btn-sm" data-act="toast:Quick-scoring 12 roles…">${ic('spark',16)} Quick score 12</button>`)} ${pin(3)}
+   <details class="disc" style="margin-top:0"><summary>What’s a quick score?</summary>A fast, free first pass that checks each role against your targets. Roles that pass go to your Pipeline inbox. Skipped roles don’t come back.</details>
+   <ul class="rows card" style="padding:4px 16px;margin-top:8px">${MATCHES.map(([c,r,s])=>`<li class="row"><div style="min-width:0"><div class="rt">${c} <span>· ${r}</span></div><div class="rl">${s}</div></div><div class="acts"><button class="btn btn-s btn-sm" data-act="toast:Quick score: ${c}">Quick score</button><button class="icon-btn" aria-label="Skip" title="Skip. It won’t show again." data-act="toast:Skipped ${c}. It won’t show again.">${ic('x',16)}</button></div></li>`).join('')}</ul>`;
+  if(t==='companies') body=`
+   ${sec('Companies you watch',24,'<span class="acts"><button class="btn btn-t btn-sm" data-act="toast:Paste company names; we find their job boards; tick the ones to watch">Find by name</button><button class="btn btn-s btn-sm">'+ic('plus',16)+' Add company</button></span>')}
+   <ul class="rows card" style="padding:4px 16px">${['Northwind Labs · Greenhouse','Fernleaf Health · Ashby','Kiwi Analytics · Lever','Harbour Bank · Workday'].map(x=>`<li class="row"><div class="rt">${x.split(' · ')[0]} <span>· ${x.split(' · ')[1]}</span></div><button class="icon-btn" aria-label="Edit">${ic('more',18)}</button></li>`).join('')}</ul>
+   ${sec('Job boards & searches',3,'<button class="btn btn-s btn-sm">'+ic('plus',16)+' Add board</button>')}
+   <ul class="rows card" style="padding:4px 16px">${['SEEK · “head of data” Auckland','Remote NZ jobs board','Hacker News: Who’s hiring'].map(x=>`<li class="row"><div class="rt">${x}</div><button class="icon-btn" aria-label="Edit">${ic('more',18)}</button></li>`).join('')}</ul>
+   ${sec('Filters')}<ul class="rows card" style="padding:4px 16px">${[['Title filter','Include: Head, Lead, Principal, Staff · Exclude: Sales, Intern','Check which keywords work'],['Title filter overrides','Extra title words for 2 companies',''],['Location & posting age','Auckland · Remote NZ · blocked: Sydney · max 30 days',''],['SEEK','On · searches from your title filter','']].map(([n,d,x])=>`<li class="row click"><div style="min-width:0"><div class="rt">${n}</div><div class="rl">${d}${x?` · <span style="color:var(--ink);text-decoration:underline">${x}</span>`:''}</div></div>${ic('chev',16)}</li>`).join('')}</ul>
+   <p class="rl" style="margin-top:12px">Found a job yourself that the scan missed? <button class="lnk" data-act="toast:Coverage check: shows which setting would have caught it">Check why</button></p>`;
+  if(t==='schedule') body=`<div class="card pad" style="margin-top:16px;max-width:520px"><h2>Scan every day</h2><p class="rl" style="white-space:normal;margin-top:4px">We scan on our server, so your browser doesn’t need to be open. Off by default.</p>
+   <label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-weight:500;color:var(--ink)"><input type="checkbox" checked> Daily at 7:00 am</label>
+   <h2 style="margin-top:24px">After a scan</h2>
+   <label class="opt" style="cursor:default" aria-pressed="true"><span class="radio"></span><span><b>Quick-score automatically</b><small>New roles are scored right away. The ones that pass go to your inbox. One small AI call per role, up to 60 per scan.</small></span></label>
+   <label class="opt" style="cursor:default"><span class="radio"></span><span><b>I’ll pick</b><small>New roles wait here unscored. You choose which ones to quick-score.</small></span></label>
+   <div style="margin-top:16px"><button class="btn btn-s">Save</button></div></div>`;
+  return `${ph('Find jobs','Scan the companies and boards you follow. Matches go to your Pipeline inbox.',`<button class="btn btn-p" data-act="toast:Scanning 24 companies and 3 boards…">${ic('radar',18)} Scan now</button>`,pin(2)+pin(4))}
+   ${pin(1)}${seg('find',[['matches','Matches',12],['companies','Companies & boards',27],['schedule','Schedule & scoring']])}
+   <details class="disc"><summary>How scanning works</summary>We read the careers pages of your companies (Greenhouse, Ashby, Lever, Workable, SmartRecruiters, Workday) and your job boards. It’s free, so no tokens are spent. If the browser extension is installed, it scans in hidden tabs.</details>
+   ${body}`;
+}
+
+function board(){
+  const act=APPS.filter(a=>a.grp==='active'), closed=APPS.filter(a=>a.grp==='closed');
+  const by=m=>act.filter(a=>a.mkt===m);
+  const past=l=>l.filter(a=>['responded','assessment','interview','offer','hired'].includes(colOf(a))).length;
+  const V=by('visible'),H=by('hidden'),pv=Math.round(V.length/act.length*100);
+  const f=S.tabs.mkt, keep=a=>f==='all'||a.mkt===f, shown=act.filter(keep), shownC=closed.filter(keep);
+  const card=(a,showStage)=>`<div class="kcard m-${a.mkt} ${a.grp==='closed'?'closed':''}" draggable="true" data-drag="${a.id}" data-open="${a.id}" title="Drag to change status · click to open">
+     <div class="kt">${a.co}</div><div class="kr">${a.role}</div>
+     <div class="kmeta"><span class="mtag m-${a.mkt}" title="${MKT[a.mkt].label}">${ic(MKT[a.mkt].ic,12)}${a.src}</span>${a.score!=null?`<span class="mono">${a.score.toFixed(1)}</span>`:''}</div>
+     ${showStage?`<div style="margin-top:8px"><span class="pill" style="font-size:11px">${a.stage}</span></div>`:''}
+     <div class="knext">${a.next}</div></div>`;
+  const pickA=S.exitPick&&APPS.find(x=>x.id===S.exitPick);
+  const picker=pickA?`<div class="xpick"><div class="rt" style="font-size:13px">Why is ${pickA.co} closed?</div>${EXITS.map(([k,d])=>`<button class="opt" data-act="exit:${k}">${k}<span>${d}</span></button>`).join('')}<button class="lnk" style="margin-top:8px" data-act="exitcancel">Cancel</button></div>`:'';
+  const column=(k,l,n,body,cls='')=>S.collapsed.has(k)&&!(k==='closed'&&pickA)
+    ?`<section class="kcol slim ${cls}" data-col="${k}" data-act="col:${k}" title="Show ${l}" aria-expanded="false"><span class="vlabel">${l} <span class="mono">${n}</span></span></section>`
+    :`<section class="kcol ${cls}" data-col="${k}" aria-expanded="true"><div class="khead">${l}<span style="display:flex;gap:8px;align-items:baseline"><span class="mono">${n}</span><button class="lnk kcollapse" data-act="col:${k}" aria-label="Collapse ${l}" title="Collapse">Hide</button></span></div>${body}</section>`;
+  const closedCol=column('closed','Closed',shownC.length,picker+(shownC.length?shownC.map(a=>card(a,true)).join(''):`<div class="kempty">Rejected, Discarded and SKIP land here</div>`),'exit');
+  const allKeys=[...COLS.map(c=>c[0]),'closed'], anyOpen=allKeys.some(k=>!S.collapsed.has(k));
+  return `<div class="card pad" style="margin-top:16px">${pin(9)}
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center"><div class="rt">Where your ${act.length} active roles come from</div>${mktSeg(act)}</div>
+    <div class="mbar" role="img" aria-label="${V.length} visible, ${H.length} hidden"><i style="width:${pv}%;background:var(--vis)"></i><i style="width:${100-pv}%;background:var(--hid)"></i></div>
+    <div class="legend">${pin(7)}<span><i class="sq" style="background:var(--vis)"></i><b>Visible</b> ${V.length} · ${past(V)} got past Applied <span class="rl">· ${MKT.visible.what}</span></span><span><i class="sq" style="background:var(--hid)"></i><b>Hidden</b> ${H.length} · ${past(H)} got past Applied <span class="rl">· ${MKT.hidden.what}</span></span></div></div>
+   <div style="display:flex;justify-content:flex-end;gap:16px;margin-top:16px;font-size:13px">${pin(8)}<button class="lnk" data-act="cols:empty">Collapse empty</button><button class="lnk" data-act="cols:${anyOpen?'all':'none'}">${anyOpen?'Collapse all':'Expand all'}</button></div>
+   <div class="kb" style="margin-top:8px">${COLS.map(([k,l,st,empty])=>{const cs=shown.filter(a=>colOf(a)===k);
+     return column(k,l,cs.length,cs.length?cs.map(a=>card(a,st.length>1&&a.stage!==st[0])).join(''):`<div class="kempty">${empty}</div>`);}).join('')}${closedCol}</div>
+   <p class="rl" style="margin-top:12px;white-space:normal">Not on the board: <button class="lnk" data-act="plist:inbox">${APPS.filter(a=>a.grp==='inbox').length} in Inbox</button>, waiting to be evaluated. Drag a card to change its status. Dropping on Closed asks why. On a phone, open the card and change the status there.</p>`;
+}
+function colOf(a){if(EXITS.some(x=>x[0]===a.stage))return 'closed';const c=COLS.find(c=>c[2].includes(a.stage));return c?c[0]:null;}
+
+function pipeline(){
+  const t=S.tabs.pipeline;
+  const isBoard=S.board&&S.tabs.pview==='board';
+  const inTab=APPS.filter(a=>a.grp===t&&!(t==='inbox'&&a.id==='i2'));
+  const list=inTab.filter(a=>S.tabs.mkt==='all'||a.mkt===S.tabs.mkt);
+  const cnt=g=>APPS.filter(a=>a.grp===g).length;
+  return `${ph('Pipeline',`${cnt('inbox')} in inbox · ${cnt('active')} active`,`<span class="rel"><button class="btn btn-s" data-act="menu:pipe">${ic('more',18)} More</button>${S.menu==='pipe'?`<div class="menu"><button data-act="toast:Compare opens /pipeline/compare">${ic('scale',16)} Compare roles</button><button data-act="toast:Downloads the rows shown">${ic('download',16)} Download CSV</button><button data-act="toast:Pick rows, then set a status">${ic('pipeline',16)} Change status in bulk</button><button data-act="toast:Checks every employer shown against the UK visa sponsor register">${ic('check',16)} Check visa sponsors</button></div>`:''}</span><button class="btn btn-p" data-act="sheet">${ic('plus',18)} Add a job</button>`,pin(1)+pin(4))}
+   ${S.board?`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px">${isBoard?'<span></span>':`<span>${pin(2)}${seg('pipeline',[['inbox','Inbox',cnt('inbox')],['active','Active',cnt('active')],['closed','Closed',cnt('closed')]])}</span>`}<span>${pin(6)}${seg('pview',[['list','List'],['board','Board']],'sm')}</span></div>`
+     :`${pin(2)}${seg('pipeline',[['inbox','Inbox',cnt('inbox')],['active','Active',cnt('active')],['closed','Closed',cnt('closed')]])}
+       ${t==='active'?`<div class="card pad" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:16px">${pin(6)}<span class="rl" style="white-space:normal"><b style="color:var(--ink)">Try the board view.</b> See your active roles by stage, coloured by visible and hidden market.</span><button class="btn btn-s btn-sm" data-act="boardon">Turn on</button></div>`:''}`}
+   ${isBoard?board():`
+   <div class="toolbar"><input class="field" placeholder="Search company or role">${pin(10)}${mktSeg(inTab)}<button class="chip">Status: ${t==='active'?'Any active':t==='closed'?'Any closed':'Inbox'} ▾</button><button class="chip">Score ≥ any ▾</button><button class="chip">★ Saved views ▾</button></div>
+   ${t==='inbox'?`<div class="card pad" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px">${pin(5)}<span class="rl" style="white-space:normal">Got LinkedIn job alerts? Paste the email or links. New postings land here.</span><button class="btn btn-s btn-sm" data-act="toast:Paste LinkedIn alerts: same parser as today">Paste LinkedIn alerts</button></div>
+   ${sec('Passed the quick score',2,'<button class="btn btn-s btn-sm" data-act="toast:Full evaluation, one row after another. You can stop after the current one.">'+ic('spark',16)+' Evaluate 2</button>')}`:''}
+   ${pin(3)}
+   ${list.length?'':`<div class="card pad rl" style="text-align:center">No ${S.tabs.mkt} market roles here. <button class="lnk" data-tab="mkt:all">Show all</button></div>`}<ul class="rows card" style="padding:4px 16px${list.length?'':';display:none'}">${list.map(a=>`<li class="row click mk-${a.mkt}" style="grid-template-columns:40px minmax(0,1fr) auto auto" data-open="${a.id}">
+     ${scoreEl(a.score??a.triage)}<div style="min-width:0"><div class="rt">${a.co} <span>· ${a.role}</span></div><div class="rl rmeta"><span class="mtag m-${a.mkt}" title="${MKT[a.mkt].label}">${ic(MKT[a.mkt].ic,12)}${a.src}</span>${a.next}</div></div><span class="pill">${a.stage}</span>${ic('chev',16)}</li>`).join('')}</ul>
+   ${t==='inbox'?`${sec('Needs review: under 3.8',1)}<ul class="rows card" style="padding:4px 16px"><li class="row"><div class="rt">Rata Retail <span>· Head of Data</span></div><div class="acts"><button class="btn btn-s btn-sm">Evaluate</button><button class="icon-btn" aria-label="Skip">${ic('x',16)}</button></div></li></ul>`:''}`}`;
+}
+
+function app(){
+  const a=APPS.find(x=>x.id===S.app)||APPS[0];
+  const t=S.tabs.app;
+  const kit=[['Company research',1],['Tailored CV · edit in CV Studio',1],['CV PDF',.5],['Cover letter',0],['Form answers',0],['Email',0]];
+  const checks=[['Hiring-manager read of the tailored CV',0],['ATS check of the tailored CV',0],['Ideas to close this posting\u2019s gaps',0]];
+  const iv=[['Interview prep',0],['Prep plan',0],['Practice a round',0],['Debrief a round',0],['Red flags',0],['Offer walk-through',0],['Salary gap',0]];
+  const tools=(l)=>`<ul class="rows card" style="padding:4px 16px;margin-top:16px">${l.map(([n,s])=>`<li class="row click" data-act="toast:Opens ${n} (same tool as today)"><div style="display:flex;gap:12px;align-items:center"><span class="check ${s===1?'done':s?'half':'todo'}">${s===1?ic('check',12):''}</span><div class="rt">${n}</div></div>${ic('chev',16)}</li>`).join('')}</ul>`;
+  const body={
+   status:`<div class="grid2" style="margin-top:16px"><div class="card pad"><span class="label">Stage</span><div class="rt">${a.stage}</div></div><div class="card pad"><span class="label">Applied</span><div class="rt mono">2 Dec 2026</div></div></div>${sec('Timeline',3)}<ul class="rows card" style="padding:4px 16px"><li class="row"><div class="rl">Interview booked · 12 Dec</div></li><li class="row"><div class="rl">Recruiter replied · 8 Dec</div></li><li class="row"><div class="rl">Applied · 2 Dec</div></li></ul>
+    <div class="card pad" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><div class="rt">Record what happened</div><div class="rl" style="white-space:normal">Outcome, stage reached and their feedback, word for word. This feeds Analytics › Calibration.</div></div><button class="btn btn-s btn-sm" data-act="toast:Record outcome: same as today">Record outcome</button></div>
+    ${sec('The posting')}<ul class="rows card" style="padding:4px 16px">${[['Still open?','Check it on the employer\u2019s own site'],['Visa sponsor?','Check the employer against the sponsor register'],['Has it changed?','Compare with the version you saved']].map(([n,d])=>`<li class="row click" data-act="toast:${n} (same check as today)"><div><div class="rt">${n}</div><div class="rl">${d}</div></div>${ic('chev',16)}</li>`).join('')}</ul>
+    ${sec('People',1)}<ul class="rows card" style="padding:4px 16px"><li class="row"><div class="rt">Aroha Ngata <span>· Hiring manager</span></div><button class="icon-btn">${ic('more',18)}</button></li></ul>
+    ${sec('Notes')}<div class="card pad rl" style="white-space:normal">Panel is 3 people. Ask about the eval team.</div>`,
+   evaluation:`<div class="card pad" style="margin-top:16px"><div style="display:flex;gap:16px;align-items:baseline"><span class="scorebig">${(a.score||0).toFixed(1)}</span><span class="rl">Strong fit · above your 4.0 apply line</span></div><div class="grid4" style="margin-top:16px">${[['Role fit',90],['Level',80],['Pay',70],['Location',100]].map(([l,v])=>`<div><span class="label">${l}</span><div class="bar"><i style="width:${v}%"></i></div></div>`).join('')}</div><div style="margin-top:16px"><button class="btn btn-s btn-sm" data-act="toast:Re-evaluates against your current profile">Re-evaluate</button></div></div>`,
+   kit:`<div class="card pad" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">${pin(4)}<div><div class="rt">Apply checklist</div><div class="rl" style="white-space:normal">The posting, CV, cover letter, answers and work history in one place, ready to paste.</div></div><button class="btn btn-s btn-sm" data-act="toast:Opens the apply checklist">Open checklist</button></div>
+     ${tools(kit)}${sec('Check before you send',3)}${tools(checks).replace('margin-top:16px','margin-top:0')}
+     <p class="rl" style="margin-top:12px">Need LaTeX? <button class="lnk" data-act="toast:LaTeX / Overleaf export">Export CV for Overleaf</button></p>`,
+   interview:`${tools(iv)}${sec('Assessments & take-homes',1,'<button class="btn btn-s btn-sm" data-act="toast:Log a skills test or take-home">'+ic('plus',16)+' Log one</button>')}<ul class="rows card" style="padding:4px 16px"><li class="row"><div><div class="rt">ML system design <span>· take-home</span></div><div class="rl">Due 18 Dec · not submitted</div></div><button class="btn btn-t btn-sm">Record submission</button></li></ul>`};
+  return `<button class="lnk" data-go="pipeline" style="margin-bottom:12px">← Pipeline</button>
+   ${ph(a.co,`${a.role} · <span class="pill">${a.stage}</span> · score <span class="mono">${(a.score||0).toFixed(1)}</span>`,`<span class="rel"><button class="icon-btn" aria-label="More" data-act="menu:appm">${ic('more',20)}</button>${S.menu==='appm'?`<div class="menu"><button>Edit details</button><button>Re-evaluate</button><button style="color:var(--red)">Delete</button></div>`:''}</span>`)}
+   <div class="next">${pin(1)}<div><div class="eb">Next step</div><h2>Make your interview prep plan</h2><p>Panel on Thu 18 Dec. 3 days left. We’ll block time around your calendar.</p></div><button class="btn btn-p" data-act="toast:Opens Interview › Prep plan">Start prep plan</button></div>
+   <div style="margin-top:24px">${pin(2)}${pin(3)}${seg('app',[['status','Status'],['evaluation','Evaluation',(a.score||0).toFixed(1)],['kit','Application kit','2/6'],['interview','Interview','0/7']])}</div>
+   ${body[t]}`;
+}
+
+function followups(){
+  const t=S.tabs.followups;
+  const rows=[['Harbour Bank','Senior Data Scientist','2 days overdue',true],['Moa Energy','Data Platform Manager','Due today',true],['Kiwi Analytics','Analytics Lead','In 3 days',false],['Rata Retail','Head of Data','Cold: no next date',false]];
+  const shown=rows.filter(r=>S.tabs.fu==='all'||(S.tabs.fu==='overdue'&&r[3])||(S.tabs.fu==='cold'&&r[2].startsWith('Cold')));
+  const body=t==='due'?`<div style="margin:16px 0 8px">${pin(1)}${seg('fu',[['all','All'],['overdue','Overdue'],['cold','Cold']],'sm')}</div>
+   <ul class="rows card" style="padding:4px 16px">${shown.map(([c,r,w,u],i)=>`<li class="row"><div style="min-width:0"><div class="rt">${c} <span>· ${r}</span></div><div class="rl"><span style="${u?'color:var(--red);font-weight:500':''}">${w}</span> · applied 9 days ago</div></div>
+    <div class="acts rel"><button class="btn btn-s btn-sm" data-act="compose:${i===0?'q1':'q6'}">Draft</button><button class="btn btn-t btn-sm">Log sent</button><button class="icon-btn" aria-label="More" data-act="menu:fu${i}">${ic('more',18)}</button>${S.menu==='fu'+i?`<div class="menu"><button>${ic('cal',16)} Pin next follow-up date</button><button>${ic('x',16)} Stop following up</button></div>`:''}${i===0?pin(3):''}</div></li>`).join('')}</ul>
+   <details class="disc"><summary>Stopped following up (2)</summary><ul class="rows card" style="padding:4px 16px;margin-top:8px"><li class="row"><div class="rt">Weta Studio <span>· AI Lead</span></div><button class="btn btn-s btn-sm">Bring back</button></li></ul></details>`
+   : t==='replies'?`<ul class="rows card" style="padding:4px 16px;margin-top:16px"><li class="row"><div><div class="rt">Mere Tane <span>· Fernleaf Health</span></div><div class="rl">Replied 14 Dec${gOn()?' · found in your email':' · pasted'} · interview request</div></div><button class="btn btn-s btn-sm" data-act="compose:q2">Answer</button></li>${gOn()?`<li class="row"><div><div class="rt">Ben Ward <span>· Harbour Bank</span></div><div class="rl">Replied 15 Dec · found in your email · <span style="color:var(--red)">not sorted yet</span></div></div><button class="btn btn-s btn-sm" data-act="toast:Opens the reply. AI suggests a type (interview, rejection…) and you confirm">Sort reply</button></li>`:''}</ul>`
+   : `<div class="card pad" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><div class="rt">Who do you already know?</div><div class="rl" style="white-space:normal">Upload your LinkedIn Connections.csv. It\u2019s read in your browser and never stored.</div></div><button class="btn btn-s btn-sm" data-act="toast:Warm intros: matches your connections to companies in your search">Find warm intros</button></div>
+   <ul class="rows card" style="padding:4px 16px;margin-top:16px">${['Mere Tane · Fernleaf Health · Recruiter','Aroha Ngata · Northwind Labs · Hiring manager','Ben Ward · Harbour Bank · Peer'].map(x=>`<li class="row"><div class="rt">${x.split(' · ')[0]} <span>· ${x.split(' · ').slice(1).join(' · ')}</span></div><button class="icon-btn">${ic('more',18)}</button></li>`).join('')}</ul>`;
+  const connectCard=S.mail==='off'?`<div class="card pad" style="display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap">${pin(4)}<div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="glogo">${ic('mail',18)}</span><div style="min-width:0"><div class="rt">Send from your own email and catch replies automatically</div><div class="rl" style="white-space:normal">Right now you copy each draft and log it by hand.</div></div></div><button class="btn btn-s btn-sm" data-act="gconnect">Connect email</button></div>`:gAlert();
+  const suggest=gOn()&&S.suggest&&t==='due'?`${sec('New people writing to you',1)}${pin(5)}<ul class="rows card" style="padding:4px 16px"><li class="row"><div style="min-width:0"><div class="rt">Liam Chen <span>· liam@kauricloud.example</span></div><div class="rl">Kauri Cloud · “Quick chat about the Principal DS role?” · 15 Dec</div></div><div class="acts"><button class="btn btn-s btn-sm" data-act="suggest:add">${ic('useradd',16)} Add contact</button><button class="btn btn-t btn-sm" data-act="suggest:no">Not a contact</button></div></li></ul><p class="rl" style="margin-top:6px">Found in your email because they email from a company in your pipeline.</p>`:'';
+  return `${ph('Follow-ups',gOn()?`A nudge beats silence. <span style="color:var(--ink)">${ic('mail',14)} Email connected</span> · replies checked 10:14`:'A nudge beats silence. Nothing is sent until you press Send.',`<span class="rel"><button class="btn btn-s" data-act="menu:fuh">${ic('more',18)}</button>${S.menu==='fuh'?`<div class="menu"><button>${ic('inbox',16)} Paste a reply</button><button data-act="toast:Paste an invite or rejection. It finds the application and updates it.">${ic('inbox',16)} Paste an invite or rejection</button></div>`:''}</span>${gOn()?`<button class="btn btn-s" data-act="toast:Checking your email for replies… 1 new">Check replies</button>`:''}<button class="btn btn-p">${ic('plus',18)} Add contact</button>`,pin(2))}
+   ${connectCard}
+   ${seg('followups',[['due','Due',2,true],['replies','Replies',1],['contacts','Contacts',6]])}${suggest}${body}`;
+}
+
+function profile(){
+  const t=S.tabs.profile;
+  const cards={narrative:[['Candidate','Sam Rivera · Auckland',1],['Headline','Head of Applied AI who ships models into production',1],['Exit narrative','Half written',.5],['Superpowers','3 of 3–5',1],['Proof points','None yet',0],['Voice DNA','Optional',0],['Language','English · NZ',1]],
+   targets:[['Target industry','Climate-tech SaaS',1],['Target roles','Head of Applied AI + 2 more',1],['Level','Head of',1],['Pay','NZD 180–220k · floor 160k',1],['Visa status','NZ citizen · AU work rights',1],['Company type','Scale-up, engineering-led',.5],['Dealbreakers & blacklist','2 dealbreakers · 1 company',1],['Location','Auckland · Remote NZ',1]]};
+  const body=t==='import'?`<div class="card pad empty" style="margin-top:16px">${ic('upload',32)}<h2 style="margin-top:12px">Import what you already have</h2><p>CV, LinkedIn export, references, notes. We suggest changes to your profile, CV and stories. Nothing is saved until you tick it.</p><div style="margin-top:16px"><button class="btn btn-p">Choose files</button></div></div>`
+   :`<div class="grid2" style="margin-top:16px">${cards[t].map(([n,s,v])=>`<button class="card pad" style="text-align:left;display:flex;gap:12px;align-items:flex-start"><span class="check ${v===1?'done':v?'half':'todo'}">${v===1?ic('check',12):''}</span><span style="min-width:0"><span class="rt" style="display:block">${n}</span><span class="rl" style="display:block">${s}</span></span></button>`).join('')}</div>`;
+  const north=t==='targets'?`<div class="next" style="margin-top:16px"><div><div class="eb">Your true north</div><h2 style="font-weight:600">Head of Applied AI at a climate-tech scale-up in Auckland or remote, NZD 180–220k.</h2><p>Each part links to the section that sets it.</p></div></div>`:'';
+  return `${ph('Profile','Who you are and what you want. Everything else is built from this.',t!=='import'?`<button class="btn btn-s" data-tab="profile:import">${ic('upload',18)} Import</button>`:'')}
+   <div class="card pad" style="margin-bottom:16px">${pin(2)}<div style="display:flex;justify-content:space-between"><span class="rt" style="font-size:14px">Profile 80% complete</span><span class="rl">Proof points and Voice DNA left</span></div><div class="bar" style="margin-top:8px"><i style="width:80%;background:var(--green)"></i></div></div>
+   ${pin(1)}${seg('profile',[['narrative','Narrative'],['targets','Targets'],['import','Import']])}${north}${body}`;
+}
+
+function cvs(){
+  const t=S.tabs.cvs;
+  const body={cv:`<div class="grid2" style="margin-top:16px"><div class="card pad"><div class="rt">Upload a new version</div><div class="rl">PDF or TeX. We turn it into your master CV.</div><button class="btn btn-s btn-sm" style="margin-top:12px">${ic('upload',16)} Upload</button></div><div class="card pad"><div class="rt">What keeps costing you roles</div><div class="rl" style="white-space:normal">Gaps named across your evaluations: Kubernetes (4), team size &gt; 20 (3).</div></div></div><div class="card pad" style="margin-top:16px;font-family:var(--mono);font-size:13px;line-height:1.7;color:var(--ink);white-space:pre-line"># Sam Rivera\nHead of Applied AI · Auckland\n\n## Experience\n**Lead ML Engineer**, Pukeko Fintech, 2022–now\n- Took 6 models to production in a regulated bank\n- Cut model regressions by 40% with an eval harness\n…</div>`,
+   stories:`<ul class="rows card" style="padding:4px 16px;margin-top:16px">${['Shipping the fraud model in 6 weeks','Turning around a failing data team','Saying no to the CEO’s pet project'].map(s=>`<li class="row click"><div><div class="rt">${s}</div><div class="rl">STAR+R · used in 2 interviews</div></div>${ic('chev',16)}</li>`).join('')}</ul>`,
+   linkedin:`<div class="card pad" style="margin-top:16px"><span class="label">Headline</span><div class="rt">Head of Applied AI · I ship ML into production for regulated industries</div><span class="label" style="margin-top:16px">About</span><p class="rl" style="white-space:normal">Draft ready · 1,840 / 2,600 characters</p></div>`};
+  return `${ph('CV & stories','Your master CV and stories. Every tailored CV and answer starts here.','<button class="btn btn-s">Edit</button>')}${pin(1)}${seg('cvs',[['cv','CV'],['stories','Story bank',3],['linkedin','LinkedIn']])}${body[t]}`;
+}
+
+function files(){
+  const t=S.tabs.files;
+  const docs=[['Tailored CV','Northwind Labs','12 Dec'],['Cover letter','Northwind Labs','12 Dec'],['Tailored CV','Fernleaf Health','9 Dec'],['Interview prep','Tui Robotics','8 Dec'],['Company research','Kiwi Analytics','6 Dec'],['Cover letter','Harbour Bank','2 Dec']];
+  const body=t==='documents'?`<div class="grid3" style="margin-top:16px">${docs.map(([k,c,d])=>`<div class="card pad"><div class="tag">${k}</div><div class="rt" style="margin-top:4px">${c}</div><div class="rl">${d}</div><button class="btn btn-s btn-sm btn-block" style="margin-top:12px">Open</button></div>`).join('')}</div>`
+   :`<div class="card" style="margin-top:16px;display:grid;grid-template-columns:220px 1fr;min-height:300px"><div style="border-right:1px solid var(--line);padding:12px;font-size:13px">${['northwind-labs/','  cv-tailored.pdf','  cover-letter.md','  interview-prep.md','fernleaf-health/','tui-robotics/'].map(f=>`<div style="padding:4px 6px;white-space:pre;color:${f.endsWith('/')?'var(--ink)':'var(--mute)'}">${f}</div>`).join('')}</div><div class="pad rl" style="white-space:normal">Choose a file to preview it.</div></div>`;
+  return `${ph('Files','Everything you generated: CVs, letters, prep notes.')}${pin(1)}${seg('files',[['documents','Documents',6],['prep','Preparation']])}${body}`;
+}
+
+function tools(){
+  const g=[['Position yourself',[['Adjacent job titles','Other titles your experience fits'],['Master career profile review','Check the long profile everything is tailored from'],['Interview me for my CV','Questions that pull out what your CV is missing'],['EU software-engineering calibration','How EU tech hiring will read your level']]],
+   ['Grow',[['Skill gaps across your pipeline','What keeps coming up in your evaluations'],['Find competencies missing from your CV','Skills you have but don\u2019t show'],['Add a project, paper or role to your CV','Write it up in your CV\u2019s style'],['Evaluate a course or certification','Is it worth your time for your targets?'],['Evaluate a portfolio project','Will it prove the skill you need?']]],
+   ['Pitch',[['Create-a-role pitch','Pitch a role that isn\u2019t advertised, then track it as Speculative'],['Freelance proposal','A proposal for a contract or freelance post']]]];
+  return `${ph('Career tools','Each tool reads your profile and CV and answers in one go.')}${pin(1)}
+   ${g.map(([h,l])=>`${sec(h,l.length)}<div class="grid3">${l.map(([n,d])=>`<button class="card pad" style="text-align:left"><div class="rt">${n}</div><div class="rl" style="white-space:normal">${d}</div></button>`).join('')}</div>`).join('')}`;
+}
+
+function analytics(){
+  const funnel=[['Evaluated',32,100],['Applied',18,56],['Responded',7,22],['Interview',4,13],['Offer',1,3]];
+  if(S.tabs.an==='deep') return `${ph('Analytics','How your search is going, and what to change.')}${seg('an',[['overview','Overview'],['deep','Deep dive']])}
+   <div class="grid3" style="margin-top:16px">${[['Velocity','How long each stage takes'],['Calibration','Does the score predict your outcomes?'],['Weekly activity','Your last 8 active weeks'],['Pipeline flow','Where every tracked role went'],['Role mix','Role families, with average fit'],['Fit quality','Share of roles scoring 4.0 or more'],['Seniority','Levels you\u2019re applying at'],['Work mode','Remote, hybrid, on-site'],['Location','Top 8 places'],['Pay','Top of each posted range'],['Insights','Patterns worth acting on'],['What reports keep saying','Blockers, tech stacks, exit reasons']].map(([n,d])=>`<div class="card pad"><div class="rt">${n}</div><div class="rl" style="white-space:normal">${d}</div><div class="bar" style="margin-top:12px"><i style="width:${30+n.length*3}%"></i></div></div>`).join('')}</div>`;
+  return `${ph('Analytics','How your search is going, and what to change.')}${seg('an',[['overview','Overview'],['deep','Deep dive']])}
+   <div class="grid4" style="margin-top:16px">${[['39%','Response rate','7 of 18 applied'],['22%','Interview rate','4 of 18 applied'],['6 d','Time to reply','median'],['4.3','Avg score applied','your apply line is 4.0']].map(([v,l,c])=>`<div class="card pad kpi"><div class="v">${v}</div><div class="l">${l}</div><div class="c">${c}</div></div>`).join('')}</div>
+   ${sec('Funnel')}${pin(1)}<p class="rl" style="margin:-4px 0 8px">Each stage counts everyone who got at least that far.</p>
+   <div class="card pad">${funnel.map(([l,n,p])=>`<div style="display:grid;grid-template-columns:90px 1fr 32px;gap:12px;align-items:center;margin:8px 0"><span class="rl">${l}</span><div class="bar"><i style="width:${p}%"></i></div><span class="mono" style="font-size:13px;text-align:right">${n}</span></div>`).join('')}</div>
+   ${sec('Why roles ended')}<div class="card pad rl" style="white-space:normal">Seniority mismatch (4) · On-site only (3) · Pay below floor (2)</div>`;
+}
+
+function settings(){
+  const g=S.mail;
+  const btn=g==='on'?`<button class="btn btn-s btn-sm" data-act="gdisconnect">Disconnect</button>`:`<button class="btn btn-p btn-sm" data-act="gconnect">${g==='expired'?'Reconnect':'Connect email'}</button>`;
+  return `${ph('Settings','Your details, email, and follow-up timing.')}
+   <div class="card pad" style="max-width:640px">${pin(2)}<h2>Email</h2><p class="rl" style="white-space:normal;margin-top:4px">Send follow-ups from your own address. Replies show up by themselves.</p>
+    <div class="row" style="border-top:0;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:8px"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="glogo">${ic('mail',18)}</span><div style="min-width:0"><div class="rt">Email ${g==='on'?'<span class="pill" style="margin-left:6px">sends</span>':''}</div><div class="rl">${gStatus()}</div></div></div>${btn}</div>
+    ${pin(3)}<ul class="facts">
+     <li>${ic('check',16)}<span>Nothing is sent until you press <b>Send</b>.</span></li>
+     <li>${ic('check',16)}<span>About once an hour we check only <b>threads with your contacts</b> and <b>hiring mail from companies you applied to</b>. The first check goes back 3 months.</span></li>
+     <li>${ic('check',16)}<span>Nothing else is stored. Disconnect any time and access is revoked.</span></li></ul>
+    <p class="rl" style="margin-top:12px"><button class="lnk">How we handle your email</button></p></div>
+   <div class="card pad" style="max-width:640px;margin-top:16px">${pin(1)}<h2>You</h2><div class="grid2" style="margin-top:12px"><div><label class="label">First name</label><input class="field" value="Sam"></div><div><label class="label">Last name</label><input class="field" value="Rivera"></div><div><label class="label">Country</label><input class="field" value="New Zealand"></div><div><span class="label">Sign-in email</span><div class="rt" style="font-size:14px;padding-top:10px">sam@example.com</div></div></div>
+   <h2 style="margin-top:24px">Follow-up timing</h2><p class="rl" style="white-space:normal">First nudge 7 days after applying, then every 7 days, up to 2.</p>
+   <label style="display:flex;gap:10px;margin-top:12px;font-size:14px;color:var(--ink)"><input type="checkbox" checked> Remind me to follow up</label>
+   <label style="display:flex;gap:10px;margin-top:8px;font-size:14px;color:var(--ink)"><input type="checkbox" checked> Include interviews in follow-up reminders</label>
+   <h2 style="margin-top:24px">Display</h2><label style="display:flex;gap:10px;margin-top:8px;font-size:14px;color:var(--ink)"><input type="checkbox" checked> Show company logos</label><label style="display:flex;gap:10px;margin-top:8px;font-size:14px;color:var(--ink)"><input type="checkbox" data-act="boardtoggle" ${S.board?'checked':''}> Board view in Pipeline <span class="rl">· stages as columns, coloured by visible and hidden market</span></label>
+   <div style="margin-top:24px"><button class="btn btn-s">Save</button></div></div>
+   <div class="card pad" style="max-width:640px;margin-top:16px"><h2>Browser extension</h2><div class="row" style="border-top:0;margin-top:8px"><div><div class="rt">Connected <span>· Chrome · since 3 Dec</span></div><div class="rl">Saves jobs from any page and runs scans in hidden tabs.</div></div><button class="btn btn-s btn-sm">Disconnect</button></div></div>`;
+}
+
+function report(){
+  const map=OLD.flatMap(g=>g.items.map(i=>[g.group||'',i[0],i[3]]));
+  return `<div class="report">
+  <span class="tag">UX review · ${new Date().toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</span>
+  <h1 style="margin-top:6px">Leaner JobHackers: what changes and why</h1>
+  <p style="margin-top:8px">This mockup keeps <b>every feature</b> and only changes where things live, what they’re called and how much shouts at once. Use the switch at the top to compare the current 17-row sidebar with the proposed 9 rows. Purple pins mark each change, and the panel on the right explains it.</p>
+
+  <h2>Scores</h2>
+  <div class="grid2"><div class="card pad"><span class="label">Refactoring UI (visual system)</span><div class="scorebig">7 / 10</div><p class="rl" style="white-space:normal">The tokens are strong: one button system, a red budget, labels that step back, contrast floors. The problems are at page and navigation level: too many equal-weight sections, long intros, internal jargon, and the red budget broken in a few places.</p></div>
+  <div class="card pad"><span class="label">Lean UX (how this proposal ships)</span><div class="scorebig">ready to test</div><p class="rl" style="white-space:normal">Each change below is written as a hypothesis with a signal and a pass line. Test it with 5 members before changing any code.</p></div></div>
+
+  <h2>Top 11 changes (most impact for least effort first)</h2>
+  <ol>
+   <li><b>Sidebar goes from 17 rows to 9, grouped by goal</b> (Today · Find & apply · You). The pages you merge become tabs. Nothing is removed: see the map below.</li>
+   <li><b>One “Add a job” door.</b> “New application”, “Evaluate a posting” and “Add application” become one sheet: paste a link, then choose Evaluate / Draft kit / Just track.</li>
+   <li><b>Today becomes one ranked to-do list.</b> Empty sections disappear and a summary line leads (“5 things need you, 3 urgent”).</li>
+   <li><b>A setup checklist with progress</b> replaces the banner that names internal files (cv.md, portals.yml).</li>
+   <li><b>Plain words:</b> Config → Settings, Explore → Find jobs, Portals → Companies & boards, Intake → Import, Triage → Quick score, Kit → Application kit. Remove “career-ops”, “YAML” and “tokens” from UI copy (code comments can keep them).</li>
+   <li><b>One red button per screen</b>, as the design system says. Fix the Follow-ups filter (the active state uses btn-primary) and Explore (up to 3 red buttons at once).</li>
+   <li><b>Intros are one line.</b> Move the explanations into “How this works” disclosures.</li>
+   <li><b>Pipeline tabs:</b> sentence-case Inbox · Active · Closed, with a Status filter for each status. Rows show the next step. Compare, CSV and bulk actions go into “More”.</li>
+   <li><b>Use PageHeader everywhere.</b> Documents and Preparation build their own h1. Drop the “JobHacking” eyebrow, because the same eyebrow on every page tells people nothing.</li>
+   <li><b>Connect email where it pays off.</b> Show the offer on Follow-ups, in the draft sheet and as an optional setup step, not only under Config. Before the provider’s permission screen, show a short explanation (“it will say ‘read all your email’; here’s what we actually read”). In Settings, show one email provider for now. The other options stay in the code behind a flag.</li>
+   <li><b>Phone:</b> add a central “+” (Add a job) to the bottom bar, and use the same groups on phone and desktop. Right now phone puts Follow-ups under Pipeline, while desktop puts it under Search.</li>
+  </ol>
+
+  <h2>Nothing removed: where every current page goes</h2>
+  <table><thead><tr><th>Now (group)</th><th>Now (page)</th><th>Proposal</th></tr></thead><tbody>
+  ${map.map(r=>`<tr><td class="rl">${r[0]||'n/a'}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}
+  <tr><td class="rl">Account</td><td>Config</td><td>Settings</td></tr></tbody></table>
+
+  <h2>Every feature has a home</h2>
+  <p>These are features from today’s app, and where they sit in the proposal. Rows marked “shown” are drawn in the mockup. “Kept” rows work the same as today but aren’t drawn in detail.</p>
+  <table><thead><tr><th>Feature</th><th>Proposal</th><th></th></tr></thead><tbody>
+  ${[['AI Hunt (search the web with AI)','Find jobs › Matches','shown'],['Last-scan summary','Find jobs › Matches','shown'],['Find companies by name','Find jobs › Companies & boards','shown'],['Coverage check (why the scan missed a role)','Find jobs › Companies & boards','shown'],['Title filter, overrides, location, posting age, SEEK','Find jobs › Companies & boards › Filters','shown'],['Title filter keyword check','Find jobs › Filters › Title filter','shown'],['Quick score: automatic or manual','Find jobs › Schedule & scoring (was Config)','shown'],['Paste LinkedIn job alerts','Pipeline › Inbox + Add a job','shown'],['Evaluate N (batch, with stop)','Pipeline › Inbox','shown'],['Needs review','Pipeline › Inbox','shown'],['Visa sponsor check across tracker','Pipeline › More','shown'],['Saved views, search, min score, CSV, compare, bulk status','Pipeline toolbar + More','shown'],['Upload a posting file','Add a job','shown'],['Apply checklist','Application › Application kit','shown'],['CV Studio','Application kit › Tailored CV','shown'],['LaTeX / Overleaf','Application kit, link','shown'],['Hiring-manager read, ATS check, gap ideas','Application kit › Check before you send','shown'],['Record outcome','Application › Status','shown'],['Still open? Visa sponsor? Changed since saved?','Application › Status › The posting','shown'],['People, Notes, Timeline','Application › Status','shown'],['Edit details, Re-evaluate, Delete','Application › ⋯ menu','shown'],['Assessments & take-homes log','Application › Interview','shown'],['Paste a reply, paste an invite or rejection','Follow-ups › More','shown'],['Warm intros (LinkedIn Connections.csv)','Follow-ups › Contacts','shown'],['Bring back stopped follow-ups','Follow-ups › Due','shown'],['New people writing to you (email)','Follow-ups › Due','shown'],['True north statement','Profile › Targets','shown'],['Visa status, Company type, Dealbreakers & blacklist','Profile › Targets','shown'],['Upload CV (PDF/TeX), what keeps costing you roles','CV & stories › CV','shown'],['All 11 career tools, incl. Track as Speculative','Career tools','shown'],['12 analysis panels (velocity, calibration…)','Analytics › Deep dive','shown'],['Last name, country, follow-up switches, logos','Settings','shown'],['Browser extension','Settings','shown'],['Sign out on phone','Phone header','shown'],
+     ['Archetype preview, adaptive framing, negotiation scripts','Profile › Targets › each section','kept'],['Take-homes, closing soon, re-score, unreadable-date warning','Today queue','kept'],['Practice round, prep plan .ics, debrief, offer, salary gap','Application › Interview','kept'],['Preparation tasks per company','Files › Preparation','kept'],['Classify a reply','Follow-ups › Replies (“Sort reply”)','kept'],['⌘K search','Sidebar (drawn, not wired up)','kept'],['Share-to-app links (/capture)','Opens Add a job, filled in','kept'],['First-score screen','Unchanged','kept'],['Other email providers, IMAP/SMTP','Hidden for now (one provider only); code kept behind a flag','kept'],['Admin','Separate admin view, out of scope','kept'],['Board view (opt-in) with visible vs hidden market','Pipeline › List · Board, and Settings › Display','new']].map(([f,h,st])=>`<tr><td>${f}</td><td>${h}</td><td><span class="pill" style="${st==='shown'?'':st==='new'?'background:var(--note-soft);color:var(--note)':'background:#fff;border:1px solid var(--line)'}">${st}</span></td></tr>`).join('')}
+  </tbody></table>
+
+  <h2>Hypotheses to test (Lean UX)</h2>
+  <table><thead><tr><th>We believe…</th><th>Signal</th><th>Pass line</th></tr></thead><tbody>
+   <tr><td>Members find things faster if the sidebar is grouped by goal (9 rows, not 17).</td><td>First-click success in a tree test, 5 tasks</td><td>≥ 80% (now: measure)</td></tr>
+   <tr><td>More new members start their first application if there is one “Add a job” door.</td><td>% of new members who add a job in their first session</td><td>+20% vs. now</td></tr>
+   <tr><td>Members act on more of Today if it is one ranked list.</td><td>Follow-ups logged per active member per week</td><td>+20%</td></tr>
+   <tr><td>A setup checklist with progress gets more profiles finished.</td><td>% reaching 4/4 setup within 7 days</td><td>+25%</td></tr>
+   <tr><td>More members connect their email if we offer it when they’re copying a draft, and explain the permission screen before they see it.</td><td>% of active members with email connected · drop-off between “Continue” and connected</td><td>+30% connected · &lt; 25% drop-off at the permission screen</td></tr>
+   <tr><td>If members can see their visible vs hidden split, they start more roles through people.</td><td>Share of new active roles with a hidden-market source, 4 weeks before vs. after turning on the board</td><td>+15 points</td></tr>
+   <tr><td>Members who think in stages want a board, and keep using it.</td><td>% who turn the board on · % still on it after 2 weeks</td><td>≥ 30% turn it on · ≥ 50% keep it</td></tr>
+   <tr><td>Plain words stop the “what does this mean?” moments.</td><td>Support questions about triage, portals or intake, plus a 5-second test</td><td>Halved</td></tr>
+  </tbody></table>
+  <p class="rl" style="white-space:normal;margin-top:8px">Agree on the pass lines before you test. Hypotheses that fail get dropped, not just postponed.</p>
+
+  <h2>Riskiest assumptions (test these first)</h2>
+  <ul><li>Members think in a journey (find → apply → follow up), not in career-ops’ files.</li><li>Most members start from a job link they already have, not from a scan.</li><li>Power users won’t miss having every status as its own top-level tab.</li><li>The saved source is filled in often enough to colour cards. Rows without one show as visible, and members fix them in Edit details.</li></ul>
+
+  <h2>One-week test plan</h2>
+  <ol><li><b>Mon:</b> share this mockup with 5 members (a mix of new and active).</li>
+  <li><b>Tue–Wed:</b> 20-minute calls. Give each person 5 tasks without hints:<br>① “You found a job on LinkedIn. Start your application.” ② “Who do you need to chase today?” ③ “Change your target salary.” ④ “Find the cover letter you made last week.” ⑤ “Make the app scan every day.”</li>
+  <li><b>Thu:</b> run the same 5 tasks as a tree test on the old vs. the new nav (Maze, Optimal Workshop or a form).</li>
+  <li><b>Fri:</b> keep what passed and drop what didn’t. Ship the nav and labels first (copy plus lib/nav.ts) behind a flag.</li></ol>
+  </div>`;
+}
+
+const SCREENS={today,find,pipeline,app,followups,profile,cvs,files,tools,analytics,settings,report};
+const NAVOF={app:'pipeline',report:null};
+
+/* ---------- Add a job sheet ---------- */
+function sheet(){
+  const m=[['evaluate','Evaluate fit','Score it against your profile so you know if it’s worth applying.','Evaluate'],['kit','Draft my application kit','Form answers, cover letter, tailored CV and outreach messages.','Draft the kit'],['track','Just track it','Add it to your pipeline. You can evaluate it later.','Add to pipeline']];
+  const cur=m.find(x=>x[0]===S.mode);
+  return `<div class="scrim" data-act="close"><div class="sheet" data-stop>
+   <header><div><p class="slabel" style="padding:0">Add a job</p><h2 style="font-size:20px;margin-top:4px">What did you find?</h2></div><button class="icon-btn" aria-label="Close" data-act="close">${ic('x',20)}</button></header>
+   <div class="body">
+    <label class="label" for="u">Job link or posting text</label>
+    <textarea id="u" class="field" rows="4" placeholder="https://… or paste the whole posting"></textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-s btn-sm" data-act="toast:Upload the posting as PDF or Word">${ic('upload',16)} Upload posting</button><button class="btn btn-t btn-sm" data-act="toast:Paste LinkedIn alerts: many postings at once, into your inbox">Paste LinkedIn alerts</button></div>
+    <p class="rl" style="margin-top:6px;white-space:normal">We fetch the posting from the link. Application questions? Paste them below the posting.</p>
+    <p class="label" style="margin-top:20px">What do you want to do?</p>
+    ${m.map(([k,t,d])=>`<button class="opt" aria-pressed="${S.mode===k}" data-mode="${k}"><span class="radio"></span><span><b>${t}</b><small>${d}</small></span></button>`).join('')}
+    <p class="rl" style="white-space:normal;margin:16px 0">Nothing is ever submitted for you.</p>
+   </div>
+   <footer><button class="btn btn-s" data-act="close">Cancel</button><button class="btn btn-p" data-act="toast:${cur[3]}: runs today’s flow (${S.mode==='evaluate'?'/pipeline/new':S.mode==='kit'?'/workspace':'Add application sheet'})">${cur[3]}</button></footer>
+  </div></div>`;
+}
+
+/* ---------- Draft (composer) sheet ---------- */
+const COMPOSE={q1:['Ben Ward','ben@harbourbank.example','Harbour Bank','Re: Senior Data Scientist application','Hi Ben,\n\nI applied for the Senior Data Scientist role on 6 Dec and wanted to check in. The fraud-model work in the posting is close to what I shipped at Pukeko Fintech (6 models to production, 40% fewer regressions).\n\nHappy to share more. Is there a good time this week?\n\nSam'],
+ q6:['Hana Moore','hana@moaenergy.example','Moa Energy','Re: Data Platform Manager','Hi Hana,\n\nFollowing up on my application for Data Platform Manager…\n\nSam'],
+ q2:['Mere Tane','mere@fernleaf.example','Fernleaf Health','Re: Lead ML Engineer: interview','Hi Mere,\n\nThanks, that works for me. Thursday 10am or Friday 2pm both suit.\n\nSam']};
+function composer(){
+  const [n,em,co,subj,body]=COMPOSE[S.composer]||COMPOSE.q1;
+  const on=gOn();
+  return `<div class="scrim" data-act="cclose"><div class="sheet" data-stop>
+   <header><div><p class="slabel" style="padding:0">${S.composer==='q2'?'Reply':'Follow-up'} · ${co}</p><h2 style="font-size:20px;margin-top:4px">To ${n}</h2></div><button class="icon-btn" aria-label="Close" data-act="cclose">${ic('x',20)}</button></header>
+   <div class="body">
+    ${on?`<p class="rl" style="display:flex;gap:6px;align-items:center;margin-bottom:12px">${ic('mail',14)} From ${MAILBOX}</p>`:''}
+    <label class="label">To</label><input class="field" value="${em}">
+    <label class="label" style="margin-top:12px">Subject</label><input class="field" value="${subj}">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:12px"><label class="label">Message</label><button class="btn btn-t btn-sm" data-act="toast:Rewrites the draft from your CV and the thread">${ic('spark',14)} Redraft</button></div>
+    <textarea class="field" rows="10">${body}</textarea>
+    ${on?'':`<div class="card pad" style="margin-top:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--mist);border:0">${pin(6)}<span class="rl" style="white-space:normal">Connect email to send this from your own address and catch the reply.</span><button class="btn btn-s btn-sm" data-act="gconnect">Connect</button></div>`}
+   </div>
+   <footer>${on?`<button class="btn btn-t" data-act="csent:Marked as sent elsewhere · logged">Mark sent (sent elsewhere)</button><button class="btn btn-p" data-act="csent:Sent from your email · follow-up logged">${ic('followups',16)} Send from my email</button>`
+     :`<button class="btn btn-s" data-act="toast:Copied to clipboard">${ic('copy',16)} Copy</button><button class="btn btn-p" data-act="csent:Marked as sent · follow-up logged">Mark sent</button>`}</footer>
+  </div></div>`;
+}
+/* ---------- Email connect: our explainer first, then a placeholder for the provider's own screen ---------- */
+function consent(){
+  if(S.gstep==='explain') return `<div class="modal" data-act="gcancel"><div class="box" data-stop>
+   <div class="hd"><h2>Connect email</h2><p class="rl" style="white-space:normal;margin-top:4px">Your email provider will ask for two permissions. Here’s what we do with them.</p></div>
+   <div class="bd"><ul class="facts" style="margin-top:8px">
+    <li>${ic('check',16)}<span><b>Send email:</b> only when you press Send in a draft.</span></li>
+    <li>${ic('check',16)}<span><b>Read email:</b> Your provider may word this as “all your email”. We only look at threads with your contacts and hiring mail from companies you applied to.</span></li>
+    <li>${ic('lock',16)}<span>Disconnect in Settings any time.</span></li></ul></div>
+   <div class="ft"><button class="btn btn-s" data-act="gcancel">Not now</button><button class="btn btn-p" data-act="gprovider">Continue</button></div></div></div>`;
+  return `<div class="modal" data-act="gcancel"><div class="box" data-stop>
+   <div class="hd"><span class="sim">Placeholder</span><h2 style="margin-top:8px">Your email provider’s sign-in</h2></div>
+   <div class="bd"><div class="card pad" style="background:var(--mist);border:0;text-align:center"><p class="rl" style="white-space:normal">In the real app, your email provider’s own sign-in and permission screen appears here. It is not part of this mockup.</p></div></div>
+   <div class="ft"><button class="btn btn-s" data-act="gcancel">Cancel</button><button class="btn btn-ink" data-act="gallow">Simulate “Allow”</button></div></div></div>`;
+}
+
+/* ---------- Shell ---------- */
+function sidebar(){
+  const active=NAVOF[S.screen]===undefined?S.screen:NAVOF[S.screen];
+  const groups=S.nav==='new'
+   ? NAV.map(g=>`<div class="grp">${g.group?`<p class="slabel">${g.group}</p>`:''}${g.items.map(([k,l,i,c])=>`<button class="nrow" data-go="${k}" ${active===k?'aria-current="page"':''}>${ic(i)} ${l}${c?`<span class="cnt ${c.alert?'alert':''}">${c.n}</span>`:''}</button>`).join('')}</div>`).join('')
+   : `<div class="oldnav">${OLD.map(g=>`<div class="grp">${g.group?`<p class="slabel">${g.group}</p>`:''}${g.items.map(([l,go,tab,where])=>`<button class="nrow" data-old="${go}|${tab||''}|${where}">${ic(go.startsWith('#')?'plus':go,18)} ${l}</button>`).join('')}</div>`).join('')}</div>`;
+  return `<aside class="side"><div class="brand"><span class="logo">J</span>JobHackers</div>
+   <div class="searchbox">${ic('search',16)} Search<kbd>⌘K</kbd></div>
+   ${S.nav==='new'?`<button class="btn btn-ink btn-block" style="margin-bottom:20px" data-act="sheet">${ic('plus',18)} Add a job</button>`:''}
+   <nav style="flex:1">${groups}</nav>
+   <div class="foot"><button class="nrow" data-go="settings" ${S.screen==='settings'?'aria-current="page"':''}>${ic('settings')} ${S.nav==='new'?'Settings':'Config'}</button><button class="nrow" style="font-weight:500">${ic('logout')} Sign out</button></div></aside>`;
+}
+function tabbar(){
+  const a=S.screen, inP=['pipeline','followups','analytics','app'].includes(a), inY=['profile','cvs','files','tools','settings'].includes(a);
+  return `<nav class="tabbar">
+   <button class="tab" data-go="today" ${a==='today'?'aria-current="page"':''}>${ic('today')}Today</button>
+   <button class="tab" data-go="find" ${a==='find'?'aria-current="page"':''}>${ic('find')}Find</button>
+   <button class="tab add" data-act="sheet"><span class="circle">${ic('plus',22)}</span>Add</button>
+   <button class="tab" data-go="pipeline" ${inP?'aria-current="page"':''}>${ic('pipeline')}Pipeline</button>
+   <button class="tab" data-go="profile" ${inY?'aria-current="page"':''}>${ic('profile')}You</button></nav>`;
+}
+function notesPanel(){
+  const list=S.screen==='report'?[]:(NOTES[S.screen]||[]);
+  if(S.screen==='report') return `<aside class="notes"><h2>${ic('bulb',18)} How to use this</h2><p class="note">Use the <b>Email</b> switch to see the Off, Connected and Expired states. Click around: the app on the left is fully clickable. Turn <b>Notes</b> on to see purple pins. Switch <b>Nav</b> to “Current” to compare with today’s sidebar. Clicking an old row shows where it moved.</p></aside>`;
+  return `<aside class="notes"><h2>${ic('bulb',18)} What changed here</h2>${list.length?list.map(([n,t,was,now,why])=>`<div class="note"><div class="t"><span class="pin" style="display:inline-block;margin:0">${n}</span>${t}</div><dl><dt>Was</dt><dd>${was}</dd><dt>Now</dt><dd>${now}</dd></dl><p class="why">Why: ${why}</p></div>`).join(''):'<p class="note rl">Same content as today, with the shared page header.</p>'}
+   <div class="note"><button class="lnk" data-go="report">Read the full recommendations →</button></div></aside>`;
+}
+function render(){
+  const root=document.getElementById('root');
+  const scroll=root.querySelector('.main')?.scrollTop||0;
+  root.innerHTML=`
+  <div class="mbar"><b>JobHackers · UX mockup</b><span style="opacity:.6">Nothing here touches the real app</span><span class="sp"></span>
+   <span>Nav</span><div class="mseg"><button aria-pressed="${S.nav==='new'}" data-m="nav:new">Proposed</button><button aria-pressed="${S.nav==='old'}" data-m="nav:old">Current</button></div>
+   <span>Device</span><div class="mseg"><button aria-pressed="${S.device==='desktop'}" data-m="device:desktop">Desktop</button><button aria-pressed="${S.device==='phone'}" data-m="device:phone">Phone</button></div>
+   <span>Email</span><div class="mseg"><button aria-pressed="${S.mail==='off'}" data-m="mail:off">Off</button><button aria-pressed="${S.mail==='on'}" data-m="mail:on">On</button><button aria-pressed="${S.mail==='expired'}" data-m="mail:expired">Expired</button></div>
+   <span>Notes</span><div class="mseg"><button aria-pressed="${S.notes}" data-m="notes:1">On</button><button aria-pressed="${!S.notes}" data-m="notes:0">Off</button></div>
+   <button class="mlink" data-go="report">Recommendations</button></div>
+  <div class="stage ${S.device==='phone'?'phone':''} ${S.notes?'shownotes':''}">
+   <div class="frame">${sidebar()}
+    <div class="main"><header class="mhead"><div class="brand" style="padding:0"><span class="logo">J</span>JobHackers</div><div><button class="icon-btn" aria-label="Settings" data-go="settings">${ic('settings')}</button><button class="icon-btn" aria-label="Sign out">${ic('logout')}</button></div></header>
+     <div class="wrap">${SCREENS[S.screen]()}</div></div>
+    ${tabbar()}${S.sheet?sheet():''}${S.composer?composer():''}${S.gstep?consent():''}${S.toast?`<div class="toast" role="status">${S.toast}</div>`:''}
+   </div>${S.notes?notesPanel():''}</div>`;
+  const m=root.querySelector('.main'); if(m) m.scrollTop=scroll;
+}
+let toastT;
+function toast(t){S.toast=t;render();clearTimeout(toastT);toastT=setTimeout(()=>{S.toast='';render();},2600);}
+function go(target){
+  const [scr,tab]=target.split(':');
+  S.screen=scr;S.menu=null;S.sheet=false;
+  if(tab&&TABKEY[scr]) S.tabs[TABKEY[scr]]=tab;
+  render(); const m=document.querySelector('.main'); if(m) m.scrollTop=0;
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-go],[data-tab],[data-act],[data-m],[data-open],[data-old],[data-mode],[data-stop]');
+  if(!el) { if(S.menu){S.menu=null;render();} return; }
+  if(el.dataset.stop!==undefined){const inner=e.target.closest('[data-act],[data-mode],[data-tab],[data-go]');if(!inner||!el.contains(inner))return;}
+  if(el.dataset.go) return go(el.dataset.go);
+  if(el.dataset.tab){const [k,v]=el.dataset.tab.split(':');S.tabs[k]=v;S.menu=null;return render();}
+  if(el.dataset.mode){S.mode=el.dataset.mode;return render();}
+  if(el.dataset.open){S.app=el.dataset.open;S.tabs.app='kit';return go('app');}
+  if(el.dataset.m){const [k,v]=el.dataset.m.split(':');S[k]=k==='notes'?v==='1':v;return render();}
+  if(el.dataset.act==='gconnect'){S.gstep='explain';S.menu=null;return render();}
+  if(el.dataset.act==='gprovider'){S.gstep='provider';return render();}
+  if(el.dataset.act==='gallow'){S.gstep=null;S.mail='on';return toast('Email connected. Checking for replies from your contacts…');}
+  if(el.dataset.act==='gcancel'){if(!e.target.closest('[data-act="gcancel"]')||(e.target.closest('[data-stop]')&&!e.target.closest('button')))return;S.gstep=null;return render();}
+  if(el.dataset.act==='gdisconnect'){S.mail='off';return toast('Email disconnected. Access revoked.');}
+  if(el.dataset.act==='cclose'){if(e.target.closest('[data-stop]')&&!e.target.closest('[data-act="cclose"]'))return;S.composer=null;return render();}
+  if(el.dataset.act?.startsWith('compose:')){S.composer=el.dataset.act.slice(8);S.menu=null;return render();}
+  if(el.dataset.act?.startsWith('csent:')){const id=S.composer;S.composer=null;if(id)S.done.add(id);return toast(el.dataset.act.slice(6));}
+  if(el.dataset.act?.startsWith('suggest:')){S.suggest=false;return toast(el.dataset.act.endsWith('add')?'Liam Chen added. His email is now on the Kauri Cloud thread.':'Dismissed. You won\u2019t be asked again.');}
+  if(el.dataset.old){const [g,t,where]=el.dataset.old.split('|');
+    if(g==='#sheet'){S.sheet=true;S.mode=t;render();}else go(g+(t?':'+t:''));
+    return toast('In the proposal this is: '+where);}
+  const a=el.dataset.act;
+  if(!a) return;
+  if(a==='sheet'){S.sheet=true;S.menu=null;return render();}
+  if(a==='close'){if(e.target.closest('[data-stop]')&&!e.target.closest('[data-act="close"]')&&el.classList.contains('scrim'))return; S.sheet=false;return render();}
+  if(a==='boardon'){S.board=true;S.tabs.pview='board';return toast('Board view on. Switch back any time with List · Board.');}
+  if(a==='boardtoggle'){S.board=!S.board;if(!S.board)S.tabs.pview='list';return render();}
+  if(a.startsWith('col:')){const k=a.slice(4);S.collapsed.has(k)?S.collapsed.delete(k):S.collapsed.add(k);if(k==='closed')S.exitPick=null;return render();}
+  if(a.startsWith('cols:')){const w=a.slice(5),keys=[...COLS.map(c=>c[0]),'closed'];
+    if(w==='none')S.collapsed.clear();else if(w==='all')keys.forEach(k=>S.collapsed.add(k));
+    else{const act=APPS.filter(x=>x.grp!=='inbox'&&(S.tabs.mkt==='all'||x.mkt===S.tabs.mkt));keys.forEach(k=>{if(!act.some(x=>colOf(x)===k))S.collapsed.add(k);});}
+    return render();}
+  if(a==='exitcancel'){S.exitPick=null;return render();}
+  if(a.startsWith('exit:')){const x=APPS.find(y=>y.id===S.exitPick);S.exitPick=null;if(x){x.stage=a.slice(5);x.grp='closed';x.next='Closed just now';return toast(x.co+' → '+x.stage+'. Same status change as today.');}return render();}
+  if(a.startsWith('plist:')){S.tabs.pview='list';S.tabs.pipeline=a.slice(6);return render();}
+  if(a.startsWith('menu:')){const k=a.slice(5);S.menu=S.menu===k?null:k;return render();}
+  if(a.startsWith('toast:')){S.menu=null;S.sheet=false;return toast(a.slice(6));}
+  if(a.startsWith('done:')){const id=a.slice(5);const row=document.getElementById(id);if(row){row.classList.add('fade');setTimeout(()=>{S.done.add(id);render();},330);}return;}
+});
+/* Board drag & drop (mockup only: changes the status on this page, as the app's status change does today) */
+document.addEventListener('dragstart',e=>{const c=e.target.closest&&e.target.closest('[data-drag]');if(!c)return;e.dataTransfer.setData('text/plain',c.dataset.drag);e.dataTransfer.effectAllowed='move';setTimeout(()=>c.classList.add('dragging'),0);});
+document.addEventListener('dragend',()=>document.querySelectorAll('.dragging,.over').forEach(x=>x.classList.remove('dragging','over')));
+document.addEventListener('dragover',e=>{const col=e.target.closest&&e.target.closest('[data-col]');document.querySelectorAll('.over').forEach(x=>x!==col&&x.classList.remove('over'));if(!col)return;e.preventDefault();col.classList.add('over');});
+document.addEventListener('drop',e=>{const col=e.target.closest&&e.target.closest('[data-col]');if(!col)return;e.preventDefault();
+  const a=APPS.find(x=>x.id===e.dataTransfer.getData('text/plain'));
+  if(a&&col.dataset.col==='closed'){if(colOf(a)!=='closed'){S.exitPick=a.id;}render();return;}
+  const c=COLS.find(x=>x[0]===col.dataset.col);
+  if(!a||!c||colOf(a)===c[0]){render();return;}
+  a.grp='active';a.stage=c[2][0];a.next='Moved to '+c[1]+' just now';toast(a.co+' → '+c[2][0]+'. Same status change as today.');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.sheet||S.menu||S.composer||S.gstep)){S.sheet=false;S.menu=null;S.composer=null;S.gstep=null;render();}});
+render();
+</script>
+</body>
+</html>
