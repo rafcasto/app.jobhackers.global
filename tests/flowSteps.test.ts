@@ -136,10 +136,12 @@ test("Evaluate card reads For / Against from the report's Machine Summary", asyn
 });
 
 test("Skip notes: the application page's format under the apply line; Evaluate names itself at or above it", async () => {
-  const { evaluateSkipNote, skipNote } = await import("../lib/pipeline/skipNote");
+  const { evaluateSkipNote, kitSkipNote, skipNote } = await import("../lib/pipeline/skipNote");
   assert.equal(skipNote(3.4), "Scored 3.4 — under the 4.0 apply line");
   assert.equal(skipNote(null), "Scored — — under the 4.0 apply line");
   assert.equal(evaluateSkipNote(3.9), "Scored 3.9 — under the 4.0 apply line");
   assert.equal(evaluateSkipNote(4.0), "Skipped from Evaluate — scored 4.0");
   assert.equal(evaluateSkipNote(4.6), "Skipped from Evaluate — scored 4.6");
+  assert.equal(kitSkipNote(4.2), "Skipped from the Application kit — scored 4.2");
+  assert.equal(kitSkipNote(3.0), "Scored 3.0 — under the 4.0 apply line");
 });

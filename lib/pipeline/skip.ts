@@ -1,7 +1,7 @@
 import { createDoc, patchDoc, paths } from "@/lib/firestore/db";
 import type { Application } from "./types";
 
-export { evaluateSkipNote, skipNote } from "./skipNote";
+export { evaluateSkipNote, kitSkipNote, skipNote } from "./skipNote";
 
 /** "Mark as Skip", as the application page writes it: a status event, then the row. */
 export async function markSkip(uid: string, app: Pick<Application, "id" | "state">, today: string, note: string): Promise<void> {
