@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { UserPlus } from "lucide-react";
+import CompanyLogo from "@/components/shell/CompanyLogo";
 import { createDoc, patchDoc, paths, useLiveCollection } from "@/lib/firestore/db";
 import type { MailSuggestion } from "@/lib/mail/types";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
@@ -36,24 +36,23 @@ export default function MailSuggestions({ pipeline }: { pipeline: Pipeline }) {
   }
 
   return (
-    <section className="space-y-3" aria-label="New people writing to you">
+    <section className="space-y-2" aria-label="New people writing to you">
       <SectionHeading count={pending.length}>New people writing to you</SectionHeading>
-      <ol className="card divide-y divide-jh-line px-4">
+      <ol className="fl-tools">
         {pending.map((s) => (
-          <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3">
-            <div className="min-w-0">
-              <p className="truncate font-display text-ui font-semibold text-jh-ink">{s.name} <span className="font-body text-sm font-normal text-jh-mute">· {s.email}</span></p>
-              <p className="truncate text-sm text-jh-mute">{s.company}{s.last.subject ? <> · &ldquo;{s.last.subject}&rdquo;</> : null} · <Mono>{fmtDate(s.last.at)}</Mono>{s.count > 1 ? <> · <Mono>{s.count}</Mono> emails</> : null}</p>
-              {s.last.body && <p className="truncate text-sm text-jh-body">{s.last.body}</p>}
+          <li key={s.id} className="fl-tool flex-wrap sm:flex-nowrap">
+            <CompanyLogo name={s.company} size={32} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-sm font-medium leading-tight text-jh-ink">{s.name} <span className="font-body text-xs font-normal text-jh-mute">· {s.email}</span></p>
+              <p className="mt-0.5 truncate text-xs text-jh-mute">{s.company}{s.last.subject ? <> · &ldquo;{s.last.subject}&rdquo;</> : null} · <Mono>{fmtDate(s.last.at)}</Mono>{s.count > 1 ? <> · <Mono>{s.count}</Mono> emails</> : null}</p>
+              {s.last.body && <p className="mt-0.5 truncate text-xs text-jh-body">{s.last.body}</p>}
             </div>
-            <div className="flex items-center gap-1">
-              <button type="button" className="btn-secondary btn-sm" onClick={() => setAdding(s)}><UserPlus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add contact</button>
-              <button type="button" className="quiet text-sm" onClick={() => dismiss(s)} aria-label={`Not a contact: ${s.email}`}>Not a contact</button>
-            </div>
+            <button type="button" className="fl-link" onClick={() => dismiss(s)} aria-label={`Not a contact: ${s.email}`}>Not a contact</button>
+            <button type="button" className="fl-btn" onClick={() => setAdding(s)}>Add contact</button>
           </li>
         ))}
       </ol>
-      <p className="text-xs text-jh-mute">Found by the company&rsquo;s email domain in your linked mailbox. Adding someone keeps their mail on the thread from now on.</p>
+      <p className="fl-foot">Found by the company&rsquo;s email domain in your linked mailbox. Adding someone keeps their mail on the thread from now on.</p>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       {adding && (
         <ContactSheet pipeline={pipeline} onClose={() => setAdding(null)}

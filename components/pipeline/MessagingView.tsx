@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BellOff, CalendarClock, ChevronDown, ChevronRight, Inbox, Mail, MailOpen, Plus, RefreshCw, X } from "lucide-react";
+import { BellOff, CalendarClock, History, Inbox, Mail, MailOpen, PenLine, X } from "lucide-react";
 import MoreMenu from "@/components/shell/MoreMenu";
 import InvitePaste from "./InvitePaste";
 import WarmIntros from "./WarmIntros";
@@ -16,8 +16,9 @@ import { patchDoc, paths, removeDoc, useLiveDoc } from "@/lib/firestore/db";
 import { PROVIDER_LABEL, connectedAccounts, type MailboxSettings } from "@/lib/mail/types";
 import { syncMailReplies } from "@/lib/mail/client";
 import type { Thread } from "@/lib/pipeline/cadence";
-import { CONTACT_TYPE_LABEL, STATE_LABEL } from "@/lib/pipeline/stages";
-import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
+import { CONTACT_TYPE_LABEL, REPLY_SUGGESTS } from "@/lib/pipeline/stages";
+import CompanyLogo from "@/components/shell/CompanyLogo";
+import { Mono, StatePill, fmtDate } from "./shared";
 import ComposerSheet from "./ComposerSheet";
 import ContactSheet from "./ContactSheet";
 import ReplySheet from "./ReplySheet";
@@ -86,66 +87,86 @@ export default function MessagingView() {
   const draftTo = (e: FollowupEntry) => { const t = p.threads.find((x) => e.contacts.some((c) => c.id === x.contact.id)); if (t) setCompose(t); };
 
   return (
-    <div className="space-y-6">
-      <PageHeader eyebrow={flowCrumb("followups", "Follow-ups")} title="Follow-ups" intro={linked.length ? "Keep your applications alive — a nudge beats silence. Nothing sends until you press Send; mail with your contacts is picked up by itself, wherever it started." : "Keep your applications alive — a nudge beats silence. Drafts only — you press send."}
+    <div className="max-w-[960px] space-y-6">
+      <PageHeader eyebrow={flowCrumb("followups", "Follow-ups")} title="Follow-ups" intro="After you submit: nudges, replies, people writing to you. A reply only suggests a status; you confirm it. Nothing sends until you press Send."
         actions={<>
-          {linked.length > 0 && <button type="button" onClick={checkReplies} disabled={syncing} className="btn-secondary btn-sm" title={`Look for replies in ${linked.map((a) => a.account.email).join(", ")}`}><RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} strokeWidth={1.5} aria-hidden /> {syncing ? "Checking…" : "Check replies"}</button>}
-          <MoreMenu items={[
+          {linked.length > 0 && <button type="button" onClick={checkReplies} disabled={syncing} className="fl-btn" title={`Look for replies in ${linked.map((a) => a.account.email).join(", ")}`}>{syncing ? "Checking…" : "Check replies"}</button>}
+          <MoreMenu buttonClassName="fl-btn" items={[
             { key: "reply", label: "Paste a reply", icon: Inbox, disabled: p.threads.length === 0, onSelect: () => setReply(lists.replied[0] ?? p.threads[0] ?? null) },
             { key: "invite", label: "Paste an invite or rejection", icon: MailOpen, onSelect: () => setInviteOpen(true) },
           ]} />
-          <button type="button" onClick={() => setAdding(true)} className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add contact</button>
+          <button type="button" onClick={() => setAdding(true)} className="fl-btn">Add contact</button>
         </>} />
 
-      {syncNote && <p role="status" className="text-sm text-jh-mute">{syncNote}</p>}
+      {syncNote && <p role="status" className="text-xs text-jh-mute">{syncNote}</p>}
       {linked.length === 0 ? (
-        <Link href="/settings#s-mail" className="card flex min-h-[44px] items-center gap-3 px-4 py-3 text-sm transition-colors duration-200 ease-out hover:bg-jh-mist">
+        <Link href="/settings#s-mail" className="card flex items-center gap-3 px-4 py-3 text-xs transition-colors duration-200 ease-out hover:bg-jh-mist">
           <Mail className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden />
-          <span><span className="font-semibold text-jh-ink">Connect your email</span> <span className="text-jh-mute">— send follow-ups from your own address, and replies show up by themselves.</span></span>
+          <span><span className="font-display text-sm font-medium text-jh-ink">Connect your email</span> <span className="text-jh-mute">— send follow-ups from your own address, and replies show up by themselves.</span></span>
         </Link>
       ) : linked.some((a) => a.account.needsReconnect) && (
-        <Link href="/settings#s-mail" className="card flex items-center gap-3 px-4 py-3 text-sm text-jh-red hover:bg-jh-mist"><Mail className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {linked.filter((a) => a.account.needsReconnect).map((a) => PROVIDER_LABEL[a.provider]).join(", ")} needs reconnecting — replies aren&rsquo;t being picked up.</Link>
+        <Link href="/settings#s-mail" className="card flex items-center gap-3 px-4 py-3 text-xs text-jh-red-deep hover:bg-jh-mist"><Mail className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {linked.filter((a) => a.account.needsReconnect).map((a) => PROVIDER_LABEL[a.provider]).join(", ")} needs reconnecting — replies aren&rsquo;t being picked up.</Link>
       )}
 
       {inviteOpen && <InvitePaste pipeline={p} defaultOpen />}
 
-      <Segmented items={tabs} value={tab} onChange={setTab} fill label="Follow-up lists" />
+      {/* The mockup's underlined tabs: the page in view carries the red line. */}
+      <div role="group" aria-label="Follow-up lists" className="flex gap-1 overflow-x-auto border-b border-jh-line">
+        {tabs.map((t) => (
+          <button key={t.key} type="button" onClick={() => setTab(t.key)} aria-pressed={tab === t.key}
+            className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 font-display text-sm font-medium transition-colors duration-200 ease-out ${tab === t.key ? "border-jh-red text-jh-ink" : "border-transparent text-jh-mute hover:text-jh-ink"}`}>
+            {t.label}
+            {t.badge && <span className={`font-mono text-xs tabular-nums ${t.badge.tone === "alert" ? "font-semibold text-jh-red-deep" : "text-jh-mute"}`}>{t.badge.n}</span>}
+          </button>
+        ))}
+      </div>
 
-      {p.loading ? <p className="text-jh-mute animate-pulse">Computing cadence…</p> : (
+      {p.loading ? <p className="animate-pulse text-sm text-jh-mute">Computing cadence…</p> : (
         <>
           {tab === "followups" && !p.followupsEnabled ? (
-            <div className="card p-6"><EmptyState title="Follow-ups are off" body="You turned follow-ups off in Settings (career-ops' follow_ups.enabled). Your logged follow-ups are kept; turn it back on to see due dates again." action={<Link href="/settings" className="btn-secondary btn-sm">Open Settings</Link>} /></div>
-          ) : tab === "followups" && (p.followups.length === 0 && p.retiredFollowups.length === 0 ? (
-            <div className="card p-6"><EmptyState title="Nothing to chase" body="Follow-ups start once an application is Applied. Mark one applied on the Pipeline and its first follow-up date appears here." action={<Link href="/pipeline?tab=tracked" className="btn-secondary btn-sm">Open board</Link>} /></div>
+            <Empty title="Follow-ups are off" body="You turned follow-ups off in Settings (career-ops' follow_ups.enabled). Your logged follow-ups are kept; turn it back on to see due dates again." action={<Link href="/settings" className="fl-btn">Open Settings</Link>} />
+          ) : tab === "followups" && (<>
+            {/* Reply detected: threads waiting on the member. The reply only suggests a status; Classify confirms it. */}
+            {lists.replied.length > 0 && (
+              <section className="space-y-2" aria-label="Reply detected">
+                <h2 className="text-base font-semibold leading-tight md:text-base">Reply detected</h2>
+                {lists.replied.slice(0, REPLIES_SHOWN).map((t) => <ReplyCard key={t.contact.id} thread={t} onClassify={() => setReply(t)} onAnswer={() => setCompose(t)} />)}
+                {lists.replied.length > REPLIES_SHOWN && <button type="button" onClick={() => setTab("replied")} className="fl-link pl-0">All {lists.replied.length} replies →</button>}
+              </section>
+            )}
+            {linked.length > 0 && <MailSuggestions pipeline={p} />}
+            {p.followups.length === 0 && p.retiredFollowups.length === 0 ? (
+            <Empty title="Nobody to chase" body="Follow-ups start once an application is Applied. Mark one applied and its first follow-up date appears here." action={<Link href="/pipeline?tab=tracked" className="fl-btn">Open board</Link>} />
           ) : (
-            <section className="space-y-3" aria-label="Follow-ups">
-              {linked.length > 0 && <MailSuggestions pipeline={p} />}
-              <p className="text-sm text-jh-mute">{due.length ? <span className="text-jh-red">Overdue follow-ups: <Mono>{due.length}</Mono></span> : "Follow-ups done."} · <Mono>{p.followups.length}</Mono> tracked{cold.length ? <> · <Mono>{cold.length}</Mono> cold</> : null}{p.retiredFollowups.length ? <> · <button type="button" className="link text-sm" aria-expanded={showRetired} onClick={() => setShowRetired(!showRetired)}><Mono>{p.retiredFollowups.length}</Mono> retired</button></> : null}</p>
+            <section className="space-y-3" aria-label="Waiting on a reply">
+              <div className="flex items-baseline gap-2"><span className="fl-num">01</span><h2 className="text-base font-semibold leading-tight md:text-base">Waiting on a reply</h2></div>
+              <p className="!mt-1 text-sm text-jh-mute">{due.length ? <span className="text-jh-red-deep">Overdue follow-ups: <Mono>{due.length}</Mono></span> : "Follow-ups done."} · <Mono>{p.followups.length}</Mono> tracked{cold.length ? <> · <Mono>{cold.length}</Mono> cold</> : null}{p.retiredFollowups.length ? <> · <button type="button" className="underline underline-offset-2 hover:text-jh-ink" aria-expanded={showRetired} onClick={() => setShowRetired(!showRetired)}><Mono>{p.retiredFollowups.length}</Mono> retired</button></> : null}</p>
               {showRetired && p.retiredFollowups.length > 0 && (
-                <ol className="card divide-y divide-jh-line px-4" aria-label="Retired follow-ups">
+                <ol className="fl-tools" aria-label="Retired follow-ups">
                   {p.retiredFollowups.map((e) => (
-                    <li key={e.application.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                      <span className="min-w-0 truncate"><Link href={appHref(e.application.id)} className="font-semibold text-jh-ink hover:underline">{e.application.company}</Link> <span className="text-jh-mute">— {e.application.role} · retired {fmtDate(e.application.followupRetired?.setDate ?? "")}{e.application.followupRetired?.note ? ` — ${e.application.followupRetired.note}` : ""}</span></span>
-                      <button type="button" className="btn-secondary btn-sm" onClick={() => revive(e)}>Bring back</button>
+                    <li key={e.application.id} className="fl-tool justify-between text-xs">
+                      <span className="min-w-0 truncate"><Link href={appHref(e.application.id)} className="font-display text-sm font-medium text-jh-ink hover:underline">{e.application.company}</Link> <span className="text-jh-mute">— {e.application.role} · retired {fmtDate(e.application.followupRetired?.setDate ?? "")}{e.application.followupRetired?.note ? ` — ${e.application.followupRetired.note}` : ""}</span></span>
+                      <button type="button" className="fl-btn" onClick={() => revive(e)}>Bring back</button>
                     </li>
                   ))}
                 </ol>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <Segmented<Filter> label="Filter follow-ups" value={filter} onChange={setFilter} items={[{ key: "all", label: "All" }, { key: "overdue", label: "Overdue", ...(due.length ? { badge: { n: due.length, tone: "alert" as const } } : {}) }, { key: "cold", label: "Cold" }]} />
-                <input className="field h-9 max-w-xs flex-1 py-0 text-sm" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search company or role…" aria-label="Search company or role" />
+                <Segmented<Filter> size="sm" label="Filter follow-ups" value={filter} onChange={setFilter} items={[{ key: "all", label: "All" }, { key: "overdue", label: "Overdue", ...(due.length ? { badge: { n: due.length, tone: "alert" as const } } : {}) }, { key: "cold", label: "Cold" }]} />
+                <input className="field h-8 max-w-xs flex-1 py-0 text-sm" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search company or role…" aria-label="Search company or role" />
               </div>
-              {shown.length === 0 ? <div className="card p-6"><EmptyState title="No matches" body="Nothing matches this filter." /></div> : (
-                <ol className="rows">{shown.map((e) => <FollowupRow key={e.application.id} entry={e} pipeline={p} onLog={() => setLogging(e)} onPin={() => setPinning(e)} onRetire={() => setRetiring(e)} onDraft={e.contacts.length ? () => draftTo(e) : undefined} />)}</ol>
+              {shown.length === 0 ? <Empty title="No matches" body="Nothing matches this filter." /> : (
+                <ol className="fl-tools">{shown.map((e) => <FollowupRow key={e.application.id} entry={e} pipeline={p} onLog={() => setLogging(e)} onPin={() => setPinning(e)} onRetire={() => setRetiring(e)} onDraft={e.contacts.length ? () => draftTo(e) : undefined} />)}</ol>
               )}
-              <p className="text-xs text-jh-mute">career-ops&rsquo; cadence: first follow-up {p.cadence.applied_first} days after applying, then every {p.cadence.applied_subsequent}, cold after {p.cadence.applied_max_followups}; a company response every {p.cadence.responded_subsequent} days; a thank-you {p.cadence.interview_thankyou} day after an interview. <Link href="/settings" className="link text-xs">Change the cadence</Link></p>
+              <p className="fl-foot">career-ops&rsquo; cadence: first follow-up {p.cadence.applied_first} days after applying, then every {p.cadence.applied_subsequent}, cold after {p.cadence.applied_max_followups}; a company response every {p.cadence.responded_subsequent} days; a thank-you {p.cadence.interview_thankyou} day after an interview. <Link href="/settings" className="link text-xs">Change the cadence</Link></p>
             </section>
-          ))}
-          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: linked.length ? "Mail from your contacts shows up by itself — threads you started here or in your own mailbox. Someone not saved as a contact? Paste it with Paste a reply." : "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.mail && <> · {PROVIDER_LABEL[t.lastIn.mail.provider]}</>}{t.lastIn?.replyType ? <> · <span className="pill-neutral">{t.lastIn.replyType}</span></> : t.lastIn?.mail ? <> · <span className="text-jh-red">to classify</span></> : null}{t.lastIn?.body && <span className="block truncate">{t.lastIn.body}</span>}</>} action={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? "Classify" : "Answer")} onAct={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? setReply(t) : setCompose(t))} onOpen={setReply} />}
+          )}
+          </>)}
+          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: linked.length ? "Mail from your contacts shows up by itself — threads you started here or in your own mailbox. Someone not saved as a contact? Paste it with Paste a reply." : "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.mail && <> · {PROVIDER_LABEL[t.lastIn.mail.provider]}</>}{t.lastIn?.replyType ? <> · reads as {t.lastIn.replyType}</> : t.lastIn?.mail ? <> · <span className="text-jh-red-deep">to classify</span></> : null}{t.lastIn?.body && <span className="block truncate">{t.lastIn.body}</span>}</>} action={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? "Classify" : "Answer")} onAct={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? setReply(t) : setCompose(t))} onOpen={setReply} />}
           {tab === "mail" && <MailView pipeline={p} />}
           {tab === "contacts" && <WarmIntros pipeline={p} />}
           {tab === "contacts" && (p.contacts.length === 0 ? (
-            <div className="card p-6"><EmptyState title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="btn-secondary btn-sm">Add contact</button>} /></div>
+            <Empty title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="fl-btn-primary">Add contact</button>} />
           ) : (
             <div className="space-y-8">
               <ThreadList threads={lists.contacts} empty={{ title: "No contacts yet", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.application ? <> · {t.application.company} — {t.application.role}</> : null}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={setCompose} onOpen={setCompose} />
@@ -165,48 +186,93 @@ export default function MessagingView() {
   );
 }
 
-/** One application's follow-up row — career-ops' followups-view columns as a row: urgency, next date, days since applying and since the last follow-up, the log. */
+const REPLIES_SHOWN = 3;
+
+/** The mockup's empty state: dashed, centred, one action. */
+function Empty({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
+  return (
+    <div className="fl-empty">
+      <p className="font-display text-sm font-semibold text-jh-ink">{title}</p>
+      {body && <p className="mx-auto mt-1 max-w-md text-xs">{body}</p>}
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    </div>
+  );
+}
+
+/** A reply waiting on the member, as the mockup's "Reply detected" card: who, what they said, the status it suggests. */
+function ReplyCard({ thread: t, onClassify, onAnswer }: { thread: Thread; onClassify: () => void; onAnswer: () => void }) {
+  const app = t.application;
+  const type = t.lastIn?.replyType ?? null;
+  const toClassify = !!t.lastIn?.mail && !type;
+  // What reply-watch suggests for the status (REPLY_SUGGESTS); the member confirms it in the reply sheet.
+  const suggested = type ? REPLY_SUGGESTS[type] : null;
+  return (
+    <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+      <CompanyLogo name={t.contact.company} size={40} className="self-start sm:self-center" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-display text-sm font-semibold leading-tight text-jh-ink">{app ? `${app.company} · ${app.role}` : `${t.contact.name} · ${t.contact.company}`}</p>
+        <p className="mt-0.5 truncate text-xs text-jh-mute">{t.lastIn?.body ? <>&ldquo;{t.lastIn.body}&rdquo; · </> : null}{app ? `${t.contact.name} · ` : ""}{t.lastIn ? `replied ${fmtDate(t.lastIn.at)}` : ""}{type ? ` · reads as ${type}` : toClassify ? " · to classify" : ""}</p>
+        {app && <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium text-jh-mute"><StatePill state={app.state} />{suggested && suggested !== app.state && <>→ <StatePill state={suggested} /></>}</p>}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {toClassify ? <button type="button" onClick={onClassify} className="fl-btn-primary">Classify</button>
+          : <><button type="button" onClick={onClassify} className="fl-link">Open</button><button type="button" onClick={onAnswer} className="fl-btn-primary">Answer</button></>}
+      </div>
+    </div>
+  );
+}
+
+/** One application's follow-up row, as the mockup's "Waiting on a reply" row: logo · company and role over "applied N d ago" ·
+ *  one button (Draft nudge with a contact, else Log). Pin, stop and the history sit in the row's More menu. */
 function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft }: { entry: FollowupEntry; pipeline: Pipeline; onLog: () => void; onPin: () => void; onRetire: () => void; onDraft?: () => void }) {
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const a = e.application;
-  const tone = e.urgency === "urgent" || e.urgency === "overdue" ? "text-jh-red font-semibold" : e.urgency === "cold" ? "text-jh-mute" : "text-jh-mute";
+  const hot = e.urgency === "urgent" || e.urgency === "overdue";
   async function remove(id: string) {
     if (!pipeline.uid) return;
     if (removing !== id) { setRemoving(id); return; }
     await removeDoc(paths.touch(pipeline.uid, id)); setRemoving(null);
   }
   return (
-    <li className="py-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-        <div className="min-w-0">
-          <Link href={appHref(a.id)} className="block truncate font-display text-ui font-semibold text-jh-ink hover:underline">{a.company} <span className="font-body text-sm font-normal text-jh-mute">— {a.role}</span></Link>
-          <p className="truncate text-sm text-jh-mute">
-            <span className={tone}>{URGENCY_LABEL[e.urgency]}</span>
-            {" · "}{STATE_LABEL[a.state]}{typeof a.score === "number" ? <> · <Mono>{a.score.toFixed(1)}</Mono></> : null}
-            {" · "}applied <Mono>{e.daysSinceApplication} d</Mono> ago
+    <li className="border-t border-jh-line px-4 py-3 first:border-t-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap">
+        <CompanyLogo name={a.company} size={32} />
+        <div className="min-w-0 flex-1">
+          <Link href={appHref(a.id)} className="block truncate font-display text-sm font-medium leading-tight text-jh-ink hover:underline">{a.company} · {a.role}</Link>
+          <p className="mt-0.5 truncate text-xs text-jh-mute">
+            Applied <Mono>{e.daysSinceApplication}</Mono> days ago
             {" · "}{e.followupCount === 0 ? "no follow-ups yet" : <><Mono>{e.followupCount}</Mono> follow-up{e.followupCount === 1 ? "" : "s"}, last <Mono>{e.daysSinceLastFollowup} d</Mono> ago</>}
+            {typeof a.score === "number" ? <> · <Mono>{a.score.toFixed(1)}</Mono></> : null}
           </p>
-          <p className="truncate text-sm">
-            {e.nextFollowupDate ? <>Next <Mono className="text-jh-ink">{fmtDate(e.nextFollowupDate)}</Mono>{e.daysUntilNext !== null && <span className="text-jh-mute"> ({e.daysUntilNext < 0 ? `${-e.daysUntilNext} d overdue` : e.daysUntilNext === 0 ? "today" : `in ${e.daysUntilNext} d`})</span>}{e.nextOverride && <span className="text-jh-mute" title="Pinned to this date — cleared when you log a follow-up"> · pinned manually</span>}</> : <span className="text-jh-mute">No next date — the lead has gone cold.</span>}
-            {e.contacts.length > 0 && <span className="text-jh-mute"> · Suggested contacts: {e.contacts.map((c) => c.name).join(", ")}</span>}
+          <p className="mt-0.5 truncate text-xs text-jh-mute">
+            {e.nextFollowupDate ? <>Next <Mono className="text-jh-ink">{fmtDate(e.nextFollowupDate)}</Mono>{e.daysUntilNext !== null && <> ({e.daysUntilNext < 0 ? `${-e.daysUntilNext} d overdue` : e.daysUntilNext === 0 ? "today" : `in ${e.daysUntilNext} d`})</>}{e.nextOverride && <span title="Pinned to this date — cleared when you log a follow-up"> · pinned</span>}</> : "No next date"}
+            {e.contacts.length > 0 && <> · Suggested contacts: {e.contacts.map((c) => c.name).join(", ")}</>}
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-1">
-          {onDraft && <button type="button" onClick={onDraft} className="btn-secondary btn-sm">Draft</button>}
-          <button type="button" onClick={onLog} className="btn-secondary btn-sm" aria-label={`Log follow-up for ${a.company}`}>Log</button>
-          <MoreMenu iconOnly label={`More for ${a.company}`} items={[{ key: "pin", label: "Pin the next follow-up date", icon: CalendarClock, onSelect: onPin }, { key: "retire", label: "Stop following up", icon: BellOff, onSelect: onRetire }]} />
-          {e.followupCount > 0 && <button type="button" onClick={() => setOpen(!open)} className="icon-btn" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} follow-up history for ${a.company}`}><ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden /></button>}
-        </div>
+        <span className="flex shrink-0 items-center gap-2">
+          <StatePill state={a.state} />
+          <span className={`fl-verdict ${hot ? "fl-tone-red" : "bg-jh-mist text-jh-mute"}`}>{URGENCY_LABEL[e.urgency]}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1">
+          {onDraft ? <button type="button" onClick={onDraft} className="fl-btn">Draft nudge</button>
+            : <button type="button" onClick={onLog} className="fl-btn" aria-label={`Log follow-up for ${a.company}`}>Log follow-up</button>}
+          <MoreMenu iconOnly label={`More for ${a.company}`} items={[
+            ...(onDraft ? [{ key: "log", label: "Log a follow-up", icon: PenLine, onSelect: onLog }] : []),
+            { key: "pin", label: "Pin the next follow-up date", icon: CalendarClock, onSelect: onPin },
+            ...(e.followupCount > 0 ? [{ key: "history", label: open ? "Hide follow-up history" : "Show follow-up history", icon: History, onSelect: () => setOpen(!open) }] : []),
+            { key: "retire", label: "Stop following up", icon: BellOff, onSelect: onRetire },
+          ]} />
+        </span>
       </div>
       {open && (
-        <ol className="mt-2 space-y-1 border-l border-jh-line pl-3">
+        <ol className="ml-12 mt-2 space-y-1 border-l border-jh-line pl-3" aria-label={`Follow-up history for ${a.company}`}>
           {e.followups.map((f) => (
-            <li key={f.id} className="flex items-start justify-between gap-2 text-sm">
+            <li key={f.id} className="flex items-start justify-between gap-2 text-xs">
               <span className="min-w-0"><Mono>{fmtDate(f.date)}</Mono> · {f.channel}{f.contact ? ` · ${f.contact}` : ""}{f.notes ? <span className="block truncate text-jh-mute">{f.notes}</span> : null}</span>
               {removing === f.id
-                ? <span className="flex items-center gap-1"><button type="button" onClick={() => remove(f.id)} className="quiet text-sm text-jh-red">Remove</button><button type="button" onClick={() => setRemoving(null)} className="quiet text-sm">Keep</button></span>
-                : <button type="button" onClick={() => remove(f.id)} className="icon-btn" aria-label={`Remove follow-up logged ${fmtDate(f.date)}`} title="Remove this logged follow-up (added by mistake?)"><X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></button>}
+                ? <span className="flex items-center gap-1"><button type="button" onClick={() => remove(f.id)} className="fl-link py-0 !text-jh-red-deep">Remove</button><button type="button" onClick={() => setRemoving(null)} className="fl-link py-0">Keep</button></span>
+                : <button type="button" onClick={() => remove(f.id)} className="icon-btn icon-btn-tight" aria-label={`Remove follow-up logged ${fmtDate(f.date)}`} title="Remove this logged follow-up (added by mistake?)"><X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></button>}
             </li>
           ))}
         </ol>
@@ -219,23 +285,22 @@ function ThreadList({ threads, empty, line, action, onAct, onOpen }: {
   threads: Thread[]; empty: { title: string; body: string }; line: (t: Thread) => React.ReactNode;
   action?: string | ((t: Thread) => string | undefined); onAct?: (t: Thread) => void; onOpen: (t: Thread) => void;
 }) {
-  if (threads.length === 0) return <div className="card p-6"><EmptyState title={empty.title} body={empty.body} /></div>;
+  if (threads.length === 0) return <Empty title={empty.title} body={empty.body} />;
   return (
-    <section className="space-y-3">
-      <SectionHeading count={threads.length}>People</SectionHeading>
-      <ol className="rows">
+    <section className="space-y-2">
+      <p className="fl-eyebrow">People · {threads.length}</p>
+      <ol className="fl-tools">
         {threads.map((t) => {
           const label = typeof action === "function" ? action(t) : action;
           return (
-            <li key={t.contact.id} className="row grid-cols-[minmax(0,1fr)_auto]">
-              <button type="button" onClick={() => onOpen(t)} className="min-w-0 text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
-                <span className="block truncate font-display text-ui font-semibold text-jh-ink">{t.contact.name} <span className="font-body text-sm font-normal text-jh-mute">· {t.contact.company}</span></span>
-                <span className="block truncate text-sm text-jh-mute">{line(t)}</span>
+            <li key={t.contact.id} className="fl-tool">
+              <CompanyLogo name={t.contact.company} size={32} />
+              <button type="button" onClick={() => onOpen(t)} className="min-w-0 flex-1 rounded-sm text-left">
+                <span className="block truncate font-display text-sm font-medium leading-tight text-jh-ink">{t.contact.name} <span className="font-body text-xs font-normal text-jh-mute">· {t.contact.company}</span></span>
+                <span className="mt-0.5 block truncate text-xs text-jh-mute">{line(t)}</span>
               </button>
-              <span className="flex items-center gap-2">
-                {label && onAct && <button type="button" onClick={() => onAct(t)} className="btn-secondary btn-sm">{label}</button>}
-                <button type="button" onClick={() => onOpen(t)} className="icon-btn" aria-label={`Open ${t.contact.name}`}><ChevronRight className="h-4 w-4 text-jh-mute-2" aria-hidden /></button>
-              </span>
+              {label && onAct && <button type="button" onClick={() => onAct(t)} className="fl-btn">{label}</button>}
+              <button type="button" onClick={() => onOpen(t)} className="fl-link" aria-label={`Open ${t.contact.name}`}>Open →</button>
             </li>
           );
         })}

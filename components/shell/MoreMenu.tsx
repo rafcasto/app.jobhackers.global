@@ -8,8 +8,10 @@ export interface MoreItem { key: string; label: string; icon?: ComponentType<Luc
 
 // "More" / ⋯ menu: rarely-used actions with text labels, out of the way of the page's one main action. Opens on click,
 // closes on Esc, an outside click or a pick; arrow keys move between items; focus returns to the button.
-export default function MoreMenu({ items, label = "More", iconOnly = false, align = "right", trigger }: {
+export default function MoreMenu({ items, label = "More", iconOnly = false, align = "right", trigger, buttonClassName }: {
   items: MoreItem[]; label?: string; iconOnly?: boolean; align?: "left" | "right"; trigger?: ReactNode;
+  /** The trigger's classes, when a page draws its buttons differently (the flow pages' small buttons). */
+  buttonClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -40,7 +42,7 @@ export default function MoreMenu({ items, label = "More", iconOnly = false, alig
     <div ref={root} className="relative inline-block">
       <button ref={button} type="button" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
         aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined}
-        className={iconOnly ? "icon-btn" : "btn-secondary btn-sm"}>
+        className={buttonClassName ?? (iconOnly ? "icon-btn" : "btn-secondary btn-sm")}>
         {trigger ?? <><MoreHorizontal className="h-4 w-4" strokeWidth={1.5} aria-hidden />{!iconOnly && ` ${label}`}</>}
       </button>
       {open && (
