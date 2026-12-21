@@ -227,6 +227,32 @@ textarea.out{width:100%;min-height:140px;margin-top:var(--s3);font:12px/1.5 var(
 .choice.new{border-color:var(--note)}
 .field{width:100%;border:1px solid var(--line2);border-radius:8px;padding:var(--s2) var(--s3);font:14px var(--sans);margin-top:var(--s1)}
 .lbl{font:600 12px var(--display);color:var(--ink);margin-top:var(--s4);display:block}
+/* nudge composer: opens in the page, under the row that asked for it. Never a side panel. */
+.cmp{border-top:1px solid var(--line);background:var(--paper);padding:var(--s4) var(--s4) var(--s4) 64px}
+.cmp .in{max-width:64ch}
+.cmp .top{display:flex;justify-content:space-between;align-items:center;gap:var(--s4)}
+.cmp .eb{font:600 10px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.cmp .top h3{margin-top:var(--s1)}
+.cmp .top h3 span{font:400 12px var(--sans);color:var(--mute)}
+.letter{margin-top:var(--s4);border:1px solid var(--line2);border-radius:8px;background:#fff;box-shadow:var(--sh-sm);overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.letter:focus-within{border-color:var(--red);box-shadow:0 0 0 3px rgba(225,33,32,.15)}
+.letter label{display:flex;align-items:center;gap:var(--s3);min-height:40px;padding:0 var(--s3);border-bottom:1px solid var(--line)}
+.letter label span{width:56px;flex-shrink:0;font:500 12px var(--sans);color:var(--mute)}
+.letter input,.letter em{flex:1;min-width:0;border:0;background:none;font:14px var(--sans);color:var(--ink);font-style:normal;outline:0;padding:0}
+.letter em{color:var(--body)}
+.letter textarea{display:block;width:100%;min-height:120px;border:0;outline:0;resize:none;padding:var(--s3);font:14px/1.6 var(--sans);color:var(--ink);background:none}
+.cmp .hint{display:flex;justify-content:space-between;gap:var(--s3);margin-top:var(--s2);font-size:12px;color:var(--mute)}
+.cmp .acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s4)}
+.cmp .acts .sp{flex:1}
+.cmp.busy .acts .btn,.cmp.busy .acts .copy,.cmp.busy .top .btn{opacity:.6;pointer-events:none}
+.cmp .thread{display:flex;align-items:center;gap:var(--s2);width:100%;margin-top:var(--s4);padding:var(--s3) 0 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:12px;color:var(--mute)}
+.cmp .thread:hover{color:var(--ink)}
+.cmp .thread .l{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp .hist{margin:var(--s2) 0 0;padding:0;list-style:none;font-size:14px}
+.cmp .hist li{margin-top:var(--s3)}
+.cmp .hist .w{font-size:12px;color:var(--mute)}
+.cmp .hist .w b{font:600 12px var(--display);color:var(--ink)}
+@media (max-width:720px){.cmp{padding-left:var(--s4)}}
 /* notification bell (sidebar, beside the brand) */
 .brand .sp{flex:1}
 .bell{position:relative;border:0;background:none;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--mute)}
@@ -305,6 +331,45 @@ let scanned = 0;
 // Background evaluations: EVALS = finished ones (newest first), bellOpen = the panel, unread = not opened yet.
 let EVALS = [], bellOpen = false, unread = 0;
 const EVAL_MS = 4000;
+// Nudge composer: `open` = the application whose row it sits under, `drafts` = text left behind per application
+// (closing a row keeps it), NUDGED = follow-ups sent or logged. The draft types itself in; nothing sends without a click.
+let NUDGE = {open:null, drafts:{}, typing:null, thread:false, prev:null, take:0, fresh:false}, NUDGED = {};
+const ME = "alex.rivera@mail.example";
+const WHO = {Atlassian:{n:"Dana Whitfield",t:"Recruiter",e:"dana.whitfield@atlassian.example"},Shopify:{n:"Leo Marchetti",t:"Hiring manager",e:"leo.marchetti@shopify.example"}};
+const who = a => WHO[a.co] || {n:"Sam Okafor",t:"Recruiter",e:`sam.okafor@${a.co.toLowerCase().replace(/\W/g,"")}.example`};
+const nudgeText = (a,take) => { const f = who(a).n.split(" ")[0]; return take%2===0
+  ? `Hi ${f},\n\nI applied for the ${a.role} role nine days ago and wanted to check in. The design-systems work in the posting is close to what I led last year, where one shared library replaced four and cut design-to-build time by a third.\n\nIs there anything else I can send to help the review along?\n\nThanks,\nAlex`
+  : `Hi ${f},\n\nA short note on my ${a.role} application from nine days ago. I'm still very interested, and happy to share the case study behind the design-system migration I mentioned in my CV.\n\nWould a quick call this week be useful?\n\nBest,\nAlex`; };
+const composer = a => { const c = who(a), f = c.n.split(" ")[0]; return `<div class="cmp"><div class="in">
+    <div class="top"><div><div class="eb">Follow-up · 1 of 2</div><h3>To ${c.n} <span>· ${c.t}</span></h3></div>
+      <div class="row">${NUDGE.prev!==null?`<button class="link" data-act="nudgeback:${a.id}">Bring back my text</button>`:""}<button class="btn" data-act="redraft:${a.id}">✦ Draft again</button></div></div>
+    <div class="letter">
+      <label><span>To</span><input type="email" value="${c.e}" aria-label="To"></label>
+      <label><span>From</span><em>${ME}</em></label>
+      <label><span>Subject</span><input value="${a.role} — following up" aria-label="Subject"></label>
+      <textarea id="nudgeBody" aria-label="Message" placeholder="Writing to ${f} from your thread and your voice…"></textarea>
+    </div>
+    <div class="hint"><span>Read it once before it goes. It sends in your name.</span><span class="mono" id="nudgeCount">0 chars</span></div>
+    <div class="acts"><button class="btn p" data-act="nudgesend:${a.id}">Send from ${ME}</button><button class="btn" data-act="nudgemark:${a.id}" title="You sent it somewhere else. Record it without emailing.">Mark sent</button><button class="link copy" data-act="nudgecopy:${a.id}">Copy</button><span class="sp"></span><button class="link" data-act="nudge:${a.id}">Close · keeps this draft</button></div>
+    <button class="thread" data-act="nudgethread:${a.id}" aria-expanded="${NUDGE.thread}"><span class="eb">Thread <span class="mono">1</span></span>${NUDGE.thread?`<span class="l"></span>`:`<span class="l">You · 9 days ago · Applied through the careers page, cover letter attached.</span>`}<span>${NUDGE.thread?"▴":"▾"}</span></button>
+    ${NUDGE.thread?`<ul class="hist"><li><div class="w"><b>You</b> · <span class="mono">9 days ago</span> · application</div><div>Applied through the careers page, cover letter attached. No reply yet.</div></li></ul>`:""}
+  </div></div>`; };
+function nudgeStop(){ if(NUDGE.typing){ clearInterval(NUDGE.typing.t); NUDGE.drafts[NUDGE.typing.id]=NUDGE.typing.full; NUDGE.typing=null; } }
+function wireNudge(){
+  nudgeStop();
+  const ta=document.getElementById("nudgeBody"); if(!ta) return;
+  const id=NUDGE.open, a=APPS.find(x=>x.id===id), box=ta.closest(".cmp"), cnt=document.getElementById("nudgeCount");
+  const fit=()=>{ ta.style.height="auto"; ta.style.height=ta.scrollHeight+"px"; cnt.textContent=ta.value.length+" chars"; };
+  ta.value=NUDGE.drafts[id]||""; fit();
+  ta.addEventListener("input",()=>{ NUDGE.drafts[id]=ta.value; fit(); });
+  if(NUDGE.fresh){ NUDGE.fresh=false; box.scrollIntoView({block:"nearest"}); if(NUDGE.drafts[id]!==undefined) ta.focus({preventScroll:true}); }
+  if(NUDGE.drafts[id]!==undefined) return;
+  // "Draft nudge" asked for a draft, so it writes itself: no empty box, no second Draft button.
+  const full=nudgeText(a,NUDGE.take), btn=box.querySelector("[data-act^=redraft]"); let i=0;
+  box.classList.add("busy"); ta.readOnly=true; btn.textContent="Drafting…";
+  NUDGE.typing={id,full,t:setInterval(()=>{ i+=3; ta.value=full.slice(0,i); fit();
+    if(i>=full.length){ clearInterval(NUDGE.typing.t); NUDGE.typing=null; NUDGE.drafts[id]=full; box.classList.remove("busy"); ta.readOnly=false; btn.textContent="✦ Draft again"; ta.focus({preventScroll:true}); } },16)};
+}
 const ini = s => s.split(/\s/).map(w=>w[0]).join("").slice(0,2);
 const chip = s => `<span class="st ${s}">${LABEL[s]}</span>`;
 const inStates = (...ss) => APPS.filter(a=>ss.includes(a.state));
@@ -407,7 +472,8 @@ const SCREENS = {
 
   followups:()=>`${head("02 Apply › Follow-ups","Follow-ups","After you submit: nudges, replies, people writing to you. A reply only suggests a status; you confirm it.")}
     <div class="sect"><div class="hd"><h2>Reply detected</h2></div><div class="card focus"><span class="co lg">M</span><div class="meta"><h3>Miro · Senior UX Designer</h3><p class="small muted">“We'd love to set up a first call…” · reads as Interview</p><div class="sets" style="margin-top:8px">${chip("responded")} → ${chip("interview")}</div>${from("MailSuggestions")}</div><div class="row"><button class="link">Ignore</button><button class="btn p">Accept</button></div></div></div>
-    ${sect(1,"Waiting on a reply","",inStates("applied").map(a=>`<div class="tool"><span class="co">${ini(a.co)}</span><div class="b"><h3>${a.co} · ${a.role}</h3><div class="s">Applied 9 days ago · no reply</div></div><button class="btn">Draft nudge</button></div>`).join("")||`<div class="tool"><div class="b s">Nobody to chase.</div></div>`)}
+    ${sect(1,"Waiting on a reply","",inStates("applied").map(a=>{ const open=NUDGE.open===a.id, has=!!(NUDGE.drafts[a.id]||"").trim(), done=NUDGED[a.id];
+      return `<div class="tool"><span class="co">${ini(a.co)}</span><div class="b"><h3>${a.co} · ${a.role}</h3><div class="s">${done?`${done} today · next follow-up in 7 days`:"Applied 9 days ago · no reply"}</div></div>${done?`<span class="verdict PASS">Followed up</span>`:`<button class="btn" data-act="nudge:${a.id}" aria-expanded="${open}">${open?"Close draft":has?"Continue draft":"Draft nudge"}</button>`}</div>${open?composer(a):""}`; }).join("")||`<div class="tool"><div class="b s">Nobody to chase.</div></div>`)}
     <p class="foot">${from("/followups")}</p>`,
 
   interview:()=>ivScreen(0), prep:()=>ivScreen(0), star:()=>ivScreen(1), debrief:()=>ivScreen(2), flags:()=>ivScreen(3),
@@ -519,6 +585,7 @@ const ASSUMPTIONS = [
   {id:"A5",t:"People look for the scan schedule with their target companies (You), not in Find jobs.",risk:"md",unc:"md"},
   {id:"A6",t:"“Next: … →” at the end of each step is enough to move through a kit without the sidebar.",risk:"md",unc:"md"},
   {id:"A7",t:"Follow-ups belong under Apply; Assessments under Interview › Preparation.",risk:"lo",unc:"hi"},
+  {id:"A8",t:"Someone who presses “Draft nudge” wants a finished draft where they clicked, not an empty box in a side panel.",risk:"md",unc:"hi"},
 ];
 const HYPS = [
   {id:"H1",a:"A1",t:"We believe active applicants will reach the right tool for their stage on the first click if they navigate by journey section.",sig:"First click in the right section on ≥ 4 of 5 participants for T2–T6."},
@@ -526,6 +593,7 @@ const HYPS = [
   {id:"H3",a:"A3 · A5",t:"We believe people will start a scan from the Find jobs header and look for the schedule under You › Target companies.",sig:"T1 and T7 first-click success ≥ 4 of 5."},
   {id:"H4",a:"A4",t:"We believe people will skip weak roles in Triage, before spending a full evaluation, when the quick score shows a one-line reason.",sig:"T8: ≥ 4 of 5 skip the FAIL role straight from Triage. In the debrief, each can say why there are two skips."},
   {id:"H5",a:"A6",t:"We believe people will finish the 4 kit steps using only “Next: … →”.",sig:"T3: ≥ 4 of 5 reach Fill & submit without touching the sidebar."},
+  {id:"H6",a:"A8",t:"We believe people will send their follow-up without help if the draft opens under the row and writes itself.",sig:"T5: ≥ 4 of 5 press Send or Mark sent within 60 seconds of “Draft nudge”, and none asks where the draft went. If 2 or more wipe the draft to write their own, make the auto-draft opt-in."},
 ];
 const TASKS = [
   {q:"Pitch Duolingo a role they haven't posted.",ok:["add","triage"]},
@@ -587,7 +655,8 @@ const NOTES = {
             {t:"One place at a time",b:"No new status: a role leaves Evaluate when its first kit draft exists (research, CV, letter, answers, email). Start application → drafts Company research, kit step 1."}],
   apply:[{t:"Pitches end differently",b:"For a pitch, Fill & submit is the pitch package, and the last button is “I sent the pitch” → Speculative. career-ops never sets Speculative before the pitch is sent."},{h:"H5",t:"One step at a time",b:"Only the current step's tools show. “Next: … →” moves you on; the last step ends in “I applied”."},
          {t:"List on the left is a filter",b:"Evaluated and Speculative roles, the same data as the board."}],
-  followups:[{t:"Under Apply",b:"As you decided. A reply only suggests a status; you confirm it."}],
+  followups:[{t:"Under Apply",b:"As you decided. A reply only suggests a status; you confirm it."},
+             {t:"The nudge opens in the page",b:"Was: a 440 px panel docked to the right, over the list, with an empty box and a second Draft button. Now: the draft opens under the row you pressed and writes itself. To, From and Subject sit quietly above the message. Closing keeps the text (the button reads Continue draft). Nothing sends until you press Send."}],
   interview:[{q:1,t:"Assessments placement",b:"Sits in Preparation. Task T5 shows whether people look there."}],
   close:[{t:"Close = offer tools + Outcome",b:"Salary gap → Negotiate · Offer walk-through → Contract · Outcome panel → Go / No-go."}],
   board:[{t:"A result you can still edit",b:"Each column names the section that feeds it. Dragging still works."}],
@@ -617,7 +686,7 @@ function pitchForm(){
     <div class="next" style="gap:8px"><button class="link" data-act="close-sheet">Cancel</button><button class="btn p" data-act="pitchsave">Add to Triage</button></div>`;
 }
 function closeChooser(){ document.getElementById("scrim").classList.remove("on"); }
-function render(){ renderSide(); document.getElementById("main").innerHTML = `<div class="wrap">${SCREENS[cur]()}</div>`; renderNotes(); wireBoard(); }
+function render(){ renderSide(); document.getElementById("main").innerHTML = `<div class="wrap">${SCREENS[cur]()}</div>`; renderNotes(); wireBoard(); wireNudge(); }
 function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),2400);}
 
 document.addEventListener("click", e=>{
@@ -643,6 +712,19 @@ document.addEventListener("click", e=>{
   if(k==="pitchsave"){ const c=document.getElementById("pc").value.trim()||"Acme", r=document.getElementById("pr").value.trim()||"New role"; APPS.push({id:Date.now(),co:c,role:r+" (pitch)",state:"discovered",pitch:true,why:"Your idea · no posting. Evaluate runs the gambit."}); closeChooser(); cur="triage"; toast(`${c} pitch added to Triage`); render(); return; }
   if(k==="choice"){ closeChooser(); toast("Opens the existing flow for this choice"); return; }
   if(!a) return;
+  // Nudge composer. Open under the row (the same button closes it); the text is kept per row until it is sent.
+  if(k==="nudge"){ nudgeStop(); if(!(NUDGE.drafts[a.id]||"").trim()) delete NUDGE.drafts[a.id];
+    const closing = NUDGE.open===a.id; NUDGE.open = closing?null:a.id; NUDGE.prev=null; NUDGE.thread=false; NUDGE.fresh=!closing;
+    if(!closing && !(NUDGE.drafts[a.id]||"").trim()) delete NUDGE.drafts[a.id];
+    render(); if(closing) document.querySelector(`[data-act="nudge:${a.id}"]`)?.focus(); return; }
+  if(k.startsWith("nudge")||k==="redraft"){ if(NUDGE.typing) return; const text=(NUDGE.drafts[a.id]||"").trim(), f=who(a).n.split(" ")[0];
+    if(k==="nudgethread"){ NUDGE.thread=!NUDGE.thread; render(); return; }
+    if(k==="redraft"){ NUDGE.prev=text?NUDGE.drafts[a.id]:null; delete NUDGE.drafts[a.id]; NUDGE.take++; render(); return; }
+    if(k==="nudgeback"){ NUDGE.drafts[a.id]=NUDGE.prev; NUDGE.prev=null; render(); return; }
+    if(!text){ toast("Write or draft the message first"); return; }
+    if(k==="nudgecopy"){ navigator.clipboard?.writeText(text).catch(()=>{}); toast("Copied · paste it on LinkedIn, then mark it sent"); return; }
+    NUDGED[a.id] = k==="nudgesend" ? `Sent to ${f}` : `Logged as sent to ${f}`; delete NUDGE.drafts[a.id]; NUDGE.open=null; NUDGE.prev=null;
+    toast(k==="nudgesend" ? `Sent to ${f} from your email · logged as follow-up 1 of 2` : `Logged as follow-up 1 of 2 · nothing was emailed`); render(); return; }
   if(k==="skip"){ a.state="skip"; toast(`${a.co} → SKIP`); }
   // Evaluate runs in the background (the server job): the row says so, you stay on Triage, the bell tells you when it's done.
   if(k==="eval"){ if(a.evaluating) return; a.evaluating=true; toast(`${a.co}: evaluating in the background`); render();

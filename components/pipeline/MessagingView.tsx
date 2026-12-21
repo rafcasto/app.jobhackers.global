@@ -19,7 +19,7 @@ import type { Thread } from "@/lib/pipeline/cadence";
 import { CONTACT_TYPE_LABEL, REPLY_SUGGESTS } from "@/lib/pipeline/stages";
 import CompanyLogo from "@/components/shell/CompanyLogo";
 import { Mono, StatePill, fmtDate } from "./shared";
-import ComposerSheet from "./ComposerSheet";
+import { Composer } from "./ComposerSheet";
 import ContactSheet from "./ContactSheet";
 import ReplySheet from "./ReplySheet";
 import MailSuggestions from "./MailSuggestions";
@@ -38,7 +38,10 @@ export default function MessagingView() {
   const [tab, setTab] = useState<Tab>("followups");
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [compose, setCompose] = useState<Thread | null>(null);
+  // The composer opens in the page, under the row that asked for it (`at`), not in a panel over it.
+  const [compose, setCompose] = useState<{ thread: Thread; at: string; auto: boolean } | null>(null);
+  // What was left in a composer that closed, by contact — reopening the row brings it back.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [reply, setReply] = useState<Thread | null>(null);
   const [adding, setAdding] = useState(false);
   const [logging, setLogging] = useState<FollowupEntry | null>(null);
@@ -84,7 +87,23 @@ export default function MessagingView() {
     { key: "mail" as Tab, label: "Mail", badge: unplacedMail ? { n: unplacedMail, tone: "alert" as const } : undefined },
     { key: "contacts" as Tab, label: "Contacts", badge: p.contacts.length ? { n: p.contacts.length } : undefined },
   ];
-  const draftTo = (e: FollowupEntry) => { const t = p.threads.find((x) => e.contacts.some((c) => c.id === x.contact.id)); if (t) setCompose(t); };
+  const threadsOf = (e: FollowupEntry) => p.threads.filter((x) => e.contacts.some((c) => c.id === x.contact.id));
+  /** Open the composer under `at`; the same button again closes it. `auto` starts the draft at once ("Draft nudge"). */
+  const openCompose = (thread: Thread, at: string, auto = false) => setCompose((c) => (c?.at === at && c.thread.contact.id === thread.contact.id ? null : { thread, at, auto }));
+  const closeCompose = () => {
+    const at = compose?.at;
+    setCompose(null);
+    // Back to the button that opened it, so the keyboard doesn't lose its place.
+    if (at) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-compose="${CSS.escape(at)}"]`)?.focus());
+  };
+  const stash = (id: string, text: string) => setDrafts((d) => ((d[id] ?? "") === text ? d : { ...d, [id]: text }));
+  const composerAt = (at: string, others: Thread[] = [], className = "sm:pl-16") => {
+    if (compose?.at !== at) return null;
+    const { thread, auto } = compose;
+    const id = thread.contact.id;
+    return <Composer key={id} inline thread={thread} pipeline={p} autoDraft={auto} initialBody={drafts[id] ?? ""} onStash={(text) => stash(id, text)}
+      others={others.filter((o) => o.contact.id !== id)} onSwitch={(t) => setCompose({ thread: t, at, auto })} onClose={closeCompose} className={className} />;
+  };
 
   return (
     <div className="max-w-[960px] space-y-6">
@@ -130,7 +149,7 @@ export default function MessagingView() {
             {lists.replied.length > 0 && (
               <section className="space-y-2" aria-label="Reply detected">
                 <h2 className="text-base font-semibold leading-tight md:text-base">Reply detected</h2>
-                {lists.replied.slice(0, REPLIES_SHOWN).map((t) => <ReplyCard key={t.contact.id} thread={t} onClassify={() => setReply(t)} onAnswer={() => setCompose(t)} />)}
+                {lists.replied.slice(0, REPLIES_SHOWN).map((t) => <ReplyCard key={t.contact.id} thread={t} onClassify={() => setReply(t)} onAnswer={() => openCompose(t, `reply:${t.contact.id}`)} composeAt={`reply:${t.contact.id}`} composer={composerAt(`reply:${t.contact.id}`, [], "sm:pl-[68px]")} />)}
                 {lists.replied.length > REPLIES_SHOWN && <button type="button" onClick={() => setTab("replied")} className="fl-link pl-0">All {lists.replied.length} replies →</button>}
               </section>
             )}
@@ -156,27 +175,32 @@ export default function MessagingView() {
                 <input className="field h-8 max-w-xs flex-1 py-0 text-sm" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search company or role…" aria-label="Search company or role" />
               </div>
               {shown.length === 0 ? <Empty title="No matches" body="Nothing matches this filter." /> : (
-                <ol className="fl-tools">{shown.map((e) => <FollowupRow key={e.application.id} entry={e} pipeline={p} onLog={() => setLogging(e)} onPin={() => setPinning(e)} onRetire={() => setRetiring(e)} onDraft={e.contacts.length ? () => draftTo(e) : undefined} />)}</ol>
+                <ol className="fl-tools">{shown.map((e) => {
+                  const ts = threadsOf(e);
+                  const at = `due:${e.application.id}`;
+                  const open = compose?.at === at ? compose.thread : null;
+                  return <FollowupRow key={e.application.id} entry={e} pipeline={p} onLog={() => setLogging(e)} onPin={() => setPinning(e)} onRetire={() => setRetiring(e)}
+                    onDraft={ts.length ? () => openCompose(open ?? ts[0], at, true) : undefined} composeAt={at} composing={!!open} hasDraft={ts.some((t) => drafts[t.contact.id])} composer={composerAt(at, ts)} />;
+                })}</ol>
               )}
               <p className="fl-foot">career-ops&rsquo; cadence: first follow-up {p.cadence.applied_first} days after applying, then every {p.cadence.applied_subsequent}, cold after {p.cadence.applied_max_followups}; a company response every {p.cadence.responded_subsequent} days; a thank-you {p.cadence.interview_thankyou} day after an interview. <Link href="/settings" className="link text-xs">Change the cadence</Link></p>
             </section>
           )}
           </>)}
-          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: linked.length ? "Mail from your contacts shows up by itself — threads you started here or in your own mailbox. Someone not saved as a contact? Paste it with Paste a reply." : "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.mail && <> · {PROVIDER_LABEL[t.lastIn.mail.provider]}</>}{t.lastIn?.replyType ? <> · reads as {t.lastIn.replyType}</> : t.lastIn?.mail ? <> · <span className="text-jh-red-deep">to classify</span></> : null}{t.lastIn?.body && <span className="block truncate">{t.lastIn.body}</span>}</>} action={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? "Classify" : "Answer")} onAct={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? setReply(t) : setCompose(t))} onOpen={setReply} />}
+          {tab === "replied" && <ThreadList threads={lists.replied} empty={{ title: "No replies to answer", body: linked.length ? "Mail from your contacts shows up by itself — threads you started here or in your own mailbox. Someone not saved as a contact? Paste it with Paste a reply." : "When someone writes back, paste it here and reply-watch classifies it." }} line={(t) => <>replied {fmtDate(t.lastIn!.at)}{t.lastIn?.mail && <> · {PROVIDER_LABEL[t.lastIn.mail.provider]}</>}{t.lastIn?.replyType ? <> · reads as {t.lastIn.replyType}</> : t.lastIn?.mail ? <> · <span className="text-jh-red-deep">to classify</span></> : null}{t.lastIn?.body && <span className="block truncate">{t.lastIn.body}</span>}</>} action={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? "Classify" : "Answer")} onAct={(t) => (t.lastIn?.mail && !t.lastIn.replyType ? setReply(t) : openCompose(t, `replied:${t.contact.id}`))} onOpen={setReply} composeAt={(t) => `replied:${t.contact.id}`} composer={(t) => composerAt(`replied:${t.contact.id}`)} />}
           {tab === "mail" && <MailView pipeline={p} />}
           {tab === "contacts" && <WarmIntros pipeline={p} />}
           {tab === "contacts" && (p.contacts.length === 0 ? (
             <Empty title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="fl-btn-primary">Add contact</button>} />
           ) : (
             <div className="space-y-8">
-              <ThreadList threads={lists.contacts} empty={{ title: "No contacts yet", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.application ? <> · {t.application.company} — {t.application.role}</> : null}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={setCompose} onOpen={setCompose} />
+              <ThreadList threads={lists.contacts} empty={{ title: "No contacts yet", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.application ? <> · {t.application.company} — {t.application.role}</> : null}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={(t) => openCompose(t, `contact:${t.contact.id}`)} onOpen={(t) => openCompose(t, `contact:${t.contact.id}`)} composeAt={(t) => `contact:${t.contact.id}`} composer={(t) => composerAt(`contact:${t.contact.id}`)} />
               {never.length > 0 && <p className="text-xs text-jh-mute">{never.length} contact{never.length === 1 ? "" : "s"} you haven&rsquo;t written to yet.</p>}
             </div>
           ))}
         </>
       )}
 
-      {compose && <ComposerSheet thread={compose} pipeline={p} onClose={() => setCompose(null)} />}
       {reply && <ReplySheet thread={reply} pipeline={p} onClose={() => setReply(null)} />}
       {adding && <ContactSheet pipeline={p} onClose={() => setAdding(false)} />}
       {logging && <LogFollowupSheet entry={logging} pipeline={p} onClose={() => setLogging(null)} />}
@@ -200,14 +224,15 @@ function Empty({ title, body, action }: { title: string; body: string; action?: 
 }
 
 /** A reply waiting on the member, as the mockup's "Reply detected" card: who, what they said, the status it suggests. */
-function ReplyCard({ thread: t, onClassify, onAnswer }: { thread: Thread; onClassify: () => void; onAnswer: () => void }) {
+function ReplyCard({ thread: t, onClassify, onAnswer, composeAt, composer }: { thread: Thread; onClassify: () => void; onAnswer: () => void; composeAt: string; composer?: React.ReactNode }) {
   const app = t.application;
   const type = t.lastIn?.replyType ?? null;
   const toClassify = !!t.lastIn?.mail && !type;
   // What reply-watch suggests for the status (REPLY_SUGGESTS); the member confirms it in the reply sheet.
   const suggested = type ? REPLY_SUGGESTS[type] : null;
   return (
-    <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+    <div className="card overflow-hidden">
+    <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
       <CompanyLogo name={t.contact.company} size={40} className="self-start sm:self-center" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-sm font-semibold leading-tight text-jh-ink">{app ? `${app.company} · ${app.role}` : `${t.contact.name} · ${t.contact.company}`}</p>
@@ -216,15 +241,17 @@ function ReplyCard({ thread: t, onClassify, onAnswer }: { thread: Thread; onClas
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {toClassify ? <button type="button" onClick={onClassify} className="fl-btn-primary">Classify</button>
-          : <><button type="button" onClick={onClassify} className="fl-link">Open</button><button type="button" onClick={onAnswer} className="fl-btn-primary">Answer</button></>}
+          : <><button type="button" onClick={onClassify} className="fl-link">Open</button><button type="button" onClick={onAnswer} data-compose={composeAt} aria-expanded={!!composer} className={composer ? "fl-btn" : "fl-btn-primary"}>{composer ? "Close answer" : "Answer"}</button></>}
       </div>
+    </div>
+    {composer}
     </div>
   );
 }
 
 /** One application's follow-up row, as the mockup's "Waiting on a reply" row: logo · company and role over "applied N d ago" ·
  *  one button (Draft nudge with a contact, else Log). Pin, stop and the history sit in the row's More menu. */
-function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft }: { entry: FollowupEntry; pipeline: Pipeline; onLog: () => void; onPin: () => void; onRetire: () => void; onDraft?: () => void }) {
+function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft, composeAt, composing, hasDraft, composer }: { entry: FollowupEntry; pipeline: Pipeline; onLog: () => void; onPin: () => void; onRetire: () => void; onDraft?: () => void; composeAt: string; composing: boolean; hasDraft: boolean; composer?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const a = e.application;
@@ -235,7 +262,8 @@ function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft }: { 
     await removeDoc(paths.touch(pipeline.uid, id)); setRemoving(null);
   }
   return (
-    <li className="border-t border-jh-line px-4 py-3 first:border-t-0">
+    <li className="border-t border-jh-line first:border-t-0">
+      <div className="px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap">
         <CompanyLogo name={a.company} size={32} />
         <div className="min-w-0 flex-1">
@@ -255,7 +283,7 @@ function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft }: { 
           <span className={`fl-verdict ${hot ? "fl-tone-red" : "bg-jh-mist text-jh-mute"}`}>{URGENCY_LABEL[e.urgency]}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1">
-          {onDraft ? <button type="button" onClick={onDraft} className="fl-btn">Draft nudge</button>
+          {onDraft ? <button type="button" onClick={onDraft} data-compose={composeAt} aria-expanded={composing} className="fl-btn">{composing ? "Close draft" : hasDraft ? "Continue draft" : "Draft nudge"}</button>
             : <button type="button" onClick={onLog} className="fl-btn" aria-label={`Log follow-up for ${a.company}`}>Log follow-up</button>}
           <MoreMenu iconOnly label={`More for ${a.company}`} items={[
             ...(onDraft ? [{ key: "log", label: "Log a follow-up", icon: PenLine, onSelect: onLog }] : []),
@@ -277,13 +305,17 @@ function FollowupRow({ entry: e, pipeline, onLog, onPin, onRetire, onDraft }: { 
           ))}
         </ol>
       )}
+      </div>
+      {composer}
     </li>
   );
 }
 
-function ThreadList({ threads, empty, line, action, onAct, onOpen }: {
+function ThreadList({ threads, empty, line, action, onAct, onOpen, composeAt, composer }: {
   threads: Thread[]; empty: { title: string; body: string }; line: (t: Thread) => React.ReactNode;
   action?: string | ((t: Thread) => string | undefined); onAct?: (t: Thread) => void; onOpen: (t: Thread) => void;
+  /** The key the row's composer opens under, and the composer itself when it is open there. */
+  composeAt?: (t: Thread) => string; composer?: (t: Thread) => React.ReactNode;
 }) {
   if (threads.length === 0) return <Empty title={empty.title} body={empty.body} />;
   return (
@@ -293,14 +325,17 @@ function ThreadList({ threads, empty, line, action, onAct, onOpen }: {
         {threads.map((t) => {
           const label = typeof action === "function" ? action(t) : action;
           return (
-            <li key={t.contact.id} className="fl-tool">
+            <li key={t.contact.id} className="border-t border-jh-line first:border-t-0">
+              <div className="flex items-center gap-4 px-4 py-3">
               <CompanyLogo name={t.contact.company} size={32} />
               <button type="button" onClick={() => onOpen(t)} className="min-w-0 flex-1 rounded-sm text-left">
                 <span className="block truncate font-display text-sm font-medium leading-tight text-jh-ink">{t.contact.name} <span className="font-body text-xs font-normal text-jh-mute">· {t.contact.company}</span></span>
                 <span className="mt-0.5 block truncate text-xs text-jh-mute">{line(t)}</span>
               </button>
-              {label && onAct && <button type="button" onClick={() => onAct(t)} className="fl-btn">{label}</button>}
-              <button type="button" onClick={() => onOpen(t)} className="fl-link" aria-label={`Open ${t.contact.name}`}>Open →</button>
+              {label && onAct && <button type="button" onClick={() => onAct(t)} data-compose={composeAt?.(t)} className="fl-btn">{label}</button>}
+              <button type="button" onClick={() => onOpen(t)} data-compose={label && onAct ? undefined : composeAt?.(t)} className="fl-link" aria-label={`Open ${t.contact.name}`}>Open →</button>
+              </div>
+              {composer?.(t)}
             </li>
           );
         })}
