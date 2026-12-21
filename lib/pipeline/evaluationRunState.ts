@@ -26,8 +26,8 @@ export interface EvaluationRun {
   input?: { url: string; jd: string; sections: string[] | null; autoPipeline: boolean };
 }
 
-/** What the row carries, for the lists. */
-export interface RowEvaluationRun { id: string; status: EvaluationRunStatus; startedAt: number; updatedAt: number }
+/** What the row carries, for the lists. `viewedAt`: when the member opened the outcome — until then it stays in the bell. */
+export interface RowEvaluationRun { id: string; status: EvaluationRunStatus; startedAt: number; updatedAt: number; viewedAt?: number | null }
 
 /** The route's maxDuration (app/api/evaluate/route.ts) plus a margin: a run still "running" after this was cut off. */
 export const RUN_LIMIT_MS = 330_000;
@@ -63,23 +63,24 @@ export function isQueued(row: Queued, now = Date.now()): boolean {
 /** Out of the member's hands: queued or running. A second Evaluate on the row waits. */
 export const isEvaluating = (row: Queued, now = Date.now()) => isQueued(row, now) || isRunning(row.evaluationRun, now);
 
-// ---- The bell: what the server evaluations came to, read off the rows (no extra collection). ----
+// ---- The bell: what the server evaluations came to, read off the rows (no extra collection). A notice is a run still
+// going, or an outcome the member hasn't opened yet: opening that result (not the bell) is what clears it. ----
 
 export type EvaluationNoticeKind = "running" | "evaluated" | "closed" | "skipped" | "gate" | "review" | "error";
 export interface EvaluationNotice { id: string; kind: EvaluationNoticeKind; at: number; company: string; role: string; score: number | null }
 type NoticeRow = Queued & { id: string; company: string; role: string; state: string; score?: number | null; evaluationRun?: RowEvaluationRun | null };
 
-/** A finished run stays in the bell this long. */
+/** An outcome nobody opened leaves the bell after this long. */
 export const NOTICE_DAYS = 7;
 
-/** One row's notice, or null when it has no evaluation worth telling: still going first, then what it came to. */
+/** One row's notice, or null when there is nothing to tell: no run, or an outcome the member has already opened. */
 export function evaluationNotice(row: NoticeRow, now = Date.now()): EvaluationNotice | null {
   const base = { id: row.id, company: row.company, role: row.role, score: typeof row.score === "number" ? row.score : null };
   if (isQueued(row, now)) return { ...base, kind: "running", at: row.evaluationQueuedAt! };
   const run = row.evaluationRun, status = effectiveStatus(run, now);
   if (!run || !status) return null;
   if (status === "running") return { ...base, kind: "running", at: run.startedAt };
-  if (now - run.updatedAt > NOTICE_DAYS * 24 * 3_600_000) return null;
+  if (run.viewedAt || now - run.updatedAt > NOTICE_DAYS * 24 * 3_600_000) return null;
   if (status !== "done") return { ...base, kind: status, at: run.updatedAt };
   // Done: the row's own status says what the run decided (Evaluated, or an unattended Skip / closed posting).
   return { ...base, kind: row.state === "discarded" ? "closed" : row.state === "skip" ? "skipped" : "evaluated", at: run.updatedAt };
@@ -90,5 +91,5 @@ export function evaluationNotices(rows: readonly NoticeRow[], now = Date.now()):
   return rows.map((r) => evaluationNotice(r, now)).filter((n): n is EvaluationNotice => !!n)
     .sort((a, b) => (a.kind === "running" ? 0 : 1) - (b.kind === "running" ? 0 : 1) || b.at - a.at);
 }
-/** Outcomes the member hasn't opened the bell on yet. */
-export const unreadNotices = (notices: readonly EvaluationNotice[], seenAt: number) => notices.filter((n) => n.kind !== "running" && n.at > seenAt).length;
+/** Outcomes waiting to be opened: every notice that isn't a run still going. */
+export const unreadNotices = (notices: readonly { kind: string }[]) => notices.filter((n) => n.kind !== "running").length;

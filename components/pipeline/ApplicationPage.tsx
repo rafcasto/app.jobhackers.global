@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Download, ExternalLink, FileText, ListChecks, Mic, Package, Pencil, RefreshCw, Sparkles, Trash2 } from "lucide-react";
@@ -34,7 +34,7 @@ import OutcomePanel from "./OutcomePanel";
 import { OUTREACH_FIELDS } from "@/lib/pipeline/kit";
 import { INTERVIEW, KIT, type KitTool } from "@/lib/pipeline/kitTools";
 import { markSkip, skipNote } from "@/lib/pipeline/skip";
-import { createDoc, mergeDoc, patchDoc, paths, removeDoc, useLiveDoc } from "@/lib/firestore/db";
+import { createDoc, markViewed, mergeDoc, patchDoc, paths, removeDoc, useLiveDoc } from "@/lib/firestore/db";
 import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { APPLY_MIN, BAND_LABEL, DISCARD_REASONS, STATE_DESCRIPTION, STATE_GROUPS, STATE_LABEL, TRIAGE_LABEL, bandForScore, isExit, type ApplicationState, type DiscardReason } from "@/lib/pipeline/stages";
@@ -49,7 +49,8 @@ import MarketSwitch from "./MarketSwitch";
 import { marketOf } from "@/lib/pipeline/market";
 import { STORY_BANK_HREF } from "@/lib/nav";
 import CompanyLogo from "@/components/shell/CompanyLogo";
-import { runBadge } from "@/lib/pipeline/evaluationRunState";
+import { effectiveStatus, runBadge } from "@/lib/pipeline/evaluationRunState";
+import { BACKGROUND_DRAFTS, draftStatus, isBackgroundDraft } from "@/lib/pipeline/draftRunState";
 import { ApplicationComms, ApplicationContacts } from "./ApplicationPeople";
 
 type Section = "status" | "evaluation" | "kit" | "interview";
@@ -95,6 +96,15 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
   const tool = section === "kit" ? KIT.find((t) => t.slug === sub) : section === "interview" ? INTERVIEW.find((t) => t.slug === sub) : undefined;
   const running = section === "edit" || !!tool || (section === "evaluation" && sub === "run");
   const [skipping, setSkipping] = useState(false);
+
+  // Viewed: the Evaluation section open on a finished run is the member opening that result — it leaves the bell, on
+  // every device (lib/pipeline/evaluationRunState.ts). The draft sheets do the same for their own runs.
+  const evalRun = app.evaluationRun, evalRunId = evalRun?.id, evalRunStatus = evalRun?.status, evalViewed = !!evalRun?.viewedAt;
+  useEffect(() => {
+    if (section !== "evaluation" || !evalRun || evalViewed || effectiveStatus(evalRun) === "running") return;
+    void markViewed(paths.application(uid, app.id), "evaluationRun.viewedAt").catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the run by its id and status, not the object the snapshot rebuilds
+  }, [section, uid, app.id, evalRunId, evalRunStatus, evalViewed]);
 
   // The one primary action on the page: the next step for this row. Hidden while a task is open — that task's own footer is the primary then.
   const scoreTxt = typeof app.score === "number" ? app.score.toFixed(1) : "—";
@@ -474,13 +484,14 @@ function ToolList({ section, app, pipeline, onOpen }: { section: "kit" | "interv
       <ol className="rows" aria-label={section === "kit" ? "Application kit tools" : "Interview tools"}>
         {tools.map((k) => {
           const isDone = !!app[k.key];
+          const out = isBackgroundDraft(k.key) && draftStatus(app.draftRuns?.[k.key]) === "running" ? BACKGROUND_DRAFTS[k.key].running : null;
           return (
             <li key={k.key}>
               <button type="button" onClick={() => onOpen(k.slug)} className="row w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start text-left -mx-2 px-2 rounded-sm transition-colors duration-200 ease-out hover:bg-jh-mist/60">
                 <CheckMark state={isDone ? "done" : "todo"} />
                 <span className="min-w-0">
                   <span className="block font-display text-ui font-semibold text-jh-ink">{k.label}</span>
-                  <span className="block text-sm text-jh-mute">{k.body}{isDone && <span className="text-rb-green-dark"> · Drafted</span>}</span>
+                  <span className="block text-sm text-jh-mute">{k.body}{out ? <span className="text-jh-ink"> · {out}</span> : isDone && <span className="text-rb-green-dark"> · Drafted</span>}</span>
                 </span>
                 {isDone ? <ChevronRight className="mt-1 h-4 w-4 text-jh-mute-2" aria-hidden /> : <span className="btn-secondary btn-sm">Draft</span>}
               </button>

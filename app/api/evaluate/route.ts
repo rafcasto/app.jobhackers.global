@@ -72,7 +72,7 @@ export async function POST(req: Request) {
         ? { status: "error", applicationId: id, startedAt: now, updatedAt: at, text: "", error: result.message }
         : { status: "done", applicationId: id, startedAt: now, updatedAt: at, text: `Posting closed — ${result.evidence}`, saved: false, to: "discarded" };
       const ref = await db.collection(`${base}/evaluationRuns`).add(run);
-      await rowRef.set({ evaluationQueuedAt: null, evaluationRun: { id: ref.id, status: run.status, startedAt: now, updatedAt: at } satisfies RowEvaluationRun }, { merge: true });
+      await rowRef.set({ evaluationQueuedAt: null, evaluationRun: { id: ref.id, status: run.status, startedAt: now, updatedAt: at, viewedAt: null } satisfies RowEvaluationRun }, { merge: true });
     });
     return Response.json({ applicationId, queued: true });
   }

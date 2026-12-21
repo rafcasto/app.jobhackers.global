@@ -105,7 +105,7 @@ test("Triage's background Evaluate: a row is queued until its run starts, and ev
   assert.equal(isEvaluating({ evaluationQueuedAt: now - QUEUE_LIMIT_MS - 1 }, now), false);
 });
 
-test("the bell: runs still going first, then what each came to; unread is what finished since it was opened", async () => {
+test("the bell: runs still going first, then what each came to; an outcome stays until the member opens it", async () => {
   const { NOTICE_DAYS, evaluationNotices, unreadNotices } = await import("../lib/pipeline/evaluationRunState");
   const now = 2_000_000_000, min = 60_000;
   const row = (id: string, state: string, run: { status: "running" | "done" | "review" | "gate" | "error"; startedAt: number; updatedAt: number } | null, extra: object = {}) =>
@@ -120,10 +120,11 @@ test("the bell: runs still going first, then what each came to; unread is what f
     row("cut", "discovered", { status: "running", startedAt: now - RUN_LIMIT_MS - min, updatedAt: now - RUN_LIMIT_MS - min }),
     row("going", "discovered", { status: "running", startedAt: now - min, updatedAt: now - min }),
     row("queued", "discovered", null, { evaluationQueuedAt: now - 2_000 }),
+    { ...row("viewed", "evaluated", { status: "done", startedAt: now - 3 * min, updatedAt: now - 2 * min }), evaluationRun: { id: "rviewed", status: "done" as const, startedAt: now - 3 * min, updatedAt: now - 2 * min, viewedAt: now - min } },
   ], now);
   assert.deepEqual(notices.map((n) => `${n.id}:${n.kind}`), ["queued:running", "going:running", "gate:gate", "closed:closed", "skip:skipped", "cut:error", "done:evaluated"]);
   assert.equal(notices.find((n) => n.id === "done")!.score, 4.2);
-  assert.equal(unreadNotices(notices, 0), 5);
-  assert.equal(unreadNotices(notices, now - 4 * min), 1);
-  assert.equal(unreadNotices(notices, now), 0);
+  // Opening the bell clears nothing: every outcome not yet opened counts, and an opened one is gone from the list.
+  assert.equal(unreadNotices(notices), 5);
+  assert.equal(notices.some((n) => n.id === "viewed"), false);
 });
