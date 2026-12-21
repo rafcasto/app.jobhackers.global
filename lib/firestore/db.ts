@@ -29,6 +29,8 @@ export const paths = {
   statusEvents: (uid: string) => collection(db, "users", uid, "statusEvents"),
   /** Server evaluations (lib/server/evaluate.ts): status, the report as it streams, a gate's question. */
   evaluationRun: (uid: string, id: string) => doc(db, "users", uid, "evaluationRuns", id),
+  /** Server drafts (lib/server/draftRun.ts): the draft as it streams. */
+  draftRun: (uid: string, id: string) => doc(db, "users", uid, "draftRuns", id),
   contacts: (uid: string) => collection(db, "users", uid, "contacts"),
   contact: (uid: string, id: string) => doc(db, "users", uid, "contacts", id),
   touches: (uid: string) => collection(db, "users", uid, "touches"),
@@ -81,5 +83,7 @@ export const createDoc = (col: CollectionReference, data: Record<string, unknown
 export const replaceDoc = (ref: DocumentReference, data: Record<string, unknown>) => setDoc(ref, data);
 export const mergeDoc = (ref: DocumentReference, data: Record<string, unknown>) => setDoc(ref, data, { merge: true });
 export const patchDoc = (ref: DocumentReference, data: Record<string, unknown>) => updateDoc(ref, { ...data, updatedAt: Date.now() });
+/** The member opened a result: `field` (a run's `viewedAt`) takes the time. Bookkeeping — `updatedAt` is left alone, so the row doesn't read as edited. */
+export const markViewed = (ref: DocumentReference, field: string) => updateDoc(ref, { [field]: Date.now() });
 export const removeDoc = (ref: DocumentReference) => deleteDoc(ref);
 export { serverTimestamp, writeBatch, doc, collection };

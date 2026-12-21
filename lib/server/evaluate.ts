@@ -47,7 +47,8 @@ export async function startRun(uid: string, applicationId: string, input: Pick<E
   const db = adminDb(), now = Date.now();
   const run: EvaluationRun = { status: "running", applicationId, startedAt: now, updatedAt: now, text: "", input };
   const ref = await db.collection(`users/${uid}/evaluationRuns`).add(run);
-  const rowRun: RowEvaluationRun = { id: ref.id, status: "running", startedAt: now, updatedAt: now };
+  // viewedAt null, said out loud: set-merge keeps a nested field it isn't given, and the last run's view must not carry over.
+  const rowRun: RowEvaluationRun = { id: ref.id, status: "running", startedAt: now, updatedAt: now, viewedAt: null };
   await db.doc(rowPath(uid, applicationId)).set({ evaluationRun: rowRun }, { merge: true });
   return ref.id;
 }

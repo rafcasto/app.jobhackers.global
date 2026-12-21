@@ -87,6 +87,10 @@ export interface Application {
   triage?: Triage | null;
   /** The latest server evaluation of this row (lib/server/evaluate.ts) — for the "Evaluating…" badge and to pick the run up again. */
   evaluationRun?: import("./evaluationRunState").RowEvaluationRun | null;
+  /** Each draft's saved versions, newest first (lib/pipeline/draftRunState.ts). The draft's own field below is the version in use. */
+  draftVersions?: Partial<Record<string, import("./draftRunState").DraftVersion[]>> | null;
+  /** The slow drafts' server runs (research · tailoredCv · coverLetter), by draft — for the sheet and the bell. */
+  draftRuns?: Partial<Record<string, import("./draftRunState").RowDraftRun>> | null;
   /** When Triage's Evaluate handed this row to the server (app/api/evaluate, `background`): it reads as "Evaluating…" until the run itself starts. */
   evaluationQueuedAt?: number | null;
   triageStatus?: "pending" | "done" | "error" | null;
