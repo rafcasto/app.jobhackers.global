@@ -7,9 +7,10 @@ import type { CaptureJob, CaptureListing, CapturePosting, CaptureResult, InboxIt
 import { companyFromHost, companyKey } from "../../../lib/extension/inbox";
 import { $, archetypeTag, esc, fmtDate, onTracker, rowHref, rowPath, send, state, toInbox } from "./shared";
 import { leaveScanView, renderScanView } from "./scanView";
+import { renderApplyView } from "./applyView";
 
 const main = $("main");
-type View = "page" | "boards";
+type View = "page" | "boards" | "apply";
 
 async function boot() {
   const s = await send({ type: "state" });
@@ -23,15 +24,27 @@ async function boot() {
   dc.addEventListener("click", async (e) => { e.preventDefault(); await send({ type: "signout" }); state.session = { ...state.session!, signedIn: false, email: null }; state.me = null; $("who").textContent = ""; dc.hidden = true; $("views").hidden = true; renderSignedOut(); });
   $("views").hidden = false;
   $("views").querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view as View)));
+  // A role named from the Application kit is waiting for its form: that is why the member clicked. Open there.
+  if (await applyWaiting()) return show("apply");
   // Open on the scan if one is running — the member came back to see how it's going.
   const running = await send({ type: "scan-status" });
   show(running.ok && running.value && !running.value.finishedAt ? "boards" : "page");
+}
+
+/** Whether a role is waiting for its form on a page that could hold one; shows or hides the "Fill form" tab to match. */
+async function applyWaiting(): Promise<boolean> {
+  const [tab] = await ext.tabs.query({ active: true, currentWindow: true });
+  const st = tab?.id ? await send({ type: "apply-state", tabId: tab.id }) : null;
+  const waiting = !!st?.ok && !!st.value.pending;
+  $("view-apply").hidden = !waiting;
+  return waiting && !!tab?.url && /^https?:/.test(tab.url) && !tab.url.startsWith(state.session?.appOrigin ?? "\u0000");
 }
 
 function show(view: View) {
   $("views").querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
   leaveScanView();
   if (view === "boards") void renderScanView(main);
+  else if (view === "apply") void renderApplyView(main, () => { $("view-apply").hidden = true; show("page"); });
   else void captureCurrent();
 }
 

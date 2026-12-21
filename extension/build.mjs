@@ -45,6 +45,8 @@ const entries = (outdir) => [
   { ...common, entryPoints: [path.join(here, "src/background/index.ts")], outfile: path.join(outdir, "background.js"), format: "esm" },
   { ...common, entryPoints: [path.join(here, "src/content/app.ts")], outfile: path.join(outdir, "app.js"), format: "iife" },
   { ...common, entryPoints: [path.join(here, "src/popup/popup.ts")], outfile: path.join(outdir, "popup.js"), format: "iife" },
+  // Injected into an application form's page on the member's click (src/background/apply.ts) — never a declared content script.
+  { ...common, entryPoints: [path.join(here, "src/content/applyPage.ts")], outfile: path.join(outdir, "applyPage.js"), format: "iife" },
 ];
 
 async function statics(target, outdir) {

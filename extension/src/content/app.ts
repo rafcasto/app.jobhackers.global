@@ -1,6 +1,7 @@
 // Runs only on the app's own pages. Two jobs, both relays to the background, both bounded by what the contract allows:
 // - the connect page's one-time sign-in message (checked by isConnectMessage; the background checks the nonce);
-// - the bridge: a page asks to start or watch a scan, the background answers under the same id.
+// - the bridge: a page asks to start or watch a scan, or names the role whose form is about to be filled; the
+//   background answers under the same id.
 // It says hello on load so Discover knows the extension is here. Nothing else on the page is read or sent.
 
 import { ext, VERSION } from "../shared/browser";
@@ -16,6 +17,7 @@ function toRequest(b: BridgeRequest): Request {
     case "scan-status": return { type: "scan-status" };
     case "scan-cancel": return { type: "scan-cancel" };
     case "read-postings": return { type: "read-postings", urls: b.urls };
+    case "apply-start": return { type: "apply-start", target: b.target };
   }
 }
 

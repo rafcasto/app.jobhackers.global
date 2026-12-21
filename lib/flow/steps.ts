@@ -16,6 +16,8 @@ export const ROUTES = {
   people: { label: "People", body: "The recruiter or hiring manager linked to this role, and your mail with them.", href: (id: string) => appHref(id) },
   "cv-studio": { label: "CV Studio", body: "Fine-tune the tailored CV's wording against the posting's keywords.", href: (id: string) => appHref(id, "cv-studio") },
   latex: { label: "LaTeX export", body: "Export your CV for Overleaf — a .tex file from your CV or your own .tex.", href: (id: string) => appHref(id, "latex") },
+  // career-ops' apply, run by the browser extension in the member's own tab: ?run=fill opens the panel on the kit page.
+  "fill-form": { label: "Fill the form for me", body: "The extension reads the form in your tab, drafts each answer from your CV and types them in. You check it and submit.", href: (id: string) => `/apply?id=${encodeURIComponent(id)}&step=submit&run=fill` },
   "apply-checklist": { label: "Apply checklist", body: "The posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.", href: (id: string) => appHref(id, "apply") },
   "story-bank": { label: "Story bank", body: "Your STAR+R stories. Interview prep picks which one answers which question; the same bank serves every application.", href: (id: string) => `/story-bank?from=${encodeURIComponent(appHref(id, "interview"))}` },
   // AssessmentsPanel renders in the application page's Interview section; OutcomePanel in its Status section.
@@ -45,7 +47,7 @@ export const FLOW: readonly FlowPage[] = [
     { key: "outreach", label: "Tailor outreach", intro: "Get a person to look at you before you submit.", tools: [kit("research"), kit("email"), route("people")] },
     { key: "cv", label: "Tailor CV", intro: "Reordered for this posting. Nothing invented.", tools: [kit("tailored-cv"), route("cv-studio"), route("latex"), kit("cv-pdf")] },
     { key: "cover", label: "Tailor cover letter", intro: "You answer four questions, then it writes 350–420 words.", tools: [kit("cover-letter")] },
-    { key: "submit", label: "Fill & submit", intro: "Answer the form, submit, then mark it applied.", sets: "applied", tools: [kit("answers"), route("apply-checklist")] },
+    { key: "submit", label: "Fill & submit", intro: "Answer the form, submit, then mark it applied.", sets: "applied", tools: [route("fill-form"), kit("answers"), route("apply-checklist")] },
   ] },
   { key: "followups", label: "Follow-ups", href: "/followups", group: "Apply", states: ["applied", "responded", "interview"], steps: [] },
   { key: "interview", label: "Interview kit", href: "/interview", group: "Meet & convince", states: ["responded", "assessment", "interview"], picker: { states: ["responded", "assessment", "interview"] }, steps: [

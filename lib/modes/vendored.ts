@@ -55,6 +55,22 @@ export const OUTREACH_INSTRUCTIONS = vendoredMode({
   output: `ONE message, at most 300 characters (the LinkedIn connection-request limit), first person, no subject line. The message only — no options, no commentary.`,
 });
 
+// A nudge on a thread that already has a message in it: career-ops' followup Step 3 (the email framework, the LinkedIn
+// fallback, the second follow-up's new angle), not contacto — upstream says so itself: "contacto is a first outreach,
+// not a follow-up". The cadence (who is due, how many were sent, when it goes cold) is lib/pipeline/cadence.ts.
+export const FOLLOWUP_INSTRUCTIONS = vendoredMode({
+  key: "followup", mode: "followup", writing: true,
+  map: `- Steps 0–2 (the switch, the cadence script, the dashboard) and Steps 4–6 are the portal's Follow-ups page. This run is Step 3 for ONE entry, already found due: the member's message is that entry — the contact, the application and its status, the day it was applied to, the days of silence, \`followupCount\`, the channel, and the thread so far.
+- The linked report is the evaluation the message carries, when there is one; with none, use the posting facts the message gives and never invent a company detail.
+- Channel \`email\`: the email frameworks. Channel \`linkedin\`: **LinkedIn Follow-up** — the member has no address for this contact; do not suggest running a command.
+- \`followupCount\` 0 → the first follow-up framework. 1 or more → **Second Follow-up**: shorter, a new angle, nothing repeated from the thread.
+- Message kind \`thankyou\` is the Interview row's first follow-up (the cadence table: 1 day after): sentence 1 references the conversation and its date instead of the application date; the rest of the framework stands.
+- An agency-mediated entry (\`via\` in the message) follows the mode's agency branch.
+- A cold entry never reaches this run: the portal stops offering a draft at the cap.
+- The member sends it — never claim it was sent, never record anything.`,
+  output: `Channel \`email\`: first line \`Subject: …\`, a blank line, then the email body ending with the member's name. Under 150 words. Channel \`linkedin\`: ONE message of at most 300 characters, no subject line. The message only — no headings, no "To:" block, no options, no commentary.`,
+});
+
 export const RESEARCH_PROMPT_INSTRUCTIONS = vendoredMode({
   key: "deep", mode: "deep",
   map: `- The message carries the posting, the company and the role. Personalise every axis to them; axes about AI apply only where the role or company is AI-related — otherwise ask the same questions about the company's core technology.

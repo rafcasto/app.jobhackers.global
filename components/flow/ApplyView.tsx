@@ -12,16 +12,20 @@ import { kitSkipNote, markSkip } from "@/lib/pipeline/skip";
 import { isPitch } from "@/lib/pipeline/pitch";
 import { markPitchSent } from "@/lib/pipeline/pitchWrites";
 import KitPage from "./KitPage";
+import FillFormPanel from "./FillFormPanel";
 import { useFlowParams } from "./useFlowParams";
 
 // 02 Apply › Application kit: evaluated roles with a kit draft (lib/flow/steps.ts), one step at a time. ?run=research
 // (from Evaluate's Start application →) opens Company research here, the same sheet as /pipeline/[id]/kit/research;
-// once it's saved the role is in the kit. "I applied" is the existing apply checklist's own write.
+// once it's saved the role is in the kit. ?run=fill opens the browser extension's form filler (career-ops' apply) for
+// the picked role. "I applied" is the existing apply checklist's own write.
 export default function ApplyView() {
   const p = usePipeline();
   const router = useRouter();
   const { params, hrefWith } = useFlowParams();
   const running = params.get("run") === "research";
+  // ?run=fill (Fill & submit's "Fill the form for me") opens the extension hand-off in place of the step's tools.
+  const filling = params.get("run") === "fill";
   const wanted = params.get("id");
   // The role whose first draft runs stays listed (and picked) until it's saved — or the run is closed.
   const include = running && wanted && p.applications.some((a) => a.id === wanted && a.state === "evaluated") ? wanted : null;
@@ -29,7 +33,8 @@ export default function ApplyView() {
     <KitPage page="apply" pickerTitle="Applying to" include={include}
       empty={{ title: "No role picked yet", body: "Choose Start application → on an evaluated role.", action: <Link href="/evaluate" className="fl-btn-primary">Go to Evaluate</Link> }}
       focusExtra={(app, pipeline) => <SkipLink app={app} pipeline={pipeline} />}
-      override={(app, pipeline) => running && app.id === wanted ? <SheetInline><ResearchSheet app={app} pipeline={pipeline} onClose={() => router.replace(hrefWith({ run: null }))} /></SheetInline> : null}
+      override={(app, pipeline) => running && app.id === wanted ? <SheetInline><ResearchSheet app={app} pipeline={pipeline} onClose={() => router.replace(hrefWith({ run: null }))} /></SheetInline>
+        : filling && app.id === wanted && !isPitch(app) ? <FillFormPanel app={app} onClose={() => router.replace(hrefWith({ run: null }))} /> : null}
       final={(app) => isPitch(app) ? <PitchSent app={app} pipeline={p} /> : <Link href={appHref(app.id, "apply")} className="fl-btn-primary">I applied →</Link>} />
   );
 }

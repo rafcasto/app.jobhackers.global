@@ -30,6 +30,18 @@ source tree builds for Chrome (and Edge, Brave, Arc, Opera) and Firefox.
 - **Every day, if they want.** *My portals* has a switch: scan daily at an hour of their choosing while the browser is open
   (`alarms`; a stale last scan also runs on browser start). The icon shows a count of what's new — matched roles not on
   the tracker — and clears when they look. Off by default; no permission prompts from a scheduled run (there's no click).
+- **Fill form — career-ops' apply, in your own tab (v0.3.0).** The Application kit's *Fill the form for me* names the
+  role over the bridge (`apply-start`) and opens the posting. On the application form, the popup opens on *Fill form*:
+  *Read this form* injects `applyPage.js` (career-ops' own field extractor, vendored) into the tab, keeps the frame with
+  the most fields, and sends the fields to `POST /api/extension/apply/prefill`, which drafts one answer per field and
+  gates them — a visa, sponsorship, salary or demographic question comes back blank unless the profile states the
+  answer. The member edits the answers in the popup (kept in the background: a popup closes on any click outside it),
+  `POST /api/extension/apply/gate` gates what is about to be typed, and `applyPage.js` types it. It never presses
+  Submit or Enter, never ticks a consent box, never types into a password field, and leaves any value the member typed
+  themselves. One file only: the role's CV PDF (`POST /api/extension/apply/cv`, the same PDF the kit downloads) goes on
+  a field labelled résumé / CV when the member leaves that on in the review — never on a cover-letter, portfolio or
+  unlabelled upload, and never over a file they already chose. `src/background/apply.ts` is the orchestrator; the rules are in the header of
+  `src/content/applyPage.ts`. A form inside a frame from another site needs that origin allowed once (asked from the click).
 - **Permissions:** `activeTab`, `scripting`, `storage`, `alarms`, host access to the app origin; optional host access per careers site, granted by the member when they first scan it.
 
 ## Build
@@ -56,10 +68,10 @@ Click the icon → *Connect* → finish in the tab → click the icon again on a
 extension/
   manifest.base.json     shared manifest; build.mjs adds the per-browser background block
   build.mjs              esbuild: background (ESM), app.js + popup.js (IIFE), statics, two manifests
-  src/background/        auth.ts (session) · api.ts (the API) · scan.ts (orchestrator) · scanDriver.ts (tabs) · schedule.ts (daily) · index.ts (messages)
-  src/content/           app.ts (on the app's pages: connect relay + Explore bridge) · settle.ts (injected: snapshot once the DOM is quiet)
+  src/background/        auth.ts (session) · api.ts (the API) · apply.ts (fill form) · scan.ts (orchestrator) · scanDriver.ts (tabs) · schedule.ts (daily) · index.ts (messages)
+  src/content/           app.ts (on the app's pages: connect relay + Explore bridge) · settle.ts (injected: snapshot once the DOM is quiet) · applyPage.ts (injected on click: read and fill an application form)
   src/content/connect.ts relays the connect page's message to the background
-  src/popup/             popup.html · popup.css · popup.ts (this page) · scanView.ts (my boards) · shared.ts
+  src/popup/             popup.html · popup.css · popup.ts (this page) · scanView.ts (my boards) · applyView.ts (fill form) · shared.ts
   src/shared/            browser.ts (chrome/browser shim, baked constants) · messages.ts (typed runtime messages)
 ```
 

@@ -200,7 +200,7 @@ export const BRIDGE_HELLO = "jobhackers:extension:hello";
 export const BRIDGE_REQUEST = "jobhackers:extension:request";
 export const BRIDGE_REPLY = "jobhackers:extension:reply";
 
-export type BridgeRequest = { type: "ping" } | { type: "scan"; request: ScanRequest } | { type: "scan-status" } | { type: "scan-cancel" } | { type: "read-postings"; urls: string[] };
+export type BridgeRequest = { type: "ping" } | { type: "scan"; request: ScanRequest } | { type: "scan-status" } | { type: "scan-cancel" } | { type: "read-postings"; urls: string[] } | { type: "apply-start"; target: ApplyTarget };
 
 // ---- Postings the server can't fetch, read by the browser before triage ----
 // Some sites challenge requests from our servers (SEEK, behind Cloudflare) but not a member's browser. Before Discover
@@ -219,7 +219,7 @@ export interface BridgeHello { type: typeof BRIDGE_HELLO; v: typeof CONTRACT_VER
 export interface BridgeRequestEnvelope { type: typeof BRIDGE_REQUEST; v: typeof CONTRACT_VERSION; id: string; request: BridgeRequest }
 export interface BridgeReplyEnvelope { type: typeof BRIDGE_REPLY; v: typeof CONTRACT_VERSION; id: string; reply: BridgeReply }
 
-const BRIDGE_TYPES = new Set<BridgeRequest["type"]>(["ping", "scan", "scan-status", "scan-cancel", "read-postings"]);
+const BRIDGE_TYPES = new Set<BridgeRequest["type"]>(["ping", "scan", "scan-status", "scan-cancel", "read-postings", "apply-start"]);
 export function isBridgeRequest(v: unknown): v is BridgeRequestEnvelope {
   const m = v as Partial<BridgeRequestEnvelope> | null;
   return !!m && typeof m === "object" && m.type === BRIDGE_REQUEST && m.v === CONTRACT_VERSION && typeof m.id === "string" && !!m.id && !!m.request && typeof m.request === "object" && BRIDGE_TYPES.has((m.request as BridgeRequest).type);
@@ -231,4 +231,61 @@ export function isBridgeReply(v: unknown): v is BridgeReplyEnvelope {
 export function isBridgeHello(v: unknown): v is BridgeHello {
   const m = v as Partial<BridgeHello> | null;
   return !!m && typeof m === "object" && m.type === BRIDGE_HELLO && m.v === CONTRACT_VERSION && typeof m.version === "string";
+}
+
+// ---- Filling an application form in the member's own tab — career-ops' web apply, done by the extension ----
+// career-ops opens the form in a browser it launched, reads the fields, drafts an answer per field, fills them and
+// hands the window to the person, who submits. Here the browser is the member's: the Application kit names the role
+// (apply-start, over the bridge) and opens the posting; on the form, the member clicks the icon. The extension reads
+// the fields (career-ops' own extractor, injected), /api/extension/apply/prefill drafts and gates the answers, the
+// member reviews them in the popup, /api/extension/apply/gate gates what is about to be typed, and the extension types
+// it, and attaches the role's CV PDF to the résumé field (career-ops' fillSession does the same; no other file field is
+// touched). It never presses Submit, never presses Enter, never ticks a consent box, never types into a password field.
+
+import type { ApplyField } from "../apply/careerops/extract.generated";
+export type { ApplyField } from "../apply/careerops/extract.generated";
+
+/** The first extension version that fills forms. */
+export const APPLY_SINCE = "0.3.0";
+/** How long a role named from the Application kit waits for its form. */
+export const APPLY_PENDING_TTL_MS = 12 * 60 * 60 * 1000;
+
+/** The role a form is being filled for — a tracker row. */
+export interface ApplyTarget { applicationId: string; company: string; role: string; url: string }
+export function isApplyTarget(v: unknown): v is ApplyTarget {
+  const t = v as Partial<ApplyTarget> | null;
+  return !!t && typeof t === "object" && typeof t.applicationId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(t.applicationId)
+    && typeof t.company === "string" && typeof t.role === "string" && typeof t.url === "string" && /^https?:\/\//i.test(t.url) && t.url.length <= 2000;
+}
+
+/** One drafted answer. `needs_confirmation`: the member must look — blank ones are theirs to answer. */
+export interface ApplyAnswer { value: string; needs_confirmation: boolean; reason?: string }
+export interface ApplyPrefillRequest { applicationId: string; title: string; url: string; fields: ApplyField[] }
+export interface ApplyPrefillResponse {
+  v: typeof CONTRACT_VERSION; company: string; role: string;
+  answers: Record<string, ApplyAnswer>;
+  /** The model's answer was cut short and recovered: some fields may be missing. */
+  truncated: boolean;
+  /** Which CV the experience answers were drafted from: the row's tailored CV, or cv.md when there is none. */
+  cv: "tailored" | "master";
+  /** The role has a CV PDF (the kit's CV PDF was built): the extension can attach it to the form's résumé field. */
+  cvPdf: boolean;
+}
+/** A file field's answer when the member wants the role's CV PDF attached to it. Only a résumé / CV field can carry it. */
+export const APPLY_ATTACH_CV = "attach";
+/** The header /api/extension/apply/cv names the uploaded file in — what the employer sees. */
+export const HEADER_CV_FILE_NAME = "x-cv-file-name";
+export interface ApplyGateRequest { fields: ApplyField[]; answers: Record<string, string>; /** Field ids the member typed into: their word stands. */ edited: string[] }
+export interface ApplyGateResponse { v: typeof CONTRACT_VERSION; answers: Record<string, string>; /** Ids whose value was withheld: the profile doesn't state it and the member didn't type it. */ blanked: string[] }
+
+/** One field after the fill: did the value land. */
+export interface ApplyFillStep { fieldId: string; label: string; ok: boolean; note?: string }
+export interface ApplyFillResult { steps: ApplyFillStep[]; /** The page moved while filling — it should not; the member is told. */ navigated: boolean; blanked: string[] }
+
+/** A form, read and drafted, kept by the background while the member reviews it (the popup closes when they click the page). */
+export interface ApplySession {
+  target: ApplyTarget; tabId: number; frameId: number; title: string; url: string;
+  fields: ApplyField[]; answers: Record<string, ApplyAnswer>; edited: string[];
+  truncated: boolean; cv: "tailored" | "master"; cvPdf: boolean; readAt: string;
+  result?: ApplyFillResult;
 }
