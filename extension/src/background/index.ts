@@ -11,6 +11,7 @@ import { SCHEDULE_ALARM, badgeText, boardsFromMe, nextRunAt, normalizeSchedule, 
 import type { ScheduleState } from "../shared/messages";
 import { browserDriver } from "./scanDriver";
 import { readPostings, fetchPage } from "./readPostings";
+import { applyState, clearApply, editAnswer, fillForm, readForm, startApply } from "./apply";
 import type { ScanProgress, ScanRequest } from "../../../lib/extension/contract";
 
 const PENDING_KEY = "connect.pending";
@@ -161,6 +162,13 @@ async function handle(req: Request, sender: chrome.runtime.MessageSender): Promi
       case "capture-me": return ok(await me());
       case "schedule-get": return ok(await scheduleState());
       case "schedule-set": return ok(await applySchedule(normalizeSchedule(req.settings)));
+      // Only the app's own page may name a role to fill a form for; the popup's messages carry no tab.
+      case "apply-start": if (!sender.url || new URL(sender.url).origin !== APP_ORIGIN) return fail("Start from the Application kit in JobHackers."); return ok(await startApply(req.target));
+      case "apply-state": return ok(await applyState(req.tabId));
+      case "apply-read": return ok(await readForm(req.tabId));
+      case "apply-edit": return ok(await editAnswer(req.tabId, req.fieldId, req.value));
+      case "apply-fill": return ok(await fillForm(req.tabId));
+      case "apply-clear": return ok(await clearApply());
     }
   } catch (e) {
     if (e instanceof ApiError) return fail(e.message, e.code);

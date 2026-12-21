@@ -11,14 +11,14 @@ import { ENGINE_RULES } from "@/lib/modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS, focusedEvaluateInstructions, parseEvaluationOptions } from "@/lib/modes/evaluatePrompt";
 import { STOP_NOTE_PREFIX } from "@/lib/pipeline/evaluation";
 import { PDF_INSTRUCTIONS, PDF_MAX_TOKENS } from "@/lib/modes/pdfPrompt";
-import { ANSWERS_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, HUNT_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, TOOL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, INTERVIEW_PLAN_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
+import { ANSWERS_INSTRUCTIONS, FOLLOWUP_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, HUNT_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, TOOL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, INTERVIEW_PLAN_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 // The modes: named, single-purpose tasks run against the member's own data, the way career-ops runs
 // its modes (oferta · cover · apply · email · deep · interview-prep · interview/practice · interview/debrief ·
-// interview-redflag · offer-prep · negotiation-roi · contacto · reply-watch · text). Every mode but negotiation runs
+// interview-redflag · offer-prep · negotiation-roi · contacto · followup · reply-watch · text). Every mode but negotiation runs
 // career-ops' own mode text, synced verbatim (lib/modes/vendored.ts); negotiation has no upstream mode file (negotiation-roi.mjs is a script). Streaming,
 // with the stable half of the system prompt cached; the member's profile is the volatile half and goes after the
 // breakpoint. Which model runs which mode is the admin's call (lib/server/modelConfig — career-ops' spend tiers:
@@ -44,6 +44,9 @@ const WRITING_CAP = 16_000;
 const MODES: Record<string, { instructions: string; maxTokens: number; contextChars: number; effort: Effort; webSearch?: boolean }> = {
   // career-ops' contacto, verbatim behind a preface (lib/modes/vendored.ts).
   outreach: { maxTokens: WRITING_CAP, contextChars: 20_000, effort: "low", instructions: OUTREACH_INSTRUCTIONS },
+  // career-ops' followup, Step 3 (the follow-up draft frameworks) plus _writing.md, verbatim behind a preface — a nudge on
+  // a thread that already has a message in it. The context is wider than outreach's: the frameworks quote cv.md.
+  followup: { maxTokens: WRITING_CAP, contextChars: 60_000, effort: "low", instructions: FOLLOWUP_INSTRUCTIONS },
   // career-ops' reply-watch classification, verbatim behind a preface.
   "classify-reply": { maxTokens: 2000, contextChars: 4_000, effort: "low", instructions: CLASSIFY_REPLY_INSTRUCTIONS },
   // career-ops' full A–H evaluation — the instructions live in lib/modes/evaluatePrompt.ts; the report's post-processing in lib/pipeline/evaluation.ts.

@@ -14,6 +14,7 @@ import { runMode } from "@/lib/modes/client";
 import { PROVIDER_LABEL, connectedAccounts, senderLabel, sendingAccount, type MailProvider, type MailboxSettings } from "@/lib/mail/types";
 import { isEmail, replySubject } from "@/lib/mail/mime";
 import { sendMail } from "@/lib/mail/client";
+import { followupAsk, isCold, nudgeChannel, nudgeMode, splitSubject } from "@/lib/pipeline/followupDraft";
 import { Mono, fmtDate } from "./shared";
 
 const LIMIT = 300;
@@ -37,7 +38,10 @@ export interface ComposerProps {
   className?: string;
 }
 
-// The composer: who it goes to, a draft the outreach mode writes (career-ops' contacto), and the thread so far.
+// The composer: who it goes to, a draft, and the thread so far. The draft is career-ops' own: a first message is
+// contacto (≤300 characters, LinkedIn); a nudge on a thread that already has one is followup Step 3 — an email with a
+// subject line when there is an address to write to, the 300-character LinkedIn form when there isn't, a new angle on
+// the second, and none at all once an Applied row is cold (lib/pipeline/followupDraft.ts).
 // With a mailbox linked (Config › Email) and an address for the contact, Send emails it from the member's own
 // account — on their click only — and records it. Without one: Copy, paste on LinkedIn, Mark sent.
 export function Composer({ thread, pipeline, onClose, inline = false, autoDraft = false, initialBody = "", onStash, others = [], onSwitch, className = "" }: ComposerProps) {
@@ -46,14 +50,13 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
   const kind: Touch["kind"] = thread.nextKind ?? "followup";
   const [body, setBody] = useState(initialBody);
   // Drafting from the first paint when the draft starts by itself, so the box never flashes empty.
-  const [drafting, setDrafting] = useState(autoDraft && !initialBody && !!pipeline.user);
+  const [drafting, setDrafting] = useState(autoDraft && !initialBody && !!pipeline.user && !isCold(thread));
   /** What "Draft again" replaced, kept so one click brings it back. */
   const [previous, setPrevious] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data: workbook, loading: workbookLoading } = useLiveDoc<Workbook>(pipeline.uid ? p2.workbook(pipeline.uid) : null);
-  const over = body.length > LIMIT;
   const { data: mailbox } = useLiveDoc<MailboxSettings>(pipeline.uid ? p2.mailbox(pipeline.uid) : null);
   const accounts = connectedAccounts(mailbox).filter((a) => !a.account.needsReconnect);
   const [provider, setProvider] = useState<MailProvider | null>(null);
@@ -63,6 +66,12 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
   const [to, setTo] = useState(contact.email ?? "");
   const [subject, setSubject] = useState(application ? `${application.role} — ${kind === "thankyou" ? "thank you" : "following up"}` : "Quick hello");
   const viaEmail = !!from;
+  // career-ops' followup: email when there is an address to write to, LinkedIn (≤300 characters) when there isn't.
+  const mode = nudgeMode(thread);
+  const channel = mode === "outreach" ? "linkedin" : nudgeChannel(viaEmail ? isEmail(to) || !!contact.email : !!contact.email);
+  const capped = channel === "linkedin";
+  const over = capped && body.length > LIMIT;
+  const cold = isCold(thread);
   const [sent, setSent] = useState(false);
   // The whole thread is open in a sheet (it has the room); in the page it starts as its latest line.
   const [showThread, setShowThread] = useState(!inline);
@@ -99,13 +108,25 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
     if (!pipeline.user) return;
     try {
       const token = await pipeline.user.getIdToken();
-      const ask = [
-        `Write the next message to ${contact.name} (${CONTACT_TYPE_LABEL[contact.type]}${contact.title ? `, ${contact.title}` : ""}) at ${contact.company}.`,
-        application ? `Application: ${application.role}, current status ${application.state}, score ${application.score ?? "unscored"}.` : "",
-        `Message kind: ${kind}.${thread.silentDays ? ` They have been silent ${thread.silentDays} days.` : ""}${thread.position ? ` This is ${thread.position}.` : ""}`,
-        history.length ? `Thread so far (newest first):\n${history.slice(0, 4).map((t) => `- ${t.at} ${t.direction === "out" ? "me" : contact.name}: ${t.body || "(no text saved)"}`).join("\n")}` : "No previous messages.",
-      ].filter(Boolean).join("\n");
-      await runMode({ token, mode: "outreach", messages: [{ role: "user", content: ask }], context: { narrative: workbook?.contact, language: workbook?.language, headline: workbook?.headline, story: workbook?.story, competencies: workbook?.competencies, trueNorth: { roles: workbook?.roles }, "voice-dna": workbook?.["voice-dna"] } }, (chunk) => setBody((b) => b + chunk));
+      const profile = { narrative: workbook?.contact, language: workbook?.language, headline: workbook?.headline, story: workbook?.story, competencies: workbook?.competencies, trueNorth: { roles: workbook?.roles }, "voice-dna": workbook?.["voice-dna"] };
+      if (mode === "outreach") {
+        const ask = [
+          `Write the first message to ${contact.name} (${CONTACT_TYPE_LABEL[contact.type]}${contact.title ? `, ${contact.title}` : ""}) at ${contact.company}.`,
+          application ? `Application: ${application.role}, current status ${application.state}, score ${application.score ?? "unscored"}.` : "",
+        ].filter(Boolean).join("\n");
+        await runMode({ token, mode: "outreach", messages: [{ role: "user", content: ask }], context: profile }, (chunk) => setBody((b) => b + chunk));
+        return;
+      }
+      // Step 3 quotes a proof point from cv.md, so the CV and the proof points ride along.
+      let raw = "";
+      await runMode({ token, mode: "followup", messages: [{ role: "user", content: followupAsk(thread, channel, pipeline.today) }], context: { ...profile, proof: workbook?.proof, "master-cv": workbook?.["master-cv"] } }, (chunk) => {
+        raw += chunk;
+        const draft = splitSubject(raw);
+        if (draft.pending) return;
+        // Sending from here: the subject goes in its own line (a reply keeps its thread's). Copying out: it stays on top of the text.
+        if (draft.subject && viaEmail && !lastMail) setSubject(draft.subject);
+        setBody(draft.subject && !viaEmail ? `Subject: ${draft.subject}\n\n${draft.body}` : draft.body);
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't draft.");
       // Nothing came back: the member's own text returns rather than an empty box.
@@ -123,7 +144,7 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
   // "Draft nudge" starts the draft itself, once the member's voice and story have loaded (the draft is written from them).
   const started = useRef(false);
   useEffect(() => {
-    if (!autoDraft || initialBody || started.current || workbookLoading || !pipeline.user) return;
+    if (!autoDraft || cold || initialBody || started.current || workbookLoading || !pipeline.user) return;
     started.current = true;
     void write("");
     // Runs once, when the workbook arrives; `write` reads the state of that render.
@@ -184,9 +205,11 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
         </div>
         <span className="flex shrink-0 items-center gap-1">
           {previous && !drafting && <button type="button" onClick={() => { setBody(previous); setPrevious(null); }} className="fl-link">Bring back my text</button>}
-          <button type="button" onClick={draft} disabled={drafting} className="fl-btn"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> {drafting ? "Drafting…" : empty ? "Draft it for me" : "Draft again"}</button>
+          {!cold && <button type="button" onClick={draft} disabled={drafting} className="fl-btn"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> {drafting ? "Drafting…" : empty ? "Draft it for me" : "Draft again"}</button>}
         </span>
       </div>
+      {/* career-ops' cold rule: no further draft, three ways on. Writing one by hand stays possible. */}
+      {cold && <p className="!mt-2 max-w-prose text-xs text-jh-body">{thread.followups} follow-up{thread.followups === 1 ? "" : "s"} sent with no reply, so there is no further draft. Mark it Discarded if the role looks filled, try a different contact, or leave it Applied and move on.</p>}
       {others.length > 0 && onSwitch && (
         <p className="!mt-2 flex flex-wrap items-center gap-x-1 text-xs text-jh-mute">Or write to {others.map((o) => <button key={o.contact.id} type="button" onClick={() => onSwitch(o)} className="font-medium text-jh-ink underline decoration-jh-line-2 underline-offset-2 hover:decoration-jh-ink">{o.contact.name}</button>)}</p>
       )}
@@ -212,14 +235,14 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
           </label>
         </>)}
         <textarea ref={area} className="block w-full resize-none border-0 bg-transparent px-3 py-3 font-body text-ui leading-relaxed text-jh-ink outline-none placeholder:text-jh-mute" rows={6} value={body} onChange={(e) => setBody(e.target.value)} readOnly={drafting}
-          placeholder={drafting ? `Writing to ${first} from your thread and your voice…` : `Hi ${first} —`} aria-label="Message" aria-busy={drafting || undefined} aria-invalid={(!viaEmail && over) || undefined} />
+          placeholder={drafting ? `Writing to ${first} from your thread and your voice…` : `Hi ${first} —`} aria-label="Message" aria-busy={drafting || undefined} aria-invalid={over || undefined} />
       </div>
 
       <div className="!mt-2 flex items-baseline justify-between gap-3 text-xs text-jh-mute">
-        <p>{viaEmail ? (over ? <>Over LinkedIn&rsquo;s {LIMIT}-character cap, if you paste it there instead.</> : "Read it once before it goes. It sends in your name.") : <>LinkedIn connection requests cap at {LIMIT} characters. <a href="/settings#s-mail" className="link text-xs">Connect your email</a> to send from here.</>}</p>
-        {viaEmail
-          ? <span className="shrink-0 font-mono tabular-nums">{body.length} chars</span>
-          : <span className={`shrink-0 font-mono tabular-nums ${over ? "font-semibold text-jh-red" : ""}`} role={over ? "alert" : undefined}>{body.length} / {LIMIT}</span>}
+        <p>{viaEmail ? (capped ? <>No address for {first} yet: this is the {LIMIT}-character LinkedIn form. Add their email above for the full follow-up.</> : "Read it once before it goes. It sends in your name.") : capped ? <>LinkedIn connection requests cap at {LIMIT} characters. <a href="/settings#s-mail" className="link text-xs">Connect your email</a> to send from here.</> : <>An email, its subject on top: copy it into your own mail. <a href="/settings#s-mail" className="link text-xs">Connect your email</a> to send from here.</>}</p>
+        {capped
+          ? <span className={`shrink-0 font-mono tabular-nums ${over ? "font-semibold text-jh-red" : ""}`} role={over ? "alert" : undefined}>{body.length} / {LIMIT}</span>
+          : <span className="shrink-0 font-mono tabular-nums">{body.trim() ? body.trim().split(/\s+/).length : 0} words</span>}
       </div>
 
       {body && !drafting && <MarkerAudit text={body} onClean={setBody} />}
@@ -239,7 +262,7 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
         </div>
       )}
       {sendHint && inline && <p className="!mt-2 text-xs text-jh-mute">{sendHint}</p>}
-      {copied && <p role="status" className="flex items-center gap-2 text-xs text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Copied — paste it on LinkedIn, then mark it sent.</p>}
+      {copied && <p role="status" className="flex items-center gap-2 text-xs text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Copied — paste it {capped ? "on LinkedIn" : "into your mail"}, then mark it sent.</p>}
       {sent && <p role="status" className="flex items-center gap-2 text-xs text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Sent from {from?.account.email}. Replies will show up under Replies.</p>}
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
