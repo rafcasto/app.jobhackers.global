@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "JobHackers",
   "version": "0.3.0",
-  "description": "Capture the careers page you're on \u2014 one posting or a whole list \u2014 into your JobHackers Pipeline inbox.",
+  "description": "Capture job postings into your JobHackers inbox, and fill application forms from your CV. You review and submit.",
   "action": {
     "default_popup": "popup.html",
     "default_title": "JobHackers",
