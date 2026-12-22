@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { allPages, sectionTabs, sidebarItems, tabItems } from "../lib/nav";
+import { FLOW_GROUPS, flowCrumb } from "../lib/flow/steps";
 
 // Every destination the 17-row sidebar had before the regroup — each must still be one click away.
 // Portals and Scheduled scans became True North › Target companies (their old URLs redirect there). LinkedIn, Documents and
@@ -16,30 +17,38 @@ test("no page drops out: every old destination is in the palette and reachable f
   const tabs = BEFORE.flatMap((h) => sectionTabs(h)?.tabs.map((t) => t.href) ?? []);
   for (const href of BEFORE.filter((h) => h !== "/settings" && h !== "/workspace")) assert.ok(rows.includes(href) || tabs.includes(href), `${href} has no row or tab`);
   // The applicant flow's new pages are rows and palette destinations too.
-  for (const href of ["/evaluate", "/apply", "/interview", "/close"]) { assert.ok(palette.includes(href), `${href} missing from the palette`); assert.ok(rows.includes(href), `${href} has no row`); }
+  const flowTabs = ["/explore", "/apply"].flatMap((h) => sectionTabs(h)?.tabs.map((t) => t.href) ?? []);
+  for (const href of ["/evaluate", "/apply", "/interview", "/close"]) { assert.ok(palette.includes(href), `${href} missing from the palette`); assert.ok(rows.includes(href) || flowTabs.includes(href), `${href} has no row or tab`); }
 });
 
-test("sidebar: 11 rows for members, Admin only for admins; Career tools is hidden", () => {
-  assert.deepEqual(sidebarItems("").map((i) => i.label), ["Today", "Triage", "Evaluate", "Application kit", "Follow-ups", "Interview kit", "Close the deal", "Board", "Analytics", "True North", "Artefacts"]);
-  assert.equal(sidebarItems("", true).length, 12);
+test("sidebar: 9 rows for members, Admin only for admins; Career tools is hidden", () => {
+  assert.deepEqual(sidebarItems("").map((i) => i.label), ["Today", "Find jobs", "Apply", "Interview kit", "Close the deal", "Board", "Analytics", "True North", "Artefacts"]);
+  assert.equal(sidebarItems("", true).length, 10);
   assert.ok(!allPages(true).some((p) => p.href === "/tools"), "Career tools should be off the palette");
   assert.ok(!sidebarItems("").some((i) => i.key === "admin"));
 });
 
 test("sidebar groups follow the flow, and rows carry no counts", () => {
   const groups = [...new Set(sidebarItems("").map((i) => i.group ?? null))];
-  assert.deepEqual(groups, [null, "Find jobs", "Apply", "Meet & convince", "Funnel", "You"]);
+  assert.deepEqual(groups, [null, "Find & Apply", "Meet & convince", "Funnel", "You"]);
+  assert.deepEqual(sidebarItems("").filter((i) => i.group === "Find & Apply").map((i) => i.label), ["Find jobs", "Apply"]);
+  // The page crumbs name the same group and rows, and number the groups from 02 (Today is entry 1).
+  assert.deepEqual(FLOW_GROUPS, groups.slice(1, -1));
+  assert.equal(flowCrumb("triage"), "02 Find & Apply › Find jobs");
+  assert.equal(flowCrumb("apply", "Tailor outreach"), "02 Find & Apply › Apply › Tailor outreach");
+  assert.equal(flowCrumb("interview"), "03 Meet & convince");
+  assert.equal(flowCrumb("board", "Board"), "04 Funnel › Board");
   for (const i of sidebarItems("")) assert.ok(!/\d/.test(i.label), `${i.label} shows a count`);
 });
 
 test("a row is active on every page it groups", () => {
   const activeKey = (p: string) => sidebarItems(p).find((i) => i.active)?.key;
-  assert.equal(activeKey("/explore"), "triage");
-  assert.equal(activeKey("/pipeline/new"), "triage");
-  assert.equal(activeKey("/evaluate"), "evaluate");
-  assert.equal(activeKey("/pipeline/compare"), "evaluate");
-  assert.equal(activeKey("/apply"), "kit");
-  assert.equal(activeKey("/followups"), "followups");
+  assert.equal(activeKey("/explore"), "find");
+  assert.equal(activeKey("/pipeline/new"), "find");
+  assert.equal(activeKey("/evaluate"), "find");
+  assert.equal(activeKey("/pipeline/compare"), "find");
+  assert.equal(activeKey("/apply"), "apply");
+  assert.equal(activeKey("/followups"), "apply");
   assert.equal(activeKey("/interview"), "interview");
   assert.equal(activeKey("/close"), "close");
   assert.equal(activeKey("/pipeline"), "board");
@@ -62,11 +71,26 @@ test("a row is active on every page it groups", () => {
 test("section tabs show only on grouped pages, with the current one active", () => {
   assert.equal(sectionTabs("/pipeline"), null);
   assert.equal(sectionTabs("/today"), null);
-  assert.equal(sectionTabs("/explore"), null);
+  assert.equal(sectionTabs("/interview"), null);
+  assert.equal(sectionTabs("/pipeline/abc"), null);
   const t = sectionTabs("/profile/target-companies")!;
   assert.equal(t.section.label, "True North");
   assert.deepEqual(t.tabs.map((x) => x.href), ["/profile/narrative", "/profile/targets", "/profile/target-companies", "/intake"]);
   assert.deepEqual(t.tabs.filter((x) => x.active).map((x) => x.label), ["Target companies"]);
+});
+
+test("Find & Apply: Find jobs = Triage · Evaluate, Apply = Application kit · Follow-ups", () => {
+  const activeTab = (p: string) => sectionTabs(p)!.tabs.filter((x) => x.active).map((x) => x.label);
+  assert.equal(sectionTabs("/explore")!.section.label, "Find jobs");
+  assert.deepEqual(sectionTabs("/explore")!.tabs.map((x) => x.href), ["/explore", "/evaluate"]);
+  assert.deepEqual(activeTab("/explore"), ["Triage"]);
+  assert.deepEqual(activeTab("/pipeline/new"), ["Triage"]);
+  assert.deepEqual(activeTab("/evaluate"), ["Evaluate"]);
+  assert.deepEqual(activeTab("/pipeline/compare"), ["Evaluate"]);
+  assert.equal(sectionTabs("/apply")!.section.label, "Apply");
+  assert.deepEqual(sectionTabs("/followups")!.tabs.map((x) => x.href), ["/apply", "/followups"]);
+  assert.deepEqual(activeTab("/apply"), ["Application kit"]);
+  assert.deepEqual(activeTab("/followups"), ["Follow-ups"]);
 });
 
 test("Artefacts: CV, Article digest and Import; Story bank lives under Interview, LinkedIn/Documents/Preparation are off the menu", () => {

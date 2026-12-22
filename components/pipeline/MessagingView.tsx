@@ -107,7 +107,7 @@ export default function MessagingView() {
 
   return (
     <div className="max-w-[960px] space-y-6">
-      <PageHeader eyebrow={flowCrumb("followups", "Follow-ups")} title="Follow-ups" intro="After you submit: nudges, replies, people writing to you. A reply only suggests a status; you confirm it. Nothing sends until you press Send."
+      <PageHeader eyebrow={flowCrumb("followups")} title="Follow-ups" intro="After you submit: nudges, replies, people writing to you. A reply only suggests a status; you confirm it. Nothing sends until you press Send."
         actions={<>
           {linked.length > 0 && <button type="button" onClick={checkReplies} disabled={syncing} className="fl-btn" title={`Look for replies in ${linked.map((a) => a.account.email).join(", ")}`}>{syncing ? "Checking…" : "Check replies"}</button>}
           <MoreMenu buttonClassName="fl-btn" items={[

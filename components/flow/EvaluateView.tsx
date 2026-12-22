@@ -15,7 +15,7 @@ import { evaluateCard } from "@/lib/flow/evaluate";
 
 const BAND_TONE: Record<ScoreBand, string> = { strong_apply: "fl-tone-green", apply: "fl-tone-green", maybe: "fl-tone-amber", skip: "fl-tone-red" };
 
-// 01 Find jobs › Evaluate: roles with a full report and no kit draft yet (lib/flow/steps.ts), highest score first.
+// 02 Find & Apply › Find jobs › Evaluate: roles with a full report and no kit draft yet (lib/flow/steps.ts), highest score first.
 // Decide each: Start application → (opens kit step 1, Company research; the role moves to Apply once that draft is
 // saved — no status write) or Skip (the application page's "Mark as Skip"). Nothing here runs a model. The page is
 // only the decisions: scanning and Add a job live on Triage and in the sidebar.

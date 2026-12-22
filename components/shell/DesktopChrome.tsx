@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import type { TabItem } from "./MobileChrome";
+import { FIRST_GROUP_NO } from "@/lib/flow/steps";
 
 // Desktop shell chrome — the left sidebar, as the applicant-flow mockup draws it (ux-mockup/flow.html).
 export const DESKTOP_SIDEBAR_WIDTH = 240;
@@ -36,9 +37,10 @@ export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, be
       <div className="flex items-center justify-between gap-2 pb-4 pl-2">{brand}{bell}</div>
       {search && <div className="mb-3">{search}</div>}
       {action && <div className="mb-4">{action}</div>}
-      {/* Grouped rows: a numbered heading ("01 Find jobs") over its rows, 16px between groups, none within. */}
+      {/* Grouped rows: a numbered heading ("02 Find & Apply") over its rows, 16px between groups, none within.
+          Today is entry 1 and carries no heading, so the headings count from FIRST_GROUP_NO. */}
       <nav className="-mx-1 flex-1 space-y-4 overflow-y-auto px-1" aria-label="Primary">
-        {(() => { let n = 0; return groupTabs(items).map(({ group, items: list }, gi) => (
+        {(() => { let n = FIRST_GROUP_NO - 1; return groupTabs(items).map(({ group, items: list }, gi) => (
           <div key={group ?? gi}>
             {group && <p className="fl-eyebrow flex items-center gap-2 px-2 pb-1"><span className="font-mono tracking-normal" aria-hidden>{String(++n).padStart(2, "0")}</span>{group}</p>}
             {list.map((item) => (

@@ -37,7 +37,7 @@ interface Seen { dismissed?: Record<string, string> }
 // the brief) and lands in the Pipeline inbox: 3.5 or more as a row, already triaged; below under "Needs review"
 // (components/pipeline/InboxView.tsx, /api/discover/score). The latest scan is kept (users/{uid}/discover/lastScan),
 // so the page reopens on it; a kept scan's new roles wait here as Unscored.
-// The page is Triage (01 Find jobs): Scan now and Add a job in the header, one scan line under it, the inbox as the
+// The page is Triage (02 Find & Apply › Find jobs): Scan now and Add a job in the header, one scan line under it, the inbox as the
 // body (Evaluate · Skip per row), and the scan's own detail folded below.
 export default function DiscoverView() {
   const p = usePipeline();
