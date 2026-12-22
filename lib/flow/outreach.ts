@@ -4,12 +4,14 @@
 export const OUTREACH_TOOLS = [
   { key: "research", label: "Company research", body: "What they build, what moved lately, and your angle." },
   { key: "people", label: "People research", body: "The hiring manager, recruiter or peer to write to." },
-  { key: "email", label: "Email outreach", body: "A first email to that person, sent from your own mailbox." },
+  { key: "email", label: "Outreach", body: "An email from your own mailbox, or a LinkedIn note, to that person." },
 ] as const;
 export type OutreachToolKey = (typeof OUTREACH_TOOLS)[number]["key"];
 
 /** The URL param that names the open tool. */
 export const OUTREACH_PARAM = "tool";
+/** Outreach opened on one person (People research › Write to them): their contact id. */
+export const OUTREACH_TO_PARAM = "to";
 
 export function outreachTool(param: string | null | undefined): OutreachToolKey {
   return OUTREACH_TOOLS.find((t) => t.key === param)?.key ?? OUTREACH_TOOLS[0].key;

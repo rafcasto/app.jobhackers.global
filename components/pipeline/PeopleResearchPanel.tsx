@@ -6,7 +6,6 @@ import { Check, ExternalLink } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { createDoc, patchDoc, paths } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
-import { threadFor } from "@/lib/pipeline/cadence";
 import { linkPatch, onApplication } from "@/lib/pipeline/contacts";
 import { parseStopNote } from "@/lib/pipeline/evaluation";
 import { PEOPLE_MAX_SEARCHES, linkedinSearchUrl, parsePeople, peopleAsk, savedMatch, targetNotes, warmLeads, type PersonTarget } from "@/lib/pipeline/peopleResearch";
@@ -14,7 +13,6 @@ import { CONTACT_TYPE_LABEL } from "@/lib/pipeline/stages";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Contact } from "@/lib/pipeline/types";
 import { ApplicationContacts } from "./ApplicationPeople";
-import ComposerSheet from "./ComposerSheet";
 import { fmtDate } from "./shared";
 
 const noop = () => {};
@@ -23,18 +21,18 @@ const sameCompany = (a: string, b: string) => a.trim().toLowerCase() === b.trim(
 // People research: career-ops' contacto, the half that finds the person (lib/pipeline/peopleResearch.ts). In the
 // mode's own order: someone you already know at the company first (Step 0), then ONE person confirmed on the public
 // web in at most three searches (Steps 1–3), any others that search happened to confirm (Step 6), and nothing saved
-// until you press Save (Step 7). The first message to a saved person is the composer's (Step 4). Rendered inside
+// until you press Save (Step 7). The first message to a saved person (Step 4) is the Outreach tab's: each person here
+// links to it, and can be corrected in place (an email address, a LinkedIn URL) before you write. Rendered inside
 // <SheetInline fixed>: the same header, body and sticky action as the other two outreach tools.
-export default function PeopleResearchPanel({ app, pipeline, emailHref }: { app: Application; pipeline: Pipeline; emailHref: string }) {
+/** `outreachHref`: the Outreach tab, opened on that person. */
+export default function PeopleResearchPanel({ app, pipeline, outreachHref }: { app: Application; pipeline: Pipeline; outreachHref: (contactId: string) => string }) {
   const uid = pipeline.uid;
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [composeId, setComposeId] = useState<string | null>(null);
 
   const warm = useMemo(() => warmLeads(pipeline.contacts, app), [pipeline.contacts, app]);
   const found = app.people ?? null;
-  const composeFor = composeId ? pipeline.contacts.find((c) => c.id === composeId) ?? null : null;
 
   async function find() {
     if (!pipeline.user || !uid) return;
@@ -105,14 +103,9 @@ export default function PeopleResearchPanel({ app, pipeline, emailHref }: { app:
             </section>
           )}
 
-          <ApplicationContacts app={app} pipeline={pipeline} title="On this role"
+          <ApplicationContacts app={app} pipeline={pipeline} title="On this role" editable
             empty="No one yet. Find someone below, or add a person you already have in mind."
-            rowAction={(c) => (
-              <>
-                <button type="button" className="quiet text-xs" onClick={() => setComposeId(c.id)}>LinkedIn note</button>
-                {c.email?.includes("@") && <Link href={emailHref} className="quiet text-xs">Email</Link>}
-              </>
-            )} />
+            rowAction={(c) => <Link href={outreachHref(c.id)} className="quiet text-xs">Write to them</Link>} />
 
           <section className="space-y-3" aria-label="Found on the public web" aria-live="polite">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -141,7 +134,6 @@ export default function PeopleResearchPanel({ app, pipeline, emailHref }: { app:
           {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
         </div>
       </Sheet>
-      {composeFor && <ComposerSheet thread={threadFor(composeFor, pipeline.touches, app, pipeline.cadence, pipeline.today)} pipeline={pipeline} onClose={() => setComposeId(null)} />}
     </>
   );
 }

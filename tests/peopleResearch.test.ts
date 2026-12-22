@@ -9,8 +9,8 @@ import type { Contact } from "../lib/pipeline/types";
 
 const contact = (c: Partial<Contact>): Contact => ({ id: "c", name: "Sam Lee", company: "Acme", type: "recruiter", ...c });
 
-test("Tailor outreach lists Company research, People research, Email outreach — in that order", () => {
-  assert.deepEqual(OUTREACH_TOOLS.map((t) => t.label), ["Company research", "People research", "Email outreach"]);
+test("Tailor outreach lists Company research, People research, Outreach — in that order", () => {
+  assert.deepEqual(OUTREACH_TOOLS.map((t) => t.label), ["Company research", "People research", "Outreach"]);
   const step = flowPage("apply").steps.find((s) => s.key === "outreach")!;
   assert.deepEqual(step.tools.map((t) => (t.kind === "route" ? t.route : t.slug)), ["research", "people", "email"]);
   assert.equal(resolveTool({ kind: "route", route: "people" }, "a 1").href, "/apply?id=a%201&step=outreach&tool=people");
