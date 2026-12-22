@@ -4,6 +4,7 @@ import { appHref } from "@/lib/pipeline/routes";
 import { INTERVIEW, KIT, kitStarted } from "@/lib/pipeline/kitTools";
 import { isPitch } from "@/lib/pipeline/pitch";
 import { outreachHref } from "./outreach";
+import { interviewHref } from "./interview";
 
 // The applicant flow (docs/ux/APPLICANT_FLOW_PLAN.md §1) as data: page → steps → tools. One source for the flow pages,
 // their tests and the palette. Pages only link into what exists: each tool opens an application-page panel or an
@@ -22,9 +23,9 @@ export const ROUTES = {
   // career-ops' apply, run by the browser extension in the member's own tab: ?run=fill opens the panel on the kit page.
   "fill-form": { label: "Fill the form for me", body: "The extension reads the form in your tab, drafts each answer from your CV and types them in. You check it and submit.", href: (id: string) => `/apply?id=${encodeURIComponent(id)}&step=submit&run=fill` },
   "apply-checklist": { label: "Apply checklist", body: "The posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.", href: (id: string) => appHref(id, "apply") },
-  "story-bank": { label: "Story bank", body: "Your STAR+R stories. Interview prep picks which one answers which question; the same bank serves every application.", href: (id: string) => `/story-bank?from=${encodeURIComponent(appHref(id, "interview"))}` },
-  // AssessmentsPanel renders in the application page's Interview section; OutcomePanel in its Status section.
-  assessments: { label: "Assessments", body: "Got a skills test or a take-home? Log it here — it's its own step, not a status.", href: (id: string) => `${appHref(id, "interview")}#assessments` },
+  "story-bank": { label: "Story bank", body: "Your STAR+R stories. Interview prep picks which one answers which question; the same bank serves every application.", href: (id: string) => interviewHref(id, "star") },
+  // Both open in the Interview kit's own steps. OutcomePanel renders in the application page's Status section.
+  assessments: { label: "Assessments", body: "Got a skills test or a take-home? Log it here — it's its own step, not a status.", href: (id: string) => interviewHref(id, "prep", "assessments") },
   outcome: { label: "Outcome", body: "Accept, withdraw, or record a rejection.", href: (id: string) => `${appHref(id)}#outcome` },
   // A pitch's step 4: the gambit report holds the package (cold email, LinkedIn DM, one-page memo) and the decision-maker.
   "pitch-package": { label: "Pitch package", body: "Cold email, LinkedIn message and a one-page memo, from the gambit report.", href: (id: string) => appHref(id, "evaluation") },
