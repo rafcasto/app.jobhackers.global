@@ -61,8 +61,8 @@ test("tools resolve to the existing application routes", () => {
   assert.equal(resolveTool({ kind: "route", route: "apply-checklist" }, "a1").href, "/pipeline/a1/apply");
   assert.equal(resolveTool({ kind: "route", route: "cv-studio" }, "a1").href, "/pipeline/a1/cv-studio");
   assert.equal(resolveTool({ kind: "route", route: "latex" }, "a1").href, "/pipeline/a1/latex");
-  assert.match(resolveTool({ kind: "route", route: "story-bank" }, "a1").href, /^\/story-bank\?from=/);
-  assert.equal(resolveTool({ kind: "route", route: "assessments" }, "a1").href, "/pipeline/a1/interview#assessments");
+  assert.equal(resolveTool({ kind: "route", route: "story-bank" }, "a1").href, "/interview?id=a1&step=star");
+  assert.equal(resolveTool({ kind: "route", route: "assessments" }, "a1").href, "/interview?id=a1&step=prep&tool=assessments");
   assert.equal(resolveTool({ kind: "route", route: "outcome" }, "a1").href, "/pipeline/a1#outcome");
   assert.throws(() => resolveTool({ kind: "kit", slug: "nope" }, "a1"));
 });
@@ -156,4 +156,37 @@ test("Tailor CV lists Tailored CV, CV PDF, CV Studio — in that order, each ope
   assert.equal(cvTool(null), "tailored");
   assert.equal(cvTool("email"), "tailored", "another step's tool falls back to the first");
   assert.equal(cvTool("pdf"), "pdf");
+});
+
+test("Interview kit: Preparation lists four tools in order, each open in the kit page; the other steps hold one", async () => {
+  const { PREP_TOOLS, STORY_TOOLS, DEBRIEF_TOOLS, FLAG_TOOLS, interviewHref, prepTool } = await import("../lib/flow/interview");
+  assert.deepEqual(PREP_TOOLS.map((t) => t.label), ["Interview prep", "Prep plan", "Practice a round", "Assessments"]);
+  assert.deepEqual(flowPage("interview").steps.map((s) => s.key), ["prep", "star", "debrief", "flags"]);
+  assert.deepEqual([STORY_TOOLS, DEBRIEF_TOOLS, FLAG_TOOLS].map((t) => t.length), [1, 1, 1]);
+  assert.equal(prepTool(null), "prep");
+  assert.equal(prepTool("studio"), "prep", "another step's tool falls back to the first");
+  assert.equal(prepTool("practice"), "practice");
+  assert.equal(interviewHref("a 1", "prep", "plan"), "/interview?id=a%201&step=prep&tool=plan");
+  assert.equal(interviewHref("a1", "debrief"), "/interview?id=a1&step=debrief");
+});
+
+test("Interview kit: each tool says where it stands", async () => {
+  const { prepStatus, storyCount, storyStatus, debriefStatus, flagStatus } = await import("../lib/flow/interview");
+  assert.deepEqual(prepStatus({}), {
+    prep: { text: "Not started", done: false }, plan: { text: "Not started", done: false },
+    practice: { text: "Not started", done: false }, assessments: { text: "None logged", done: false },
+  });
+  const row = { kind: "skills-test" } as never;
+  assert.deepEqual(prepStatus({ interviewPrep: "x", interviewPlan: "x", practice: "x", assessments: [row, row] }), {
+    prep: { text: "Done", done: true }, plan: { text: "Planned", done: true },
+    practice: { text: "Practised", done: true }, assessments: { text: "2 logged", done: true },
+  });
+  assert.equal(prepStatus({ interviewPrep: "  " }).prep.done, false, "whitespace is not a draft");
+  assert.equal(storyCount("A\nS: x\n\n\nB\nS: y\n"), 2);
+  assert.deepEqual(storyStatus(undefined), { text: "No stories yet", done: false });
+  assert.deepEqual(storyStatus("A\nS: x"), { text: "1 story", done: true });
+  assert.equal(storyStatus("A\n\nB").text, "2 stories");
+  assert.deepEqual(debriefStatus({ debrief: "x" }), { text: "Done", done: true });
+  assert.deepEqual(flagStatus({ redFlags: "x" }), { text: "Checked", done: true });
+  assert.deepEqual(flagStatus({}), { text: "Not started", done: false });
 });
