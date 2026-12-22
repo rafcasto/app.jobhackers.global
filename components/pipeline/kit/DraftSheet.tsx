@@ -25,7 +25,7 @@ const versionLabel = (v: DraftVersion) => `Version ${v.n}${v.at ? ` · ${new Dat
  *  There is no Save: every finished run is written to the row as a new version, and the member picks which version is in use.
  *  The slow drafts (lib/pipeline/draftRunState.ts BACKGROUND_DRAFTS) run on the server — the sheet can be closed while
  *  they do, and the bell says when they're ready; the rest stream here and save as they land. */
-export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, runningLabel = "Drafting…", againLabel = "Draft again", inputs, buildAsk, ready = true, notReady, needsMaster = true, prelude, after }: {
+export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, runningLabel = "Drafting…", againLabel = "Draft again", inputs, buildAsk, ready = true, notReady, needsMaster = true, prelude, after, hideDraft = false }: {
   app: Application; pipeline: Pipeline; onClose: () => void;
   mode: Mode; saveKey: DraftKey;
   title: string; eyebrow: string; description: string;
@@ -46,6 +46,8 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
   prelude?: ReactNode;
   /** Rendered under the draft once it is complete — an action on what was drafted (the plan's calendar file). */
   after?: (text: string) => ReactNode;
+  /** The draft is not shown as text: `after` is its only view (the email, as a subject and a message you edit). */
+  hideDraft?: boolean;
 }) {
   const uid = pipeline.uid;
   const background = isBackgroundDraft(saveKey);
@@ -155,7 +157,7 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
         {inputs && <section className="space-y-4" aria-label="Your inputs">{inputs}</section>}
         {!ready && notReady && <p className="text-sm text-jh-mute">{notReady}</p>}
         {background && running && <p className="fact" role="status">This runs on our server. You can close this and carry on: the bell tells you when it&rsquo;s ready, and it saves itself{current ? " as a new version" : ""}.</p>}
-        {text && !running && (
+        {text && !running && !hideDraft && (
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={copy} className="btn-secondary btn-sm"><Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {copied ? "Copied" : "Copy"}</button>
             <button type="button" onClick={download} className="btn-secondary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download .md</button>
@@ -175,11 +177,14 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
             <p className="text-xs text-jh-mute">Every run is kept as a version (the last {VERSION_CAP}). The one you pick is the one this row uses{printDoc ? " and prints" : ""}.</p>
           </div>
         )}
-        <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-blockquote:border-jh-line prose-blockquote:text-jh-ink prose-blockquote:not-italic" aria-live="polite">
+        {hideDraft ? (
+          running ? <p className="flex items-center gap-2 text-sm text-jh-mute" role="status"><span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-jh-mute" aria-hidden /> Reading your documents and the posting, then writing it…</p>
+          : !text ? <p className="text-sm text-jh-mute">Nothing drafted yet.</p> : null
+        ) : <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-blockquote:border-jh-line prose-blockquote:text-jh-ink prose-blockquote:not-italic" aria-live="polite">
           {text ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown> : running ? <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading your documents and the posting…</p> : <p className="text-sm text-jh-mute not-prose">Nothing drafted yet.</p>}
-        </div>
+        </div>}
         {/* clean-markers.mjs: before it is copied or downloaded. */}
-        {text && !running && <MarkerAudit text={text} onClean={(t) => void clean(t)} />}
+        {text && !running && !hideDraft && <MarkerAudit text={text} onClean={(t) => void clean(t)} />}
         {text && !running && after?.(text)}
         {shownError && <p role="alert" className="text-sm text-jh-red">{shownError}</p>}
       </div>

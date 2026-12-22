@@ -7,14 +7,14 @@ import PeopleResearchPanel from "@/components/pipeline/PeopleResearchPanel";
 import { onApplication } from "@/lib/pipeline/contacts";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application } from "@/lib/pipeline/types";
-import { OUTREACH_PARAM, OUTREACH_TOOLS, outreachTool, type OutreachToolKey } from "@/lib/flow/outreach";
+import { OUTREACH_PARAM, OUTREACH_TO_PARAM, OUTREACH_TOOLS, outreachTool, type OutreachToolKey } from "@/lib/flow/outreach";
 import StepSubmenu, { type SubmenuStatus } from "./StepSubmenu";
 import { useFlowParams } from "./useFlowParams";
 
 const noop = () => {};
 
 // Application kit › Tailor outreach: a submenu of three tools in the order you use them — Company research, People
-// research, Email outreach — each open in the page (?tool=), so the step never sends you off to the application's own
+// research, Outreach — each open in the page (?tool=), so the step never sends you off to the application's own
 // page and back. Each tab says where it stands; the tools themselves are the same ones the application page opens.
 export default function OutreachStep({ app, pipeline, num, heading, intro }: { app: Application; pipeline: Pipeline; num: number; heading: string; intro?: string }) {
   const { params, hrefWith } = useFlowParams();
@@ -30,8 +30,8 @@ export default function OutreachStep({ app, pipeline, num, heading, intro }: { a
     <StepSubmenu num={num} heading={heading} intro={intro} tools={OUTREACH_TOOLS} current={current} status={status}>
       <SheetInline fixed>
         {current === "research" && <ResearchSheet app={app} pipeline={pipeline} onClose={noop} />}
-        {current === "people" && <PeopleResearchPanel app={app} pipeline={pipeline} emailHref={hrefWith({ [OUTREACH_PARAM]: "email" })} />}
-        {current === "email" && <EmailSheet app={app} pipeline={pipeline} onClose={noop} findPeopleHref={hrefWith({ [OUTREACH_PARAM]: "people" })} />}
+        {current === "people" && <PeopleResearchPanel app={app} pipeline={pipeline} outreachHref={(contactId) => hrefWith({ [OUTREACH_PARAM]: "email", [OUTREACH_TO_PARAM]: contactId })} />}
+        {current === "email" && <EmailSheet app={app} pipeline={pipeline} onClose={noop} initialContactId={params.get(OUTREACH_TO_PARAM)} findPeopleHref={hrefWith({ [OUTREACH_PARAM]: "people" })} />}
       </SheetInline>
     </StepSubmenu>
   );

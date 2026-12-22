@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight, Link2, Paperclip, Plus, RefreshCw, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Link2, Paperclip, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { patchDoc, paths } from "@/lib/firestore/db";
 import { syncMailReplies } from "@/lib/mail/client";
@@ -16,12 +16,15 @@ import { Mono, SectionHeading, fmtDate } from "./shared";
 // roles); this page shows only the mail the sync placed on this one (lib/mail/attribute.ts) — or that the member moved here.
 
 /** Contacts on the application, with Link existing · Add new · take off. `rowAction`: what a caller offers on each
- *  person (People research: a LinkedIn note, an email). `title` and `empty` reword the section where it sits. */
-export function ApplicationContacts({ app, pipeline, title = "People", empty = "No one linked yet. Link the recruiter or hiring manager to send email from the Kit and see their mail here.", rowAction }: { app: Application; pipeline: Pipeline; title?: string; empty?: string; rowAction?: (c: Contact) => ReactNode }) {
+ *  person (People research: a link to Outreach). `editable`: each person can be opened and corrected in place.
+ *  `title` and `empty` reword the section where it sits. */
+export function ApplicationContacts({ app, pipeline, title = "People", empty = "No one linked yet. Link the recruiter or hiring manager to send email from the Kit and see their mail here.", rowAction, editable = false }: { app: Application; pipeline: Pipeline; title?: string; empty?: string; rowAction?: (c: Contact) => ReactNode; editable?: boolean }) {
   const contacts = useMemo(() => pipeline.contacts.filter((c) => onApplication(c, app.id)).sort((a, b) => a.name.localeCompare(b.name)), [pipeline.contacts, app.id]);
   const [linking, setLinking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const editing = editId ? contacts.find((c) => c.id === editId) ?? null : null;
 
   async function unlink(c: Contact) {
     if (!pipeline.uid) return;
@@ -48,11 +51,12 @@ export function ApplicationContacts({ app, pipeline, title = "People", empty = "
               <li key={c.id} className="row grid-cols-[minmax(0,1fr)_auto] items-center">
                 <span className="min-w-0">
                   <span className="block truncate font-display text-ui font-semibold text-jh-ink">{c.name}</span>
-                  <span className="block truncate text-sm text-jh-mute">{[c.title, c.email || "no email"].filter(Boolean).join(" · ")}{others ? ` · on ${others} other role${others === 1 ? "" : "s"}` : ""}</span>
+                  <span className="block truncate text-sm text-jh-mute">{[c.title, c.email || "no email", editable && !c.linkedin ? "no LinkedIn" : ""].filter(Boolean).join(" · ")}{others ? ` · on ${others} other role${others === 1 ? "" : "s"}` : ""}</span>
                 </span>
                 <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                   {rowAction?.(c)}
                   <span className="pill-neutral">{CONTACT_TYPE_LABEL[c.type]}</span>
+                  {editable && <button type="button" className="icon-btn" onClick={() => setEditId(c.id)} aria-label={`Edit ${c.name}`} title="Edit details"><Pencil className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>}
                   {removing === c.id
                     ? <button type="button" className="quiet text-jh-red" onClick={() => unlink(c)} onBlur={() => setRemoving(null)}>Take off this role</button>
                     : <button type="button" className="icon-btn" onClick={() => unlink(c)} aria-label={`Take ${c.name} off this application`}><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>}
@@ -64,6 +68,7 @@ export function ApplicationContacts({ app, pipeline, title = "People", empty = "
       )}
       {linking && <LinkContactSheet app={app} pipeline={pipeline} onClose={() => setLinking(false)} onAddNew={() => { setLinking(false); setAdding(true); }} />}
       {adding && <ContactSheet pipeline={pipeline} onClose={() => setAdding(false)} initial={{ applicationId: app.id, company: app.company, type: "recruiter" }} />}
+      {editing && <ContactSheet key={editing.id} pipeline={pipeline} contact={editing} onClose={() => setEditId(null)} />}
     </section>
   );
 }

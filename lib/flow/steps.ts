@@ -14,7 +14,7 @@ export type FlowTool = { kind: "kit"; slug: string } | { kind: "interview"; slug
 
 /** Existing routes a step links to, with their own copy. `href` takes the application id. */
 export const ROUTES = {
-  // career-ops' contacto, the half that finds the person: opens in the kit page, between Company research and Email outreach.
+  // career-ops' contacto, the half that finds the person: opens in the kit page, between Company research and Outreach.
   people: { label: "People research", body: "Find the hiring manager, recruiter or peer to write to — from people you already know, then the public web.", href: (id: string) => outreachHref(id, "people") },
   "cv-studio": { label: "CV Studio", body: "Fine-tune the tailored CV's wording against the posting's keywords.", href: (id: string) => appHref(id, "cv-studio") },
   // Not in a step: the LaTeX export opens from the application's own page.
