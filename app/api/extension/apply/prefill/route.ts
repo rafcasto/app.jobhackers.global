@@ -8,7 +8,8 @@ export const maxDuration = 300;
 
 // An application form, read by the extension in the member's own tab → a drafted answer per field. career-ops' web
 // /api/apply/prefill: the planner drafts from the tailored CV and the profile; legal, visa, salary and demographic
-// questions come back blank unless the profile states the answer. Nothing is written anywhere, and nothing is typed
+// questions come back blank unless the profile states the answer or the member's answer library holds what they typed
+// for that question before. Nothing is written anywhere, and nothing is typed
 // into the form by this route — the member reviews first.
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   const out = await prefillForm({ uid: user.uid, email: user.email, applicationId, title, url, fields });
   if (!out.ok) return new Response(out.error, { status: out.status });
   const needs = Object.values(out.answers).filter((a) => a.needs_confirmation).length;
-  console.info(JSON.stringify({ at: "extension.apply.prefill", uid: user.uid, fields: fields.length, drafted: Object.values(out.answers).filter((a) => a.value).length, needs, cv: out.cv, truncated: out.truncated }));
+  console.info(JSON.stringify({ at: "extension.apply.prefill", uid: user.uid, fields: fields.length, drafted: Object.values(out.answers).filter((a) => a.value).length, needs, reused: out.reused, cv: out.cv, truncated: out.truncated }));
   const res: ApplyPrefillResponse = { v: CONTRACT_VERSION, company: out.company, role: out.role, answers: out.answers, truncated: out.truncated, cv: out.cv, cvPdf: out.cvPdf };
   return Response.json(res, { headers: { "cache-control": "no-store" } });
 }

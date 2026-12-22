@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Download, FileDown, PenLine } from "lucide-react";
-import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
+import { Sheet, SheetFooter, useSheetFixed } from "@/components/tracker/Sheet";
 import { paths, patchDoc, useLiveDoc } from "@/lib/firestore/db";
 import { runMode } from "@/lib/modes/client";
 import { parseCvEnvelope } from "@/lib/pdf/envelope";
@@ -24,7 +24,9 @@ type Phase = "idle" | "building" | "ready" | "rendering";
 // Input Schema) inside a <<cv-json>> envelope; the payload is saved on the row and previewed here through the same
 // template builder the server prints with; Download renders it to a PDF with headless Chromium and hands the file back.
 // The CV Studio's edits, when they belong to the saved payload, are what prints. Nothing is stored server-side.
-export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: { app: Application; pipeline: Pipeline; onClose: () => void; autoStart?: boolean }) {
+// `studioHref` (the kit page's Tailor CV): where the CV Studio is, when it is a tab beside this one.
+export default function PdfSheet({ app, pipeline, onClose, autoStart = false, studioHref }: { app: Application; pipeline: Pipeline; onClose: () => void; autoStart?: boolean; studioHref?: string }) {
+  const fixed = useSheetFixed();
   const [payload, setPayload] = useState<CvPayload | null>(() => parseSaved(app.cvPayload));
   const [format, setFormat] = useState<PageFormat>(app.cvPdfFormat ?? "a4");
   const [notes, setNotes] = useState(app.cvPdfNotes ?? "");
@@ -119,7 +121,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
   const canDownload = !!printed && !!preview && !preview.problem && !busy && facts?.verdict !== "block";
   const footer = payload
     ? <SheetFooter primary={{ label: phase === "rendering" ? "Rendering…" : "Download PDF", onClick: download, disabled: !canDownload, busy: phase === "rendering", busyLabel: "Rendering…" }} secondary={{ label: phase === "building" ? "Tailoring…" : "Build again", onClick: build, disabled: busy || !hasMaster }} />
-    : <SheetFooter primary={{ label: phase === "building" ? "Tailoring…" : "Build the PDF", onClick: build, disabled: busy || !hasMaster, busy: phase === "building", busyLabel: "Tailoring…" }} secondary={{ label: "Cancel", onClick: onClose }} />;
+    : <SheetFooter primary={{ label: phase === "building" ? "Tailoring…" : "Build the PDF", onClick: build, disabled: busy || !hasMaster, busy: phase === "building", busyLabel: "Tailoring…" }} secondary={fixed ? undefined : { label: "Cancel", onClick: onClose }} />;
 
   return (
     <Sheet title={`CV PDF — ${app.company}`} eyebrow={`Pipeline · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={busy} footer={footer}
@@ -133,7 +135,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false }: 
             <option value="a4">A4</option>
             <option value="letter">US Letter</option>
           </select>
-          {payload && !busy && <Link href={`/pipeline/${encodeURIComponent(app.id)}/cv-studio`} className="btn-secondary btn-sm"><PenLine className="h-4 w-4" strokeWidth={1.5} aria-hidden /> CV Studio</Link>}
+          {payload && !busy && <Link href={studioHref ?? `/pipeline/${encodeURIComponent(app.id)}/cv-studio`} className="btn-secondary btn-sm"><PenLine className="h-4 w-4" strokeWidth={1.5} aria-hidden /> CV Studio</Link>}
           {app.cvPdfAt && <span className="text-sm text-jh-mute">Last downloaded {fmtDate(app.cvPdfAt)}</span>}
           {downloaded && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Downloaded</p>}
         </div>

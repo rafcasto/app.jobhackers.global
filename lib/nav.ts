@@ -22,6 +22,8 @@ export const INTERVIEW_HREF = "/interview";
 export const CLOSE_HREF = "/close";
 export const PIPELINE_HREF = "/pipeline";
 export const FOLLOWUPS_HREF = "/followups";
+/** The answer library: what earlier application forms were filled with. Off the menu; opened from Fill & submit. */
+export const ANSWERS_HREF = "/answers";
 export const ANALYTICS_HREF = "/analytics";
 export const ADMIN_HREF = "/admin";
 /** New application (career-ops' web workspace) — the sidebar's "Add a job" button and the phone's middle tab. */
@@ -67,7 +69,7 @@ export const NAV: readonly NavSection[] = [
     { key: "evaluate", label: "Evaluate", href: EVALUATE_HREF, icon: Scale, also: ["/pipeline/compare"] },
   ] },
   { key: "apply", label: APPLY_LABEL, href: APPLY_HREF, icon: Package, group: FIND_APPLY_GROUP, tabs: [
-    { key: "kit", label: "Application kit", href: APPLY_HREF, icon: Package },
+    { key: "kit", label: "Application kit", href: APPLY_HREF, icon: Package, also: [ANSWERS_HREF] },
     { key: "followups", label: "Follow-ups", href: FOLLOWUPS_HREF, icon: Send },
   ] },
   { key: "interview", label: "Interview kit", href: INTERVIEW_HREF, icon: Mic, group: "Meet & convince", also: [STORY_BANK_HREF] },
@@ -124,6 +126,7 @@ export function allPages(isAdmin = false): { href: string; label: string }[] {
     else out.push({ href: s.href, label: `${s.label}${FORMERLY[s.key] ? ` (${FORMERLY[s.key]})` : ""}` });
   }
   out.push({ href: STORY_BANK_HREF, label: "Story bank · Interview" });
+  out.push({ href: ANSWERS_HREF, label: "Answer library · Apply" });
   out.push({ href: WORKSPACE_HREF, label: `${ADD_JOB_LABEL} · New application` });
   if (isAdmin) out.push({ href: ADMIN_HREF, label: "Admin" });
   out.push({ href: SETTINGS_HREF, label: SETTINGS_LABEL });

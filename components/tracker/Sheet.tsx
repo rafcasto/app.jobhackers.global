@@ -96,6 +96,9 @@ export function SheetInline({ children, fixed = false }: { children: ReactNode; 
   return <InlineCtx.Provider value={fixed ? "fixed" : "closable"}>{children}</InlineCtx.Provider>;
 }
 
+/** True inside <SheetInline fixed>: the sheet is a tab's view, so a Cancel or Close has nothing to go back to. */
+export const useSheetFixed = () => useContext(InlineCtx) === "fixed";
+
 // ---- Sheet ----------------------------------------------------------------------
 export function Sheet({
   title, onClose, children, size = "md", eyebrow, description, onBack, headerActions, footer, dirty = false, viewKey, bodyClassName = "", dock,

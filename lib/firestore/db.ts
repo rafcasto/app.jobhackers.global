@@ -48,6 +48,9 @@ export const paths = {
   extensionConnection: (uid: string) => doc(db, "users", uid, "extension", "connection"),
   /** The member's archetypes as the AI read them (lib/search/expand.ts) — written by the server, shown under the profile box and used by every scan. */
   searchProfile: (uid: string) => doc(db, "users", uid, "extension", "searchProfile"),
+  /** The answer library: what the member put on earlier application forms, one document per question (lib/apply/library.ts). Written by the server at each fill. */
+  answerLibrary: (uid: string) => collection(db, "users", uid, "answerLibrary"),
+  answerLibraryEntry: (uid: string, id: string) => doc(db, "users", uid, "answerLibrary", id),
 };
 
 export function useLiveCollection<T extends { id: string }>(uid: string | undefined, pathFn: (uid: string) => CollectionReference, orderField = "createdAt") {
