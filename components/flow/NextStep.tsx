@@ -13,7 +13,7 @@ export default function NextStep({ steps, final }: { steps: readonly { key: stri
   if (!next) return final ? <div className="mt-6 flex justify-end">{final}</div> : null;
   return (
     <div className="mt-6 flex justify-end">
-      <Link href={hrefWith({ step: next.key })} className="fl-btn">Next: {next.label} →</Link>
+      <Link href={hrefWith({ step: next.key, tool: null })} className="fl-btn">Next: {next.label} →</Link>
     </div>
   );
 }

@@ -117,7 +117,7 @@ export async function fillForm(tabId: number): Promise<ApplySession> {
   const s = await session(tabId);
   if (!s) throw new ApiError("Read the form first.", "server", 0);
   const answers = Object.fromEntries(Object.entries(s.answers).map(([id, a]) => [id, a.value]));
-  const gated = await applyGate({ fields: s.fields, answers, edited: s.edited });
+  const gated = await applyGate({ fields: s.fields, answers, edited: s.edited, applicationId: s.target.applicationId });
   // The file rides with the fill only when a résumé field asks for it. A failed fetch doesn't stop the text answers.
   const wantsCv = s.cvPdf && s.fields.some((f) => resumeField(f) && s.answers[f.id]?.value === APPLY_ATTACH_CV);
   const cv = wantsCv ? await applyCv(s.target.applicationId).catch(() => null) : null;

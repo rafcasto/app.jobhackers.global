@@ -14,13 +14,16 @@ import { extractKeywords } from "@/lib/pipeline/keywords";
 import { CoverageMeter, RewritePanel } from "./CvStudioParts";
 import { EmptyState, SectionHeading } from "./shared";
 
+const STUDIO_INTRO = "Every bullet of the tailored CV beside the cv.md bullet it was rewritten from. Keep the tailored wording, go back to the original, or write your own. The preview is the PDF.";
 const CHANGE_LABEL = { same: "as in cv.md", edited: "rewritten", new: "no matching bullet in cv.md" } as const;
 
 // career-ops' CV Studio, on the application's tailored CV (the PDF payload): every bullet beside the cv.md bullet it was
 // rewritten from; use the tailored wording, the original or your own; hide it, show it, add back what the tailor dropped;
 // the one-page preset and the conservative tone; the job-keyword coverage meter and an AI rewrite per bullet. The preview is the exact document the PDF prints. Saved on the row and
 // bound to this tailored CV — a regenerated CV starts clean.
-export default function CvStudioView({ id }: { id: string }) {
+// `embedded` (the kit page's Tailor CV): the Studio as a tab's panel — no page header, the bullets and the preview one
+// at a time (the column is half a page wide), and CV PDF is the tab beside it.
+export default function CvStudioView({ id, embedded }: { id: string; embedded?: { pdfHref: string } }) {
   const p = usePipeline();
   const app = p.applications.find((a) => a.id === id) ?? null;
   const { data: workbook } = useLiveDoc<Workbook>(p.uid ? paths.workbook(p.uid) : null);
@@ -44,6 +47,8 @@ export default function CvStudioView({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pane, setPane] = useState<"bullets" | "preview">("bullets");
+  const pdfHref = embedded?.pdfHref ?? (app ? appHref(app.id, "kit", "cv-pdf") : "");
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(editsFor(saved, hash));
 
   const update = (fn: (e: StudioEdits) => StudioEdits) => { setDraft(fn(JSON.parse(JSON.stringify(edits)))); setSavedAt(false); };
@@ -65,12 +70,19 @@ export default function CvStudioView({ id }: { id: string }) {
 
   if (p.loading) return <p className="text-jh-mute animate-pulse">Loading the CV Studio…</p>;
   if (!app) return <div className="card p-6"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
-  if (!payload || !doc) return <div className="card p-6"><EmptyState title="No tailored CV yet" body="Build the CV PDF first — the Studio edits that tailored CV bullet by bullet." action={<Link href={appHref(app.id, "kit", "cv-pdf")} className="btn-secondary btn-sm">Open CV PDF</Link>} /></div>;
+  if (!payload || !doc) return <div className="card p-6"><EmptyState title="No tailored CV yet" body="Build the CV PDF first — the Studio edits that tailored CV bullet by bullet." action={<Link href={pdfHref} className="btn-secondary btn-sm">Open CV PDF</Link>} /></div>;
 
   return (
-    <div className="space-y-6">
-      <PageHeader eyebrow={`${app.company} — ${app.role}`} title="CV Studio" intro="Every bullet of the tailored CV beside the cv.md bullet it was rewritten from. Keep the tailored wording, go back to the original, or write your own. The preview is the PDF."
-        actions={<Link href={appHref(app.id, "kit", "cv-pdf")} className="quiet">CV PDF</Link>} />
+    <div className={embedded ? "card space-y-6 px-5 py-6 sm:px-8" : "space-y-6"}>
+      {embedded ? (
+        <header className="border-b border-jh-line pb-5">
+          <h2 className="text-xl leading-tight md:text-2xl">CV Studio — {app.company}</h2>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-jh-mute">{STUDIO_INTRO}</p>
+        </header>
+      ) : (
+        <PageHeader eyebrow={`${app.company} — ${app.role}`} title="CV Studio" intro={STUDIO_INTRO}
+          actions={<Link href={pdfHref} className="quiet">CV PDF</Link>} />
+      )}
 
       {regenerated && <p className="fact">This CV was regenerated since your last visit, so earlier edits were cleared.</p>}
       {!base.entries.length && <p className="fact">No experience found in cv.md, so changes cannot be compared with your base CV.</p>}
@@ -88,8 +100,14 @@ export default function CvStudioView({ id }: { id: string }) {
 
       {coverage && <CoverageMeter coverage={coverage} />}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-6">
+      {embedded && (
+        <div className="flex gap-2" role="group" aria-label="View">
+          {(["bullets", "preview"] as const).map((v) => <button key={v} type="button" aria-pressed={pane === v} onClick={() => setPane(v)} className={pane === v ? "fl-btn-primary" : "fl-btn"}>{v === "bullets" ? "Bullets" : "Preview"}</button>)}
+        </div>
+      )}
+
+      <div className={embedded ? "" : "grid gap-6 lg:grid-cols-2"}>
+        <div className={`space-y-6 ${embedded && pane !== "bullets" ? "hidden" : ""}`}>
           {doc.sections.map((s) => (
             <section key={s.id} className="space-y-3" aria-label={s.title}>
               <SectionHeading>{s.title}</SectionHeading>
@@ -140,8 +158,8 @@ export default function CvStudioView({ id }: { id: string }) {
             </section>
           ))}
         </div>
-        <div className="lg:sticky lg:top-6 lg:self-start">
-          <p className="section-label mb-2">Preview</p>
+        <div className={embedded ? (pane === "preview" ? "" : "hidden") : "lg:sticky lg:top-6 lg:self-start"}>
+          {!embedded && <p className="section-label mb-2">Preview</p>}
           {preview && <iframe title="CV preview" srcDoc={preview} className="h-[80vh] w-full rounded-sm border border-jh-line bg-white" sandbox="" />}
         </div>
       </div>

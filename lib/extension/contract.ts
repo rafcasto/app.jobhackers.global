@@ -275,7 +275,7 @@ export interface ApplyPrefillResponse {
 export const APPLY_ATTACH_CV = "attach";
 /** The header /api/extension/apply/cv names the uploaded file in — what the employer sees. */
 export const HEADER_CV_FILE_NAME = "x-cv-file-name";
-export interface ApplyGateRequest { fields: ApplyField[]; answers: Record<string, string>; /** Field ids the member typed into: their word stands. */ edited: string[] }
+export interface ApplyGateRequest { fields: ApplyField[]; answers: Record<string, string>; /** Field ids the member typed into: their word stands. */ edited: string[]; /** The role the form is for, so the answer library can say where an answer came from. Older extensions do not send it. */ applicationId?: string }
 export interface ApplyGateResponse { v: typeof CONTRACT_VERSION; answers: Record<string, string>; /** Ids whose value was withheld: the profile doesn't state it and the member didn't type it. */ blanked: string[] }
 
 /** One field after the fill: did the value land. */

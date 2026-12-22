@@ -147,3 +147,13 @@ test("Skip notes: the application page's format under the apply line; Evaluate n
   assert.equal(kitSkipNote(4.2), "Skipped from the Application kit — scored 4.2");
   assert.equal(kitSkipNote(3.0), "Scored 3.0 — under the 4.0 apply line");
 });
+
+test("Tailor CV lists Tailored CV, CV Studio, CV PDF — in that order, each open in the kit page", async () => {
+  const { CV_TOOLS, cvHref, cvTool } = await import("../lib/flow/cv");
+  assert.deepEqual(CV_TOOLS.map((t) => t.label), ["Tailored CV", "CV Studio", "CV PDF"]);
+  assert.deepEqual(flowPage("apply").steps.find((s) => s.key === "cv")!.tools.map(id), ["kit:tailored-cv", "route:cv-studio", "kit:cv-pdf"]);
+  assert.equal(cvHref("a 1", "studio"), "/apply?id=a%201&step=cv&tool=studio");
+  assert.equal(cvTool(null), "tailored");
+  assert.equal(cvTool("email"), "tailored", "another step's tool falls back to the first");
+  assert.equal(cvTool("pdf"), "pdf");
+});

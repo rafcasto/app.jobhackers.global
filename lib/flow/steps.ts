@@ -17,6 +17,7 @@ export const ROUTES = {
   // career-ops' contacto, the half that finds the person: opens in the kit page, between Company research and Email outreach.
   people: { label: "People research", body: "Find the hiring manager, recruiter or peer to write to — from people you already know, then the public web.", href: (id: string) => outreachHref(id, "people") },
   "cv-studio": { label: "CV Studio", body: "Fine-tune the tailored CV's wording against the posting's keywords.", href: (id: string) => appHref(id, "cv-studio") },
+  // Not in a step: the LaTeX export opens from the application's own page.
   latex: { label: "LaTeX export", body: "Export your CV for Overleaf — a .tex file from your CV or your own .tex.", href: (id: string) => appHref(id, "latex") },
   // career-ops' apply, run by the browser extension in the member's own tab: ?run=fill opens the panel on the kit page.
   "fill-form": { label: "Fill the form for me", body: "The extension reads the form in your tab, drafts each answer from your CV and types them in. You check it and submit.", href: (id: string) => `/apply?id=${encodeURIComponent(id)}&step=submit&run=fill` },
@@ -48,7 +49,7 @@ export const FLOW: readonly FlowPage[] = [
   { key: "evaluate", label: "Evaluate", href: "/evaluate", group: "Find & Apply", row: "Find jobs", states: ["evaluated"], picker: { states: ["evaluated"], kit: "none" }, steps: [] },
   { key: "apply", label: "Application kit", href: "/apply", group: "Find & Apply", row: "Apply", states: ["evaluated"], picker: { states: ["evaluated"], kit: "started" }, steps: [
     { key: "outreach", label: "Tailor outreach", intro: "Get a person to look at you before you submit.", tools: [kit("research"), route("people"), kit("email")] },
-    { key: "cv", label: "Tailor CV", intro: "Reordered for this posting. Nothing invented.", tools: [kit("tailored-cv"), route("cv-studio"), route("latex"), kit("cv-pdf")] },
+    { key: "cv", label: "Tailor CV", intro: "Reordered for this posting. Nothing invented.", tools: [kit("tailored-cv"), route("cv-studio"), kit("cv-pdf")] },
     { key: "cover", label: "Tailor cover letter", intro: "You answer four questions, then it writes 350–420 words.", tools: [kit("cover-letter")] },
     { key: "submit", label: "Fill & submit", intro: "Answer the form, submit, then mark it applied.", sets: "applied", tools: [route("fill-form"), kit("answers"), route("apply-checklist")] },
   ] },

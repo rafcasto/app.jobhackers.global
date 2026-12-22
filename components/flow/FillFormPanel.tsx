@@ -13,7 +13,8 @@ import { appHref } from "@/lib/pipeline/routes";
 // in the member's own tab. This panel only names the role and opens the posting; the reading, the drafted answers and
 // the fill happen in the extension's popup, on the form. One primary action per state, and the limit is said up front:
 // nothing is submitted for them.
-export default function FillFormPanel({ app, onClose }: { app: Application; onClose: () => void }) {
+// Without `onClose` it is the step's own body (Fill & submit), so there is nothing to close back to.
+export default function FillFormPanel({ app, onClose }: { app: Application; onClose?: () => void }) {
   const ext = useExtensionBridge();
   const [opened, setOpened] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,14 +50,14 @@ export default function FillFormPanel({ app, onClose }: { app: Application; onCl
         ))}
       </ol>
 
-      <p className="mt-4 max-w-prose text-xs text-jh-mute">It never presses Submit, never ticks a consent box and never types a password. Visa, sponsorship, salary and demographic questions stay blank unless your profile states the answer.{app.tailoredCv ? "" : " No tailored CV on this role yet: answers come from your main CV."}</p>
+      <p className="mt-4 max-w-prose text-xs text-jh-mute">It never presses Submit, never ticks a consent box and never types a password. Visa, sponsorship, salary and demographic questions stay blank unless your profile states the answer or you typed it on an earlier form.{app.tailoredCv ? "" : " No tailored CV on this role yet: answers come from your main CV."}</p>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {blocker ? blocker.action : opened
           ? <Link href={checklist} className="fl-btn-primary">I submitted it →</Link>
           : <button type="button" onClick={() => void open()} disabled={busy} className="fl-btn-primary">{busy ? "Opening…" : "Open the form"}</button>}
         {opened && !blocker && <button type="button" onClick={() => void open()} disabled={busy} className="fl-btn">Open it again</button>}
-        <button type="button" onClick={onClose} className="fl-link ml-auto">Close</button>
+        {onClose && <button type="button" onClick={onClose} className="fl-link ml-auto">Close</button>}
       </div>
       {blocker && <p className="mt-3 max-w-prose text-sm text-jh-body">{blocker.text}</p>}
       {opened && !blocker && <p role="status" className="mt-3 flex max-w-prose items-start gap-2 text-sm text-rb-green-dark"><Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden /> Opened in a new tab. On the form, click the JobHackers icon. Come back here once you have submitted it.</p>}

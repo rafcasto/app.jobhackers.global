@@ -14,6 +14,10 @@ import { markPitchSent } from "@/lib/pipeline/pitchWrites";
 import KitPage from "./KitPage";
 import FillFormPanel from "./FillFormPanel";
 import OutreachStep from "./OutreachStep";
+import CvStep from "./CvStep";
+import StepSubmenu from "./StepSubmenu";
+import CoverSheet from "@/components/pipeline/kit/CoverSheet";
+import type { FlowStep } from "@/lib/flow/steps";
 import { useFlowParams } from "./useFlowParams";
 
 // 02 Find & Apply › Apply › Application kit: evaluated roles with a kit draft (lib/flow/steps.ts), one step at a time. ?run=research
@@ -34,12 +38,35 @@ export default function ApplyView() {
     <KitPage page="apply" pickerTitle="Applying to" include={include}
       empty={{ title: "No role picked yet", body: "Choose Start application → on an evaluated role.", action: <Link href="/evaluate" className="fl-btn-primary">Go to Evaluate</Link> }}
       focusExtra={(app, pipeline) => <SkipLink app={app} pipeline={pipeline} />}
-      // Tailor outreach is a submenu, not a list of links: Company research · People research · Email outreach, each open in the page.
-      stepBody={(app, pipeline, step, num) => step.key === "outreach" ? <OutreachStep key={app.id} app={app} pipeline={pipeline} num={num} heading={step.heading ?? step.label} intro={step.intro} /> : null}
+      // Every step opens its tools in the page: Tailor outreach and Tailor CV as a submenu of three, the cover letter and
+      // the form filler as the step's one tool. A pitch's Fill & submit keeps its list of links.
+      stepBody={(app, pipeline, step, num) => <StepBody key={`${app.id}:${step.key}`} app={app} pipeline={pipeline} step={step} num={num} />}
       override={(app, pipeline) => running && app.id === wanted ? <SheetInline><ResearchSheet app={app} pipeline={pipeline} onClose={() => router.replace(hrefWith({ run: null }))} /></SheetInline>
         : filling && app.id === wanted && !isPitch(app) ? <FillFormPanel app={app} onClose={() => router.replace(hrefWith({ run: null }))} /> : null}
       final={(app) => isPitch(app) ? <PitchSent app={app} pipeline={p} /> : <Link href={appHref(app.id, "apply")} className="fl-btn-primary">I applied →</Link>} />
   );
+}
+
+const noop = () => {};
+const COVER_TOOLS = [{ key: "cover", label: "Cover letter", body: "One press, then 350–420 words from your CV." }] as const;
+const FILL_TOOLS = [{ key: "fill", label: "Fill the form for me", body: "The extension fills the form in your own tab." }] as const;
+
+function StepBody({ app, pipeline, step, num }: { app: Application; pipeline: Pipeline; step: FlowStep; num: number }) {
+  const head = { app, pipeline, num, heading: step.heading ?? step.label, intro: step.intro };
+  if (step.key === "outreach") return <OutreachStep {...head} />;
+  if (step.key === "cv") return <CvStep {...head} />;
+  if (step.key === "cover") return (
+    <StepSubmenu num={num} heading={head.heading} intro={step.intro} tools={COVER_TOOLS} current="cover" status={{ cover: app.coverLetter ? { text: "Drafted", done: true } : { text: "Not started", done: false } }}>
+      <SheetInline fixed><CoverSheet app={app} pipeline={pipeline} onClose={noop} /></SheetInline>
+    </StepSubmenu>
+  );
+  if (step.key === "submit" && !isPitch(app)) return (
+    <StepSubmenu num={num} heading={head.heading} intro={step.intro} tools={FILL_TOOLS} current="fill">
+      <FillFormPanel app={app} />
+      <p className="mt-3 text-xs text-jh-mute">Filling it by hand? <Link href={appHref(app.id, "kit", "answers")} className="font-semibold text-jh-body hover:text-jh-ink">Draft the form answers</Link> or open the <Link href={appHref(app.id, "apply")} className="font-semibold text-jh-body hover:text-jh-ink">Apply checklist</Link>. What you fill in is saved to your <Link href="/answers" className="font-semibold text-jh-body hover:text-jh-ink">answer library</Link> for the next form.</p>
+    </StepSubmenu>
+  );
+  return null;
 }
 
 /** "I sent the pitch" → Speculative (career-ops' gambit Step 9). Not Applied; the role leaves the kit once it's sent. */
