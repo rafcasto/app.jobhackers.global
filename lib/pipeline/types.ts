@@ -65,6 +65,8 @@ export interface Application {
   followupRetired?: { setDate: string; note?: string } | null;
   /** The New application kit's outreach drafts (career-ops' web kit: recruiter note, hiring-manager message, referral, emails). */
   outreach?: Record<string, string> | null;
+  /** Outreach › LinkedIn note: the unsent draft to each contact on this role, by contact id. Cleared once marked sent (the touch keeps the text). */
+  linkedinNotes?: Record<string, string> | null;
   /** The CV Studio's edits on the tailored CV (lib/pipeline/cvStudio.ts), bound to the cvPayload they were made against. */
   cvStudioEdits?: StudioEdits | null;
   /** Career tools run on this row (ideas · hm-audit · ats), each answer with the day it was run. */
