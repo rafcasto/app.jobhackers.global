@@ -10,8 +10,9 @@ import { languageBlock } from "@/lib/modes/language";
 import { ENGINE_RULES } from "@/lib/modes/rules";
 import { EVALUATE_INSTRUCTIONS, EVALUATE_MAX_TOKENS, focusedEvaluateInstructions, parseEvaluationOptions } from "@/lib/modes/evaluatePrompt";
 import { STOP_NOTE_PREFIX } from "@/lib/pipeline/evaluation";
+import { PEOPLE_MAX_SEARCHES } from "@/lib/pipeline/peopleResearch";
 import { PDF_INSTRUCTIONS, PDF_MAX_TOKENS } from "@/lib/modes/pdfPrompt";
-import { ANSWERS_INSTRUCTIONS, FOLLOWUP_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, HUNT_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, TOOL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, INTERVIEW_PLAN_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
+import { ANSWERS_INSTRUCTIONS, FOLLOWUP_INSTRUCTIONS, CLASSIFY_REPLY_INSTRUCTIONS, COMPARE_INSTRUCTIONS, COVER_INSTRUCTIONS, DEBRIEF_INSTRUCTIONS, HUNT_INSTRUCTIONS, EMAIL_INSTRUCTIONS, KIT_INSTRUCTIONS, TOOL_INSTRUCTIONS, INTERVIEW_PREP_INSTRUCTIONS, INTERVIEW_PLAN_INSTRUCTIONS, OFFER_PREP_INSTRUCTIONS, OUTREACH_INSTRUCTIONS, peopleInstructions, PRACTICE_INSTRUCTIONS, REDFLAG_INSTRUCTIONS, RESEARCH_PROMPT_INSTRUCTIONS, TAILOR_CV_INSTRUCTIONS, researchRunInstructions } from "@/lib/modes/vendored";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -41,9 +42,12 @@ const MARKET_MODES = new Set(["evaluate", "cover", "answers"]);
 // A ceiling, not a spend: tokens bill as used. kit writes four documents in one answer: 32K.
 const WRITING_CAP = 16_000;
 
-const MODES: Record<string, { instructions: string; maxTokens: number; contextChars: number; effort: Effort; webSearch?: boolean }> = {
+const MODES: Record<string, { instructions: string; maxTokens: number; contextChars: number; effort: Effort; webSearch?: boolean; /** Searches per run, when the mode's own ceiling is lower than the route's. */ maxSearches?: number }> = {
   // career-ops' contacto, verbatim behind a preface (lib/modes/vendored.ts).
   outreach: { maxTokens: WRITING_CAP, contextChars: 20_000, effort: "low", instructions: OUTREACH_INSTRUCTIONS },
+  // career-ops' contacto, Steps 1–3 and 6: find ONE person to write to, on the public web. Three searches is upstream's
+  // hard ceiling. The answer is JSON the page reads (lib/pipeline/peopleResearch.ts); nothing is saved until the member says so.
+  people: { maxTokens: WRITING_CAP, contextChars: 20_000, effort: "medium", webSearch: true, maxSearches: PEOPLE_MAX_SEARCHES, instructions: peopleInstructions(WEB_SEARCH_ON, PEOPLE_MAX_SEARCHES) },
   // career-ops' followup, Step 3 (the follow-up draft frameworks) plus _writing.md, verbatim behind a preface — a nudge on
   // a thread that already has a message in it. The context is wider than outreach's: the frameworks quote cv.md.
   followup: { maxTokens: WRITING_CAP, contextChars: 60_000, effort: "low", instructions: FOLLOWUP_INSTRUCTIONS },
@@ -144,7 +148,7 @@ export async function POST(req: Request) {
     messages: messages.map((m) => ({ role: m.role, content: m.content })),
     // The web-search server tool runs on Anthropic's side; its results come back as content blocks and
     // citations on the text, which the stream handlers below turn into a Sources list.
-    ...(useSearch ? { tools: [{ type: webSearchToolType(model), name: "web_search" as const, max_uses: WEB_SEARCH_MAX_USES }] } : {}),
+    ...(useSearch ? { tools: [{ type: webSearchToolType(model), name: "web_search" as const, max_uses: mode.maxSearches ?? WEB_SEARCH_MAX_USES }] } : {}),
   });
   // The ledger line, once the stream has ended — after the response, so the member never waits on it.
   after(async () => {
@@ -174,8 +178,9 @@ export async function POST(req: Request) {
       stream.on("error", (err) => { controller.enqueue(encoder.encode(`\n\n_${anthropicErrorMessage(err)}_`)); close(); });
       stream.on("end", () => {
         if (halted) controller.enqueue(encoder.encode(`${STOP_NOTE_PREFIX}${halted}_`));
-        // The evaluation's Machine Summary must stay last: its sources go to the console, not the report.
-        if (sources.size && modeName !== "evaluate" && modeName !== "hunt") controller.enqueue(encoder.encode(`\n\n### Sources read\n${[...sources].map(([url, title]) => `- [${title}](${url})`).join("\n")}\n`));
+        // The evaluation's Machine Summary must stay last: its sources go to the console, not the report. People research
+        // answers in JSON, each person with their own source.
+        if (sources.size && modeName !== "evaluate" && modeName !== "hunt" && modeName !== "people") controller.enqueue(encoder.encode(`\n\n### Sources read\n${[...sources].map(([url, title]) => `- [${title}](${url})`).join("\n")}\n`));
         close();
       });
     },

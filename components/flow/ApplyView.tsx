@@ -13,6 +13,7 @@ import { isPitch } from "@/lib/pipeline/pitch";
 import { markPitchSent } from "@/lib/pipeline/pitchWrites";
 import KitPage from "./KitPage";
 import FillFormPanel from "./FillFormPanel";
+import OutreachStep from "./OutreachStep";
 import { useFlowParams } from "./useFlowParams";
 
 // 02 Find & Apply › Apply › Application kit: evaluated roles with a kit draft (lib/flow/steps.ts), one step at a time. ?run=research
@@ -33,6 +34,8 @@ export default function ApplyView() {
     <KitPage page="apply" pickerTitle="Applying to" include={include}
       empty={{ title: "No role picked yet", body: "Choose Start application → on an evaluated role.", action: <Link href="/evaluate" className="fl-btn-primary">Go to Evaluate</Link> }}
       focusExtra={(app, pipeline) => <SkipLink app={app} pipeline={pipeline} />}
+      // Tailor outreach is a submenu, not a list of links: Company research · People research · Email outreach, each open in the page.
+      stepBody={(app, pipeline, step, num) => step.key === "outreach" ? <OutreachStep key={app.id} app={app} pipeline={pipeline} num={num} heading={step.heading ?? step.label} intro={step.intro} /> : null}
       override={(app, pipeline) => running && app.id === wanted ? <SheetInline><ResearchSheet app={app} pipeline={pipeline} onClose={() => router.replace(hrefWith({ run: null }))} /></SheetInline>
         : filling && app.id === wanted && !isPitch(app) ? <FillFormPanel app={app} onClose={() => router.replace(hrefWith({ run: null }))} /> : null}
       final={(app) => isPitch(app) ? <PitchSent app={app} pipeline={p} /> : <Link href={appHref(app.id, "apply")} className="fl-btn-primary">I applied →</Link>} />

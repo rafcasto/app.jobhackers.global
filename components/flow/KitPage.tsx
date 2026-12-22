@@ -19,7 +19,7 @@ import { useFlowParams } from "./useFlowParams";
 // the crumb and title, the step strip, the picker on the left, then the picked role's focus card, the current step's
 // tools and Next. Every tool opens an existing panel or route; the page itself writes nothing. Callers sit inside
 // <Suspense> (search params).
-export default function KitPage({ page, pickerTitle, empty, include = null, focusExtra, override, stepNote, final }: {
+export default function KitPage({ page, pickerTitle, empty, include = null, focusExtra, override, stepBody, stepNote, final }: {
   page: FlowPageKey; pickerTitle: string;
   empty: { title: string; body: string; action?: ReactNode };
   /** Keep this id listed even when the picker's filter drops it. */
@@ -28,6 +28,8 @@ export default function KitPage({ page, pickerTitle, empty, include = null, focu
   focusExtra?: (app: Application, pipeline: Pipeline) => ReactNode;
   /** Shown instead of the step's tools (Apply: the Company research run). */
   override?: (app: Application, pipeline: Pipeline) => ReactNode;
+  /** A step's own body in place of its tool list (Apply: Tailor outreach's submenu). Next stays under it. Null: the list. */
+  stepBody?: (app: Application, pipeline: Pipeline, step: FlowStep, num: number) => ReactNode;
   /** A line under the step's tools (Close: which status each outcome sets). */
   stepNote?: (step: FlowStep) => ReactNode;
   /** The last step's final action. */
@@ -41,6 +43,7 @@ export default function KitPage({ page, pickerTitle, empty, include = null, focu
   const steps = stepsFor(def, app);
   const step = currentStep(steps, params.get("step"))!;
   const instead = app && override?.(app, p);
+  const body = app && !instead ? stepBody?.(app, p, step, steps.indexOf(step) + 1) : null;
   return (
     <div className="max-w-[960px]">
       <PageHeader eyebrow={flowCrumb(page, app ? step.label : undefined)} title={def.label} />
@@ -69,7 +72,7 @@ export default function KitPage({ page, pickerTitle, empty, include = null, focu
             </section>
             {instead ? <div className="mt-6">{instead}</div> : (<>
               <div className="mt-6">
-                <StepTools num={steps.indexOf(step) + 1} heading={step.heading ?? step.label} intro={step.intro} tools={step.tools.map((t) => resolveTool(t, app.id))} />
+                {body ?? <StepTools num={steps.indexOf(step) + 1} heading={step.heading ?? step.label} intro={step.intro} tools={step.tools.map((t) => resolveTool(t, app.id))} />}
                 {stepNote?.(step)}
               </div>
               <NextStep steps={steps} final={final(app)} />

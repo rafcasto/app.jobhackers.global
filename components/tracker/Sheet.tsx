@@ -89,10 +89,11 @@ export function useSheetSlot(footer: ReactNode, dirty: boolean) {
 // Inside <SheetInline> a Sheet is not a dialog: it renders in the page's flow as a white panel — the same header,
 // body and footer, no scrim, no stack, no scroll lock, the footer sticky at the bottom of the viewport. A long task
 // (an evaluation, a draft, the CV) lives on the application's page this way instead of floating over it. A sheet
-// opened from inside an inline one is a dialog again.
-const InlineCtx = createContext(false);
-export function SheetInline({ children }: { children: ReactNode }) {
-  return <InlineCtx.Provider value={true}>{children}</InlineCtx.Provider>;
+// opened from inside an inline one is a dialog again. `fixed`: the panel is the page's own content (a tab's view), so
+// it has nothing to close back to and shows no ×.
+const InlineCtx = createContext<false | "closable" | "fixed">(false);
+export function SheetInline({ children, fixed = false }: { children: ReactNode; fixed?: boolean }) {
+  return <InlineCtx.Provider value={fixed ? "fixed" : "closable"}>{children}</InlineCtx.Provider>;
 }
 
 // ---- Sheet ----------------------------------------------------------------------
@@ -197,9 +198,11 @@ export function Sheet({
             {description && <p id={descId} className="mt-2 max-w-prose text-sm leading-relaxed text-jh-mute">{description}</p>}
           </div>
           {headerActions && <div className="flex shrink-0 items-center gap-1">{headerActions}</div>}
-          <button type="button" onClick={() => closeRef.current("button")} aria-label="Close" className="icon-btn icon-btn-tight -mr-2">
-            <X className="h-5 w-5" aria-hidden />
-          </button>
+          {inline !== "fixed" && (
+            <button type="button" onClick={() => closeRef.current("button")} aria-label="Close" className="icon-btn icon-btn-tight -mr-2">
+              <X className="h-5 w-5" aria-hidden />
+            </button>
+          )}
         </header>
         <SlotCtx.Provider value={slot}>
           <InlineCtx.Provider value={false}>

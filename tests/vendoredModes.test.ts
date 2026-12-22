@@ -4,7 +4,7 @@ import * as V from "../lib/modes/vendored";
 import { MODE_TEXT, MODES_UPSTREAM } from "../lib/modes/careerops/modes.generated";
 
 const all: Record<string, string> = {
-  cover: V.COVER_INSTRUCTIONS, email: V.EMAIL_INSTRUCTIONS, outreach: V.OUTREACH_INSTRUCTIONS, research: V.researchRunInstructions(5),
+  cover: V.COVER_INSTRUCTIONS, email: V.EMAIL_INSTRUCTIONS, outreach: V.OUTREACH_INSTRUCTIONS, people: V.peopleInstructions(true, 3), research: V.researchRunInstructions(5),
   researchPrompt: V.RESEARCH_PROMPT_INSTRUCTIONS, classify: V.CLASSIFY_REPLY_INSTRUCTIONS, tailor: V.TAILOR_CV_INSTRUCTIONS, answers: V.ANSWERS_INSTRUCTIONS,
   prep: V.INTERVIEW_PREP_INSTRUCTIONS, practice: V.PRACTICE_INSTRUCTIONS, debrief: V.DEBRIEF_INSTRUCTIONS, redflag: V.REDFLAG_INSTRUCTIONS,
   offer: V.OFFER_PREP_INSTRUCTIONS, intake: V.INTAKE_INSTRUCTIONS, triage: V.TRIAGE_UPSTREAM_INSTRUCTIONS,
