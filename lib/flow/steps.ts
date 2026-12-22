@@ -3,6 +3,7 @@ import type { Application } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import { INTERVIEW, KIT, kitStarted } from "@/lib/pipeline/kitTools";
 import { isPitch } from "@/lib/pipeline/pitch";
+import { outreachHref } from "./outreach";
 
 // The applicant flow (docs/ux/APPLICANT_FLOW_PLAN.md §1) as data: page → steps → tools. One source for the flow pages,
 // their tests and the palette. Pages only link into what exists: each tool opens an application-page panel or an
@@ -13,7 +14,8 @@ export type FlowTool = { kind: "kit"; slug: string } | { kind: "interview"; slug
 
 /** Existing routes a step links to, with their own copy. `href` takes the application id. */
 export const ROUTES = {
-  people: { label: "People", body: "The recruiter or hiring manager linked to this role, and your mail with them.", href: (id: string) => appHref(id) },
+  // career-ops' contacto, the half that finds the person: opens in the kit page, between Company research and Email outreach.
+  people: { label: "People research", body: "Find the hiring manager, recruiter or peer to write to — from people you already know, then the public web.", href: (id: string) => outreachHref(id, "people") },
   "cv-studio": { label: "CV Studio", body: "Fine-tune the tailored CV's wording against the posting's keywords.", href: (id: string) => appHref(id, "cv-studio") },
   latex: { label: "LaTeX export", body: "Export your CV for Overleaf — a .tex file from your CV or your own .tex.", href: (id: string) => appHref(id, "latex") },
   // career-ops' apply, run by the browser extension in the member's own tab: ?run=fill opens the panel on the kit page.
@@ -45,7 +47,7 @@ export const FLOW: readonly FlowPage[] = [
   { key: "triage", label: "Triage", href: "/explore", group: "Find & Apply", row: "Find jobs", states: ["discovered"], steps: [] },
   { key: "evaluate", label: "Evaluate", href: "/evaluate", group: "Find & Apply", row: "Find jobs", states: ["evaluated"], picker: { states: ["evaluated"], kit: "none" }, steps: [] },
   { key: "apply", label: "Application kit", href: "/apply", group: "Find & Apply", row: "Apply", states: ["evaluated"], picker: { states: ["evaluated"], kit: "started" }, steps: [
-    { key: "outreach", label: "Tailor outreach", intro: "Get a person to look at you before you submit.", tools: [kit("research"), kit("email"), route("people")] },
+    { key: "outreach", label: "Tailor outreach", intro: "Get a person to look at you before you submit.", tools: [kit("research"), route("people"), kit("email")] },
     { key: "cv", label: "Tailor CV", intro: "Reordered for this posting. Nothing invented.", tools: [kit("tailored-cv"), route("cv-studio"), route("latex"), kit("cv-pdf")] },
     { key: "cover", label: "Tailor cover letter", intro: "You answer four questions, then it writes 350–420 words.", tools: [kit("cover-letter")] },
     { key: "submit", label: "Fill & submit", intro: "Answer the form, submit, then mark it applied.", sets: "applied", tools: [route("fill-form"), kit("answers"), route("apply-checklist")] },

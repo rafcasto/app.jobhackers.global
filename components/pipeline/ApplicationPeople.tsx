@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, Link2, Paperclip, Plus, RefreshCw, X } from "lucide-react";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { patchDoc, paths } from "@/lib/firestore/db";
@@ -15,8 +15,9 @@ import { Mono, SectionHeading, fmtDate } from "./shared";
 // The people on one application and the mail about it. A contact can be on several applications (a recruiter with two
 // roles); this page shows only the mail the sync placed on this one (lib/mail/attribute.ts) — or that the member moved here.
 
-/** Contacts on the application, with Link existing · Add new · take off. */
-export function ApplicationContacts({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
+/** Contacts on the application, with Link existing · Add new · take off. `rowAction`: what a caller offers on each
+ *  person (People research: a LinkedIn note, an email). `title` and `empty` reword the section where it sits. */
+export function ApplicationContacts({ app, pipeline, title = "People", empty = "No one linked yet. Link the recruiter or hiring manager to send email from the Kit and see their mail here.", rowAction }: { app: Application; pipeline: Pipeline; title?: string; empty?: string; rowAction?: (c: Contact) => ReactNode }) {
   const contacts = useMemo(() => pipeline.contacts.filter((c) => onApplication(c, app.id)).sort((a, b) => a.name.localeCompare(b.name)), [pipeline.contacts, app.id]);
   const [linking, setLinking] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -36,9 +37,9 @@ export function ApplicationContacts({ app, pipeline }: { app: Application; pipel
           <button type="button" className="btn-secondary btn-sm" onClick={() => setLinking(true)}><Link2 className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Link contact</button>
           <button type="button" className="btn-secondary btn-sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> New</button>
         </span>
-      }>People</SectionHeading>
+      }>{title}</SectionHeading>
       {contacts.length === 0 ? (
-        <p className="text-sm text-jh-mute">No one linked yet. Link the recruiter or hiring manager to send email from the Kit and see their mail here.</p>
+        <p className="max-w-prose text-sm text-jh-mute">{empty}</p>
       ) : (
         <ul className="rows">
           {contacts.map((c) => {
@@ -49,7 +50,8 @@ export function ApplicationContacts({ app, pipeline }: { app: Application; pipel
                   <span className="block truncate font-display text-ui font-semibold text-jh-ink">{c.name}</span>
                   <span className="block truncate text-sm text-jh-mute">{[c.title, c.email || "no email"].filter(Boolean).join(" · ")}{others ? ` · on ${others} other role${others === 1 ? "" : "s"}` : ""}</span>
                 </span>
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                  {rowAction?.(c)}
                   <span className="pill-neutral">{CONTACT_TYPE_LABEL[c.type]}</span>
                   {removing === c.id
                     ? <button type="button" className="quiet text-jh-red" onClick={() => unlink(c)} onBlur={() => setRemoving(null)}>Take off this role</button>

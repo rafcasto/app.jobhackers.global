@@ -1,6 +1,7 @@
 import type { OutcomeEntry } from "./calibrate";
 import type { StudioEdits } from "./cvStudio";
 import type { TouchMail } from "../mail/types";
+import type { PeopleResearch } from "./peopleResearch";
 import type { ApplicationState, ContactType, DiscardReason, ReplyType, TriageVerdict } from "./stages";
 
 // Everything the Pipeline stores, under users/{uid}. Dates are ISO `YYYY-MM-DD` strings
@@ -112,6 +113,8 @@ export interface Application {
   coverLetter?: string;
   answers?: string;
   email?: string;
+  /** People research (career-ops' contacto, Steps 1–3): who the last search confirmed for this role. */
+  people?: PeopleResearch | null;
   /** Company research (career-ops' deep), saved once. */
   research?: string;
   /** The interview suite (interview-prep · interview/practice · interview/debrief · interview-redflag) and the offer stage (offer-prep · salary-gap). */

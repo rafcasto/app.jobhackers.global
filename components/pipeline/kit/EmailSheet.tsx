@@ -24,19 +24,28 @@ const VARIANTS = [
   { key: "process_stuck", label: "Something broke", help: "A form that won't submit, a dead link, a scheduling page that fails — one precise ask." },
   { key: "confirmed_time_noshow", label: "They didn't call", help: "A confirmed time came and went. Time-anchored, not apologetic." },
 ] as const;
+type Variant = (typeof VARIANTS)[number]["key"];
+/** The three ways to reach out, and the two for when a process breaks: shown apart, the second pair behind a link. */
+const OUTREACH_KINDS = VARIANTS.slice(0, 3), TROUBLE_KINDS = VARIANTS.slice(3);
+const isTrouble = (v: Variant) => TROUBLE_KINDS.some((x) => x.key === v);
+/** The kind a contact's type suggests, until the member picks one: someone who knows you gets a referral request. */
+export const variantFor = (type: Contact["type"] | undefined): Variant => (type === "internal-referral" || type === "peer" ? "referral_request" : "hr_application");
 
 // career-ops' email mode: five variants, subject + body, the attachment checklist. The recipient is one of the
 // application's contacts; once drafted, the member can edit it and send it from their linked Gmail with the CV, the
 // cover letter and an assessment file — each optional, their pick. Nothing sends without the click.
-export default function EmailSheet({ app, pipeline, onClose }: { app: Application; pipeline: Pipeline; onClose: () => void }) {
-  const [variant, setVariant] = useState<(typeof VARIANTS)[number]["key"]>("hr_application");
+// `findPeopleHref` (the kit page's Tailor outreach): where People research is, offered when there is no one to write to.
+export default function EmailSheet({ app, pipeline, onClose, findPeopleHref }: { app: Application; pipeline: Pipeline; onClose: () => void; findPeopleHref?: string }) {
+  const [pickedVariant, setPickedVariant] = useState<Variant | null>(null);
+  const [moreKinds, setMoreKinds] = useState(false);
   const contacts = useMemo(() => pipeline.contacts.filter((c) => onApplication(c, app.id)).sort((a, b) => Number(!!b.email) - Number(!!a.email) || a.name.localeCompare(b.name)), [pipeline.contacts, app.id]);
   const [pickedId, setPickedId] = useState<string>("");
   const contact = contacts.find((c) => c.id === pickedId) ?? contacts[0] ?? null;
+  const variant = pickedVariant ?? variantFor(contact?.type);
+  const kinds = moreKinds || isTrouble(variant) ? VARIANTS : OUTREACH_KINDS;
   const [notes, setNotes] = useState("");
   const [linking, setLinking] = useState(false);
   const [adding, setAdding] = useState(false);
-  const v = VARIANTS.find((x) => x.key === variant)!;
   const needsNotes = variant === "process_stuck" || variant === "confirmed_time_noshow";
   const ready = !needsNotes || notes.trim().length > 0;
 
@@ -56,32 +65,40 @@ export default function EmailSheet({ app, pipeline, onClose }: { app: Applicatio
         description="Draft it, edit it, then send it from your Gmail with the files you pick. Nothing sends until you press Send."
         ready={ready} notReady={variant === "process_stuck" ? "Say what broke: which step, what you saw, when (with timezone), what you already retried." : "Give the confirmed time and who confirmed it."}
         inputs={<>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="em-v">What kind of email</label>
-              <select id="em-v" className="field h-11 py-0" value={variant} onChange={(e) => setVariant(e.target.value as typeof variant)}>{VARIANTS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
-              <p className="mt-1 text-xs text-jh-mute">{v.help}</p>
-            </div>
-            <div>
-              <label className="label" htmlFor="em-to">To</label>
-              {contacts.length ? (
-                <>
-                  <select id="em-to" className="field h-11 py-0" value={contact?.id ?? ""} onChange={(e) => setPickedId(e.target.value)}>
-                    {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.email ? ` · ${c.email}` : " · no email"}</option>)}
-                  </select>
-                  <button type="button" className="quiet mt-1 text-xs" onClick={() => setLinking(true)}>Link another contact</button>
-                </>
-              ) : (
-                <div className="rounded-sm border border-dashed border-jh-line-2 p-3">
-                  <p className="text-sm text-jh-body">Link the person you&rsquo;re writing to. Sending needs a contact on this role.</p>
-                  <div className="mt-2 flex gap-2">
-                    <button type="button" className="btn-secondary btn-sm" onClick={() => setLinking(true)}><Link2 className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Link contact</button>
-                    <button type="button" className="btn-secondary btn-sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> New</button>
-                  </div>
+          <fieldset>
+            <legend className="label">To</legend>
+            {contacts.length ? (
+              <>
+                <div className="space-y-2">
+                  {contacts.map((c) => (
+                    <Choice key={c.id} name="em-to" checked={c.id === contact?.id} onChange={() => setPickedId(c.id)}
+                      title={c.name} tag={CONTACT_TYPE_LABEL[c.type]} detail={[c.title, c.email || "no email saved — add one to send from here"].filter(Boolean).join(" · ")} />
+                  ))}
                 </div>
-              )}
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                  <button type="button" className="quiet text-xs" onClick={() => setLinking(true)}>Link another contact</button>
+                  {findPeopleHref && <Link href={findPeopleHref} className="quiet text-xs">Find someone else</Link>}
+                </p>
+              </>
+            ) : (
+              <div className="rounded-sm border border-dashed border-jh-line-2 p-4">
+                <p className="font-display text-sm font-semibold text-jh-ink">No one to write to yet</p>
+                <p className="mt-0.5 max-w-prose text-sm text-jh-mute">An email to a named person gets read. {findPeopleHref ? "Find the hiring manager or recruiter first, or add someone you already have." : "Link the person you’re writing to. Sending needs a contact on this role."}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {findPeopleHref && <Link href={findPeopleHref} className="btn-primary btn-sm">Find people</Link>}
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => setLinking(true)}><Link2 className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Link contact</button>
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> New</button>
+                </div>
+              </div>
+            )}
+          </fieldset>
+          <fieldset>
+            <legend className="label">What kind of email</legend>
+            <div className="space-y-2">
+              {kinds.map((x) => <Choice key={x.key} name="em-v" checked={x.key === variant} onChange={() => setPickedVariant(x.key)} title={x.label} detail={x.help} />)}
             </div>
-          </div>
+            {kinds.length < VARIANTS.length && <button type="button" className="quiet mt-2 text-xs" onClick={() => setMoreKinds(true)}>Something went wrong with the process instead?</button>}
+          </fieldset>
           <div>
             <label className="label" htmlFor="em-notes">{needsNotes ? "What happened" : "Anything the email should know (optional)"}</label>
             <textarea id="em-notes" className="field resize-none text-ui" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)}
@@ -200,6 +217,23 @@ function SendPanel({ app, pipeline, contact, draft, onLink }: { app: Application
       )}
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
     </section>
+  );
+}
+
+/** One option in a short list: the whole row is the target, the picked one carries the ink border. Options stay
+ *  visible with their one-line help, so nothing has to be opened to compare them. */
+function Choice({ name, checked, onChange, title, detail, tag }: { name: string; checked: boolean; onChange: () => void; title: string; detail?: string; tag?: string }) {
+  return (
+    <label className={`flex min-h-[44px] cursor-pointer items-start gap-3 rounded-sm border px-3 py-2 transition-colors duration-200 ease-out focus-within:ring-2 focus-within:ring-jh-red/15 ${checked ? "border-jh-ink bg-jh-mist/40" : "border-jh-line hover:border-jh-line-2"}`}>
+      <input type="radio" name={name} className="mt-1 h-4 w-4 shrink-0 accent-jh-red" checked={checked} onChange={onChange} />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={`font-display text-sm text-jh-ink ${checked ? "font-semibold" : "font-medium"}`}>{title}</span>
+          {tag && <span className="pill-neutral">{tag}</span>}
+        </span>
+        {detail && <span className="mt-0.5 block text-xs text-jh-mute">{detail}</span>}
+      </span>
+    </label>
   );
 }
 
