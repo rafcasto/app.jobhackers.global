@@ -5,6 +5,7 @@ import { INTERVIEW, KIT, kitStarted } from "@/lib/pipeline/kitTools";
 import { isPitch } from "@/lib/pipeline/pitch";
 import { outreachHref } from "./outreach";
 import { interviewHref } from "./interview";
+import { closeHref } from "./close";
 
 // The applicant flow (docs/ux/APPLICANT_FLOW_PLAN.md §1) as data: page → steps → tools. One source for the flow pages,
 // their tests and the palette. Pages only link into what exists: each tool opens an application-page panel or an
@@ -24,9 +25,10 @@ export const ROUTES = {
   "fill-form": { label: "Fill the form for me", body: "The extension reads the form in your tab, drafts each answer from your CV and types them in. You check it and submit.", href: (id: string) => `/apply?id=${encodeURIComponent(id)}&step=submit&run=fill` },
   "apply-checklist": { label: "Apply checklist", body: "The posting, your CV and cover letter, answers, work history and portal tips in one place, ready to paste.", href: (id: string) => appHref(id, "apply") },
   "story-bank": { label: "Story bank", body: "Your STAR+R stories. Interview prep picks which one answers which question; the same bank serves every application.", href: (id: string) => interviewHref(id, "star") },
-  // Both open in the Interview kit's own steps. OutcomePanel renders in the application page's Status section.
+  // Both open in the Interview kit's own steps.
   assessments: { label: "Assessments", body: "Got a skills test or a take-home? Log it here — it's its own step, not a status.", href: (id: string) => interviewHref(id, "prep", "assessments") },
-  outcome: { label: "Outcome", body: "Accept, withdraw, or record a rejection.", href: (id: string) => `${appHref(id)}#outcome` },
+  // Close the deal's last step, where the Outcome panel opens in the page.
+  outcome: { label: "Outcome", body: "Accept, decline, or record that they said no.", href: (id: string) => closeHref(id, "gonogo") },
   // A pitch's step 4: the gambit report holds the package (cold email, LinkedIn DM, one-page memo) and the decision-maker.
   "pitch-package": { label: "Pitch package", body: "Cold email, LinkedIn message and a one-page memo, from the gambit report.", href: (id: string) => appHref(id, "evaluation") },
   "decision-maker": { label: "Decision-maker", body: "Who can create the role, named in the gambit report. Link them under People to send from here.", href: (id: string) => appHref(id) },
@@ -62,9 +64,9 @@ export const FLOW: readonly FlowPage[] = [
     { key: "flags", label: "Red flags", intro: "Even if you get the offer, is it a safe place to join?", tools: [iv("red-flags")] },
   ] },
   { key: "close", label: "Close the deal", href: "/close", group: "Meet & convince", states: ["offer"], picker: { states: ["offer"] }, steps: [
-    { key: "negotiate", label: "Negotiate", heading: "Negotiate the deal", tools: [iv("salary-gap")] },
-    { key: "contract", label: "Review contract", heading: "Review the contract", tools: [iv("offer")] },
-    { key: "gonogo", label: "Go / No-go", sets: "hired", tools: [route("outcome")] },
+    { key: "negotiate", label: "Negotiate", heading: "Negotiate the deal", intro: "Where the offer sits against your own numbers, then what to say.", tools: [iv("salary-gap")] },
+    { key: "contract", label: "Review contract", heading: "Review the contract", intro: "Every clause in plain English, and the questions for your lawyer.", tools: [iv("offer")] },
+    { key: "gonogo", label: "Go / No-go", intro: "Record the decision. It sets the status.", sets: "hired", tools: [route("outcome")] },
   ] },
   { key: "board", label: "Board", href: "/pipeline", group: "Funnel", states: ["evaluated", "speculative", "applied", "responded", "assessment", "interview", "offer", "hired", "rejected", "discarded", "skip"], steps: [] },
   { key: "analytics", label: "Analytics", href: "/analytics", group: "Funnel", states: [], steps: [] },
