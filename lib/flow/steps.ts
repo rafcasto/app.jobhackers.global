@@ -49,7 +49,7 @@ export const FLOW: readonly FlowPage[] = [
   { key: "evaluate", label: "Evaluate", href: "/evaluate", group: "Find & Apply", row: "Find jobs", states: ["evaluated"], picker: { states: ["evaluated"], kit: "none" }, steps: [] },
   { key: "apply", label: "Application kit", href: "/apply", group: "Find & Apply", row: "Apply", states: ["evaluated"], picker: { states: ["evaluated"], kit: "started" }, steps: [
     { key: "outreach", label: "Tailor outreach", intro: "Get a person to look at you before you submit.", tools: [kit("research"), route("people"), kit("email")] },
-    { key: "cv", label: "Tailor CV", intro: "Reordered for this posting. Nothing invented.", tools: [kit("tailored-cv"), route("cv-studio"), kit("cv-pdf")] },
+    { key: "cv", label: "Tailor CV", intro: "Reordered for this posting. Nothing invented.", tools: [kit("tailored-cv"), kit("cv-pdf"), route("cv-studio")] },
     { key: "cover", label: "Tailor cover letter", intro: "You answer four questions, then it writes 350–420 words.", tools: [kit("cover-letter")] },
     { key: "submit", label: "Fill & submit", intro: "Answer the form, submit, then mark it applied.", sets: "applied", tools: [route("fill-form"), kit("answers"), route("apply-checklist")] },
   ] },

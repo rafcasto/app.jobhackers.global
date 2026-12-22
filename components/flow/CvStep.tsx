@@ -13,9 +13,9 @@ import { useFlowParams } from "./useFlowParams";
 
 const noop = () => {};
 
-// Application kit › Tailor CV: the same submenu as Tailor outreach — Tailored CV, CV Studio, CV PDF — each open in the
-// page (?tool=). The tools are the ones the application page opens; the Studio edits the CV the PDF tab builds, so until
-// that exists its tab says so and points there.
+// Application kit › Tailor CV: the same submenu as Tailor outreach — Tailored CV, CV PDF, CV Studio — each open in the
+// page (?tool=). The tools are the ones the application page opens; the Studio edits the CV the PDF tab builds, so it is
+// the last tab, and until that CV exists it says so and points there.
 export default function CvStep({ app, pipeline, num, heading, intro }: { app: Application; pipeline: Pipeline; num: number; heading: string; intro?: string }) {
   const { params, hrefWith } = useFlowParams();
   const current = cvTool(params.get(TOOL_PARAM));
