@@ -12,8 +12,9 @@ import { Mono, SectionHeading, fmtDate } from "./shared";
 // career-ops' outcome mode on the row: record what happened — the outcome, the stage reached, the feedback word for
 // word — append it to the journal (never rewrite an entry) and sync the status by outcome.md's mapping. The kit stays
 // on the row, so there is nothing to archive. Calibration (Analytics) reads the journal back.
-export default function OutcomePanel({ app, pipeline }: { app: Application; pipeline: Pipeline }) {
-  const [type, setType] = useState<OutcomeType>("interview_progress");
+// `types` limits what can be recorded (Close the deal › Go / No-go: the three ways an offer ends); the first is preselected.
+export default function OutcomePanel({ app, pipeline, types = OUTCOME_TYPES }: { app: Application; pipeline: Pipeline; types?: readonly OutcomeType[] }) {
+  const [type, setType] = useState<OutcomeType>(types[0]);
   const [ended, setEnded] = useState<ApplicationState>("interview");
   const [stage, setStage] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -48,7 +49,7 @@ export default function OutcomePanel({ app, pipeline }: { app: Application; pipe
           <div>
             <label className="label" htmlFor="oc-type">What happened</label>
             <select id="oc-type" className="field h-11 py-0" value={type} onChange={(e) => setType(e.target.value as OutcomeType)}>
-              {OUTCOME_TYPES.map((t) => <option key={t} value={t}>{OUTCOME_MAP[t].label}</option>)}
+              {types.map((t) => <option key={t} value={t}>{OUTCOME_MAP[t].label}</option>)}
             </select>
             <p className="mt-1 text-xs text-jh-mute">Status becomes <span className="text-jh-ink">{STATE_LABEL[target]}</span>{target === app.state ? " (no change)" : ""}.</p>
           </div>

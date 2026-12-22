@@ -63,7 +63,7 @@ test("tools resolve to the existing application routes", () => {
   assert.equal(resolveTool({ kind: "route", route: "latex" }, "a1").href, "/pipeline/a1/latex");
   assert.equal(resolveTool({ kind: "route", route: "story-bank" }, "a1").href, "/interview?id=a1&step=star");
   assert.equal(resolveTool({ kind: "route", route: "assessments" }, "a1").href, "/interview?id=a1&step=prep&tool=assessments");
-  assert.equal(resolveTool({ kind: "route", route: "outcome" }, "a1").href, "/pipeline/a1#outcome");
+  assert.equal(resolveTool({ kind: "route", route: "outcome" }, "a1").href, "/close?id=a1&step=gonogo");
   assert.throws(() => resolveTool({ kind: "kit", slug: "nope" }, "a1"));
 });
 
@@ -189,4 +189,39 @@ test("Interview kit: each tool says where it stands", async () => {
   assert.deepEqual(debriefStatus({ debrief: "x" }), { text: "Done", done: true });
   assert.deepEqual(flagStatus({ redFlags: "x" }), { text: "Checked", done: true });
   assert.deepEqual(flagStatus({}), { text: "Not started", done: false });
+});
+
+test("Close the deal: every step holds one tool, open in the page", async () => {
+  const { NEGOTIATE_TOOLS, CONTRACT_TOOLS, DECIDE_TOOLS, DECISIONS, closeHref } = await import("../lib/flow/close");
+  const { OUTCOME_MAP } = await import("../lib/pipeline/calibrate");
+  assert.deepEqual(flowPage("close").steps.map((s) => s.key), ["negotiate", "contract", "gonogo"]);
+  assert.deepEqual(flowPage("close").steps.map((s) => s.tools.map(id)), [["interview:salary-gap"], ["interview:offer"], ["route:outcome"]]);
+  assert.deepEqual([NEGOTIATE_TOOLS, CONTRACT_TOOLS, DECIDE_TOOLS].map((t) => t.length), [1, 1, 1]);
+  assert.equal(closeHref("a 1", "contract"), "/close?id=a%201&step=contract");
+  // Go → Hired, No-go → Discarded, they said no → Rejected.
+  assert.deepEqual(DECISIONS.map((d) => OUTCOME_MAP[d].state), ["hired", "discarded", "rejected"]);
+});
+
+test("Close the deal: each tool says where it stands, and a decided role stays in view", async () => {
+  const { negotiateStatus, contractStatus, decideStatus, isDecided, decidedId } = await import("../lib/flow/close");
+  assert.deepEqual(negotiateStatus({}), { text: "Not started", done: false });
+  assert.deepEqual(negotiateStatus({ salaryGap: "x" }), { text: "Talking points drafted", done: true });
+  assert.equal(contractStatus({ offerPrep: "  " }).done, false, "whitespace is not a draft");
+  assert.deepEqual(contractStatus({ offerPrep: "x" }), { text: "Walked through", done: true });
+  assert.deepEqual(decideStatus({ state: "offer" }), { text: "Not decided", done: false });
+  assert.deepEqual(decideStatus({ state: "hired" }), { text: "Hired", done: true });
+  const at = "2026-12-01";
+  const apps = [
+    { id: "open", state: "offer" as const, outcomes: [{ at, type: "offer_received" as const }] },
+    { id: "won", state: "hired" as const, outcomes: [{ at, type: "offer_received" as const }, { at, type: "hired" as const }] },
+    { id: "declined", state: "discarded" as const, outcomes: [{ at, type: "offer_declined" as const }] },
+    { id: "ghosted", state: "discarded" as const, outcomes: [{ at, type: "no_response" as const }] },
+    { id: "old", state: "rejected" as const },
+  ];
+  assert.deepEqual(apps.filter(isDecided).map((a) => a.id), ["won", "declined"]);
+  assert.equal(decidedId(apps, "won"), "won");
+  assert.equal(decidedId(apps, "open"), null, "an open offer is listed by the picker itself");
+  assert.equal(decidedId(apps, "ghosted"), null, "a role that never reached a decision here is not pulled in");
+  assert.equal(decidedId(apps, "old"), null);
+  assert.equal(decidedId(apps, null), null);
 });
