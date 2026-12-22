@@ -30,7 +30,9 @@ const all = (fid: string) => Array.from(document.querySelectorAll<HTMLElement>(`
 const shown = (el: Element) => (el as HTMLElement).getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
 
 function read(): PageRead {
-  const { title, fields } = extractFormInPage();
+  const form = extractFormInPage();
+  // What is already typed in a field stays on the page: the draft needs the question, not the member's keystrokes.
+  const title = form.title, fields = form.fields.map((f) => { const kept = { ...f }; delete kept.value; return kept; });
   const frames = new Set<string>();
   for (const f of Array.from(document.querySelectorAll("iframe[src]"))) { try { const o = new URL((f as HTMLIFrameElement).src, location.href); if (/^https?:$/.test(o.protocol) && o.origin !== location.origin) frames.add(o.origin); } catch { /* not a URL */ } }
   return { title, url: location.href, fields, top: window === window.top, frames: [...frames] };
