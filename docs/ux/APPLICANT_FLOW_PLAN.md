@@ -49,13 +49,15 @@ Then check it in the browser preview: every changed page loads, the console is c
 
 Sidebar, top to bottom. Default is **variant A, "pages only"**: no sub-steps in the sidebar; steps live on the page.
 
-| Group | Row | Route | Built from (existing) |
+**Find & Apply is one group with two rows (decided, supersedes the split below in Phase 6):** `Find jobs` and `Apply`. Each row's pages switch with section tabs above the page (Find jobs = Triage · Evaluate; Apply = Application kit · Follow-ups). Today is the menu's entry 1 and carries no heading, so the numbered headings run 02 to 05.
+
+| Group | Row › Page | Route | Built from (existing) |
 |---|---|---|---|
 | — | Today | `/today` | `TodayView`, **unchanged** |
-| 01 Find jobs | Triage | `/explore` | `DiscoverView` header (**Scan now** button) + `InboxView` list |
-| 01 Find jobs | Evaluate | `/evaluate` **(new, thin)** | `evaluated` rows with no kit draft; Start application → / Skip reuse existing paths |
-| 02 Apply | Application kit | `/apply` **(new, thin)** | picker + step strip; each tool deep-links to `/pipeline/[id]/kit/<slug>` or `/pipeline/[id]/apply` |
-| 02 Apply | Follow-ups | `/followups` | unchanged page, moved group |
+| 02 Find & Apply | Find jobs › Triage | `/explore` | `DiscoverView` header (**Scan now** button) + `InboxView` list |
+| 02 Find & Apply | Find jobs › Evaluate | `/evaluate` **(new, thin)** | `evaluated` rows with no kit draft; Start application → / Skip reuse existing paths |
+| 02 Find & Apply | Apply › Application kit | `/apply` **(new, thin)** | picker + step strip; each tool deep-links to `/pipeline/[id]/kit/<slug>` or `/pipeline/[id]/apply` |
+| 02 Find & Apply | Apply › Follow-ups | `/followups` | unchanged page, moved group |
 | 03 Meet & convince | Interview kit | `/interview` **(new, thin)** | picker + step strip → `/pipeline/[id]/interview/<slug>`, `/story-bank`, `AssessmentsPanel` |
 | 03 Meet & convince | Close the deal | `/close` **(new, thin)** | picker + step strip → `/pipeline/[id]/interview/salary-gap`, `/offer`, Outcome panel on `/pipeline/[id]` |
 | 04 Funnel | Board | `/pipeline` | `TrackerView`, board layout by default; list layout kept as a toggle |
@@ -232,7 +234,7 @@ Acceptance: dragging a card between columns writes the same status and event as 
   - Interview kit `also`: `/story-bank`
   - Board `also`: `/pipeline/*` (the application page)
   - You rows: **unchanged** (`also` for `/portals`, `/scheduled-scans`, artefacts hidden pages)
-- Rename the "Find & apply" group. The group labels become `Find jobs`, `Apply`, `Meet & convince`, `Funnel`, `You`.
+- ~~Rename the "Find & apply" group. The group labels become `Find jobs`, `Apply`, `Meet & convince`, `Funnel`, `You`.~~ **Reversed:** the group stays one, `Find & Apply`, with two rows (`Find jobs`, `Apply`) whose pages are section tabs (see §1). The group labels are `Find & Apply`, `Meet & convince`, `Funnel`, `You`.
 - `sidebarItems`, `sectionTabs`, `allPages`: keep their signatures. `allPages` adds `/evaluate`, `/apply`, `/interview`, `/close`, keeps Story bank, Add a job and Settings, and adds `FORMERLY` aliases ("Pipeline" → Board, "Find jobs"/"Explore" → Triage).
 - **No sidebar counts (decided).** Do not add badges to rows.
 - `tabItems` (phone, 5 tabs): Today · Find (`/explore`, active on Triage/Evaluate) · Add (`/workspace`) · **Funnel** (`/pipeline`, active on Apply/Follow-ups/Interview/Close/Board/Analytics) · You. Keep the tab `key` as `pipeline` if tests or analytics read it; only the label changes.

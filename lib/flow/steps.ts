@@ -34,22 +34,23 @@ export interface FlowStep { key: string; label: string; heading?: string; intro?
 /** Which applications a page's picker lists: by status, and for Evaluate / Apply by whether a kit draft exists. */
 export interface Picker { states: readonly ApplicationState[]; kit?: "none" | "started" }
 export type FlowPageKey = "triage" | "evaluate" | "apply" | "followups" | "interview" | "close" | "board" | "analytics";
-export interface FlowPage { key: FlowPageKey; label: string; href: string; group: string; states: readonly ApplicationState[]; picker?: Picker; steps: FlowStep[] }
+/** `row`: the sidebar row the page sits under, when that row holds more than one page (Find jobs = Triage · Evaluate). */
+export interface FlowPage { key: FlowPageKey; label: string; href: string; group: string; row?: string; states: readonly ApplicationState[]; picker?: Picker; steps: FlowStep[] }
 
 const kit = (slug: string): FlowTool => ({ kind: "kit", slug });
 const iv = (slug: string): FlowTool => ({ kind: "interview", slug });
 const route = (r: RouteKey): FlowTool => ({ kind: "route", route: r });
 
 export const FLOW: readonly FlowPage[] = [
-  { key: "triage", label: "Triage", href: "/explore", group: "Find jobs", states: ["discovered"], steps: [] },
-  { key: "evaluate", label: "Evaluate", href: "/evaluate", group: "Find jobs", states: ["evaluated"], picker: { states: ["evaluated"], kit: "none" }, steps: [] },
-  { key: "apply", label: "Application kit", href: "/apply", group: "Apply", states: ["evaluated"], picker: { states: ["evaluated"], kit: "started" }, steps: [
+  { key: "triage", label: "Triage", href: "/explore", group: "Find & Apply", row: "Find jobs", states: ["discovered"], steps: [] },
+  { key: "evaluate", label: "Evaluate", href: "/evaluate", group: "Find & Apply", row: "Find jobs", states: ["evaluated"], picker: { states: ["evaluated"], kit: "none" }, steps: [] },
+  { key: "apply", label: "Application kit", href: "/apply", group: "Find & Apply", row: "Apply", states: ["evaluated"], picker: { states: ["evaluated"], kit: "started" }, steps: [
     { key: "outreach", label: "Tailor outreach", intro: "Get a person to look at you before you submit.", tools: [kit("research"), kit("email"), route("people")] },
     { key: "cv", label: "Tailor CV", intro: "Reordered for this posting. Nothing invented.", tools: [kit("tailored-cv"), route("cv-studio"), route("latex"), kit("cv-pdf")] },
     { key: "cover", label: "Tailor cover letter", intro: "You answer four questions, then it writes 350–420 words.", tools: [kit("cover-letter")] },
     { key: "submit", label: "Fill & submit", intro: "Answer the form, submit, then mark it applied.", sets: "applied", tools: [route("fill-form"), kit("answers"), route("apply-checklist")] },
   ] },
-  { key: "followups", label: "Follow-ups", href: "/followups", group: "Apply", states: ["applied", "responded", "interview"], steps: [] },
+  { key: "followups", label: "Follow-ups", href: "/followups", group: "Find & Apply", row: "Apply", states: ["applied", "responded", "interview"], steps: [] },
   { key: "interview", label: "Interview kit", href: "/interview", group: "Meet & convince", states: ["responded", "assessment", "interview"], picker: { states: ["responded", "assessment", "interview"] }, steps: [
     { key: "prep", label: "Preparation", intro: "Who you'll meet and what each of them is checking.", tools: [iv("prep"), iv("plan"), iv("practice"), route("assessments")] },
     { key: "star", label: "STAR stories", intro: "Match your proof points to the job's requirements; flag the gaps.", tools: [route("story-bank")] },
@@ -70,13 +71,16 @@ export const flowPage = (key: FlowPageKey): FlowPage => FLOW.find((p) => p.key =
 /** Evaluate's "Scan now" opens Triage with this param set to 1; Triage runs its own scan once and drops the param. */
 export const SCAN_PARAM = "scan";
 
-/** The flow's groups in journey order; a group's number is its place here ("02 Apply"). */
+/** The flow's groups in journey order. */
 export const FLOW_GROUPS: readonly string[] = [...new Set(FLOW.map((p) => p.group))];
-/** A page's crumb: its numbered group, then the page or the step in view ("02 Apply › Tailor outreach"). */
+/** Today is the menu's first entry, so the numbered groups count from 2: "02 Find & Apply", "03 Meet & convince"… */
+export const FIRST_GROUP_NO = 2;
+/** A page's crumb: its numbered group, its row when the row holds several pages, then the step in view
+ *  ("02 Find & Apply › Apply › Tailor outreach"). */
 export function flowCrumb(key: FlowPageKey, tail?: string): string {
-  const group = flowPage(key).group;
-  const head = `${String(FLOW_GROUPS.indexOf(group) + 1).padStart(2, "0")} ${group}`;
-  return tail ? `${head} › ${tail}` : head;
+  const { group, row } = flowPage(key);
+  const head = `${String(FLOW_GROUPS.indexOf(group) + FIRST_GROUP_NO).padStart(2, "0")} ${group}`;
+  return [head, row, tail].filter(Boolean).join(" › ");
 }
 
 /** Fill & submit for a pitch: no form and no checklist — send the package to the decision-maker, then mark it sent. */

@@ -9,7 +9,7 @@ import { handoffVendor } from "@/lib/apply/form";
 import type { Application } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 
-// 02 Apply › Application kit › Fill & submit › "Fill the form for me": career-ops' apply, run by the browser extension
+// 02 Find & Apply › Apply › Application kit › Fill & submit › "Fill the form for me": career-ops' apply, run by the browser extension
 // in the member's own tab. This panel only names the role and opens the posting; the reading, the drafted answers and
 // the fill happen in the extension's popup, on the form. One primary action per state, and the limit is said up front:
 // nothing is submitted for them.
