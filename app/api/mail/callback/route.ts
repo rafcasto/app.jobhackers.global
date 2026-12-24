@@ -1,4 +1,4 @@
-import { isMailProvider } from "@/lib/mail/types";
+import { isMailProvider, providerOffered, PROVIDER_LABEL } from "@/lib/mail/types";
 import { PROVIDERS } from "@/lib/server/mail/providers";
 import { verifyState } from "@/lib/server/mail/crypto";
 import { appOrigin, callbackUri } from "@/lib/server/mail/origin";
@@ -14,6 +14,7 @@ export async function GET(req: Request) {
   const back = (ret: string, q: Record<string, string>) => Response.redirect(`${appOrigin(req)}${ret}${ret.includes("?") ? "&" : "?"}${new URLSearchParams(q)}`, 303);
   if (!state || !isMailProvider(state.provider)) return back("/settings", { mail: "error", reason: "The link expired. Try connecting again." });
   const ret = state.ret || "/settings";
+  if (!providerOffered(state.provider)) return back(ret, { mail: "error", reason: `Connecting ${PROVIDER_LABEL[state.provider]} isn't available.` });
   const err = url.searchParams.get("error");
   if (err) return back(ret, { mail: "error", reason: err === "access_denied" ? "You didn't give access." : err });
   const code = url.searchParams.get("code");

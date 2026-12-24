@@ -63,3 +63,8 @@ test("addressesIn reads every address in a To/Cc list", () => {
   assert.deepEqual(addressesIn('"Doe, Jane" <Jane@Acme.com>, bob@y.io; <bob@y.io>'), ["jane@acme.com", "bob@y.io"]);
   assert.deepEqual(addressesIn(""), []);
 });
+
+test("only Gmail can be linked unless NEXT_PUBLIC_MAIL_PROVIDERS says otherwise", { skip: !!process.env.NEXT_PUBLIC_MAIL_PROVIDERS }, async () => {
+  const { providerOffered } = await import("../lib/mail/types");
+  assert.deepEqual((["gmail", "outlook", "imap"] as const).filter(providerOffered), ["gmail"]);
+});

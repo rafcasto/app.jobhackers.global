@@ -1,5 +1,5 @@
 import { requireUser, isResponse } from "@/lib/server/auth";
-import { isMailProvider, PROVIDER_LABEL } from "@/lib/mail/types";
+import { isMailProvider, providerOffered, PROVIDER_LABEL } from "@/lib/mail/types";
 import { PROVIDERS } from "@/lib/server/mail/providers";
 import { signState } from "@/lib/server/mail/crypto";
 import { callbackUri } from "@/lib/server/mail/origin";
@@ -12,7 +12,8 @@ export async function POST(req: Request) {
   const user = await requireUser(req);
   if (isResponse(user)) return user;
   const { provider, ret } = (await req.json().catch(() => ({}))) as { provider?: string; ret?: string };
-  if (!isMailProvider(provider) || provider === "imap") return new Response("Pick Gmail or Outlook.", { status: 400 });
+  if (!isMailProvider(provider) || provider === "imap") return new Response("Pick a mailbox to connect.", { status: 400 });
+  if (!providerOffered(provider)) return new Response(`Connecting ${PROVIDER_LABEL[provider]} isn't available.`, { status: 403 });
   const api = PROVIDERS[provider];
   if (!api.configured()) return new Response(`${PROVIDER_LABEL[provider]} isn't set up on this server yet.`, { status: 501 });
   try {
