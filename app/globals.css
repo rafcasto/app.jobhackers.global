@@ -162,3 +162,16 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 36px;
 @media (prefers-reduced-motion: reduce) {
   .jh-settle { animation: none; }
 }
+
+/* ===== Public home page (app/page.tsx) =====
+   The member-stories ticker: the list is rendered twice and the track slides half its own width, so the loop is seamless.
+   It pauses under the pointer; with reduced motion it stops and the strip scrolls by hand instead. */
+@keyframes lp-marquee { to { transform: translateX(-50%); } }
+.lp-marquee { display: flex; width: max-content; animation: lp-marquee 70s linear infinite; }
+.lp-marquee:hover { animation-play-state: paused; }
+.lp-fade-x { -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+.lp-faq summary { list-style: none; }
+.lp-faq summary::-webkit-details-marker { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-marquee { animation: none; }
+}
