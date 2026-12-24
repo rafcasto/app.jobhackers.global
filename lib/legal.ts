@@ -14,5 +14,5 @@ export const LEGAL = {
   /** Minimum age to hold an account. */
   minAge: 16,
   /** Shown as "Last updated" on both pages — change it whenever either text changes. */
-  updated: "9 December 2026",
+  updated: "24 December 2026",
 } as const;

@@ -1,5 +1,6 @@
 import { requireUser, isResponse } from "@/lib/server/auth";
 import { isEmail } from "@/lib/mail/mime";
+import { providerOffered } from "@/lib/mail/types";
 import type { ServerSettings } from "@/lib/mail/presets";
 import { MailAuthError } from "@/lib/server/mail/providers";
 import { HostRefused, checkPorts, verifyImap, type ImapCreds } from "@/lib/server/mail/imap";
@@ -20,6 +21,7 @@ function server(v: unknown, fallbackPort: number): ServerSettings | null {
 }
 
 export async function POST(req: Request) {
+  if (!providerOffered("imap")) return new Response("Connecting other mailboxes isn't available.", { status: 403 });
   const user = await requireUser(req);
   if (isResponse(user)) return user;
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;

@@ -19,7 +19,9 @@ export const OFFERED_PROVIDERS: readonly MailProvider[] = (() => {
   const ok = raw.filter((x): x is MailProvider => (MAIL_PROVIDERS as readonly string[]).includes(x));
   return ok.length ? ok : ["gmail"];
 })();
-export const providerShown = (p: MailProvider, data: MailboxSettings | null | undefined) => OFFERED_PROVIDERS.includes(p) || !!data?.accounts?.[p]?.email;
+/** Whether a mailbox of this kind may be linked. The connect routes check it, so a hidden provider can't be linked by calling them directly. */
+export const providerOffered = (p: MailProvider) => OFFERED_PROVIDERS.includes(p);
+export const providerShown = (p: MailProvider, data: MailboxSettings | null | undefined) => providerOffered(p) || !!data?.accounts?.[p]?.email;
 /** "Send from Gmail" — or the address itself for an IMAP mailbox. */
 export const senderLabel = (provider: MailProvider, email: string) => (provider === "imap" ? email : PROVIDER_LABEL[provider]);
 

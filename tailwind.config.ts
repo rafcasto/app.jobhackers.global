@@ -49,6 +49,9 @@ const config: Config = {
         "jh-1": "0 1px 2px rgba(25,28,39,.06)",
         "jh-2": "0 4px 12px rgba(25,28,39,.08)",
         "jh-3": "0 10px 24px rgba(25,28,39,.10)",
+        // Public home page only: the floating product cards and the red call to action.
+        lp: "0 24px 48px -12px rgba(25,28,39,.18), 0 2px 6px rgba(25,28,39,.05)",
+        "lp-cta": "0 8px 20px -6px rgba(225,33,32,.45)",
       },
     },
   },
