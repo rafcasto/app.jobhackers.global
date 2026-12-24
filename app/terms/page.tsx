@@ -26,11 +26,10 @@ const sections: LegalSection[] = [
     <p>You confirm you have the right to upload what you upload, and that it is accurate as far as you know. Don&rsquo;t put other people&rsquo;s personal data in the Service beyond what a job search reasonably needs (for example, a recruiter&rsquo;s name and work email), and handle it lawfully.</p>
   </> },
   { id: "email", title: "Connected mailboxes and sending email", body: <>
-    <p>If you connect Gmail, Outlook or another mailbox, you authorise us to send the messages you choose to send and to read your mail as described in the Privacy Policy. You can disconnect at any time.</p>
+    <p>If you connect Gmail, you authorise us to send the messages you choose to send and to read your mail as described in the Privacy Policy. You can disconnect at any time.</p>
     <ul>
       <li>Every message sent from your mailbox is <strong>your message</strong>: you choose the recipient and approve the text. You are responsible for it and for complying with the law that applies to it, including anti-spam rules (such as CAN-SPAM, CASL, GDPR/PECR) and your mail provider&rsquo;s terms.</li>
       <li>Use it for genuine, individual job-search correspondence. <strong>No</strong> bulk or unsolicited mail, marketing campaigns, purchased or scraped lists, phishing, harassment, impersonation, or anything deceptive.</li>
-      <li>Use an app password, not your main password, for IMAP/SMTP, and keep it to yourself.</li>
       <li>Your mail provider may limit or suspend sending; we&rsquo;re not responsible for its decisions or for mail that isn&rsquo;t delivered, is delayed, or is filtered as spam.</li>
     </ul>
   </> },
@@ -50,7 +49,7 @@ const sections: LegalSection[] = [
     <p>We may set reasonable usage limits (for example on AI requests) to keep the Service fair and affordable.</p>
   </> },
   { id: "third", title: "Third-party sites and services", body: <>
-    <p>The Service reads public job boards and careers pages, links to other sites, and relies on providers such as Google, Microsoft, Anthropic, Firebase and Vercel. We don&rsquo;t control them and aren&rsquo;t responsible for their content, availability or practices. Postings may be inaccurate, closed or fraudulent — be careful with anyone asking for money or sensitive details.</p>
+    <p>The Service reads public job boards and careers pages, links to other sites, and relies on providers such as Google, Anthropic, Firebase and Vercel. We don&rsquo;t control them and aren&rsquo;t responsible for their content, availability or practices. Postings may be inaccurate, closed or fraudulent — be careful with anyone asking for money or sensitive details.</p>
   </> },
   { id: "ours", title: "Our rights", body: <>
     <p>The Service — software, design, text and trademarks, apart from your content and open-source components under their own licences — belongs to us or our licensors. We give you a personal, non-exclusive, non-transferable, revocable right to use it under these terms. Feedback you send us may be used freely, without obligation to you.</p>

@@ -76,7 +76,7 @@ export default function MailboxCard() {
           <li key={t} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-rb-green-dark" strokeWidth={2} aria-hidden />{t}</li>
         ))}
       </ul>
-      <p className="text-xs text-jh-mute">Mail you send to a contact from your own mailbox counts as a follow-up. Other mailboxes use an app password (never your normal password), stored encrypted. <a href="/privacy#email" className="link text-xs">How we handle your email</a></p>
+      <p className="text-xs text-jh-mute">Mail you send to a contact from your own mailbox counts as a follow-up. {providerShown("imap", data) && "Other mailboxes use an app password (never your normal password), stored encrypted. "}<a href="/privacy#email" className="link text-xs">How we handle your email</a></p>
     </section>
   );
 }
