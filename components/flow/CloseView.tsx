@@ -10,7 +10,7 @@ import CloseStep from "./CloseSteps";
 import { moveItForward } from "./InterviewView";
 import { useFlowParams } from "./useFlowParams";
 
-// 03 Meet & convince › Close the deal: roles at Offer; negotiate, review the contract, then Go / No-go. Every step opens
+// Meet & convince › Close the deal: roles at Offer; negotiate, review the contract, then Go / No-go. Every step opens
 // its tool in the page, as the Application kit and the Interview kit do. Go / No-go is the application page's Outcome
 // panel, limited to the three ways an offer ends (Hired, Discarded, Rejected); the role stays in view once it's decided.
 export default function CloseView() {

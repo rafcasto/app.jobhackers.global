@@ -79,14 +79,11 @@ export const SCAN_PARAM = "scan";
 
 /** The flow's groups in journey order. */
 export const FLOW_GROUPS: readonly string[] = [...new Set(FLOW.map((p) => p.group))];
-/** Today is the menu's first entry, so the numbered groups count from 2: "02 Find & Apply", "03 Meet & convince"… */
-export const FIRST_GROUP_NO = 2;
-/** A page's crumb: its numbered group, its row when the row holds several pages, then the step in view
- *  ("02 Find & Apply › Apply › Tailor outreach"). */
+/** A page's crumb: its group, its row when the row holds several pages, then the step in view
+ *  ("Find & Apply › Apply › Tailor outreach"). */
 export function flowCrumb(key: FlowPageKey, tail?: string): string {
   const { group, row } = flowPage(key);
-  const head = `${String(FLOW_GROUPS.indexOf(group) + FIRST_GROUP_NO).padStart(2, "0")} ${group}`;
-  return [head, row, tail].filter(Boolean).join(" › ");
+  return [group, row, tail].filter(Boolean).join(" › ");
 }
 
 /** Fill & submit for a pitch: no form and no checklist — send the package to the decision-maker, then mark it sent. */

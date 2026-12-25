@@ -10,7 +10,7 @@ export const moveItForward = (id: string) => (
   <p className="text-xs text-jh-mute">Move it forward with the <Link href={appHref(id)} className="link text-xs">status select</Link> or a reply suggestion.</p>
 );
 
-// 03 Meet & convince › Interview kit: roles that are Responded, Assessment or Interview; prep, stories, debrief, red flags.
+// Meet & convince › Interview kit: roles that are Responded, Assessment or Interview; prep, stories, debrief, red flags.
 export default function InterviewView() {
   return (
     <KitPage page="interview" pickerTitle="In conversation"

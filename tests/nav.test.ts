@@ -32,12 +32,12 @@ test("sidebar groups follow the flow, and rows carry no counts", () => {
   const groups = [...new Set(sidebarItems("").map((i) => i.group ?? null))];
   assert.deepEqual(groups, [null, "Find & Apply", "Meet & convince", "Funnel", "You"]);
   assert.deepEqual(sidebarItems("").filter((i) => i.group === "Find & Apply").map((i) => i.label), ["Find jobs", "Apply"]);
-  // The page crumbs name the same group and rows, and number the groups from 02 (Today is entry 1).
+  // The page crumbs name the same group and rows, without numbers.
   assert.deepEqual(FLOW_GROUPS, groups.slice(1, -1));
-  assert.equal(flowCrumb("triage"), "02 Find & Apply › Find jobs");
-  assert.equal(flowCrumb("apply", "Tailor outreach"), "02 Find & Apply › Apply › Tailor outreach");
-  assert.equal(flowCrumb("interview"), "03 Meet & convince");
-  assert.equal(flowCrumb("board", "Board"), "04 Funnel › Board");
+  assert.equal(flowCrumb("triage"), "Find & Apply › Find jobs");
+  assert.equal(flowCrumb("apply", "Tailor outreach"), "Find & Apply › Apply › Tailor outreach");
+  assert.equal(flowCrumb("interview"), "Meet & convince");
+  assert.equal(flowCrumb("board", "Board"), "Funnel › Board");
   for (const i of sidebarItems("")) assert.ok(!/\d/.test(i.label), `${i.label} shows a count`);
 });
 
