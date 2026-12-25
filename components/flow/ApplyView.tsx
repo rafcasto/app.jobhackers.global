@@ -20,7 +20,7 @@ import CoverSheet from "@/components/pipeline/kit/CoverSheet";
 import type { FlowStep } from "@/lib/flow/steps";
 import { useFlowParams } from "./useFlowParams";
 
-// 02 Find & Apply › Apply › Application kit: evaluated roles with a kit draft (lib/flow/steps.ts), one step at a time. ?run=research
+// Find & Apply › Apply › Application kit: evaluated roles with a kit draft (lib/flow/steps.ts), one step at a time. ?run=research
 // (from Evaluate's Start application →) opens Company research here, the same sheet as /pipeline/[id]/kit/research;
 // once it's saved the role is in the kit. ?run=fill opens the browser extension's form filler (career-ops' apply) for
 // the picked role. "I applied" is the existing apply checklist's own write.

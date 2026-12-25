@@ -20,7 +20,7 @@ const KINDS: { key: LibraryKind; title: string; help: string }[] = [
   { key: "essay", title: "Kept as reference", help: "Written for one company. Never typed into another company's form; the ones you wrote yourself guide the next draft's facts and voice." },
 ];
 
-// 02 Find & Apply › Apply › Answer library: every answer a form was filled with, by question. The server writes it at
+// Find & Apply › Apply › Answer library: every answer a form was filled with, by question. The server writes it at
 // each fill (lib/server/answerLibrary.ts); here the member reads it, corrects an answer (their word from then on) or
 // removes one.
 export default function AnswerLibraryView() {

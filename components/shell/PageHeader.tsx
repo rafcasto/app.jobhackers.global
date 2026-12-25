@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // The one page header for every page, as the applicant-flow mockup draws it (ux-mockup/flow.html): a small crumb
-// ("02 Find & Apply › Apply › Tailor outreach") → h1 at 24px → an optional 16px lede, with the page's actions on the right.
+// ("Find & Apply › Apply › Tailor outreach") → h1 at 24px → an optional 16px lede, with the page's actions on the right.
 //
 // The lede takes the full width of the text column. On a phone the actions drop
 // below the text instead of squeezing it into a sliver beside the buttons.
