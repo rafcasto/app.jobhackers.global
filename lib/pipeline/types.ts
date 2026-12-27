@@ -121,7 +121,7 @@ export interface Application {
   research?: string;
   /** The interview suite (interview-prep · interview/practice · interview/debrief · interview-redflag) and the offer stage (offer-prep · salary-gap). */
   interviewPrep?: string;
-  /** career-ops' assessment-log.mjs: skills assessments and take-homes, append-only (lib/pipeline/assessments.ts). */
+  /** career-ops' assessment-log.mjs: skills assessments and take-homes, one row per event (lib/pipeline/assessments.ts). */
   assessments?: AssessmentRow[];
   /** career-ops' interview/plan: the time-blocked prep plan to the interview, with its calendar JSON (plan-ics.mjs). */
   interviewPlan?: string;
