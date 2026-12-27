@@ -17,7 +17,6 @@ export type Story = {
   result?: string;
 };
 
-export const STORIES_URL = "https://jobhackers.global/success-stories/";
 
 export const STORIES: Story[] = [
   {

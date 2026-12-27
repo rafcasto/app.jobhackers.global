@@ -15,13 +15,14 @@ const sections: LegalSection[] = [
   </> },
   { id: "collect", title: "What we collect", body: <>
     <ul>
-      <li><strong>Account:</strong> your email address, name and country, and how you sign in (email and password, or Google sign-in through Firebase Authentication). We never see your Google password.</li>
+      <li><strong>Account:</strong> your email address, name and country, and how you sign in (email and password, or Google sign-in through Firebase Authentication). We never see your Google password. When an administrator invites you, we keep the email address and first name the invitation is for, when it was used, and which invitation emails were sent. We email the invitation and up to four reminders until you join, the link stops working, or you choose &ldquo;Stop these reminders&rdquo;.</li>
       <li><strong>Profile and documents:</strong> what you write or upload to build your profile — CV, narrative, target roles, compensation and location preferences, visa status, stories, LinkedIn text, and documents you bring in through Intake. Uploaded files are read to extract their text; the text you confirm is saved.</li>
       <li><strong>Job search:</strong> the roles, companies and job boards you track, applications and their status history, evaluations, tailored CVs, cover letters, interview notes, outcomes and settings such as your follow-up cadence.</li>
       <li><strong>Contacts and messages:</strong> people you add (name, company, title, LinkedIn URL, email), the messages you draft, log, paste or send, and how replies were classified.</li>
       <li><strong>Email you connect</strong> — see the next section.</li>
       <li><strong>Browser extension:</strong> the pages you choose to capture — see the <Link href="/extension/privacy" className="link">extension privacy page</Link>.</li>
       <li><strong>Technical and usage:</strong> server logs (IP address, browser, request times and errors) kept by our host, and a record of each AI request (which feature, which model, token counts and cost) used to run and budget the service. We use no advertising, analytics or tracking scripts.</li>
+      <li><strong>Clicks to jobhackers.global:</strong> when you follow a button on our public home page to jobhackers.global we record the time, which button it was, and a code derived from your IP address and browser, so we can count how many people go there. We don&rsquo;t store the IP address with it, link it to an account, or set a cookie.</li>
     </ul>
   </> },
   { id: "email", title: "Email you connect (Gmail)", body: <>
@@ -53,6 +54,7 @@ const sections: LegalSection[] = [
       <li><strong>Google Cloud / Firebase</strong> — sign-in and the database where your account data is stored.</li>
       <li><strong>Vercel</strong> — hosting, scheduled jobs and server logs.</li>
       <li><strong>Anthropic</strong> — AI processing, as above.</li>
+      <li><strong>Resend</strong> — sending invitation emails: your email address and the message.</li>
       <li><strong>Your mail provider</strong> (Google) — when you connect Gmail, to send and read as described.</li>
     </ul>
     <p>When you use features that look things up on the public web, our server contacts those sites without your personal details: job boards and careers pages you track, posting URLs you paste, public sponsor registers, and Google&rsquo;s favicon service (with a company&rsquo;s web domain only) for logos. JobHackers Global community administrators can see member accounts and AI usage to run the community. We may disclose data if the law requires it, to protect rights and safety, or to a successor if the service is transferred — in which case this policy continues to apply.</p>
@@ -70,6 +72,7 @@ const sections: LegalSection[] = [
       <li>Account data stays while your account is open. Delete individual items at any time in the app; ask us to delete the account and we erase it within 30 days, except what we must keep by law.</li>
       <li>Mailbox credentials are deleted the moment you disconnect. Messages already recorded on your threads stay until you delete them or your account.</li>
       <li>Server logs are kept by our host for a limited period (typically days to weeks). AI usage records (feature, model, token counts, cost — no content) are kept for budgeting and reporting, and deleted with your account.</li>
+      <li>Records of clicks to jobhackers.global are used for 90 days and then deleted.</li>
     </ul>
   </> },
   { id: "security", title: "Security", body: <>

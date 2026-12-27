@@ -1,4 +1,4 @@
-import { adminAuth } from "@/lib/firebase/admin";
+import { requireUser, isResponse } from "@/lib/server/auth";
 import { safeFetchJson } from "@/lib/server/safeFetch";
 import { MAX_BYTES } from "@/lib/server/boardRead";
 import { ATS_LABEL, boardCandidates, parseBoardJobs, type Board } from "@/lib/posting/ats";
@@ -39,10 +39,8 @@ async function probe(name: string): Promise<NameResult> {
 }
 
 export async function POST(req: Request) {
-  const authz = req.headers.get("authorization") ?? "";
-  const token = authz.startsWith("Bearer ") ? authz.slice(7) : null;
-  if (!token) return new Response("Sign in.", { status: 401 });
-  try { await adminAuth().verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
+  const user = await requireUser(req);
+  if (isResponse(user)) return user;
   const body = await req.json().catch(() => null) as { names?: unknown } | null;
   const names = [...new Set((Array.isArray(body?.names) ? body.names : []).filter((n): n is string => typeof n === "string").map((n) => n.trim()).filter(Boolean))].slice(0, MAX_NAMES);
   if (!names.length) return new Response("Give at least one company name.", { status: 400 });

@@ -1,9 +1,11 @@
 rules_version = '2';
-// JobHackers portal — every document lives under its member and is the member's to write.
+// JobHackers portal — every document lives under its member and is the member's to write. Having an account isn't enough:
+// the token must carry `member` (set when an invitation is accepted) or `admin`.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
-    function isAdmin() { return request.auth != null && request.auth.token.admin == true; }
+    function isAdmin() { return request.auth != null && request.auth.token.get('admin', false) == true; }
+    function isMember() { return request.auth != null && (request.auth.token.get('member', false) == true || isAdmin()); }
+    function isOwner(uid) { return isMember() && request.auth.uid == uid; }
 
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();

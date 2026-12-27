@@ -1,4 +1,4 @@
-import { adminAuth } from "@/lib/firebase/admin";
+import { requireUser, isResponse } from "@/lib/server/auth";
 import { htmlToMarkdown } from "@/lib/intake/docxMarkdown";
 
 export const runtime = "nodejs";
@@ -13,12 +13,8 @@ export const maxDuration = 60;
 const MAX_BYTES = 8 * 1024 * 1024;
 
 export async function POST(req: Request) {
-  const authz = req.headers.get("authorization") ?? "";
-  const token = authz.startsWith("Bearer ") ? authz.slice(7) : null;
-  if (!token) return new Response("Sign in.", { status: 401 });
-  let auth: ReturnType<typeof adminAuth>;
-  try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
-  try { await auth.verifyIdToken(token); } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
+  const user = await requireUser(req);
+  if (isResponse(user)) return user;
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");

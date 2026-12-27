@@ -100,7 +100,7 @@ export async function POST(req: Request) {
   const auth = adminAuth();
   const user = await auth.getUser(body.uid);
   if (typeof body.admin === "boolean") {
-    await auth.setCustomUserClaims(body.uid, { ...(user.customClaims ?? {}), admin: body.admin });
+    await auth.setCustomUserClaims(body.uid, { ...(user.customClaims ?? {}), admin: body.admin, member: true });
     await adminDb().doc(`users/${body.uid}`).set({ admin: body.admin }, { merge: true });
   }
   if (typeof body.disabled === "boolean") await auth.updateUser(body.uid, { disabled: body.disabled });

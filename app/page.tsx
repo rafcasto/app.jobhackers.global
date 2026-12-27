@@ -3,8 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, ShieldCheck } from "lucide-react";
 import SignedInRedirect from "@/components/legal/SignedInRedirect";
-import { STORIES, STORIES_URL, type Story } from "@/components/landing/stories";
+import { STORIES, type Story } from "@/components/landing/stories";
 import { BoardVisual, CvVisual, FollowupsVisual, HeroCards, InterviewVisual, RolesVisual, ScoreVisual } from "@/components/landing/visuals";
+import { outboundHref, type OutboundFrom } from "@/lib/access/outbound";
 import { LEGAL } from "@/lib/legal";
 
 export const metadata: Metadata = {
@@ -34,7 +35,7 @@ const TILES = [
 
 const FAQS = [
   { q: `Does ${LEGAL.product} apply to jobs for me?`, a: `No. ${LEGAL.product} finds and scores roles, drafts your CV, cover letter and messages, and keeps track of what is due. You decide every application and you press send on every message. That is the point: apply better to fewer.` },
-  { q: "Who is it for?", a: `${LEGAL.product} is the job-search workspace for JobHackers Global members. It puts the method you work through in the programme into one place: targets, applications, follow-ups and interview prep.` },
+  { q: "Who is it for?", a: `${LEGAL.product} is the job-search workspace for JobHackers Global members. It puts the method you work through in the programme into one place: targets, applications, follow-ups and interview prep. Only members can use it: accounts are created from a personal invitation.` },
   { q: "Do I have to connect my email?", a: `No, it is optional. If you connect Gmail, ${LEGAL.product} sends the follow-ups you write and review from your own address and shows replies next to the right application. You can disconnect at any time.` },
   { q: "What happens to my data?", a: "Your email is never sold, never used for advertising and never used to train AI models. Only the messages that belong to your job search are kept; the rest of your mailbox is not stored. The Privacy Policy has the details." },
   { q: "Where do the member stories come from?", a: "They are published by JobHackers Global and describe members' results in the JobHackers Global programme. Every job search is different and results vary." },
@@ -93,7 +94,12 @@ function StoryCard({ story }: { story: Story }) {
   );
 }
 
-function Pitch({ step, title, body, points }: { step: string; title: string; body: string; points: string[] }) {
+/** Every button but Sign in: out to jobhackers.global, counted on the way (app/go/jobhackers). A plain link, so nothing prefetches it. */
+function JoinLink({ from, className, arrow }: { from: OutboundFrom; className: string; arrow: number }) {
+  return <a href={outboundHref(from)} rel="nofollow" className={className}>Become a member <ArrowRight size={arrow} aria-hidden /></a>;
+}
+
+function Pitch({ from, step, title, body, points }: { from: OutboundFrom; step: string; title: string; body: string; points: string[] }) {
   return (
     <>
       <p className="font-display text-sm font-semibold text-jh-red">{step}</p>
@@ -104,7 +110,7 @@ function Pitch({ step, title, body, points }: { step: string; title: string; bod
           <li key={p} className="flex items-start gap-2.5 text-ui text-jh-body"><Check size={18} className="mt-0.5 shrink-0 text-rb-green-dark" aria-hidden />{p}</li>
         ))}
       </ul>
-      <Link href="/login" className={`${CTA_LIGHT} mt-7`}>Start now <ArrowRight size={16} aria-hidden /></Link>
+      <JoinLink from={from} className={`${CTA_LIGHT} mt-7`} arrow={16} />
     </>
   );
 }
@@ -147,8 +153,9 @@ export default function Home() {
               <span className="block font-bold text-jh-red">Start landing interviews.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-2xl text-balance text-lg leading-relaxed text-jh-body">The job-search workspace for JobHackers Global members. It finds roles that fit you, tailors your CV and cover letter, and tells you who to follow up with. You decide every application and you press send.</p>
-            <Link href="/login" className={`${CTA} mt-7 px-9 py-4 text-lg`}>Start now <ArrowRight size={20} aria-hidden /></Link>
-            <p className="mt-3 text-sm text-jh-body">Sign in or create your account.</p>
+            <p className="mt-6 font-display text-base font-semibold text-jh-ink">This app is for JobHackers Global members only.</p>
+            <JoinLink from="hero" className={`${CTA} mt-4 px-9 py-4 text-lg`} arrow={20} />
+            <p className="mt-3 text-sm text-jh-body">Already a member? <Link href="/login" className="link text-sm">Sign in</Link></p>
             <div aria-hidden className="mt-12"><HeroCards /></div>
           </div>
 
@@ -170,19 +177,19 @@ export default function Home() {
             <ol className="mt-12 grid gap-5 lg:grid-cols-2">
               <li className="lp-reveal flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-white shadow-jh-1">
                 <div className="p-7 sm:p-10">
-                  <Pitch step="Find" title="Roles that fit, scored for you" body={`${LEGAL.product} scans the careers pages and job boards you track and scores each role against your profile.`} points={["Filtered by your target roles, location and dealbreakers", "Advertised roles and the hidden market in one pipeline"]} />
+                  <Pitch from="find" step="Find" title="Roles that fit, scored for you" body={`${LEGAL.product} scans the careers pages and job boards you track and scores each role against your profile.`} points={["Filtered by your target roles, location and dealbreakers", "Advertised roles and the hidden market in one pipeline"]} />
                 </div>
                 <div aria-hidden className="lp-cool mt-auto h-[330px] overflow-hidden px-6 pt-8 sm:px-12"><RolesVisual /></div>
               </li>
               <li className="lp-reveal flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-white shadow-jh-1">
                 <div className="p-7 sm:p-10">
-                  <Pitch step="Apply" title="A CV and cover letter for each role" body="For the roles worth it, get an evaluation, a tailored CV, a cover letter and interview prep in one kit." points={["Drafted from your own documents, not from a template", "You edit everything, and nothing is submitted for you"]} />
+                  <Pitch from="apply" step="Apply" title="A CV and cover letter for each role" body="For the roles worth it, get an evaluation, a tailored CV, a cover letter and interview prep in one kit." points={["Drafted from your own documents, not from a template", "You edit everything, and nothing is submitted for you"]} />
                 </div>
                 <div aria-hidden className="lp-blush mt-auto h-[330px] overflow-hidden px-6 pt-8 sm:px-12"><CvVisual /></div>
               </li>
               <li className="lp-reveal grid min-w-0 overflow-hidden rounded-[28px] bg-white shadow-jh-1 lg:col-span-2 lg:grid-cols-[1fr_1.25fr]">
                 <div className="p-7 sm:p-10 lg:py-14">
-                  <Pitch step="Follow up" title="Never miss a reply or a follow-up" body="A schedule for each application tells you who to nudge and when. Connect Gmail and replies show up next to the application." points={["Review each message, then send it from your own address", "Connecting Gmail is optional"]} />
+                  <Pitch from="follow-up" step="Follow up" title="Never miss a reply or a follow-up" body="A schedule for each application tells you who to nudge and when. Connect Gmail and replies show up next to the application." points={["Review each message, then send it from your own address", "Connecting Gmail is optional"]} />
                 </div>
                 <div aria-hidden className="lp-heat grid min-w-0 items-center px-5 py-10 sm:px-12"><div className="mx-auto w-full min-w-0 max-w-md"><FollowupsVisual /></div></div>
               </li>
@@ -215,8 +222,8 @@ export default function Home() {
               {STORIES.map((s) => <StoryCard key={s.id} story={s} />)}
             </ul>
             <div className="mt-8 flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
-              <Link href="/login" className={`${CTA} px-7 py-3.5 text-base`}>Start now <ArrowRight size={18} aria-hidden /></Link>
-              <a href={STORIES_URL} target="_blank" rel="noopener noreferrer" className="link text-sm">Read every story on jobhackers.global</a>
+              <JoinLink from="stories" className={`${CTA} px-7 py-3.5 text-base`} arrow={18} />
+              <a href={outboundHref("stories-link")} target="_blank" rel="noopener noreferrer nofollow" className="link text-sm">Read every story on jobhackers.global</a>
             </div>
           </div>
         </section>
@@ -265,7 +272,7 @@ export default function Home() {
             <Image src="/logo-hand.png" alt="" width={420} height={410} aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 w-72 -rotate-12 opacity-[0.07] brightness-0 invert sm:w-[420px]" />
             <h2 id="h-cta" className="relative mx-auto max-w-2xl text-4xl font-bold tracking-tight text-white sm:text-6xl">Apply better to fewer.</h2>
             <p className="relative mx-auto mt-5 max-w-xl text-lg text-white/80">Find the roles worth your time, send applications you are proud of, and follow up on every one.</p>
-            <Link href="/login" className={`${CTA_LIGHT} relative mt-9 !px-9 !py-4 !text-lg`}>Start now <ArrowRight size={20} aria-hidden /></Link>
+            <JoinLink from="closing" className={`${CTA_LIGHT} relative mt-9 !px-9 !py-4 !text-lg`} arrow={20} />
           </div>
         </section>
       </main>

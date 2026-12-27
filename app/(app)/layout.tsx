@@ -7,21 +7,21 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import AppShell from "@/components/AppShell";
 
-// Signed in → the shell. Not → /login. One gate, no paywall, no onboarding wizard: the profile is the first run.
+// A signed-in member → the shell. Anyone else → /login. One gate, no paywall, no onboarding wizard: the profile is the first run.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, isMember } = useAuth();
   const router = useRouter();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (loading || user) return;
+    if (loading || (user && isMember)) return;
     // The extension's connect page carries a one-time code, and a shared link its URL; keep them through the sign-in. Everything else lands on Today.
     const here = window.location.pathname + window.location.search;
     router.replace(here.startsWith("/extension/") || here.startsWith("/capture") ? `/login?next=${encodeURIComponent(here)}` : "/login");
-  }, [loading, user, router]);
+  }, [loading, user, isMember, router]);
   // If Firebase hasn't answered in six seconds (offline, blocked, misconfigured), say so and offer the door.
   useEffect(() => { const t = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(t); }, []);
 
-  if (loading || !user) {
+  if (loading || !user || !isMember) {
     return (
       <div className="min-h-screen grid place-items-center bg-jh-paper px-4" role="status" aria-live="polite">
         <div className="flex flex-col items-center gap-4 text-center">
