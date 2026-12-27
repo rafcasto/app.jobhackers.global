@@ -43,7 +43,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    initAnalytics();
+    // Analytics records the page address, and a reset link's address carries its code.
+    if (window.location.pathname !== "/reset-password") initAnalytics();
     return onAuthStateChanged(auth, (u) => void readAccess(u));
   }, [readAccess]);
 

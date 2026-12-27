@@ -133,6 +133,7 @@ export async function DELETE(req: Request) {
       for (const d of usage.docs.slice(i, i + 400)) batch.delete(d.ref);
       await batch.commit();
     }
+    await db.doc(`passwordResets/${body.uid}`).delete();
     // recursiveDelete takes the profile document and every subcollection beneath it in one pass. Last, so nothing above re-creates a document under the member (removeConnection updates their mailbox settings).
     await db.recursiveDelete(db.doc(`users/${body.uid}`));
     await auth.deleteUser(body.uid);

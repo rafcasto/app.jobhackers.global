@@ -15,7 +15,7 @@ const sections: LegalSection[] = [
   </> },
   { id: "collect", title: "What we collect", body: <>
     <ul>
-      <li><strong>Account:</strong> your email address, name and country, and how you sign in (email and password, or Google sign-in through Firebase Authentication). We never see your Google password. When an administrator invites you, we keep the email address and first name the invitation is for, when it was used, and which invitation emails were sent. We email the invitation and up to four reminders until you join, the link stops working, or you choose &ldquo;Stop these reminders&rdquo;.</li>
+      <li><strong>Account:</strong> your email address, name and country, and how you sign in (email and password, or Google sign-in through Firebase Authentication). We never see your Google password. When an administrator invites you, we keep the email address and first name the invitation is for, when it was used, and which invitation emails were sent. We email the invitation and up to four reminders until you join, the link stops working, or you choose &ldquo;Stop these reminders&rdquo;. When you ask to reset your password, we keep the time of recent requests to limit how many emails are sent.</li>
       <li><strong>Profile and documents:</strong> what you write or upload to build your profile — CV, narrative, target roles, compensation and location preferences, visa status, stories, LinkedIn text, and documents you bring in through Intake. Uploaded files are read to extract their text; the text you confirm is saved.</li>
       <li><strong>Job search:</strong> the roles, companies and job boards you track, applications and their status history, evaluations, tailored CVs, cover letters, interview notes, outcomes and settings such as your follow-up cadence.</li>
       <li><strong>Contacts and messages:</strong> people you add (name, company, title, LinkedIn URL, email), the messages you draft, log, paste or send, and how replies were classified.</li>
@@ -54,7 +54,7 @@ const sections: LegalSection[] = [
       <li><strong>Google Cloud / Firebase</strong> — sign-in and the database where your account data is stored.</li>
       <li><strong>Vercel</strong> — hosting, scheduled jobs and server logs.</li>
       <li><strong>Anthropic</strong> — AI processing, as above.</li>
-      <li><strong>Resend</strong> — sending invitation emails: your email address and the message.</li>
+      <li><strong>Resend</strong> — sending invitation and password reset emails: your email address and the message.</li>
       <li><strong>Your mail provider</strong> (Google) — when you connect Gmail, to send and read as described.</li>
     </ul>
     <p>When you use features that look things up on the public web, our server contacts those sites without your personal details: job boards and careers pages you track, posting URLs you paste, public sponsor registers, and Google&rsquo;s favicon service (with a company&rsquo;s web domain only) for logos. JobHackers Global community administrators can see member accounts and AI usage to run the community. We may disclose data if the law requires it, to protect rights and safety, or to a successor if the service is transferred — in which case this policy continues to apply.</p>

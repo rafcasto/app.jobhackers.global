@@ -1,6 +1,7 @@
 // The invitation emails: a welcome and four countdown reminders over the link's 14 days. When each is due, what it says
 // until an admin edits it, and how it is drawn. No I/O, so the admin's preview and the email sent are the same code.
 
+import { button as pill, COPY, DISPLAY, emailPage, esc, paragraphs, plain, type RenderedEmail } from "./emailLayout";
 import { INVITE_DAYS, inviteState, type Invite } from "./invites";
 
 const DAY = 86_400_000;
@@ -92,9 +93,6 @@ export function parseTemplate(v: unknown): EmailTemplate | string {
 }
 
 export interface EmailData { firstName: string; email: string; expiresAt: number; link: string; stopUrl: string; origin: string }
-export interface RenderedEmail { subject: string; html: string; text: string }
-
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function renderEmail(t: EmailTemplate, d: EmailData, now = Date.now()): RenderedEmail {
   const n = Math.max(1, Math.ceil((d.expiresAt - now) / DAY));
@@ -105,29 +103,19 @@ export function renderEmail(t: EmailTemplate, d: EmailData, now = Date.now()): R
   };
   const fill = (s: string) => s.replace(TOKEN, (whole, k: string) => values[k] ?? whole);
   const subject = fill(t.subject), heading = fill(t.heading), body = fill(t.body), button = fill(t.button);
-  const display = "font-family:Poppins,'Helvetica Neue',Arial,sans-serif", copy = "font-family:Roboto,'Helvetica Neue',Arial,sans-serif";
-  const paragraphs = body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 16px;${copy};font-size:16px;line-height:1.6;color:#3b4050">${esc(p).replace(/\*\*(.+?)\*\*/g, '<strong style="color:#191c27">$1</strong>').replace(/\n/g, "<br>")}</p>`).join("");
-
-  const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:0;background:#f3f5fa">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5fa"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td align="center" style="padding:0 0 24px"><img src="${esc(d.origin)}/logo-jobhackers.png" width="150" alt="JobHackers" style="display:block;border:0;width:150px;height:auto"></td></tr>
-<tr><td style="background:#ffffff;border:1px solid #e6e8ef;border-top:4px solid #e12120;border-radius:12px;padding:32px 28px">
-<h1 style="margin:0 0 20px;${display};font-size:28px;line-height:1.25;font-weight:700;color:#191c27">${esc(heading)}</h1>
-${paragraphs}
+  const html = emailPage({
+    subject, heading, origin: d.origin,
+    content: `${paragraphs(body)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td align="center" style="background:#fdf1f2;border-radius:8px;padding:18px">
-<div style="${display};font-size:32px;line-height:1.1;font-weight:700;color:#c41b1a">${values.days_left}</div>
-<div style="${copy};font-size:14px;line-height:1.5;color:#3b4050;padding-top:4px">left to join. Your link expires on ${values.expiry_date}.</div>
+<div style="${DISPLAY};font-size:32px;line-height:1.1;font-weight:700;color:#c41b1a">${values.days_left}</div>
+<div style="${COPY};font-size:14px;line-height:1.5;color:#3b4050;padding-top:4px">left to join. Your link expires on ${values.expiry_date}.</div>
 </td></tr></table>
-<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr><td align="center" bgcolor="#e12120" style="border-radius:999px"><a href="${esc(d.link)}" style="display:inline-block;padding:15px 34px;${display};font-size:16px;font-weight:600;color:#ffffff;text-decoration:none">${esc(button)}</a></td></tr></table>
-<p style="margin:24px 0 0;${copy};font-size:14px;line-height:1.6;color:#6b7280;text-align:center">Sign up with this email address: ${esc(d.email)}.<br>The link works once, and only for you.</p>
-</td></tr>
-<tr><td align="center" style="padding:24px 12px 0;${copy};font-size:12px;line-height:1.6;color:#6b7280">You got this because JobHackers Global invited you to the JobHackers app.<br><a href="${esc(d.stopUrl)}" style="color:#6b7280;text-decoration:underline">Stop these reminders</a></td></tr>
-</table></td></tr></table></body></html>`;
+${pill(button, d.link)}
+<p style="margin:24px 0 0;${COPY};font-size:14px;line-height:1.6;color:#6b7280;text-align:center">Sign up with this email address: ${esc(d.email)}.<br>The link works once, and only for you.</p>`,
+    footer: `You got this because JobHackers Global invited you to the JobHackers app.<br><a href="${esc(d.stopUrl)}" style="color:#6b7280;text-decoration:underline">Stop these reminders</a>`,
+  });
 
-  const text = `${heading}\n\n${body.replace(/\*\*(.+?)\*\*/g, "$1")}\n\n${button}: ${d.link}\n\n${values.days_left} left to join. Your link expires on ${values.expiry_date}.\nSign up with this email address: ${d.email}. The link works once, and only for you.\n\nYou got this because JobHackers Global invited you to the JobHackers app.\nStop these reminders: ${d.stopUrl}\n`;
+  const text = `${heading}\n\n${plain(body)}\n\n${button}: ${d.link}\n\n${values.days_left} left to join. Your link expires on ${values.expiry_date}.\nSign up with this email address: ${d.email}. The link works once, and only for you.\n\nYou got this because JobHackers Global invited you to the JobHackers app.\nStop these reminders: ${d.stopUrl}\n`;
   return { subject, html, text };
 }
 

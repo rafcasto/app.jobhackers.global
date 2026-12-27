@@ -1,5 +1,5 @@
 import "server-only";
-import type { RenderedEmail } from "../access/inviteEmails";
+import type { RenderedEmail } from "../access/emailLayout";
 
 // Resend's one call this app makes. https://resend.com/docs/api-reference/emails/send-email
 
