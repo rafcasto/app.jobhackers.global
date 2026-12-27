@@ -1,6 +1,6 @@
 import { anthropicClient, anthropicConfigured, anthropicErrorMessage } from "@/lib/anthropic/client";
 import { recordUsage } from "@/lib/server/usage";
-import { adminAuth } from "@/lib/firebase/admin";
+import { requireUser, isResponse } from "@/lib/server/auth";
 import { findTarget, targetsForPrompt, type Proposal, type SourceKind } from "@/lib/intake/targets";
 import { INTAKE_INSTRUCTIONS } from "@/lib/modes/vendored";
 import { fitContext } from "@/lib/modes/context";
@@ -79,13 +79,8 @@ const TOOL = {
 interface Body { sources?: { name: string; kind: SourceKind; text: string }[]; current?: Record<string, Record<string, string>> }
 
 export async function POST(req: Request) {
-  const authz = req.headers.get("authorization") ?? "";
-  const token = authz.startsWith("Bearer ") ? authz.slice(7) : null;
-  if (!token) return new Response("Sign in.", { status: 401 });
-  let auth: ReturnType<typeof adminAuth>;
-  try { auth = adminAuth(); } catch (e) { return new Response(`The server isn't configured: ${e instanceof Error ? e.message : "Firebase Admin"}`, { status: 500 }); }
-  let who: { uid: string; email: string | null };
-  try { const d = await auth.verifyIdToken(token); who = { uid: d.uid, email: d.email ?? null }; } catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
+  const who = await requireUser(req);
+  if (isResponse(who)) return who;
   if (!anthropicConfigured()) return new Response("Intake isn't configured yet (ANTHROPIC_API_KEY).", { status: 503 });
 
   const body = (await req.json().catch(() => null)) as Body | null;

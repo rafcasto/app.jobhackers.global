@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Coins, ShieldCheck, Sliders, Trash2, UserRoundX, Users } from "lucide-react";
+import { Check, Coins, Mail, MailPlus, MousePointerClick, ShieldCheck, Sliders, Trash2, UserRoundX, Users } from "lucide-react";
+import EmailsTab from "@/components/access/EmailsTab";
+import InvitesTab from "@/components/access/InvitesTab";
+import OutboundTab from "@/components/access/OutboundTab";
 import PageHeader from "@/components/shell/PageHeader";
 import Segmented from "@/components/shell/Segmented";
 import { useAuth } from "@/components/AuthProvider";
@@ -13,7 +16,7 @@ import type { UsageReport, UsageBucket } from "@/app/api/admin/usage/route";
 import type { ModelsResponse } from "@/app/api/admin/models/route";
 import { MODE_LABEL, isModeName } from "@/lib/anthropic/models";
 
-type Tab = "members" | "usage" | "models";
+type Tab = "members" | "invites" | "emails" | "outbound" | "usage" | "models";
 type Days = "7" | "30" | "90";
 
 // The admin portal: the members (two switches, one irreversible action), what the engine cost per member and per
@@ -36,9 +39,13 @@ export default function AdminPage() {
   if (loading || !isAdmin) return <p className="text-jh-mute animate-pulse">Loading…</p>;
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Admin" title="Admin" intro="Who has an account, what the engine cost, and which model runs each mode." />
-      <Segmented items={[{ key: "members" as Tab, label: "Members", icon: Users }, { key: "usage" as Tab, label: "Usage", icon: Coins }, { key: "models" as Tab, label: "Models", icon: Sliders }]} value={tab} onChange={setTab} fill label="Admin views" />
+      <PageHeader eyebrow="Admin" title="Admin" intro="Who has an account, who is invited, who went on to jobhackers.global, what the engine cost, and which model runs each mode." />
+      {/* Six tabs are wider than a phone: they scroll in their own strip. */}
+      <div className="overflow-x-auto"><div className="min-w-max"><Segmented items={[{ key: "members" as Tab, label: "Members", icon: Users }, { key: "invites" as Tab, label: "Invites", icon: MailPlus }, { key: "emails" as Tab, label: "Emails", icon: Mail }, { key: "outbound" as Tab, label: "Clicks", icon: MousePointerClick }, { key: "usage" as Tab, label: "Usage", icon: Coins }, { key: "models" as Tab, label: "Models", icon: Sliders }]} value={tab} onChange={setTab} fill label="Admin views" /></div></div>
       {tab === "members" && <MembersTab call={call} selfUid={user?.uid} />}
+      {tab === "invites" && <InvitesTab call={call} />}
+      {tab === "emails" && <EmailsTab call={call} />}
+      {tab === "outbound" && <OutboundTab call={call} />}
       {tab === "usage" && <UsageTab call={call} />}
       {tab === "models" && <ModelsTab call={call} />}
     </div>
@@ -86,7 +93,7 @@ function MembersTab({ call, selfUid }: { call: Call; selfUid?: string }) {
       {error && <p role="alert" className="flex flex-wrap items-center gap-3 text-sm text-jh-red"><span>{error}</span><button type="button" onClick={load} className="quiet">Try again</button></p>}
       {notice && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {notice}</p>}
       {members === null ? <p className="text-jh-mute animate-pulse">Loading…</p> : members.length === 0 ? (
-        <div className="card p-6"><EmptyState title={error ? "Couldn't reach the member list" : "No members yet"} body={error ? "The message above says why. Usually the service-account variable is missing where this site runs." : "Accounts appear here as people sign up."} /></div>
+        <div className="card p-6"><EmptyState title={error ? "Couldn't reach the member list" : "No members yet"} body={error ? "The message above says why. Usually the service-account variable is missing where this site runs." : "Accounts appear here as people accept their invitations."} /></div>
       ) : (
         <section className="space-y-3" aria-label="Members">
           <SectionHeading count={members.length}>Everyone</SectionHeading>

@@ -24,13 +24,13 @@ function PrintDoc() {
   const docParam = params.get("doc");
   const doc = docParam === "cover" || docParam === "report" ? docParam : "cv";
   const router = useRouter();
-  const { user, loading } = useAuth();
-  useEffect(() => { if (!loading && !user) router.replace("/login"); }, [loading, user, router]);
-  const { data: app, loading: appLoading } = useLiveDoc<Application>(user ? paths.application(user.uid, id) : null);
+  const { user, loading, isMember } = useAuth();
+  useEffect(() => { if (!loading && !(user && isMember)) router.replace("/login"); }, [loading, user, isMember, router]);
+  const { data: app, loading: appLoading } = useLiveDoc<Application>(user && isMember ? paths.application(user.uid, id) : null);
   // Hooks before any early return. The tab title becomes the PDF's default file name.
   useEffect(() => { if (app) document.title = `${DOC_TITLE[doc]} — ${app.company.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`; }, [app, doc]);
 
-  if (loading || !user || appLoading) return <p className="p-6 text-jh-mute animate-pulse">Opening…</p>;
+  if (loading || !user || !isMember || appLoading) return <p className="p-6 text-jh-mute animate-pulse">Opening…</p>;
   const text = doc === "cover" ? app?.coverLetter : doc === "report" ? app?.report : app?.tailoredCv;
   const label = DOC_LABEL[doc];
 

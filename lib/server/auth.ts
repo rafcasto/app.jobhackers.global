@@ -1,7 +1,9 @@
 // The bearer check every API route makes: a Firebase ID token in `Authorization`, verified by the Admin SDK.
-// Returns the member, or the Response to send back.
+// An account that isn't a member (lib/server/membership.ts) is refused. Returns the member, or the Response to send back.
 
 import { adminAuth, adminDb } from "../firebase/admin";
+import { MEMBERS_ONLY } from "../access/invites";
+import { checkMembership, hasAccess } from "./membership";
 
 export interface Member { uid: string; email: string | null; claims: Record<string, unknown> }
 
@@ -14,6 +16,10 @@ export async function requireUser(req: Request): Promise<Member | Response> {
   let d: Awaited<ReturnType<typeof auth.verifyIdToken>>;
   try { d = await auth.verifyIdToken(token); }
   catch { return new Response("Your session expired. Sign in again.", { status: 401 }); }
+  if (!hasAccess(d)) {
+    try { if (!(await checkMembership(d.uid))) return new Response(MEMBERS_ONLY, { status: 403 }); }
+    catch { return new Response("Couldn't check your membership. Try again.", { status: 503 }); }
+  }
   // An extension session (claim `ext`) can be cut off from Settings without touching the member's web sessions:
   // Disconnect stamps `revokedAt` on the connection, and any extension token authenticated before that is refused.
   if (d.ext === true) {
