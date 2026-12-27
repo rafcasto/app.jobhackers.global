@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp, writeBatch,
+  collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp, writeBatch, runTransaction,
   type CollectionReference, type DocumentReference, type DocumentData,
 } from "firebase/firestore";
 import { useEffect, useState } from "react";
@@ -86,6 +86,12 @@ export const createDoc = (col: CollectionReference, data: Record<string, unknown
 export const replaceDoc = (ref: DocumentReference, data: Record<string, unknown>) => setDoc(ref, data);
 export const mergeDoc = (ref: DocumentReference, data: Record<string, unknown>) => setDoc(ref, data, { merge: true });
 export const patchDoc = (ref: DocumentReference, data: Record<string, unknown>) => updateDoc(ref, { ...data, updatedAt: Date.now() });
+/** A patch worked out from the document as it is now, in one transaction — for rewriting a list another tab may have added to. */
+export const patchFromCurrent = <T,>(ref: DocumentReference, change: (current: T) => Record<string, unknown>) => runTransaction(db, async (tx) => {
+  const snap = await tx.get(ref);
+  if (!snap.exists()) throw new Error("This was deleted.");
+  tx.update(ref, { ...change({ id: snap.id, ...snap.data() } as T), updatedAt: Date.now() });
+});
 /** The member opened a result: `field` (a run's `viewedAt`) takes the time. Bookkeeping — `updatedAt` is left alone, so the row doesn't read as edited. */
 export const markViewed = (ref: DocumentReference, field: string) => updateDoc(ref, { [field]: Date.now() });
 export const removeDoc = (ref: DocumentReference) => deleteDoc(ref);
