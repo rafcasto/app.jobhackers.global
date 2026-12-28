@@ -57,7 +57,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false, st
   const preview = useMemo(() => {
     if (!printed) return null;
     try { const r = renderCvHtml(printed, { format }); return { html: r.html, problem: experienceOrderProblem(r.html), warnings: r.warnings }; }
-    catch (e) { return { html: "", problem: e instanceof Error ? e.message : "The payload could not be rendered.", warnings: [] as string[] }; }
+    catch (e) { return { html: "", problem: e instanceof Error ? e.message : "The tailored CV could not be rendered.", warnings: [] as string[] }; }
   }, [printed, format]);
 
   // generate-pdf.mjs's fact gate and voice check on the exact HTML that prints: a block stops the download.
@@ -85,7 +85,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false, st
       setPayload(env.payload); setFormat(nextFormat); setNotes(nextNotes); setWarnings(env.warnings);
       await patchDoc(paths.application(pipeline.uid, app.id), { cvPayload: JSON.stringify(env.payload), cvPdfFormat: nextFormat, cvPdfNotes: nextNotes });
       setPhase("ready");
-    } catch (e) { setError(e instanceof Error ? e.message : "The payload didn't come through."); setPhase(payload ? "ready" : "idle"); }
+    } catch (e) { setError(e instanceof Error ? e.message : "The tailored CV didn't come through."); setPhase(payload ? "ready" : "idle"); }
   }
 
   // career-ops' auto-pipeline, Step 3: opened right after an evaluation was saved, the payload builds by itself, once.
@@ -125,10 +125,10 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false, st
 
   return (
     <Sheet title={`CV PDF — ${app.company}`} eyebrow={`Pipeline · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={busy} footer={footer}
-      description="career-ops' pdf mode: your CV tailored to this posting, in the ATS-clean template, rendered to a PDF you download. The tailoring is saved on the row, so the same file downloads again without a new run.">
+      description="Your CV tailored to this posting, in the ATS-clean template, rendered to a PDF you download. The tailoring is saved on the row, so the same file downloads again without a new run.">
       <div className="space-y-5">
         {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › CV</span> first — the PDF can only carry what&rsquo;s there.</p>}
-        {!app.tailoredCv && hasMaster && <p className="text-sm text-jh-mute">No tailored CV on this row yet: the payload is tailored straight from your CV. Draft the <span className="font-semibold text-jh-ink">Tailored CV</span> first if you want to review the wording before it becomes a PDF.</p>}
+        {!app.tailoredCv && hasMaster && <p className="text-sm text-jh-mute">No tailored CV on this row yet: the PDF is tailored straight from your CV. Draft the <span className="font-semibold text-jh-ink">Tailored CV</span> first if you want to review the wording before it becomes a PDF.</p>}
         <div className="flex flex-wrap items-center gap-3">
           <label className="label mb-0" htmlFor="pdf-format">Paper</label>
           <select id="pdf-format" className="field h-9 w-auto py-0" value={format} onChange={(e) => setFormat(e.target.value as PageFormat)} disabled={busy}>
@@ -141,7 +141,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false, st
         </div>
         {hasMaster && <SkillGapPanel check={gaps} />}
         {studioApplied && <p className="text-sm text-jh-mute">Your CV Studio edits are applied to this PDF.</p>}
-        {phase === "building" && <p className="flex items-center gap-2 text-sm text-jh-mute"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Tailoring your CV into the render payload… {streamed > 0 && <span className="font-mono text-xs">{Math.round(streamed / 1000)}k</span>}</p>}
+        {phase === "building" && <p className="flex items-center gap-2 text-sm text-jh-mute"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Tailoring your CV… {streamed > 0 && <span className="font-mono text-xs">{Math.round(streamed / 1000)}k</span>}</p>}
         {preview?.problem && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">Won&rsquo;t render:</span> {preview.problem}</p>}
         {(warnings.length > 0 || (preview?.warnings.length ?? 0) > 0) && <ul className="text-xs text-jh-mute list-disc pl-4">{[...warnings, ...(preview?.warnings ?? [])].map((w, i) => <li key={i}>{w}</li>)}</ul>}
         {notes && <section className="space-y-1"><p className="label">Notes from the tailoring</p><p className="fact whitespace-pre-wrap text-sm">{notes}</p></section>}
@@ -154,7 +154,7 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false, st
           <div className="mx-auto max-w-md py-6 text-center">
             <FileDown className="mx-auto h-6 w-6 text-jh-mute" strokeWidth={1.5} aria-hidden />
             <p className="mt-2 font-display font-semibold text-jh-ink">No PDF built yet</p>
-            <p className="mt-1 text-sm text-jh-mute">The model turns your CV into career-ops&rsquo; render payload; you see the exact page before you download it.</p>
+            <p className="mt-1 text-sm text-jh-mute">The model tailors your CV; you see the exact page before you download it.</p>
           </div>
         )}
         {printed && !busy && <p className="text-xs text-jh-mute flex items-center gap-1"><Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Downloads as <span className="font-mono">{cvFileStem(printed.candidate?.name ?? "", app.company, pipeline.today)}.pdf</span>. Nothing is submitted or sent from JobHackers.</p>}

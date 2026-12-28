@@ -145,7 +145,7 @@ function Workspace({ app, pipeline, view }: { app: Application; pipeline: Pipeli
             <h1 className="flex items-center gap-3 text-2xl leading-tight md:text-3xl"><CompanyLogo name={app.company} size={28} />{app.company}</h1>
             <p className="mt-1 text-base text-jh-body">{app.role}</p>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-jh-mute">
-              {typeof app.reportNum === "number" && <Mono title="Report number — career-ops' tracker #">{fmtReportNum(app.reportNum)}</Mono>}
+              {typeof app.reportNum === "number" && <Mono title="Report number">{fmtReportNum(app.reportNum)}</Mono>}
               <StatePill state={app.state} />
               <span>discovered {fmtDate(app.discoveredAt)}</span>
               {app.appliedAt && <span>applied {fmtDate(app.appliedAt)}</span>}
@@ -431,7 +431,7 @@ function EvaluationPanel({ app, pipeline, onRun }: { app: Application; pipeline:
   if (run && !(run === "Evaluation failed" && app.report)) {
     return (
       <Panel title="Evaluate">
-        <p className="fact"><span className="font-semibold text-jh-ink">{run}</span> {run === "Evaluating…" ? "It runs on our server; this updates when it's done." : run === "Needs your answer" ? "The evaluation stopped at a question only you can answer." : run === "Report to review" ? "The report departs from career-ops' format — save it as is or evaluate again." : "The last run didn't finish."}</p>
+        <p className="fact"><span className="font-semibold text-jh-ink">{run}</span> {run === "Evaluating…" ? "It runs on our server; this updates when it's done." : run === "Needs your answer" ? "The evaluation stopped at a question only you can answer." : run === "Report to review" ? "The report is missing part of the standard format — save it as is or evaluate again." : "The last run didn't finish."}</p>
         <button type="button" onClick={onRun} className="btn-secondary btn-sm mt-3"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {run === "Evaluating…" ? "Watch it run" : "Open the evaluation"}</button>
       </Panel>
     );

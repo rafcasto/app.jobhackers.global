@@ -27,7 +27,7 @@ export default function ModelsTab({ call }: { call: Call }) {
   return (
     <div className="space-y-6">
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
-      <p className="text-sm text-jh-mute">career-ops&rsquo; spend tiers: the evaluation on the standard model, everything else on the economy one. A change reaches the next call within a minute. <Mono>default</Mono> marks a mode on its tier&rsquo;s default.</p>
+      <p className="text-sm text-jh-mute">Spend tiers: the evaluation on the standard model, everything else on the economy one. A change reaches the next call within a minute. <Mono>default</Mono> marks a mode on its tier&rsquo;s default.</p>
       <section className="space-y-3" aria-label="Models per mode">
         <SectionHeading count={data.modes.length}>Modes</SectionHeading>
         <ol className="rows">

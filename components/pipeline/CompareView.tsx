@@ -52,7 +52,7 @@ export default function CompareView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Pipeline" title="Compare" intro={`Up to ${COMPARE_MAX} evaluated applications side by side, then career-ops' ofertas ranking: ten weighted dimensions scored against your own targets.`}
+      <PageHeader eyebrow="Pipeline" title="Compare" intro={`Up to ${COMPARE_MAX} evaluated applications side by side, then a ranking: ten weighted dimensions scored against your own targets.`}
         actions={<Link href="/pipeline?tab=tracked" className="quiet">Pipeline</Link>} />
 
       {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : evaluated.length < 2 ? (
@@ -80,7 +80,7 @@ export default function CompareView() {
 
           {chosen.length >= 2 && (
             <section className="space-y-3" aria-label="Side by side">
-              <SectionHeading right={<button type="button" onClick={rank} disabled={running} className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {running ? "Ranking…" : ranking ? "Rank again" : "Rank with ofertas"}</button>}>Side by side</SectionHeading>
+              <SectionHeading right={<button type="button" onClick={rank} disabled={running} className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {running ? "Ranking…" : ranking ? "Rank again" : "Rank these roles"}</button>}>Side by side</SectionHeading>
               <div className="card overflow-x-auto p-0">
                 <table className="w-full min-w-[36rem] text-sm">
                   <thead>
@@ -109,7 +109,7 @@ export default function CompareView() {
               {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
               {(ranking || running) && (
                 <div className="card p-6">
-                  <p className="section-label mb-2 flex items-center gap-2"><Scale className="h-4 w-4" strokeWidth={1.5} aria-hidden /> ofertas ranking</p>
+                  <p className="section-label mb-2 flex items-center gap-2"><Scale className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Role ranking</p>
                   {ranking ? <Report markdown={ranking} /> : <p className="text-jh-mute animate-pulse">Scoring ten dimensions…</p>}
                 </div>
               )}

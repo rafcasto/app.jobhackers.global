@@ -91,11 +91,11 @@ export default function SettingsPage() {
           </details>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={cad.enabled !== false} onChange={(e) => setCad({ ...cad, enabled: e.target.checked })} />
-            <span><span className="font-semibold text-jh-ink">Remind me to follow up</span><span className="block text-xs text-jh-mute">Off hides the follow-up lists and due dates on Follow-ups and Today. Contacts, drafts and replies keep working, and your logged follow-ups are kept. career-ops&rsquo; <code>follow_ups.enabled</code>.</span></span>
+            <span><span className="font-semibold text-jh-ink">Remind me to follow up</span><span className="block text-xs text-jh-mute">Off hides the follow-up lists and due dates on Follow-ups and Today. Contacts, drafts and replies keep working, and your logged follow-ups are kept.</span></span>
           </label>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={cad.interview_followups !== false} onChange={(e) => setCad({ ...cad, interview_followups: e.target.checked })} />
-            <span><span className="font-semibold text-jh-ink">Include interviews in follow-up reminders</span><span className="block text-xs text-jh-mute">Off leaves Interview rows out of the cadence — for when you manage interview scheduling yourself. career-ops&rsquo; <code>interview_followups</code>.</span></span>
+            <span><span className="font-semibold text-jh-ink">Include interviews in follow-up reminders</span><span className="block text-xs text-jh-mute">Off leaves Interview rows out of the cadence — for when you manage interview scheduling yourself.</span></span>
           </label>
           <div className="flex items-center gap-3">
             <button type="submit" className="btn-secondary">Save timing</button>
@@ -111,7 +111,7 @@ export default function SettingsPage() {
         <div className="card p-6">
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={logosOn} onChange={(e) => setLogosOn(e.target.checked)} />
-            <span><span className="font-semibold text-jh-ink">Show company logos</span><span className="block text-xs text-jh-mute">Shows each company&rsquo;s favicon beside its name, looked up by company name through this app (your browser never asks Google). Off shows a colored monogram. Saved in this browser. career-ops&rsquo; Config › logos.</span></span>
+            <span><span className="font-semibold text-jh-ink">Show company logos</span><span className="block text-xs text-jh-mute">Shows each company&rsquo;s favicon beside its name, looked up by company name through this app (your browser never asks Google). Off shows a colored monogram. Saved in this browser.</span></span>
           </label>
           <label className="mt-4 flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={boardOn} onChange={(e) => setBoardOn(e.target.checked)} />

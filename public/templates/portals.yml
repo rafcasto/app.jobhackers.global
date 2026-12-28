@@ -1,4 +1,4 @@
-# portals.yml — JobHackers True North template (career-ops' portals.yml). Import it under True North › Import:
+# portals.yml — JobHackers True North template. Import it under True North › Import:
 # it fills Target companies. Leave a key empty (or delete it) to skip it.
 
 tracked_companies:                        # best first; the scan reads up to 40

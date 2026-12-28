@@ -30,8 +30,8 @@ export const ROUTES = {
   // Close the deal's last step, where the Outcome panel opens in the page.
   outcome: { label: "Outcome", body: "Accept, decline, or record that they said no.", href: (id: string) => closeHref(id, "gonogo") },
   // A pitch's step 4: the gambit report holds the package (cold email, LinkedIn DM, one-page memo) and the decision-maker.
-  "pitch-package": { label: "Pitch package", body: "Cold email, LinkedIn message and a one-page memo, from the gambit report.", href: (id: string) => appHref(id, "evaluation") },
-  "decision-maker": { label: "Decision-maker", body: "Who can create the role, named in the gambit report. Link them under People to send from here.", href: (id: string) => appHref(id) },
+  "pitch-package": { label: "Pitch package", body: "Cold email, LinkedIn message and a one-page memo, from the pitch report.", href: (id: string) => appHref(id, "evaluation") },
+  "decision-maker": { label: "Decision-maker", body: "Who can create the role, named in the pitch report. Link them under People to send from here.", href: (id: string) => appHref(id) },
 } as const;
 export type RouteKey = keyof typeof ROUTES;
 

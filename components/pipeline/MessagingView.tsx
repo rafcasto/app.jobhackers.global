@@ -143,7 +143,7 @@ export default function MessagingView() {
       {p.loading ? <p className="animate-pulse text-sm text-jh-mute">Computing cadence…</p> : (
         <>
           {tab === "followups" && !p.followupsEnabled ? (
-            <Empty title="Follow-ups are off" body="You turned follow-ups off in Settings (career-ops' follow_ups.enabled). Your logged follow-ups are kept; turn it back on to see due dates again." action={<Link href="/settings" className="fl-btn">Open Settings</Link>} />
+            <Empty title="Follow-ups are off" body="You turned follow-ups off in Settings. Your logged follow-ups are kept; turn it back on to see due dates again." action={<Link href="/settings" className="fl-btn">Open Settings</Link>} />
           ) : tab === "followups" && (<>
             {/* Reply detected: threads waiting on the member. The reply only suggests a status; Classify confirms it. */}
             {lists.replied.length > 0 && (
@@ -183,7 +183,7 @@ export default function MessagingView() {
                     onDraft={ts.length ? () => openCompose(open ?? ts[0], at, true) : undefined} composeAt={at} composing={!!open} hasDraft={ts.some((t) => drafts[t.contact.id])} composer={composerAt(at, ts)} />;
                 })}</ol>
               )}
-              <p className="fl-foot">career-ops&rsquo; cadence: first follow-up {p.cadence.applied_first} days after applying, then every {p.cadence.applied_subsequent}, cold after {p.cadence.applied_max_followups}; a company response every {p.cadence.responded_subsequent} days; a thank-you {p.cadence.interview_thankyou} day after an interview. <Link href="/settings" className="link text-xs">Change the cadence</Link></p>
+              <p className="fl-foot">Your cadence: first follow-up {p.cadence.applied_first} days after applying, then every {p.cadence.applied_subsequent}, cold after {p.cadence.applied_max_followups}; a company response every {p.cadence.responded_subsequent} days; a thank-you {p.cadence.interview_thankyou} day after an interview. <Link href="/settings" className="link text-xs">Change the cadence</Link></p>
             </section>
           )}
           </>)}
@@ -191,7 +191,7 @@ export default function MessagingView() {
           {tab === "mail" && <MailView pipeline={p} />}
           {tab === "contacts" && <WarmIntros pipeline={p} />}
           {tab === "contacts" && (p.contacts.length === 0 ? (
-            <Empty title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application (career-ops' contacto). A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="fl-btn-primary">Add contact</button>} />
+            <Empty title="No contacts yet" body="Add the hiring manager, recruiter or peer behind an application. A contact on an application makes its due follow-ups urgent once the company has replied, and lets you draft them." action={<button type="button" onClick={() => setAdding(true)} className="fl-btn-primary">Add contact</button>} />
           ) : (
             <div className="space-y-8">
               <ThreadList threads={lists.contacts} empty={{ title: "No contacts yet", body: "" }} line={(t) => <>{t.contact.title}{t.contact.title && " · "}{CONTACT_TYPE_LABEL[t.contact.type]}{t.application ? <> · {t.application.company} — {t.application.role}</> : null}{t.touches.length ? <> · <Mono>{t.touches.length}</Mono> touches</> : null}</>} action={(t) => (t.status === "none" ? "Write" : undefined)} onAct={(t) => openCompose(t, `contact:${t.contact.id}`)} onOpen={(t) => openCompose(t, `contact:${t.contact.id}`)} composeAt={(t) => `contact:${t.contact.id}`} composer={(t) => composerAt(`contact:${t.contact.id}`)} />

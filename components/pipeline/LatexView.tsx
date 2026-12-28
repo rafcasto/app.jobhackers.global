@@ -95,7 +95,7 @@ function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook
       const token = await user.getIdToken();
       const raw = await runMode({ token, mode: "tool", messages: [{ role: "user", content: `Build the LaTeX payload for my CV for this posting.\n${postingContext(app)}${app.factAllowAsk?.length ? `\nAsk-first cv.md entries approved for this application (--allow-ask): ${app.factAllowAsk.join(", ")}.` : ""}` }], context: workbook ?? {}, options: { toolId: "latex" } }, () => {});
       const payload = extractJson(raw);
-      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("The model's answer held no JSON payload. Build again.");
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("The model's answer held no tailored CV. Build again.");
       const cjk = hasCjk(JSON.stringify(payload));
       // upstream: CJK content needs the CJK template (XeTeX); the base pdfLaTeX template can't set it.
       const out = renderLatexCv(payload as Record<string, unknown>, { template: cjk ? "cjk" : "base", format: app.cvPdfFormat ?? "a4" });
@@ -110,7 +110,7 @@ function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook
 
   return (
     <section className="space-y-4">
-      <p className="text-sm text-jh-body">career-ops&rsquo; <span className="font-mono">latex</span> mode: your CV tailored to this posting — keywords reordered and woven in, nothing invented — in career-ops&rsquo; one-column ATS template. {app.cvPdfFormat === "letter" ? "US Letter" : "A4"}, as your CV PDF.</p>
+      <p className="text-sm text-jh-body">Your CV tailored to this posting — keywords reordered and woven in, nothing invented — in a one-column ATS template. {app.cvPdfFormat === "letter" ? "US Letter" : "A4"}, as your CV PDF.</p>
       {!hasCv && <p className="text-sm text-jh-red">Add your CV first — <Link href="/cv" className="link text-sm">CV</Link>.</p>}
       <button type="button" onClick={() => void build()} disabled={busy || !hasCv || !user} className="btn-secondary btn-sm"><FileCode className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? "Tailoring…" : built ? "Build again" : "Build the .tex"}</button>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
@@ -161,7 +161,7 @@ function OwnTex({ app, workbook, user, uid, stem }: { app: Application; workbook
 
   return (
     <section className="space-y-4">
-      <p className="text-sm text-jh-body">career-ops&rsquo; <span className="font-mono">latex-tex</span> mode: for a CV you keep in LaTeX. Only the bullets and skill lines change; your preamble, macros, section titles, dates, companies and titles stay as you wrote them. Supported layouts: <span className="font-mono">\resumeSubheading</span> / <span className="font-mono">\resumeItem</span> (Jake&rsquo;s resume and its relatives) and <span className="font-mono">tabularx</span> + <span className="font-mono">itemize</span>.</p>
+      <p className="text-sm text-jh-body">For a CV you keep in LaTeX. Only the bullets and skill lines change; your preamble, macros, section titles, dates, companies and titles stay as you wrote them. Supported layouts: <span className="font-mono">\resumeSubheading</span> / <span className="font-mono">\resumeItem</span> (Jake&rsquo;s resume and its relatives) and <span className="font-mono">tabularx</span> + <span className="font-mono">itemize</span>.</p>
       <label className="btn-secondary btn-sm inline-flex cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {source ? "Choose another .tex" : "Choose your .tex"}
         <input type="file" accept=".tex,text/x-tex" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void load(f); }} />
       </label>

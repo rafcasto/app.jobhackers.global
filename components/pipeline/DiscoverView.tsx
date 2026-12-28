@@ -331,7 +331,7 @@ export default function DiscoverView() {
       {/* Zone 4 — the inbox: what passed the quick score, and Needs review. */}
       <div>
         <InboxView p={p} review={reviewList} onExplore />
-        <p className="fl-foot">Skip here = skip on the quick score, before you spend a full evaluation. A pitch (Add a job › Pitch a role) lands here too; its Evaluate runs the gambit.</p>
+        <p className="fl-foot">Skip here = skip on the quick score, before you spend a full evaluation. A pitch (Add a job › Pitch a role) lands here too; its Evaluate scores the pitch.</p>
       </div>
 
       {/* Footer — every explanation and the per-source detail, one click away. */}
@@ -348,7 +348,7 @@ export default function DiscoverView() {
               {byDescription && <> · description filters hid {byDescription}</>}
             </p>
             {tracked.starter && (
-              <p role="note">Scanning the <span className="text-jh-ink">starter list</span>: {lines(tracked.text).length} companies from career-ops&rsquo; defaults, mostly AI and tech. Make it yours under <Link href="/profile/target-companies?section=tracked" className="link text-sm">Tracked companies</Link>: keep what fits, delete the rest, add your own.</p>
+              <p role="note">Scanning the <span className="text-jh-ink">starter list</span>: {lines(tracked.text).length} companies picked by JobHackers, mostly AI and tech. Make it yours under <Link href="/profile/target-companies?section=tracked" className="link text-sm">Tracked companies</Link>: keep what fits, delete the rest, add your own.</p>
             )}
             <p><span className="text-jh-ink">Quick score</span> is a fast first read of each new role against your targets: a small AI call that says keep or skip, and why. {TRIAGE_PASS_MIN} or more lands in the inbox above; the rest wait there under Needs review. It is not the full score; that comes when you evaluate. {manual ? <>It&rsquo;s manual (<Link href="/profile/target-companies?section=schedule" className="link text-sm">Schedule</Link>): nothing is scored until you press Quick score.</> : `A scan you run here is scored automatically, up to ${SCORE_PER_SCAN} roles at a time.`}{duplicates ? ` ${duplicates} role${duplicates === 1 ? "" : "s"} already on your tracker or seen before ${duplicates === 1 ? "was" : "were"} skipped.` : ""}</p>
           </div>
@@ -387,7 +387,7 @@ export default function DiscoverView() {
                 })}
               </ol>
             </>)}
-            <p className="max-w-prose text-xs">Readable feeds: Greenhouse, Ashby, Lever, Workable, SmartRecruiters and Workday — the public job-board APIs. Any other careers page is read the way career-ops&rsquo; scan reads it: the board it embeds, else the page itself as a listing (its posting links and the next few pages), else the vendors tried with the company&rsquo;s name. A page that draws its list with script, or puts up a bot wall, stays a link you open yourself. Edit the list under <Link href="/profile/target-companies?section=tracked" className="link text-xs">Tracked companies</Link>.</p>
+            <p className="max-w-prose text-xs">Readable feeds: Greenhouse, Ashby, Lever, Workable, SmartRecruiters and Workday — the public job-board APIs. Any other careers page is read directly: the board it embeds, else the page itself as a listing (its posting links and the next few pages), else the vendors tried with the company&rsquo;s name. A page that draws its list with script, or puts up a bot wall, stays a link you open yourself. Edit the list under <Link href="/profile/target-companies?section=tracked" className="link text-xs">Tracked companies</Link>.</p>
           </div>
         </details>
       )}

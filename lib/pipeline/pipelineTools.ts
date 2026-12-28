@@ -100,5 +100,5 @@ export function trackerCsv(rows: Application[]): string {
 }
 export function trackerCsvFilename(tab: string, now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `career-ops-${tab.toLowerCase()}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.csv`;
+  return `jobhackers-${tab.toLowerCase()}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.csv`;
 }

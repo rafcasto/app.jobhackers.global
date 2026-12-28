@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronDown, CircleCheck, CircleHelp, CircleSlash, ExternalLink } from "lucide-react";
+import { Building2, ChevronDown, CircleCheck, CircleHelp, CircleSlash } from "lucide-react";
 import { prepQuestions, readMachineSummary, scoreLevers } from "@/lib/pipeline/careerops/web/machine-summary.mjs";
 import { ignoredByScore, leverCopy, scoreBandSummary, scoringDimensions } from "@/lib/pipeline/careerops/web/score-claims.mjs";
 import { companyCardModel, factLine, isConclusion } from "@/lib/pipeline/careerops/web/company-history.mjs";
@@ -135,7 +135,7 @@ export function ScoreMethodology() {
   return (
     <details className="card group overflow-hidden">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-jh-ink">
-        How career-ops scored this, and why it is for you
+        How JobHackers scored this, and why it is for you
         <ChevronDown className="ml-auto h-4 w-4 text-jh-mute transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="space-y-5 border-t border-jh-line px-4 py-4 text-sm">
@@ -150,7 +150,6 @@ export function ScoreMethodology() {
           <p className="section-label mb-2">What each report block means</p>
           <ul className="space-y-2">{BLOCKS.map(([k, v]) => <li key={k} className="flex items-start gap-2.5"><span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-jh-mist text-xs font-semibold text-jh-ink">{k}</span><span className="text-jh-mute">{v}</span></li>)}</ul>
         </div>
-        <a href="https://career-ops.org/methodology" target="_blank" rel="noreferrer" className="link inline-flex items-center gap-1 text-xs">Full methodology <ExternalLink className="h-3 w-3" aria-hidden /></a>
       </div>
     </details>
   );

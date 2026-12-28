@@ -257,7 +257,7 @@ export default function InboxView({ p, review, market = "all", onExplore = false
 
       {passedAll.length > 0 && (
         <section className="space-y-3" aria-label={passedTitle}>
-          <SectionHeading count={passed.length} right={running ? <span className="flex gap-2">{stalled && <button type="button" onClick={() => void batchCall({ action: "resume" })} className="fl-btn">Resume</button>}<button type="button" onClick={() => void batchCall({ action: "stop" })} disabled={batch?.status === "stopping"} className="fl-btn">{batch?.status === "stopping" ? "Stopping after this one…" : "Stop after this one"}</button></span> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="fl-btn" title="career-ops' batch: one full A–H evaluation per row, one after another">Evaluate {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>{passedTitle}</SectionHeading>
+          <SectionHeading count={passed.length} right={running ? <span className="flex gap-2">{stalled && <button type="button" onClick={() => void batchCall({ action: "resume" })} className="fl-btn">Resume</button>}<button type="button" onClick={() => void batchCall({ action: "stop" })} disabled={batch?.status === "stopping"} className="fl-btn">{batch?.status === "stopping" ? "Stopping after this one…" : "Stop after this one"}</button></span> : passed.length > 0 ? <button type="button" onClick={() => runBatch(passed.slice(0, BATCH_MAX))} className="fl-btn" title="One full A–H evaluation per row, one after another">Evaluate {Math.min(passed.length, BATCH_MAX)}</button> : undefined}>{passedTitle}</SectionHeading>
           {batch && (batch.results.length > 0 || running) && (
             <div className="space-y-1 text-sm" role="status">
               {running
@@ -320,7 +320,7 @@ function TriageRow({ app, selected, focused, starting, onSkip, onEvaluate }: { a
     : app.triageStatus === "pending" ? "quick score running…"
     : app.triageStatus === "error" ? `quick score didn't run — ${app.triageError ?? "open the row"}`
     : "not scored yet";
-  const why = pitch ? "Your idea · no posting. Evaluate runs the gambit." : app.triage?.reason;
+  const why = pitch ? "Your idea · no posting. Evaluate researches the company and scores your pitch." : app.triage?.reason;
   return (
     <li className={`fl-tool flex-wrap transition-colors duration-200 ease-out has-[:focus-visible]:bg-jh-mist sm:flex-nowrap ${focused || selected ? "bg-jh-mist" : ""}`}>
       <CompanyLogo name={app.company} size={32} />

@@ -14,7 +14,7 @@ export type EvaluationOutcome =
   | { kind: "done"; text: string; summary: MachineSummary };
 
 /** The line the member reads when the model stopped short — the same words wherever the evaluation ran. */
-export const STOPPED_HINT = "Evaluate again. If it repeats, the model is the cause: the evaluation runs on the standard tier (Admin › Models) — career-ops puts it there for a reason.";
+export const STOPPED_HINT = "Evaluate again. If it repeats, the model is the cause: the evaluation runs on the standard tier (Admin › Models).";
 
 export function evaluationOutcome(raw: string, o: { jd: string; workbook: Workbook | null | undefined }): EvaluationOutcome {
   const gate = parseNeedsConfirmation(raw);
