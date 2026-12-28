@@ -68,7 +68,7 @@ export function verbatimProposals(sources: { name: string; kind: SourceKind; tex
     const used = def.key === "careerops-cv" ? of.slice(0, 1) : of;
     const value = used.map((s) => s.text.trim()).join("\n\n");
     if ((current?.[def.verbatim.section]?.[def.verbatim.field] ?? "").trim() === value) continue;
-    out.push({ ...def.verbatim, value, source: used.map((s) => s.name).join(" + "), confidence: "high", note: `Copied as-is from your career-ops ${def.key === "careerops-cv" ? "cv.md" : "article-digest.md"}${of.length > used.length ? " (only the first cv.md)" : ""}.` });
+    out.push({ ...def.verbatim, value, source: used.map((s) => s.name).join(" + "), confidence: "high", note: `Copied as-is from your ${def.key === "careerops-cv" ? "cv.md" : "article-digest.md"}${of.length > used.length ? " (only the first cv.md)" : ""}.` });
   }
   return out;
 }

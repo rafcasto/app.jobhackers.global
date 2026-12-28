@@ -147,7 +147,7 @@ export default function CvIngest({ uid, user, current, workbook, onDone }: { uid
     return (
       <div className="rounded-sm border border-jh-line p-4" role="status">
         <p className="animate-pulse text-jh-ink">{trace || "Reading your CV…"}</p>
-        <p className="mt-2 text-xs text-jh-mute">Converting to Markdown with career-ops&rsquo; CV ingest…</p>
+        <p className="mt-2 text-xs text-jh-mute">Converting your CV…</p>
         {md && <div className="mt-3 max-h-40 overflow-hidden rounded-sm border border-jh-line p-3 font-mono text-xs text-jh-mute">{md.slice(0, 400)}…</div>}
       </div>
     );

@@ -52,16 +52,16 @@ export default function PitchEvaluateSheet({ pipeline, app, onClose, onSaved }: 
   }
 
   const problem = status === "error" ? (run?.status === "running" ? TIMED_OUT : run?.error ?? "The evaluation didn't complete.")
-    : status === "review" ? `The report can't be saved as is — ${(run?.reasons ?? []).join(", ") || "it departs from the gambit format"}. Evaluate again.` : null;
+    : status === "review" ? `The report can't be saved as is — ${(run?.reasons ?? []).join(", ") || "it's missing part of the pitch report"}. Evaluate again.` : null;
   const footer = <SheetFooter primary={{ label: running ? "Evaluating…" : runId ? "Evaluate again" : "Evaluate the pitch", onClick: () => void start(), disabled: running, busy: running }} secondary={{ label: "Close", onClick: onClose }} />;
 
   return (
-    <Sheet title={`Evaluate the pitch: ${app.company}`} eyebrow="Pipeline · Pitch (gambit)" size="xl" onClose={onClose} footer={footer}
-      description="No posting to read: career-ops' gambit researches the company, ranks the roles it could need, takes the top one, and scores your conviction. The report includes the pitch package and who to send it to.">
+    <Sheet title={`Evaluate the pitch: ${app.company}`} eyebrow="Pipeline · Pitch" size="xl" onClose={onClose} footer={footer}
+      description="No posting to read: JobHackers researches the company, ranks the roles it could need, takes the top one, and scores your conviction. The report includes the pitch package and who to send it to.">
       <div className="space-y-4">
         {!runId && (
           <p className="fact">
-            <span className="font-semibold text-jh-ink">{app.company}</span>{app.role && app.role !== "Create-a-role pitch" ? <> · your idea: {app.role}</> : " · no role idea yet: the gambit proposes one"}.{" "}
+            <span className="font-semibold text-jh-ink">{app.company}</span>{app.role && app.role !== "Create-a-role pitch" ? <> · your idea: {app.role}</> : " · no role idea yet: we'll suggest one"}.{" "}
             Send or hold → Evaluated; skip (no evidenced need) → SKIP. Nothing is sent for you.
           </p>
         )}

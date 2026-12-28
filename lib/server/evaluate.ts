@@ -143,7 +143,7 @@ export async function executeEvaluation(uid: string, email: string | null, runId
 async function saveGambit(uid: string, applicationId: string, text: string, today: string, mark: (status: EvaluationRunStatus, fields: Partial<EvaluationRun>) => Promise<void>): Promise<BatchResult> {
   const halted = parseStopNote(text);
   if (halted || !hasGambitReport(text)) {
-    const message = `${halted ? `The model stopped before finishing: ${halted}.` : "The model returned no gambit report."} ${STOPPED_HINT}`;
+    const message = `${halted ? `The model stopped before finishing: ${halted}.` : "The model returned no pitch report."} ${STOPPED_HINT}`;
     await mark("error", { text, error: message });
     return { kind: "error", message };
   }

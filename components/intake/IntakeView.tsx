@@ -192,14 +192,14 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
   return (
     <div className="space-y-10">
       {isProfile
-        ? <PageHeader eyebrow="True North" title="Import your career-ops files" intro="profile.yml fills Narrative and Targets, portals.yml fills Target companies, key by key. _profile.md fills only what profile.yml leaves empty. Your CV, article digest and other documents go under Artefacts › Import. Nothing is written until you tick it." />
-        : <PageHeader eyebrow={ARTEFACTS_EYEBROW} title="Import your career-ops files" intro="cv.md is copied into your CV and article-digest.md into your Article digest, word for word. Your CV also fills any blank Narrative or Targets field. Your profile.yml goes under True North › Import. Nothing is written until you tick it." />}
+        ? <PageHeader eyebrow="True North" title="Import your profile and search files" intro="profile.yml fills Narrative and Targets, portals.yml fills Target companies, key by key. _profile.md fills only what profile.yml leaves empty. Your CV, article digest and other documents go under Artefacts › Import. Nothing is written until you tick it." />
+        : <PageHeader eyebrow={ARTEFACTS_EYEBROW} title="Import your CV and article digest" intro="cv.md is copied into your CV and article-digest.md into your Article digest, word for word. Your CV also fills any blank Narrative or Targets field. Your profile.yml goes under True North › Import. Nothing is written until you tick it." />}
 
       {/* ---- 1 · Documents: the same slots on both import pages ---- */}
       <section className="space-y-3" aria-labelledby="in-docs">
         <SectionHeading count={sources.length || undefined}>Documents</SectionHeading>
         <div className="card space-y-4 p-6">
-          <CareerOpsSlots title={isProfile ? "Your career-ops profile and search: add its three files" : "Your career-ops materials: add its two files"} files={slotFiles} state={slotState}
+          <CareerOpsSlots title={isProfile ? "Your profile and search: add three files" : "Your materials: add two files"} files={slotFiles} state={slotState}
             onFile={(kind, file) => void onFile(kind, file)}
             onRemove={(kind) => { setSources((all) => all.filter((x) => x.kind !== kind)); setSlotErrors((x) => ({ ...x, [kind]: undefined })); }}
             footer={!isProfile && savedCv && !sources.some((s) => s.kind === "careerops-cv") && !reading.some((r) => r.slot === "careerops-cv")

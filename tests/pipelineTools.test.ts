@@ -19,7 +19,7 @@ test("tracker CSV: upstream's columns, formula escape, BOM, empty optional colum
   const csv = trackerCsv(rows);
   assert.ok(csv.startsWith("﻿id,date,company,role,score,status,pdf,report,notes\n"));
   assert.match(csv, /a1,2026-11-01,Acme,"Head, AI",4\.2,Applied,no,,'\+1 referral/);
-  assert.equal(trackerCsvFilename("Tracked", new Date(2026, 11, 7)), "career-ops-tracked-2026-12-07.csv");
+  assert.equal(trackerCsvFilename("Tracked", new Date(2026, 11, 7)), "jobhackers-tracked-2026-12-07.csv");
 });
 
 test("views: normalized, replaced by name, capped at eight; sort preference defaults to fit", () => {

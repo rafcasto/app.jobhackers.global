@@ -46,7 +46,7 @@ export default function AddJobChooser({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={() => setPitching(true)} className={row}>
             <span className="min-w-0 flex-1">
               <span className={rowTitle}>Pitch a role (no posting)</span>
-              <span className={rowBody}>A role a company needs but hasn&rsquo;t posted. Lands in Triage; Evaluate runs the gambit.</span>
+              <span className={rowBody}>A role a company needs but hasn&rsquo;t posted. Lands in Triage; Evaluate researches the company and scores your pitch.</span>
             </span>
             {chevron}
           </button>
@@ -75,7 +75,7 @@ function PitchForm({ onClose, onBack }: { onClose: () => void; onBack: () => voi
       footer={<SheetFooter primary={{ label: "Add to Triage", form: "pitch-form", busy, busyLabel: "Adding…", disabled: !company.trim() }} secondary={{ label: "Back", onClick: onBack }} />}>
       <form id="pitch-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div><label className="label" htmlFor="pitch-company">Company</label><input id="pitch-company" className="field h-11 py-0" value={company} onChange={(e) => setCompany(e.target.value)} required autoFocus placeholder="Who you'd pitch" /></div>
-        <div><label className="label" htmlFor="pitch-role">Role idea</label><input id="pitch-role" className="field h-11 py-0" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Optional — the gambit proposes one if you leave it blank" /></div>
+        <div><label className="label" htmlFor="pitch-role">Role idea</label><input id="pitch-role" className="field h-11 py-0" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Optional — we'll suggest one if you leave it blank" /></div>
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </form>
     </Sheet>

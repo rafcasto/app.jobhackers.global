@@ -249,7 +249,7 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
 
   return (
     <Sheet title={existing ? `Re-evaluate ${existing.company}` : "Evaluate a posting"} eyebrow="Pipeline · Evaluation" size="xl" onClose={onClose} dirty={phase === "input" && jd.trim().length > 0}
-      description="Paste the URL and fetch it, upload the JD (.pdf, .md), or paste the posting. Liveness, then the gates (do-not-apply, dealbreakers, agency), then career-ops' A–H: role summary, requirements against your CV, level, comp, customisation, interview plan, legitimacy, one score." footer={footer}>
+      description="Paste the URL and fetch it, upload the JD (.pdf, .md), or paste the posting. A check that the job is still open, then the gates (do-not-apply, dealbreakers, agency), then the full A–H evaluation: role summary, requirements against your CV, level, comp, customisation, interview plan, legitimacy, one score." footer={footer}>
       <div className="space-y-5">
         {phase === "input" && (
           <>
@@ -311,14 +311,14 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
                 ))}</ul>
               </div>
             </details>
-            {!existing && <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={autoPipeline} onChange={(e) => setAutoPipeline(e.target.checked)} /> <span>Auto-pipeline: once it&rsquo;s on the tracker, build the tailored CV PDF straight away (career-ops&rsquo; auto-pipeline). Not for a Skip.</span></label>}
+            {!existing && <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={autoPipeline} onChange={(e) => setAutoPipeline(e.target.checked)} /> <span>Auto-pipeline: once it&rsquo;s on the tracker, build the tailored CV PDF straight away. Not for a Skip.</span></label>}
           </>
         )}
         {phase === "gate" && gate && (
           <section className="space-y-3" aria-live="polite">
             <p className="fact">
               <span className="font-semibold text-jh-ink">{gateIsAgency ? "Which agency did this come through?" : gateIsClosed ? "The posting is closed." : gate.gate === "blacklist" ? "This company is on your do-not-apply list." : "This breaks one of your dealbreakers."}</span>{" "}
-              {gateIsAgency ? "The posting names no employer, or reads like an intermediary's. career-ops asks before it evaluates or writes anything; the agency goes on the row as Via." : gateIsClosed ? "Nothing was scored. Save it as Discarded so it never comes back, or evaluate anyway." : "Nothing was scored. Your call always wins: evaluate it anyway, or keep it as a Skip with the rule on the row."}
+              {gateIsAgency ? "The posting names no employer, or reads like an intermediary's. JobHackers asks before it evaluates or writes anything; the agency goes on the row as Via." : gateIsClosed ? "Nothing was scored. Save it as Discarded so it never comes back, or evaluate anyway." : "Nothing was scored. Your call always wins: evaluate it anyway, or keep it as a Skip with the rule on the row."}
             </p>
             {gateIsAgency && (
               <div>
@@ -340,11 +340,11 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
                 {summary.legitimacy_tier && <span className="pill-neutral">{summary.legitimacy_tier}</span>}
                 {summary.confidence && <span className="pill-neutral">evidence {summary.confidence.toLowerCase()}</span>}
                 {summary.hard_stop && <span className="text-sm text-jh-red" role="alert">Hard stop</span>}
-                {livenessRow && <span className="pill-neutral">{livenessRow.result === "active" ? "open" : livenessRow.result === "closed" ? "closed" : "liveness unknown"}</span>}
+                {livenessRow && <span className="pill-neutral">{livenessRow.result === "active" ? "open" : livenessRow.result === "closed" ? "closed" : "can't tell if it's still open"}</span>}
               </div>
             )}
             {phase === "done" && !summary && <p role="alert" className="text-sm text-jh-red">The report has no Machine Summary, so it can&rsquo;t be saved. Evaluate again.</p>}
-            {phase === "done" && summary && drift.length > 0 && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">The report departs from career-ops&rsquo; format</span> — {drift.join(", ")}. Evaluate again for a clean one, or save it as is.</p>}
+            {phase === "done" && summary && drift.length > 0 && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">The report is missing part of the standard format</span> — {drift.join(", ")}. Evaluate again for a clean one, or save it as is.</p>}
             {phase === "running" && <p role="status" className="text-xs text-jh-mute">Running on our server — you can close this. The row updates when it&rsquo;s done, and shows &ldquo;Evaluating…&rdquo; until then.</p>}
             {report ? <Report markdown={phase === "done" ? displayReport(report) : report} /> : <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading the posting…</p>}
           </section>

@@ -110,7 +110,7 @@ export async function runScan(input: ScanInput): Promise<DiscoverResult> {
         const b = jobBoards[i - entries.length];
         const reader = readerFor(boardEntry(b));
         const base = { name: b.name, url: b.careers_url ?? "", kind: "board" as const, ats: null };
-        if (!reader || "error" in reader) { results[i] = { ...base, atsLabel: null, status: "unsupported", error: reader ? reader.error : "no career-ops provider reads this board", total: 0, matched: 0, jobs: [] }; continue; }
+        if (!reader || "error" in reader) { results[i] = { ...base, atsLabel: null, status: "unsupported", error: reader ? reader.error : "JobHackers can't read this board yet", total: 0, matched: 0, jobs: [] }; continue; }
         try {
           const all = await readWith(reader, boardEntry(b), PROVIDER_TIMEOUT, judge);
           const kept = keep(all) /* a job board: only the employer each posting names */;

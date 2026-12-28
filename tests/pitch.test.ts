@@ -19,7 +19,7 @@ test("gambit recommend → status: send and hold → Evaluated, skip → SKIP", 
   assert.equal(recommendStatus("send"), "evaluated");
   assert.equal(recommendStatus("hold"), "evaluated");
   assert.equal(recommendStatus("skip"), "skip");
-  assert.equal(recommendNote("hold"), "gambit: recommend hold");
+  assert.equal(recommendNote("hold"), "Pitch evaluation: recommend hold");
   assert.ok(hasGambitReport(report("send")));
   assert.ok(!hasGambitReport("# Evaluation: Acme — Engineer"));
 });

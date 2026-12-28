@@ -40,7 +40,6 @@ export default function ToolRunner({ tool, user, workbook, buildAsk, saved, onDo
       )}
       <div className="flex items-center gap-3">
         <button type="button" onClick={run} disabled={running || !ready || !user} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {running ? "Running…" : out ? "Run again" : "Run"}</button>
-        <span className="text-xs text-jh-mute">career-ops&rsquo; <span className="font-mono">{tool.mode}</span> mode</span>
       </div>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       {(out || running) && <div className="rounded-sm border border-jh-line p-4">{out ? <Report markdown={out} /> : <p className="text-jh-mute animate-pulse">Working…</p>}</div>}

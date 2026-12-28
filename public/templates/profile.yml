@@ -1,5 +1,4 @@
-# profile.yml — JobHackers True North template (career-ops' config/profile.yml, plus a few keys for
-# fields career-ops keeps in modes/_profile.md). Import it under True North › Import: every key below
+# profile.yml — JobHackers True North template. Import it under True North › Import: every key below
 # fills one field on Narrative or Targets. Leave a key empty (or delete it) to skip it; a field
 # profile.yml leaves empty is filled from your _profile.md instead.
 #

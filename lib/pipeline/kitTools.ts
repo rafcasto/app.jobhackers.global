@@ -10,7 +10,7 @@ export interface KitTool { key: DraftKey; slug: string; label: string; body: str
 export const KIT: KitTool[] = [
   { key: "research", slug: "research", label: "Company research", body: "What they build, what moved lately, how engineering works, who they're up against — and your angle." },
   { key: "tailoredCv", slug: "tailored-cv", label: "Tailored CV", body: "Your CV reordered for this posting — nothing added." },
-  { key: "cvPayload", slug: "cv-pdf", label: "CV PDF", body: "career-ops' PDF: the tailored CV in the ATS-clean template, rendered and downloaded." },
+  { key: "cvPayload", slug: "cv-pdf", label: "CV PDF", body: "Your tailored CV in the ATS-clean template, rendered and downloaded." },
   { key: "coverLetter", slug: "cover-letter", label: "Cover letter", body: "Four answers from you, then 350–420 words from your CV." },
   { key: "answers", slug: "answers", label: "Form answers", body: "Paste the form's questions; get one answer each, ready to paste." },
   { key: "email", slug: "email", label: "Email", body: "To a recruiter, a referral, a cold reach, or when something broke." },

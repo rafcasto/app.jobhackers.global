@@ -111,7 +111,7 @@ export default function InvitePaste({ pipeline, defaultOpen = false }: { pipelin
                     })}
                   </ul>
                 )}
-                {gate?.error && candidates.length > 0 && !gate.target && <p className="text-xs text-jh-mute">{candidates.length > 1 ? "Several applications match — pick the one this is about." : "Not clear enough to pick for you (upstream's confidence bar) — choose it if it's right."}</p>}
+                {gate?.error && candidates.length > 0 && !gate.target && <p className="text-xs text-jh-mute">{candidates.length > 1 ? "Several applications match — pick the one this is about." : "Not clear enough to pick for you — choose it if it's right."}</p>}
               </div>
 
               {to && (

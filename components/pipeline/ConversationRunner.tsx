@@ -60,7 +60,7 @@ export default function ConversationRunner({ tool, user, workbook }: { tool: Too
             <button type="submit" disabled={!answer.trim()} className="btn-primary btn-sm">Answer</button>
             <button type="button" onClick={() => send(DONE)} className="btn-secondary btn-sm">Finish — show the changes</button>
             <button type="button" onClick={() => { setTurns([]); setAnswer(""); setError(null); }} className="quiet text-sm">Start over</button>
-            <span className="text-xs text-jh-mute">career-ops&rsquo; <span className="font-mono">{tool.mode}</span> mode · nothing is saved until you paste it in</span>
+            <span className="text-xs text-jh-mute">Nothing is saved until you paste it in</span>
           </div>
         </form>
       )}

@@ -9,8 +9,8 @@ import type { Application } from "./types";
 // the pitch" → Speculative. career-ops never writes Speculative for a pitch that hasn't been sent.
 
 export const PITCH_SOURCE = "gambit";
-export const PITCH_ADDED_NOTE = "Create-a-role pitch (gambit)";
-export const PITCH_SENT_NOTE = "Pitch sent (gambit)";
+export const PITCH_ADDED_NOTE = "Create-a-role pitch";
+export const PITCH_SENT_NOTE = "Pitch sent";
 
 export const isPitch = (a: Pick<Application, "source"> | null | undefined) => a?.source === PITCH_SOURCE;
 
@@ -33,7 +33,7 @@ export function readRecommend(report: string): Recommend | null {
 }
 /** gambit Step 9's tracker table: send and hold → Evaluated (nothing is sent yet), skip → SKIP. */
 export const recommendStatus = (r: Recommend): ApplicationState => (r === "skip" ? "skip" : "evaluated");
-export const recommendNote = (r: Recommend) => `gambit: recommend ${r}`;
+export const recommendNote = (r: Recommend) => `Pitch evaluation: recommend ${r}`;
 
 /** A gambit report, by its header (modes/gambit.md Step 9). */
 export const hasGambitReport = (raw: string) => /^# Gambit: /m.test(String(raw ?? ""));

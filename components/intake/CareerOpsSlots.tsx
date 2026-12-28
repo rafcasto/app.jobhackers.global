@@ -49,7 +49,7 @@ export default function CareerOpsSlots({ title, files, state, onFile, onRemove, 
         <p className="section-label">{title}</p>
         <p className="text-sm text-jh-mute" aria-live="polite"><Mono className="text-jh-ink">{added}</Mono> of <Mono>{files.length}</Mono> added</p>
       </div>
-      <ol className={`grid gap-3 ${files.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`} aria-label="career-ops files">
+      <ol className={`grid gap-3 ${files.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`} aria-label="Files to import">
         {files.map((f) => <Slot key={f.kind} f={f} s={state[f.kind] ?? {}} onFile={(file) => onFile(f.kind, file)} onRemove={() => onRemove(f.kind)} />)}
       </ol>
       {footer}
