@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from "react";
 import { onAuthStateChanged, signOut as fbSignOut, type User } from "firebase/auth";
-import { auth, initAnalytics } from "@/lib/firebase/client";
+import { auth } from "@/lib/firebase/client";
 import { membershipOf } from "@/lib/access/client";
 
 interface AuthCtx {
@@ -43,8 +43,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // Analytics records the page address, and a reset link's address carries its code.
-    if (window.location.pathname !== "/reset-password") initAnalytics();
     return onAuthStateChanged(auth, (u) => void readAccess(u));
   }, [readAccess]);
 

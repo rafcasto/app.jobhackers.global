@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import ResetPasswordForm from "@/components/access/ResetPasswordForm";
 
-// The code is in the address: keep it out of search engines and out of the Referer header. AuthProvider keeps analytics off here too.
+// The code is in the address: keep it out of search engines and out of the Referer header.
 export const metadata: Metadata = { title: "Choose a new password — JobHackers", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 // Where the link in the reset email lands, and Firebase's own if its action URL points here.

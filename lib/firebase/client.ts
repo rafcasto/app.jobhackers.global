@@ -11,7 +11,6 @@ const firebaseConfig = {
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
 // Say what is missing instead of letting `getAuth` throw `auth/invalid-api-key` from a module
@@ -30,13 +29,3 @@ function firestore(): Firestore {
   catch { return getFirestore(app); } // already initialised (Fast Refresh re-ran this module)
 }
 export const db: Firestore = firestore();
-
-// GA4 analytics — only in the browser, only if supported, never fatal.
-export async function initAnalytics() {
-  if (typeof window === "undefined" || !firebaseConfig.measurementId) return null;
-  try {
-    const { isSupported, getAnalytics } = await import("firebase/analytics");
-    if (await isSupported()) return getAnalytics(app);
-  } catch { /* analytics is optional */ }
-  return null;
-}
