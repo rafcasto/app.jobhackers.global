@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Stats, { ShareBar } from "@/components/access/Stats";
 import { EmptyState, Mono, SectionHeading } from "@/components/pipeline/shared";
 import Segmented from "@/components/shell/Segmented";
 import type { OutboundReport } from "@/lib/access/outbound";
 
 type Call = <T,>(path: string, init?: RequestInit) => Promise<T>;
 type Days = "7" | "30" | "90";
-const n = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
 export default function OutboundTab({ call }: { call: Call }) {
   const [days, setDays] = useState<Days>("30");
@@ -26,12 +26,15 @@ export default function OutboundTab({ call }: { call: Call }) {
       {!now && <p className="text-jh-mute animate-pulse">Loading…</p>}
       {report && (report.clicks === 0 ? <div className="card p-6"><EmptyState title="No clicks in this period" body="Each time someone goes from the landing page to jobhackers.global, it is counted here." /></div> : (
         <section className="space-y-3" aria-label="Clicks to jobhackers.global">
-          <p className="text-jh-body"><strong className="text-2xl text-jh-ink">{n(report.visitors, "visitor")}</strong> went to jobhackers.global, in {n(report.clicks, "click")}.</p>
+          <div className="space-y-3 pb-5">
+            <p className="text-sm text-jh-mute">From the landing page to jobhackers.global</p>
+            <Stats items={[["Visitors", report.visitors], ["Clicks", report.clicks]]} />
+          </div>
           <SectionHeading count={report.bySource.length}>By button</SectionHeading>
           <ol className="rows">
             {report.bySource.map((s) => (
-              <li key={s.from} className="row grid-cols-[minmax(0,1fr)_auto]">
-                <span className="text-ui text-jh-ink">{s.label}</span>
+              <li key={s.from} className="row grid-cols-[minmax(0,1fr)_auto] py-3">
+                <span className="min-w-0"><span className="text-ui text-jh-ink">{s.label}</span><ShareBar part={s.clicks} total={report.clicks} /></span>
                 <span className="text-sm text-jh-mute"><Mono className="text-jh-ink">{s.visitors}</Mono> visitor{s.visitors === 1 ? "" : "s"} · <Mono className="text-jh-ink">{s.clicks}</Mono> click{s.clicks === 1 ? "" : "s"}</span>
               </li>
             ))}
