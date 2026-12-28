@@ -91,12 +91,25 @@ const YAML_ONLY_TARGETS: IntakeTarget[] = SECTIONS.filter((s) => s.key === "job-
 export const IMPORT_TARGETS: IntakeTarget[] = [...INTAKE_TARGETS, ...YAML_ONLY_TARGETS];
 export const findImportTarget = (section: string, field: string) => IMPORT_TARGETS.find((t) => t.section === section && t.field === field);
 
+/**
+ * Section descriptions as the import model reads them, where the on-screen `ask` has since been reworded. Kept word for
+ * word so a copy change never changes what an import proposes.
+ */
+const PROMPT_ASK: Readonly<Record<string, string>> = {
+  digest: "career-ops' article-digest.md — the detailed proof behind your proof points: per project or case study, the hero metrics with their before and after, the architecture, the key decisions and your role. The evaluation quotes it as evidence beside your CV, and for a project's numbers it wins over the CV; a tailored CV and cover letter may claim what it states. Proof points above stay the one-line summary the inbox triage reads.",
+  language: "career-ops' language settings. Output language: what every report, letter, email, message and answer is written in, whatever the posting's language — English when empty. Markets: the job markets you are actively applying in; each adds that market's vocabulary and rules (benefits, contracts, legal terms) to the evaluation, cover letters and form answers. The first is primary.",
+  "company-type": "career-ops' culture_screen.require: the culture signals a posting must show. The evaluation scores its Cultural signals dimension against them.",
+  tracked: "career-ops' tracked_companies — the companies you'd take a call from, best first, each with its careers page so the scan can read it. A bare careers page or board URL works too. Until you save this list it holds the starter list, 40 companies from career-ops' defaults that the scan can read, mostly AI and tech: keep what fits, delete the rest, add your own.",
+  "job-boards": "Boards that list many employers' roles — career-ops' job_boards, read by the same providers as your tracked companies. The scan reads up to 10 of them each time; their roles go through the same filters, scoring and inbox rule. Until you save this, career-ops' default is used.",
+  "scan-filters": "career-ops' max_posting_age_days: how old a posting may be. The scan keeps roles from your Targets › Location (and roles with no location); this sets only the age. 45 days unless you set it.",
+};
+
 /** The target list as the model sees it: one line per field, with the shape a value must take. */
 export function targetsForPrompt(): string {
   return SECTIONS.filter((s) => !s.storedIn && !s.noIntake).map((s) => {
     const page = findPage(s.page)!;
     const fields = s.fields.filter((f) => f.kind !== "switch").map((f) => `  - ${s.key}.${f.key} — ${f.label} (${f.kind === "list" ? "list: one item per line" : f.kind === "textarea" ? "multi-line text" : "one line"})${f.help ? ` — ${f.help}` : ""}${f.limit ? ` — at most ${f.limit} characters` : ""}`).join("\n");
-    return `${page.group === "search" ? "Search" : "Profile"} › ${page.label} › ${s.label}: ${s.ask}\n${fields}`;
+    return `${page.group === "search" ? "Search" : "Profile"} › ${page.label} › ${s.label}: ${PROMPT_ASK[s.key] ?? s.ask}\n${fields}`;
   }).join("\n\n");
 }
 
