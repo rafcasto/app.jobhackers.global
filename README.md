@@ -51,7 +51,7 @@ Open http://localhost:3000. The first run shows the sign-in page; sign in with t
 | `ANTHROPIC_API_KEY` | A key for the modes. A workspace-scoped key works alone |
 | `ANTHROPIC_WORKSPACE_ID` | Only with an organisation-wide key: the workspace to bill (`wrkspc_…`) |
 | `CRON_SECRET` | A random secret; Vercel Cron sends it to `/api/cron/scan` (the hourly check for members' scheduled scans, `vercel.json`). Without it the route refuses every call. An hourly cron needs a Vercel plan that allows one |
-| `RESEND_API_KEY`, `RESEND_FROM` | Invitation emails: the welcome and the countdown reminders (`/api/cron/invite-emails`, hourly). Also needs `MAIL_TOKEN_KEY` and `CRON_SECRET` |
+| `RESEND_API_KEY`, `RESEND_FROM` | Password reset emails ([setup](docs/PASSWORD_RESET.md)) and invitation emails: the welcome and the countdown reminders (`/api/cron/invite-emails`, hourly). Invitations also need `MAIL_TOKEN_KEY` and `CRON_SECRET` |
 | `INVITE_ONLY_SINCE` | Optional ISO time. Accounts created before it keep their access without an invitation; later ones need one. Defaults to `DEFAULT_INVITE_ONLY_SINCE` in `lib/access/invites.ts` |
 | `RESEARCH_WEB_SEARCH` | `on` (default) lets company research and the evaluation (Blocks D and G) use the web-search tool, capped at 5 searches a run; `off` makes research write the prompt to paste into a search-enabled assistant instead, and the evaluation mark those signals not evaluated |
 
@@ -63,7 +63,7 @@ Rules and indexes live in `firestore.rules` / `firestore.indexes.json`; deploy t
 firebase deploy --only firestore:rules
 ```
 
-Every document is under its member and only the member (or an admin, read-only) can reach it. The rules also require the `member` (or `admin`) claim, so when upgrading deploy the app first and the rules after it: the app gives existing accounts the claim the next time they open it. Four top-level collections are server-only — no client rule reaches them, the Admin SDK writes them: `usage` (one line per model call) and `config` (`config/models`, the admin's model per mode; `config/inviteEmails`, the edited invitation emails), `invites` (one per invitation, keyed by the link's hash) and `outboundClicks` (one line per click from the landing page to jobhackers.global).
+Every document is under its member and only the member (or an admin, read-only) can reach it. The rules also require the `member` (or `admin`) claim, so when upgrading deploy the app first and the rules after it: the app gives existing accounts the claim the next time they open it. Five top-level collections are server-only — no client rule reaches them, the Admin SDK writes them: `usage` (one line per model call) and `config` (`config/models`, the admin's model per mode; `config/inviteEmails`, the edited invitation emails), `invites` (one per invitation, keyed by the link's hash), `passwordResets` (when a member's recent reset emails went out) and `outboundClicks` (one line per click from the landing page to jobhackers.global).
 
 ### The first admin
 

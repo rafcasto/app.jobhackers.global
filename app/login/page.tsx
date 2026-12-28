@@ -21,7 +21,8 @@ const landing = () => safeNextPath(new URLSearchParams(window.location.search).g
 export default function LoginPage() {
   const router = useRouter();
   const { user, loading, isMember } = useAuth();
-  const [mode, setMode] = useState<Mode>("signin");
+  // ?reset=1: sent here by a reset link that no longer works. Read on the client only; until then the page shows "Opening…".
+  const [mode, setMode] = useState<Mode>(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("reset") ? "reset" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,9 +39,16 @@ export default function LoginPage() {
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
-      if (mode === "reset") { await sendPasswordResetEmail(auth, email); setSent(true); setBusy(false); return; }
+      if (mode === "reset") { await requestReset(); setSent(true); setBusy(false); return; }
       await admit(await signInWithEmailAndPassword(auth, email, password));
     } catch (e) { setErr(clean(e)); setBusy(false); }
+  }
+
+  /** Our own email. Where the site can't send one (503), Firebase sends its plain one. */
+  async function requestReset() {
+    const res = await fetch("/api/password-reset", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
+    if (res.status === 503) await sendPasswordResetEmail(auth, email.trim());
+    else if (!res.ok) throw new Error(res.status === 400 ? await res.text() : "Couldn't send the link. Try again.");
   }
 
   /** Members go in. Firebase makes an account for any Google user, so one that wasn't invited is taken out again. */
@@ -77,9 +85,14 @@ export default function LoginPage() {
         <form onSubmit={submit} className="card space-y-4 p-6">
           <div>
             <h1 className="text-2xl">{mode === "signin" ? "Sign in" : "Reset your password"}</h1>
-            {mode === "reset" && <p className="mt-1 text-sm text-jh-mute">We&rsquo;ll email you a link.</p>}
+            {mode === "reset" && <p className="mt-1 text-sm text-jh-mute">We&rsquo;ll email you a link to choose a new one.</p>}
           </div>
-          {sent ? <p role="status" className="text-sm text-rb-green-dark">If that address has an account, the link is on its way.</p> : (
+          {sent ? (
+            <div className="space-y-3 text-sm">
+              <p role="status" className="break-words text-rb-green-dark">If {email.trim()} has an account, the link is on its way. It works for 1 hour.</p>
+              <p className="text-jh-mute">Nothing after a minute? Check your spam folder, then <button type="button" className="link" onClick={() => setSent(false)}>send it again</button>.</p>
+            </div>
+          ) : (
             <>
               <div><label className="label" htmlFor="email">Email</label><input id="email" className="field h-11 py-0" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
               {mode !== "reset" && <div><label className="label" htmlFor="password">Password</label><input id="password" className="field h-11 py-0" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>}
