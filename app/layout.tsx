@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthProvider";
+import { TextProvider } from "@/components/text/TextProvider";
+import { publishedText } from "@/lib/server/siteText";
+
+// Reworded text comes with the page. Publishing refreshes it at once; this is the longest a missed refresh can last.
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "JobHackers",
@@ -11,10 +16,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fafafa" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body><AuthProvider>{children}</AuthProvider></body>
+      <body><TextProvider text={await publishedText()}><AuthProvider>{children}</AuthProvider></TextProvider></body>
     </html>
   );
 }

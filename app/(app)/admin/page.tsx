@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import AdminView from "@/components/access/AdminView";
 import PageHeader from "@/components/shell/PageHeader";
 import { useAuth } from "@/components/AuthProvider";
+import { useApi } from "@/lib/access/useApi";
 
-// The admin portal: the members (two switches, one irreversible action), what the engine cost per member and per
+// The admin portal: the members (three switches, one irreversible action), what the engine cost per member and per
 // mode, and which model runs which mode. Everything through the Admin SDK routes (app/api/admin/*), so Firestore
 // rules stay owner-only for everyone else.
 export default function AdminPage() {
@@ -14,13 +15,7 @@ export default function AdminPage() {
   const router = useRouter();
   useEffect(() => { if (!loading && !isAdmin) router.replace("/today"); }, [loading, isAdmin, router]);
 
-  const call = useCallback(async <T,>(path: string, init?: RequestInit): Promise<T> => {
-    if (!user) throw new Error("Sign in.");
-    const token = await user.getIdToken();
-    const res = await fetch(path, { ...init, headers: { ...(init?.headers ?? {}), authorization: `Bearer ${token}`, "content-type": "application/json" } });
-    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
-    return res.json() as Promise<T>;
-  }, [user]);
+  const call = useApi();
 
   if (loading || !isAdmin) return <p className="text-jh-mute animate-pulse">Loading…</p>;
   return (

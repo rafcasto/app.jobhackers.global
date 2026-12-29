@@ -10,8 +10,8 @@ import { usePipeline } from "@/lib/pipeline/usePipeline";
 import { Mono } from "@/components/pipeline/shared";
 import type { CadenceSettings, Profile } from "@/lib/pipeline/types";
 import Link from "next/link";
-import { Shield } from "lucide-react";
-import { ADMIN_HREF } from "@/lib/nav";
+import { PencilLine, Shield } from "lucide-react";
+import { ADMIN_HREF, EDITOR_HREF } from "@/lib/nav";
 import ExtensionCard from "@/components/settings/ExtensionCard";
 import MailboxCard from "@/components/settings/MailboxCard";
 import { setLogosOn, useLogosOn } from "@/components/shell/CompanyLogo";
@@ -29,7 +29,7 @@ const CADENCE_FIELDS: { key: Exclude<keyof CadenceSettings, "interview_followups
 export default function SettingsPage() {
   const logosOn = useLogosOn();
   const boardOn = useBoardOn();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isEditor } = useAuth();
   const uid = user?.uid;
   const { data: profile } = useLiveDoc<Profile>(uid ? paths.profile(uid) : null);
   const p = usePipeline();
@@ -55,6 +55,13 @@ export default function SettingsPage() {
           <Shield className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden />
           <span className="font-display text-ui font-semibold text-jh-ink">Members</span>
           <span className="text-sm text-jh-mute">· admin</span>
+        </Link>
+      )}
+      {isEditor && (
+        <Link href={EDITOR_HREF} className="card flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors duration-200 ease-out hover:bg-jh-mist md:hidden">
+          <PencilLine className="h-4 w-4 text-jh-mute" strokeWidth={1.5} aria-hidden />
+          <span className="font-display text-ui font-semibold text-jh-ink">Editor</span>
+          <span className="text-sm text-jh-mute">· the app&rsquo;s wording</span>
         </Link>
       )}
 

@@ -2,18 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSay } from "@/components/text/TextProvider";
 import { sectionTabs } from "@/lib/nav";
+import { rowKey } from "@/lib/text/keys";
+import { sayTabs } from "@/lib/text/menu";
 
 // Section tabs: the pages one sidebar row groups (Artefacts = your sources | the files made from them), shown above the
-// page. Same look as Segmented (white active pill on a mist track) but they are links, so every page keeps its URL.
-export default function SectionTabs() {
+// page (`path`: the page to draw them for; the current one otherwise). Same look as Segmented (white active pill on a mist track) but they are links, so every page keeps its URL.
+export default function SectionTabs({ path }: { path?: string }) {
   const pathname = usePathname();
-  const found = sectionTabs(pathname);
+  const say = useSay();
+  const found = sectionTabs(path ?? pathname);
   if (!found) return null;
   return (
-    <nav aria-label={found.section.label} className="mb-6 -mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
+    <nav aria-label={say(rowKey(found.section.key), found.section.label)} className="mb-6 -mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
       <div className="inline-flex rounded-sm bg-jh-mist p-1">
-        {found.tabs.map(({ key, label, href, icon: Icon, active, groupStart }) => (
+        {sayTabs(found.tabs, say).map(({ key, label, href, icon: Icon, active, groupStart }) => (
           <span key={key} className="inline-flex items-center">
           {groupStart && <span aria-hidden className="mx-1 h-5 w-px bg-jh-line-2" />}
           <Link href={href} aria-current={active ? "page" : undefined}

@@ -2,6 +2,8 @@
 // The server half is lib/server/passwordReset.ts.
 
 import { button, COPY, emailPage, esc, paragraphs, plain, type RenderedEmail } from "./emailLayout";
+import type { EmailTemplate } from "./inviteEmails";
+import { fillTokens } from "@/lib/text/types";
 
 const MINUTE = 60_000;
 export const MIN_PASSWORD = 8;
@@ -20,11 +22,21 @@ export function allowReset(sentAt: number[], now = Date.now()): number[] | null 
   return [...recent, now];
 }
 
-export function renderResetEmail({ firstName, email, link, origin }: { firstName: string; email: string; link: string; origin: string }): RenderedEmail {
-  const subject = "Reset your JobHackers password", heading = "Let's get you back in", label = "Choose a new password";
+export const RESET_PLACEHOLDERS = { first_name: "their first name, or “there”" } as const;
+/** What it says until an editor rewords it. How long the link works, and the small print, are facts: they stay below. */
+export const RESET_TEMPLATE: EmailTemplate = {
+  subject: "Reset your JobHackers password",
+  heading: "Let's get you back in",
+  body: "Hi {{first_name}},\n\nSomeone asked to reset the password for your JobHackers account. If that was you, choose a new one with the button below.",
+  button: "Choose a new password",
+};
+
+export function renderResetEmail({ firstName, email, link, origin }: { firstName: string; email: string; link: string; origin: string }, t: EmailTemplate = RESET_TEMPLATE): RenderedEmail {
   // The name is the member's own text: no line breaks or ** from it.
   const name = firstName.replace(/[\s*]+/g, " ").trim().slice(0, 60) || "there";
-  const body = `Hi ${name},\n\nSomeone asked to reset the password for your JobHackers account. If that was you, choose a new one with the button below.\n\n**The link works once and expires in 1 hour.**`;
+  const fill = (s: string) => fillTokens(s, { first_name: name });
+  const subject = fill(t.subject), heading = fill(t.heading), label = fill(t.button);
+  const body = `${fill(t.body)}\n\n**The link works once and expires in 1 hour.**`;
   const ignore = "Didn't ask for this? You can ignore this email. Your password stays the same.";
   const google = "Do you sign in with Google? You don't need a password: choose “Continue with Google” on the sign-in page.";
   const why = `This was sent to ${email} because a password reset was requested at JobHackers.`;
