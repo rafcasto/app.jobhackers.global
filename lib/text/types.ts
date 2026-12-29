@@ -17,6 +17,11 @@ export type Say = (key: string, original: string) => string;
 export const original: Say = (_key, text) => text;
 export const sayFrom = (map: TextMap): Say => (key, text) => (Object.hasOwn(map, key) ? map[key] : text);
 
+/** `t("login.title")` over one page's list, with {{placeholders}} filled in. */
+export type T<K extends string> = (key: K, values?: Readonly<Record<string, string>>) => string;
+export const textOf = <K extends string>(defs: Readonly<Record<K, TextDef>>, say: Say): T<K> =>
+  (key, values = {}) => fillTokens(say(key, defs[key].original), values);
+
 const TOKEN = /\{\{\s*(\w+)\s*\}\}/g;
 /** The {{placeholders}} in a text, each once. */
 export const tokensOf = (text: string): string[] => [...new Set([...text.matchAll(TOKEN)].map((m) => m[1]))];

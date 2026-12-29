@@ -1,0 +1,56 @@
+import { LEGAL } from "@/lib/legal";
+import type { TextDef } from "./types";
+
+// The public home page's editable text. Not here on purpose: member stories and the lines saying whose they are, the
+// legal links, the product pictures, and every statement about Gmail or members' data. Google's reviewers read those
+// and they must match the Privacy Policy, so they change with the code.
+const t = (where: string, original: string, max: number): TextDef => ({ where, original, max });
+
+export const LANDING_TEXT = {
+  "landing.join": t("Every “join” button", "Become a member", 30),
+  "landing.sign-in": t("Sign-in button and link", "Sign in", 20),
+  "landing.nav.how": t("Top bar link", "How it works", 20),
+  "landing.nav.stories": t("Top bar link", "Stories", 20),
+  "landing.nav.email": t("Top bar link", "Your email", 20),
+  "landing.nav.faq": t("Top bar link", "FAQ", 20),
+  "landing.hero.badge": t("Small line above the heading", "3,000+ people coached", 32),
+  "landing.hero.badge-by": t("Small line above the heading, its end (hidden on phones)", "by JobHackers Global", 32),
+  "landing.hero.title": t("Main heading, first line", "Stop applying everywhere.", 45),
+  "landing.hero.title-bold": t("Main heading, red line", "Start landing interviews.", 45),
+  "landing.hero.intro": t("Under the main heading", "The job-search workspace for JobHackers Global members. It finds roles that fit you, tailors your CV and cover letter, and tells you who to follow up with. You decide every application and you press send.", 320),
+  "landing.hero.members-only": t("Above the first button", "This app is for JobHackers Global members only.", 90),
+  "landing.hero.already": t("Before the sign-in link", "Already a member?", 40),
+  "landing.how.title": t("How it works, heading", "Fewer applications.", 40),
+  "landing.how.title-bold": t("How it works, heading in bold", "Better ones.", 40),
+  "landing.how.find-step": t("Card 1, small label", "Find", 20),
+  "landing.how.find-title": t("Card 1, heading", "Roles that fit, scored for you", 60),
+  "landing.how.find-body": t("Card 1, text", `${LEGAL.product} scans the careers pages and job boards you track and scores each role against your profile.`, 220),
+  "landing.how.find-point-1": t("Card 1, first point", "Filtered by your target roles, location and dealbreakers", 100),
+  "landing.how.find-point-2": t("Card 1, second point", "Advertised roles and the hidden market in one pipeline", 100),
+  "landing.how.apply-step": t("Card 2, small label", "Apply", 20),
+  "landing.how.apply-title": t("Card 2, heading", "A CV and cover letter for each role", 60),
+  "landing.how.apply-body": t("Card 2, text", "For the roles worth it, get an evaluation, a tailored CV, a cover letter and interview prep in one kit.", 220),
+  "landing.how.apply-point-1": t("Card 2, first point", "Drafted from your own documents, not from a template", 100),
+  "landing.how.apply-point-2": t("Card 2, second point", "You edit everything, and nothing is submitted for you", 100),
+  "landing.how.follow-step": t("Card 3, small label", "Follow up", 20),
+  "landing.how.follow-title": t("Card 3, heading", "Never miss a reply or a follow-up", 60),
+  "landing.features.title": t("Three tools, heading", "Everything your search needs,", 50),
+  "landing.features.title-bold": t("Three tools, heading in bold", "in one place", 40),
+  "landing.features.score-title": t("Tool 1, heading", "Know which roles deserve you", 50),
+  "landing.features.score-body": t("Tool 1, text", "Every role is scored against your profile before you spend an evening on it.", 160),
+  "landing.features.interview-title": t("Tool 2, heading", "Walk in with your stories ready", 50),
+  "landing.features.interview-body": t("Tool 2, text", "A story bank of your best examples, with prep notes for the role in front of you.", 160),
+  "landing.features.board-title": t("Tool 3, heading", "See the whole search at once", 50),
+  "landing.features.board-body": t("Tool 3, text", "One board from first look to offer. Every application, contact and reply has a place.", 160),
+  "landing.stories.title-bold": t("Member stories, heading in bold", "3,000+ job seekers", 40),
+  "landing.stories.title": t("Member stories, rest of the heading", "have been through JobHackers Global", 60),
+  "landing.stories.more": t("Link under the stories", "Read every story on jobhackers.global", 60),
+  "landing.faq.title": t("Questions, heading", "Frequently asked", 40),
+  "landing.faq.title-bold": t("Questions, heading in bold", "questions", 30),
+  "landing.faq.apply-q": t("Question 1", `Does ${LEGAL.product} apply to jobs for me?`, 90),
+  "landing.faq.apply-a": t("Answer 1", `No. ${LEGAL.product} finds and scores roles, drafts your CV, cover letter and messages, and keeps track of what is due. You decide every application and you press send on every message. That is the point: apply better to fewer.`, 500),
+  "landing.faq.who-q": t("Question 2", "Who is it for?", 90),
+  "landing.faq.who-a": t("Answer 2", `${LEGAL.product} is the job-search workspace for JobHackers Global members. It puts the method you work through in the programme into one place: targets, applications, follow-ups and interview prep. Only members can use it: accounts are created from a personal invitation.`, 500),
+  "landing.closing.title": t("Last section, heading", "Apply better to fewer.", 50),
+  "landing.closing.body": t("Last section, text", "Find the roles worth your time, send applications you are proud of, and follow up on every one.", 180),
+} as const satisfies Record<string, TextDef>;

@@ -22,4 +22,8 @@ Those documents are server-only; `firestore.rules` already refuses them to brows
 
 Keys are stored, so don't rename one after release: its edit would fall back to the original.
 
-Not editable on purpose: the Google button, legal pages, links, errors from the server, and in the emails the link, its expiry and the small print.
+Not editable on purpose:
+
+- the Google buttons, legal pages, links, the terms agreement and errors from the server
+- how long a password must be and how long a link lasts, on the pages and in the emails, and the emails' small print
+- on the home page: member stories and the lines saying whose they are, the product pictures, and every statement about Gmail or members' data. Google's reviewers read those and they must match the Privacy Policy.

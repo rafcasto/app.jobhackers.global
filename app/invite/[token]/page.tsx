@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
+import EntryHeader from "@/components/access/EntryHeader";
+import { DeadInviteCard } from "@/components/access/InviteCards";
 import RegisterForm from "@/components/access/RegisterForm";
 import { INVITE_PROBLEM, inviteState } from "@/lib/access/invites";
 import { readInvite } from "@/lib/server/invites";
@@ -17,17 +17,8 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   return (
     <div className="min-h-screen grid place-items-center bg-jh-paper px-4 py-8">
       <div className="w-full max-w-sm">
-        <div className="mb-7 flex flex-col items-center">
-          <Image src="/logo-jobhackers.png" alt="JobHackers" width={150} height={40} className="mb-4" priority />
-          <p className="text-sm text-jh-mute">Apply better to fewer.</p>
-        </div>
-        {state === "pending" ? <RegisterForm token={token} /> : (
-          <div className="card space-y-4 p-6">
-            <h1 className="text-2xl">This link can&rsquo;t be used</h1>
-            <p className="text-sm text-jh-body">{INVITE_PROBLEM[state]}</p>
-            <Link href="/login" className="btn-secondary w-full">Sign in</Link>
-          </div>
-        )}
+        <EntryHeader />
+        {state === "pending" ? <RegisterForm token={token} /> : <DeadInviteCard problem={INVITE_PROBLEM[state]} />}
       </div>
     </div>
   );

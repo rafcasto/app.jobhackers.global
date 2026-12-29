@@ -15,7 +15,10 @@ import { NAV, allPages, sidebarItems, tabItems } from "../lib/nav";
 import { STATE_LABEL, CONTACT_TYPE_LABEL } from "../lib/pipeline/stages";
 import { MENU_TEXT, sayCrumb, sayPhone, sayRows, sayTabs } from "../lib/text/menu";
 import { ALL_TEXT, applyEdit, findText, publishedOf, type TextEntries } from "../lib/text/registry";
-import { fillTokens, original, parseText, sayFrom, tokensOf } from "../lib/text/types";
+import { LANDING_TEXT } from "../lib/text/landing";
+import { fillTokens, original, parseText, sayFrom, textOf, tokensOf, type TextMap } from "../lib/text/types";
+import { INVITE_PROBLEM } from "../lib/access/invites";
+import { Hero } from "../components/landing/Landing";
 import { TextProvider } from "../components/text/TextProvider";
 import LoginCard from "../components/access/LoginCard";
 
@@ -38,7 +41,7 @@ test("with every text reworded, the prompts and the data behind them are identic
 });
 
 test("only screens, the editor and the emails read reworded text: no prompt, mode or scoring file does", () => {
-  const allowed = [/^lib\/text\//, /^lib\/nav\.ts$/, /^lib\/access\/(siteEmails|passwordReset)\.ts$/, /^lib\/server\/(siteText|siteEmails)\.ts$/, /^app\/layout\.tsx$/, /^app\/api\/editor\//, /^app\/api\/admin\/invite-emails\//, /^components\//];
+  const allowed = [/^lib\/text\//, /^lib\/nav\.ts$/, /^lib\/access\/(siteEmails|passwordReset)\.ts$/, /^lib\/server\/(siteText|siteEmails)\.ts$/, /^app\/(layout|page)\.tsx$/, /^app\/api\/editor\//, /^app\/api\/admin\/invite-emails\//, /^components\//];
   const files = ["app", "lib", "components"].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).map((f) => join(d, f))).filter((f) => /\.(tsx?|mjs)$/.test(f));
   const readers = files.filter((f) => /from "[^"]*(\/text\/|\/siteText"|\/siteEmails")/.test(readFileSync(f, "utf8")));
   assert.deepEqual(readers.filter((f) => !allowed.some((a) => a.test(f))), []);
@@ -116,4 +119,20 @@ test("emails: originals are valid, placeholders in use must stay, and the reset 
   const link = "https://x.test/reset-password?oobCode=abc";
   const m = renderResetEmail({ firstName: "Al", email: "a@b.co", link, origin: "https://x.test" }, { subject: "S", heading: "H", body: "Hey {{first_name}}", button: "B" });
   assert.ok(m.subject === "S" && m.text.includes("Hey Al") && m.text.includes(`B: ${link}`) && m.text.includes("expires in 1 hour") && m.html.includes("Hey Al"));
+});
+
+test("the statements about Gmail, data and whose the stories are can't be edited, and are on the page", () => {
+  const editable = Object.values(ALL_TEXT).map((d) => d.original).join("\n"), page = readFileSync("components/landing/Landing.tsx", "utf8");
+  for (const s of ["never sold", "Google API Services User Data Policy", "Connecting Gmail is optional", "Do I have to connect my email?", "What happens to my data?", "Stories from members of the programme, in their own words", "Results from JobHackers Global members", "results vary"]) {
+    assert.ok(page.includes(s), s);
+    assert.ok(!editable.includes(s), s);
+  }
+  for (const s of ["you agree to", "At least 8 characters", "expire after an hour", "with Google", ...Object.values(INVITE_PROBLEM)]) assert.ok(!editable.includes(s), s);
+});
+
+test("the home page says what it is given, and its original otherwise", () => {
+  const draw = (map: TextMap) => renderToStaticMarkup(createElement(Hero, { t: textOf(LANDING_TEXT, sayFrom(map)) }));
+  assert.ok(draw({}).includes("Stop applying everywhere."));
+  const page = draw({ "landing.hero.title": "Fewer, better." });
+  assert.ok(page.includes("Fewer, better.") && !page.includes("Stop applying everywhere.") && page.includes("Start landing interviews."));
 });

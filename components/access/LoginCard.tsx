@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import EntryHeader from "@/components/access/EntryHeader";
 import GoogleMark from "@/components/access/GoogleMark";
 import { useText } from "@/components/text/TextProvider";
 import { LOGIN_TEXT } from "@/lib/text/login";
@@ -17,10 +17,7 @@ export default function LoginCard({ mode, sent, busy, notice, email, password, o
   const t = useText(LOGIN_TEXT);
   return (
     <div className="w-full max-w-sm">
-      <div className="mb-7 flex flex-col items-center">
-        <Image src="/logo-jobhackers.png" alt="JobHackers" width={150} height={40} className="mb-4" priority />
-        <p className="text-sm text-jh-mute">{t("login.tagline")}</p>
-      </div>
+      <EntryHeader />
 
       <form onSubmit={onSubmit} className="card space-y-4 p-6">
         <div>

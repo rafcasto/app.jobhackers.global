@@ -69,11 +69,14 @@ export default function TextTab({ call }: { call: Call }) {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-jh-mute" strokeWidth={1.5} aria-hidden />
           <input type="search" aria-label="Find text" placeholder="Find the words you see on screen" className="field h-11 py-0 !pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Segmented<TextPageKey | "all"> size="sm" items={[{ key: "all", label: "All pages" }, ...TEXT_PAGES.map((p) => ({ key: p.key, label: p.label }))]} value={page} onChange={setPage} label="Page" />
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Page" className="field h-11 !w-auto cursor-pointer py-0" value={page} onChange={(e) => setPage(e.target.value as TextPageKey | "all")}>
+            <option value="all">All pages</option>
+            {TEXT_PAGES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+          </select>
           <Segmented<Show> size="sm" items={[{ key: "all", label: "All text" }, { key: "edited", label: "Changed" }, { key: "drafts", label: "Drafts" }]} value={show} onChange={setShow} label="Show" />
         </div>
-        {groups.length === 0 && <div className="card p-6"><EmptyState title={q ? "No text matches" : show === "drafts" ? "No drafts" : "Nothing changed yet"} body={q ? "Try fewer words. Only the menu and the sign-in page can be edited so far." : show === "drafts" ? "Save a draft to finish a wording later. Members don’t see it." : "Every text still has its original wording."} /></div>}
+        {groups.length === 0 && <div className="card p-6"><EmptyState title={q ? "No text matches" : show === "drafts" ? "No drafts" : "Nothing changed yet"} body={q ? "Try fewer words. Only the pages in the list above can be edited so far." : show === "drafts" ? "Save a draft to finish a wording later. Members don’t see it." : "Every text still has its original wording."} /></div>}
         {groups.map((g) => (
           <div key={g.key} className="space-y-2">
             <h2 className="text-lg">{g.label}</h2>
@@ -102,7 +105,7 @@ export default function TextTab({ call }: { call: Call }) {
     const next = "text" in parsed ? parsed.text : null;
     const tokens = tokensOf(def.original);
     return (
-      <section aria-labelledby="ed-title" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
+      <section aria-labelledby="ed-title" className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
         <button type="button" className="quiet min-h-[44px] self-start lg:hidden" onClick={() => select(null)}>← All text</button>
         <form className="card space-y-4 p-6" onSubmit={(e) => { e.preventDefault(); if (next && next !== live) void save(key, "publish", next, "Published. Members see it the next time they open or reload the app."); }}>
           <h2 id="ed-title" ref={panel} tabIndex={-1} className="text-lg outline-none">{def.where}</h2>
