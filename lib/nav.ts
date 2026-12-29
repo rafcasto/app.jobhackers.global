@@ -1,7 +1,9 @@
-import { BadgeCheck, BarChart3, Inbox, Kanban, LayoutDashboard, ListChecks, Mic, Package, Plus, Scale, Search, Send, Shield, UserRound, type LucideProps } from "lucide-react";
+import { BadgeCheck, BarChart3, Inbox, Kanban, LayoutDashboard, ListChecks, Mic, Package, PencilLine, Plus, Scale, Search, Send, Shield, UserRound, type LucideProps } from "lucide-react";
 import type { ComponentType } from "react";
 import type { TabItem } from "@/components/shell/MobileChrome";
 import { ARTEFACTS_ICON, PAGES } from "@/lib/compass/sections";
+import { rowKey, tabKey } from "@/lib/text/keys";
+import { original, type Say } from "@/lib/text/types";
 
 // The shell's one menu, grouped by the applicant flow (docs/ux/APPLICANT_FLOW_PLAN.md): Today, then Find & Apply (two rows:
 // Find jobs = Triage · Evaluate, Apply = Application kit · Follow-ups, each pair switched by section tabs), Meet & convince (Interview kit → Close the deal), Funnel (Board →
@@ -26,6 +28,7 @@ export const FOLLOWUPS_HREF = "/followups";
 export const ANSWERS_HREF = "/answers";
 export const ANALYTICS_HREF = "/analytics";
 export const ADMIN_HREF = "/admin";
+export const EDITOR_HREF = "/editor";
 /** New application (career-ops' web workspace) — the sidebar's "Add a job" button and the phone's middle tab. */
 export const WORKSPACE_HREF = "/workspace";
 export const ADD_JOB_LABEL = "Add a job";
@@ -88,6 +91,9 @@ export const NAV: readonly NavSection[] = [
   ], also: HIDDEN_ARTEFACTS },
 ];
 const ADMIN: NavSection = { key: "admin", label: "Admin", href: ADMIN_HREF, icon: Shield, group: "Admin" };
+/** The text editor (app/(app)/editor): editors and admins. */
+const EDITOR: NavSection = { key: "editor", label: "Editor", href: EDITOR_HREF, icon: PencilLine, group: "Admin" };
+const staffRows = (isAdmin: boolean, isEditor: boolean): NavSection[] => [...(isAdmin ? [ADMIN] : []), ...(isEditor ? [isAdmin ? EDITOR : { ...EDITOR, group: "Edit" }] : [])];
 
 export const isActiveHref = (href: string, pathname: string) => pathname === href || pathname.startsWith(`${href}/`);
 const tabHrefs = (t: NavTab) => [t.href, ...(t.also ?? [])];
@@ -102,8 +108,8 @@ function activeRow(rows: readonly NavSection[], pathname: string): string | null
   return best?.key ?? null;
 }
 
-export function sidebarItems(pathname: string, isAdmin = false): TabItem[] {
-  const rows = [...NAV, ...(isAdmin ? [ADMIN] : [])];
+export function sidebarItems(pathname: string, isAdmin = false, isEditor = false): TabItem[] {
+  const rows = [...NAV, ...staffRows(isAdmin, isEditor)];
   const active = activeRow(rows, pathname);
   return rows.map((s) => ({ key: s.key, label: s.label, href: s.href, icon: s.icon, group: s.group, active: s.key === active }));
 }
@@ -118,18 +124,21 @@ export function sectionTabs(pathname: string): { section: NavSection; tabs: (Nav
 /** Old page names, kept searchable in the palette after the plain-words rename. */
 const FORMERLY: Record<string, string> = { board: "Pipeline", triage: "Explore, Inbox", narrative: "Profile", "true-north": "Profile", intake: "Intake, Profile", "artefacts-import": "Import my CV & LinkedIn", companies: "Portals, Companies & boards, Schedule & scoring", "master-cv": "CV & stories", documents: "Files", "article-digest": "Narrative" };
 
-/** Every destination, for the command palette: each section's pages by their own names, Add a job, Admin, Settings. */
-export function allPages(isAdmin = false): { href: string; label: string }[] {
+/** Every destination, for the command palette: each section's pages by their own names, Add a job, Admin, Settings.
+ *  `say` gives a page its published name; its original name still finds it. */
+export function allPages(isAdmin = false, isEditor = false, say: Say = original): { href: string; label: string }[] {
   const out: { href: string; label: string }[] = [];
+  const found = (key: string, was: string, now: string) => { const old = [FORMERLY[key], now !== was && was].filter(Boolean).join(", "); return old ? ` (${old})` : ""; };
   for (const s of NAV) {
-    if (s.tabs) out.push(...s.tabs.map((t) => ({ href: t.href, label: `${t.label === s.label ? t.label : `${t.label} · ${s.label}`}${FORMERLY[t.key] ? ` (${FORMERLY[t.key]})` : ""}` })));
-    else out.push({ href: s.href, label: `${s.label}${FORMERLY[s.key] ? ` (${FORMERLY[s.key]})` : ""}` });
+    const row = say(rowKey(s.key), s.label);
+    if (s.tabs) out.push(...s.tabs.map((t) => { const tab = say(tabKey(t.key), t.label); return { href: t.href, label: `${tab === row ? tab : `${tab} · ${row}`}${found(t.key, t.label, tab)}` }; }));
+    else out.push({ href: s.href, label: `${row}${found(s.key, s.label, row)}` });
   }
   out.push({ href: STORY_BANK_HREF, label: "Story bank · Interview" });
   out.push({ href: ANSWERS_HREF, label: "Answer library · Apply" });
-  out.push({ href: WORKSPACE_HREF, label: `${ADD_JOB_LABEL} · New application` });
-  if (isAdmin) out.push({ href: ADMIN_HREF, label: "Admin" });
-  out.push({ href: SETTINGS_HREF, label: SETTINGS_LABEL });
+  out.push({ href: WORKSPACE_HREF, label: `${say("menu.add-job", ADD_JOB_LABEL)} · New application` });
+  for (const s of staffRows(isAdmin, isEditor)) out.push({ href: s.href, label: s.label });
+  out.push({ href: SETTINGS_HREF, label: say("menu.settings", SETTINGS_LABEL) });
   return out;
 }
 

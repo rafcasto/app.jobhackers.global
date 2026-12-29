@@ -2,6 +2,7 @@ import { isStepKey, parseTemplate, renderEmail, sampleData } from "@/lib/access/
 import { isResponse } from "@/lib/server/auth";
 import { requireAdmin } from "@/lib/server/admin";
 import { readTemplates, saveTemplate } from "@/lib/server/inviteEmails";
+import { recordEmail } from "@/lib/server/siteEmails";
 import { appOrigin } from "@/lib/server/mail/origin";
 import { resendConfigured, sendWithResend } from "@/lib/server/resend";
 
@@ -23,7 +24,10 @@ export async function PUT(req: Request) {
   if (!isStepKey(body?.step)) return new Response("Which email?", { status: 400 });
   const t = body.template === null ? null : parseTemplate(body.template);
   if (typeof t === "string") return new Response(t, { status: 400 });
+  const { templates, edited } = await readTemplates();
   await saveTemplate(body.step, t);
+  // In the editor's history too, so either screen's change can be undone. The save stands if this note fails.
+  await recordEmail(body.step, edited.includes(body.step) ? templates[body.step] : null, t, gate.uid).catch(() => {});
   return answer();
 }
 

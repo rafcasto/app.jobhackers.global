@@ -23,6 +23,7 @@ Pages and their names follow career-ops' own web UI (`web/src/lib/nav-items.ts`)
 | **Intake** | Documents in (CV, LinkedIn export, diplomas, references, an AI assistant's export) → proposals for every profile, CV and story bank field, confirmed one by one | `intake` |
 | **Config** | You, the follow-up cadence, the extension | web `/config`, `follow_ups` |
 | **Admin** (admins) | Members; the engine's usage and cost per member, mode, model and day; which model runs which mode | `spend_tier` |
+| **Editor** (editors, admins) | Reword the menu, the sign-in page and the emails, with drafts, a preview, history and the original one click away ([docs/TEXT_EDITOR.md](docs/TEXT_EDITOR.md)) | — |
 
 Every AI step is a named **mode** run against the member's own documents (`app/api/modes/route.ts`; triage in `lib/server/triage.ts`). Each mode runs career-ops' own mode file, synced verbatim at a pinned commit (`npm run sync:careerops` → `lib/modes/careerops/`), behind a short preface that says what stands in for each file and what output the portal reads (`lib/modes/vendored.ts`) — the evaluation (`oferta`), `pdf`, `cover`, `email`, `contacto`, `deep`, `reply-watch`, `text`, `apply`'s answer steps, `interview-prep`, `interview/practice`, `interview/debrief`, `interview-redflag`, `offer-prep`, `triage` and `intake`. There is no chat assistant. No mode sends a message, submits an application or changes a status — the member does. Every model call lands in the usage ledger (`usage` collection) with its cost; the admin picks the model per mode (`config/models`) — by default career-ops' tiers: the evaluation on Sonnet, everything else on Haiku.
 
@@ -71,7 +72,7 @@ Every document is under its member and only the member (or an admin, read-only) 
 ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='…' node scripts/seed-admin.mjs
 ```
 
-Sets the `admin` custom claim; the Members page appears in the sidebar after the next sign-in. Admins can make other admins, disable sign-in, and remove a member with everything they stored.
+Sets the `admin` custom claim; the Members page appears in the sidebar after the next sign-in. Admins can make other admins and editors, disable sign-in, and remove a member with everything they stored.
 
 ## Develop
 
@@ -90,6 +91,7 @@ Where things are:
 | `app/api/modes` | The modes — one route, one `mode` name per task, streaming; the evaluation's instructions in `lib/modes/evaluatePrompt.ts` |
 | `app/api/triage` | Triage on inbox rows (`lib/server/triage.ts`); `/api/extension/inbox` runs it after every add |
 | `app/api/admin/*` | Members · usage ledger sums · model per mode |
+| `app/api/editor/*` | Reworded text · emails · history (editors and admins) |
 | `app/api/posting` | Fetch a posting URL: ATS API → JSON-LD → page text, with the liveness verdict |
 | `app/api/discover` | Explore's scan: the portals' public ATS feeds and job boards; `/score` runs triage on the new roles |
 | `app/api/intake/*` | Document text extraction; proposals for the profile, CV and story bank |

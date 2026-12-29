@@ -26,6 +26,8 @@ test("sidebar: 9 rows for members, Admin only for admins; Career tools is hidden
   assert.equal(sidebarItems("", true).length, 10);
   assert.ok(!allPages(true).some((p) => p.href === "/tools"), "Career tools should be off the palette");
   assert.ok(!sidebarItems("").some((i) => i.key === "admin"));
+  assert.ok(!sidebarItems("", true).some((i) => i.key === "editor") && !allPages().some((p) => p.href === "/editor"));
+  assert.deepEqual(sidebarItems("/editor", false, true).filter((i) => ["admin", "editor"].includes(i.key)).map((i) => [i.key, i.active]), [["editor", true]]);
 });
 
 test("sidebar groups follow the flow, and rows carry no counts", () => {

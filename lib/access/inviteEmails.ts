@@ -79,14 +79,14 @@ const LIMITS: Record<keyof EmailTemplate, number> = { subject: 150, heading: 120
 const TOKEN = /\{\{\s*(\w+)\s*\}\}/g;
 
 /** A template an admin sent, cleaned, or a sentence saying what to fix. */
-export function parseTemplate(v: unknown): EmailTemplate | string {
+export function parseTemplate(v: unknown, placeholders: Readonly<Record<string, string>> = PLACEHOLDERS): EmailTemplate | string {
   const src = (v ?? {}) as Record<string, unknown>, out = {} as EmailTemplate;
   for (const k of Object.keys(LIMITS) as (keyof EmailTemplate)[]) {
     const raw = typeof src[k] === "string" ? (src[k] as string).replace(/\r\n?/g, "\n").trim() : "";
     const text = k === "body" ? raw : raw.replace(/\s+/g, " ");
     if (!text) return `The ${k} can't be empty.`;
     if (text.length > LIMITS[k]) return `The ${k} is over ${LIMITS[k]} characters.`;
-    for (const [whole, name] of text.matchAll(TOKEN)) if (!Object.hasOwn(PLACEHOLDERS, name)) return `${whole} isn't something the email can fill in. Use ${Object.keys(PLACEHOLDERS).map((p) => `{{${p}}}`).join(", ")}.`;
+    for (const [whole, name] of text.matchAll(TOKEN)) if (!Object.hasOwn(placeholders, name)) return `${whole} isn't something the email can fill in. Use ${Object.keys(placeholders).map((p) => `{{${p}}}`).join(", ")}.`;
     out[k] = text;
   }
   return out;

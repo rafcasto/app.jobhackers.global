@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { useSay } from "@/components/text/TextProvider";
 import type { TabItem } from "./MobileChrome";
 
 // Desktop shell chrome — the left sidebar, as the applicant-flow mockup draws it (ux-mockup/flow.html).
@@ -31,6 +32,7 @@ export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, be
   /** One button under the search (Add a job). Ink, not red: the page keeps the one red button. */
   action?: ReactNode; settingsLabel?: string;
 }) {
+  const say = useSay();
   return (
     <aside className="fixed inset-y-0 z-30 flex flex-col border-r border-jh-line bg-white px-3 py-4" style={{ width: DESKTOP_SIDEBAR_WIDTH }} aria-label="Sidebar">
       <div className="flex items-center justify-between gap-2 pb-4 pl-2">{brand}{bell}</div>
@@ -54,7 +56,7 @@ export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, be
         <Link href={settingsHref} className={`${rowCls(settingsActive)} ${settingsActive ? "" : "!text-jh-mute hover:!text-jh-ink"}`} aria-current={settingsActive ? "page" : undefined}>{settingsLabel}</Link>
         <button type="button" onClick={onSignOut} disabled={signingOut}
           className="mt-2 flex min-h-[32px] w-full items-center gap-2 rounded-sm px-2 text-left font-display text-sm font-medium text-jh-mute transition-colors duration-200 ease-out hover:bg-jh-red-tint hover:text-jh-red-deep disabled:opacity-50 disabled:hover:bg-transparent">
-          <span aria-live="polite">{signingOut ? "Signing out…" : "Sign out"}</span>
+          <span aria-live="polite">{signingOut ? "Signing out…" : say("menu.sign-out", "Sign out")}</span>
         </button>
       </div>
     </aside>

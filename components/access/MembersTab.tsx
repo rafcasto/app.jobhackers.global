@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, ShieldCheck, Trash2, UserRoundX } from "lucide-react";
+import { Check, PencilLine, ShieldCheck, Trash2, UserRoundX } from "lucide-react";
 import Stats from "@/components/access/Stats";
 import { EmptyState, SectionHeading } from "@/components/pipeline/shared";
 import { ConfirmBand } from "@/components/tracker/Sheet";
@@ -9,7 +9,7 @@ import type { MemberRow } from "@/app/api/admin/members/route";
 
 type Call = <T,>(path: string, init?: RequestInit) => Promise<T>;
 
-// The members: two switches (admin, disabled) and one irreversible action.
+// The members: three switches (admin, editor, disabled) and one irreversible action.
 export default function MembersTab({ call, selfUid }: { call: Call; selfUid?: string }) {
   const [members, setMembers] = useState<MemberRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export default function MembersTab({ call, selfUid }: { call: Call; selfUid?: st
   }, [call]);
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [load]);
 
-  async function set(uid: string, patch: { admin?: boolean; disabled?: boolean }) {
+  async function set(uid: string, patch: { admin?: boolean; editor?: boolean; disabled?: boolean }) {
     setBusy(uid); setError(null);
     try { await call("/api/admin/members", { method: "POST", body: JSON.stringify({ uid, ...patch }) }); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : "Couldn't update."); }
@@ -63,6 +63,7 @@ export default function MembersTab({ call, selfUid }: { call: Call; selfUid?: st
                         <p className="flex min-w-0 items-center gap-2">
                           <span className="truncate font-display text-ui font-semibold text-jh-ink">{m.name || m.email}</span>
                           {m.admin && <span className="pill-visible shrink-0"><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> admin</span>}
+                          {m.editor && !m.admin && <span className="pill-visible shrink-0"><PencilLine className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> editor</span>}
                           {m.disabled && <span className="pill-neutral shrink-0">disabled</span>}
                         </p>
                         {m.name && <p className="truncate text-sm text-jh-body">{m.email}</p>}
@@ -80,6 +81,7 @@ export default function MembersTab({ call, selfUid }: { call: Call; selfUid?: st
                   </div>
                   <div className="flex items-center gap-1 self-start">
                     <button type="button" onClick={() => set(m.uid, { admin: !m.admin })} disabled={busy === m.uid || self} className={`icon-btn ${m.admin ? "text-jh-ink" : ""}`} aria-pressed={m.admin} aria-label={m.admin ? `Revoke admin from ${m.email}` : `Make ${m.email} an admin`} title={m.admin ? "Revoke admin" : "Make admin"}><ShieldCheck className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
+                    <button type="button" onClick={() => set(m.uid, { editor: !m.editor })} disabled={busy === m.uid || m.admin} className={`icon-btn ${m.editor && !m.admin ? "text-jh-ink" : ""}`} aria-pressed={m.editor || m.admin} aria-label={m.editor ? `Remove editor from ${m.email}` : `Make ${m.email} an editor`} title={m.admin ? "Admins can already edit text" : m.editor ? "Remove editor" : "Make editor"}><PencilLine className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
                     <button type="button" onClick={() => set(m.uid, { disabled: !m.disabled })} disabled={busy === m.uid || self} className="icon-btn" aria-pressed={m.disabled} aria-label={m.disabled ? `Re-enable ${m.email}` : `Disable ${m.email}`} title={m.disabled ? "Re-enable" : "Disable sign-in"}><UserRoundX className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
                     <button type="button" onClick={() => setRemoving(removing === m.uid ? null : m.uid)} disabled={busy === m.uid || self || m.admin} className="icon-btn icon-btn-danger" aria-expanded={removing === m.uid} aria-label={`Remove ${m.email} and all their data`} title={m.admin ? "Revoke admin first" : "Remove member and all their data"}><Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
                   </div>
@@ -87,7 +89,7 @@ export default function MembersTab({ call, selfUid }: { call: Call; selfUid?: st
               );
             })}
           </ol>
-          <p className="text-xs text-jh-mute">Admin and disabled take effect at the member&rsquo;s next sign-in. Removing a member deletes their account and every document they stored. You can&rsquo;t change your own switches here; revoke admin before removing an admin.</p>
+          <p className="text-xs text-jh-mute">Admin and disabled take effect at the member&rsquo;s next sign-in. An editor can reword the app&rsquo;s text and emails and nothing else here; it shows the next time they open the app, and admins can do it already. Removing a member deletes their account and every document they stored. You can&rsquo;t change your own switches here; revoke admin before removing an admin.</p>
         </section>
       )}
     </div>

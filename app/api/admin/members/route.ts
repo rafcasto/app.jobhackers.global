@@ -5,7 +5,7 @@ import { removeConnection } from "@/lib/server/mail/store";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-// The admin portal's one API: who the members are, two switches per member (admin, disabled),
+// The admin portal's one API: who the members are, three switches per member (admin, editor, disabled),
 // and one irreversible action — remove a member with everything they stored.
 // Every call needs a Firebase ID token whose custom claims carry `admin: true`.
 
@@ -31,6 +31,8 @@ export interface MemberRow {
   lastSignIn: string | null;
   providers: string[];
   admin: boolean;
+  /** May reword the app's text (app/(app)/editor). Admins can anyway. */
+  editor: boolean;
   disabled: boolean;
   applications: number;
   contacts: number;
@@ -47,7 +49,7 @@ async function memberRow(u: Awaited<ReturnType<ReturnType<typeof adminAuth>["get
   const base: MemberRow = {
     uid: u.uid, email: u.email ?? "", name: u.displayName ?? "",
     createdAt: u.metadata.creationTime, lastSignIn: u.metadata.lastSignInTime ?? null,
-    providers: u.providerData.map((d) => d.providerId), admin: u.customClaims?.admin === true, disabled: u.disabled,
+    providers: u.providerData.map((d) => d.providerId), admin: u.customClaims?.admin === true, editor: u.customClaims?.editor === true, disabled: u.disabled,
     applications: 0, contacts: 0, touches: 0, sections: 0,
   };
   try {
@@ -94,14 +96,14 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const gate = await requireAdmin(req);
   if (gate instanceof Response) return gate;
-  const body = await req.json().catch(() => null) as { uid?: string; admin?: boolean; disabled?: boolean } | null;
+  const body = await req.json().catch(() => null) as { uid?: string; admin?: boolean; editor?: boolean; disabled?: boolean } | null;
   if (!body?.uid) return new Response("uid required", { status: 400 });
   if (body.uid === gate.uid && (body.admin === false || body.disabled === true)) return new Response("You can't lock yourself out.", { status: 400 });
   const auth = adminAuth();
   const user = await auth.getUser(body.uid);
-  if (typeof body.admin === "boolean") {
-    await auth.setCustomUserClaims(body.uid, { ...(user.customClaims ?? {}), admin: body.admin, member: true });
-    await adminDb().doc(`users/${body.uid}`).set({ admin: body.admin }, { merge: true });
+  if (typeof body.admin === "boolean" || typeof body.editor === "boolean") {
+    await auth.setCustomUserClaims(body.uid, { ...(user.customClaims ?? {}), ...(typeof body.admin === "boolean" && { admin: body.admin }), ...(typeof body.editor === "boolean" && { editor: body.editor }), member: true });
+    if (typeof body.admin === "boolean") await adminDb().doc(`users/${body.uid}`).set({ admin: body.admin }, { merge: true });
   }
   if (typeof body.disabled === "boolean") await auth.updateUser(body.uid, { disabled: body.disabled });
   return Response.json({ ok: true });

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sheet, SheetFooter } from "@/components/tracker/Sheet";
 import { useAuth } from "@/components/AuthProvider";
-import { EXPLORE_HREF, PIPELINE_HREF, WORKSPACE_HREF } from "@/lib/nav";
+import { useSay } from "@/components/text/TextProvider";
+import { ADD_JOB_LABEL, EXPLORE_HREF, PIPELINE_HREF, WORKSPACE_HREF } from "@/lib/nav";
 import { TRACK_PARAM } from "@/lib/shell/addJob";
 import { todayISO } from "@/lib/pipeline/cadence";
 import { addPitch } from "@/lib/pipeline/pitchWrites";
@@ -26,10 +27,11 @@ const rowBody = "mt-0.5 block text-xs text-jh-mute";
 const chevron = <span className="shrink-0 text-jh-mute" aria-hidden>›</span>;
 
 export default function AddJobChooser({ onClose }: { onClose: () => void }) {
+  const say = useSay();
   const [pitching, setPitching] = useState(false);
   if (pitching) return <PitchForm onClose={onClose} onBack={() => setPitching(false)} />;
   return (
-    <Sheet title="Add a job" description="What do you want to do with it?" onClose={onClose} size="md">
+    <Sheet title={say("menu.add-job", ADD_JOB_LABEL)} description="What do you want to do with it?" onClose={onClose} size="md">
       <ul className="space-y-2">
         {CHOICES.map(({ href, title, body }) => (
           <li key={href}>

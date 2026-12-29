@@ -3,6 +3,7 @@
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
 import { LogOut, Settings, type LucideProps } from "lucide-react";
+import { useSay } from "@/components/text/TextProvider";
 
 // The mobile shell pieces: top header + bottom tab bar.
 export const MOBILE_HEADER_HEIGHT = 56;
@@ -25,6 +26,7 @@ export function MobileHeader({ onSignOut, signingOut = false, brand, bell, setti
   /** The notification bell, first in the right slot. */
   bell?: ReactNode;
 }) {
+  const say = useSay();
   // Right slot: icon-only 44×44 targets — with text labels the cluster would fight the brand on a 390px screen.
   const iconCls = (active: boolean) => `flex items-center justify-center h-11 w-11 rounded-sm transition-colors duration-200 ease-out ${active ? "text-jh-red" : "text-jh-mute hover:text-jh-ink"}`;
   return (
@@ -33,10 +35,10 @@ export function MobileHeader({ onSignOut, signingOut = false, brand, bell, setti
       {/* 12px between the two so a thumb aimed at Settings doesn't sign out. */}
       <div className="flex items-center gap-3" aria-label="Account">
         {bell}
-        <Link href={settingsHref} aria-label="Settings" aria-current={settingsActive ? "page" : undefined} className={iconCls(settingsActive)}>
+        <Link href={settingsHref} aria-label={say("menu.settings", "Settings")} aria-current={settingsActive ? "page" : undefined} className={iconCls(settingsActive)}>
           <Settings className="h-5 w-5" strokeWidth={1.5} aria-hidden />
         </Link>
-        <button type="button" onClick={onSignOut} disabled={signingOut} aria-label={signingOut ? "Signing out…" : "Sign out"}
+        <button type="button" onClick={onSignOut} disabled={signingOut} aria-label={signingOut ? "Signing out…" : say("menu.sign-out", "Sign out")}
           className="flex items-center justify-center h-11 w-11 rounded-sm text-jh-mute hover:bg-jh-red-soft/60 hover:text-jh-red transition-colors duration-200 ease-out disabled:opacity-50 disabled:hover:bg-transparent">
           <LogOut className="h-5 w-5" strokeWidth={1.5} aria-hidden />
         </button>
