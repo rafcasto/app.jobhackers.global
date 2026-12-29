@@ -28,6 +28,8 @@ import AiHunt from "./AiHunt";
 import InboxView, { useInboxCandidates } from "./InboxView";
 import { openAddJob } from "@/lib/shell/addJob";
 import { SCAN_PARAM, flowCrumb } from "@/lib/flow/steps";
+import { useText } from "@/components/text/TextProvider";
+import { JOBS_TEXT } from "@/lib/text/jobs";
 
 interface Seen { dismissed?: Record<string, string> }
 
@@ -40,6 +42,7 @@ interface Seen { dismissed?: Record<string, string> }
 // The page is Triage (Find & Apply › Find jobs): Scan now and Add a job in the header, one scan line under it, the inbox as the
 // body (Evaluate · Skip per row), and the scan's own detail folded below.
 export default function DiscoverView() {
+  const tx = useText(JOBS_TEXT);
   const p = usePipeline();
   const { user } = useAuth();
   const uid = user?.uid;
@@ -258,16 +261,16 @@ export default function DiscoverView() {
   // Zone 3, the alert slot: one notice at a time, most urgent first.
   const notice = error ? <p role="alert" className="text-sm text-jh-red">{error}</p>
     : engine === "browser" && browserScan?.finishedAt && browserScan.needsPermission.length > 0 ? (
-      <p className="text-sm text-jh-body" role="status"><Mono className="text-jh-ink">{browserScan.needsPermission.length}</Mono> site{browserScan.needsPermission.length === 1 ? " wasn't" : "s weren't"} read: the extension needs your OK first. Click its icon → <span className="text-jh-ink">My portals</span> → <span className="text-jh-ink">Allow</span>, then scan again.</p>
+      <p className="text-sm text-jh-body" role="status"><Mono className="text-jh-ink">{browserScan.needsPermission.length}</Mono> site{browserScan.needsPermission.length === 1 ? " wasn't" : "s weren't"}{" "}{tx("jobs.triage.read-the-extension-needs-your-ok")}{" "}<span className="text-jh-ink">{tx("jobs.triage.my-portals")}</span> → <span className="text-jh-ink">{tx("jobs.triage.allow")}</span>{tx("jobs.triage.then-scan-again")}</p>
     ) : boardsAdded.length > 0 ? (
-      <p className="text-sm text-jh-body" role="status">Added {boardsAdded.join(" · ")} to your <Link href="/profile/target-companies?section=job-boards" className="link text-sm">job boards</Link>. Scan again to read them.</p>
+      <p className="text-sm text-jh-body" role="status">{tx("jobs.triage.added-to-your", { list: boardsAdded.join(" · ") })}{" "}<Link href="/profile/target-companies?section=job-boards" className="link text-sm">{tx("jobs.triage.job-boards")}</Link>{tx("jobs.triage.scan-again-to-read-them")}</p>
     ) : (mostlyElsewhere || noPlace) && !inProgress ? (
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-jh-body" aria-label="Location">
         <MapPin className="h-4 w-4 shrink-0 self-center text-jh-mute" strokeWidth={1.5} aria-hidden />
-        <span>{mostlyElsewhere ? <><Mono className="text-jh-ink">{hidden.location}</Mono> of <Mono>{hidden.location + readable}</Mono> roles were outside {places.join(" · ")}.</> : "No location set, so you're seeing roles from anywhere."}</span>
-        {noPlace && <Link href="/profile/targets?section=location" className="link text-sm">Set your location</Link>}
-        {mostlyElsewhere && localBoards.length > 0 && <button type="button" onClick={() => void addLocalBoards()} disabled={addingBoards || !uid} className="link text-sm" title={localBoards.join(", ")}>{addingBoards ? "Adding…" : `Add ${localBoards.length} local job board${localBoards.length === 1 ? "" : "s"}`}</button>}
-        {mostlyElsewhere && <button type="button" onClick={huntHere} className="link text-sm">Hunt in {places[0]}{places.length > 1 ? ` +${places.length - 1}` : ""}</button>}
+        <span>{mostlyElsewhere ? <><Mono className="text-jh-ink">{hidden.location}</Mono> of <Mono>{hidden.location + readable}</Mono>{" "}{tx("jobs.triage.roles-were-outside", { list: places.join(" · ") })}</> : tx("jobs.triage.no-location-set-so-youre-seeing")}</span>
+        {noPlace && <Link href="/profile/targets?section=location" className="link text-sm">{tx("jobs.triage.set-your-location")}</Link>}
+        {mostlyElsewhere && localBoards.length > 0 && <button type="button" onClick={() => void addLocalBoards()} disabled={addingBoards || !uid} className="link text-sm" title={localBoards.join(", ")}>{addingBoards ? tx("jobs.triage.adding") : `Add ${localBoards.length} local job board${localBoards.length === 1 ? "" : "s"}`}</button>}
+        {mostlyElsewhere && <button type="button" onClick={huntHere} className="link text-sm">{tx("jobs.triage.hunt-in", { places: places[0] })}{places.length > 1 ? ` +${places.length - 1}` : ""}</button>}
       </p>
     ) : null;
   const nothingToScan = boards.length === 0 && jobBoards.length === 0;
@@ -279,36 +282,36 @@ export default function DiscoverView() {
     <div className="max-w-[960px] space-y-6">
       {/* Zone 1 — one primary action (Scan), one secondary (Add a job); the scan's state on one line under them. */}
       <div className="space-y-3">
-        <PageHeader eyebrow={flowCrumb("triage")} title="Triage" intro="New roles with a quick score. Send the promising ones to a full evaluation; skip the rest."
+        <PageHeader eyebrow={flowCrumb("triage")} title={tx("jobs.triage.triage")} intro={tx("jobs.triage.new-roles-with-a-quick-score")}
           actions={<>
-            <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="fl-btn">Add a job</button>
-            <button type="button" onClick={scan} disabled={inProgress || nothingToScan} className="fl-btn-primary" title={ext && !ext.signedIn ? "Connect the extension first — click its icon" : undefined}>{inProgress ? "Scanning…" : result ? "Scan again" : "Scan now"}</button>
+            <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="fl-btn">{tx("jobs.triage.add-a-job")}</button>
+            <button type="button" onClick={scan} disabled={inProgress || nothingToScan} className="fl-btn-primary" title={ext && !ext.signedIn ? tx("jobs.triage.connect-the-extension-first-click-its") : undefined}>{inProgress ? tx("jobs.triage.scanning") : result ? tx("jobs.triage.scan-again") : tx("jobs.triage.scan-now")}</button>
           </>} />
         <p className="!mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-jh-mute" role="status">
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${inProgress || scoring ? "animate-pulse bg-jh-warn-dot" : result ? "bg-rb-green-dark" : "bg-jh-mute-2"}`} aria-hidden />
           {progress ? (<>
-            <span>Reading in your browser — <Mono className="text-jh-ink">{progress.done}</Mono> of <Mono>{progress.total}</Mono> boards{progress.reading.length ? <> · now {progress.reading.slice(0, 2).join(", ")}</> : null}</span>
-            <button type="button" onClick={() => cancelScan()} className="fl-link p-0">Stop</button>
-          </>) : scanning ? <span>Scanning your portals…</span>
-          : scoring ? <span>Quick score — <Mono className="text-jh-ink">{scoring.done}</Mono> of <Mono>{scoring.total}</Mono></span>
-          : <span>{workbookLoading ? "" : nothingToScan ? "Nothing to scan yet" : result ? `Last scan ${fmtDateTime(result.scannedAt)}${engine === "browser" ? " in your browser" : ""} · ${boards.length} compan${boards.length === 1 ? "y" : "ies"}, ${jobBoards.length} job board${jobBoards.length === 1 ? "" : "s"}` : "Not scanned yet"}</span>}
+            <span>{tx("jobs.triage.reading-in-your-browser")}{" "}<Mono className="text-jh-ink">{progress.done}</Mono> of <Mono>{progress.total}</Mono> boards{progress.reading.length ? <>{" "}{tx("jobs.triage.now", { list: progress.reading.slice(0, 2).join(", ") })}</> : null}</span>
+            <button type="button" onClick={() => cancelScan()} className="fl-link p-0">{tx("jobs.triage.stop")}</button>
+          </>) : scanning ? <span>{tx("jobs.triage.scanning-your-portals")}</span>
+          : scoring ? <span>{tx("jobs.triage.quick-score")}{" "}<Mono className="text-jh-ink">{scoring.done}</Mono> of <Mono>{scoring.total}</Mono></span>
+          : <span>{workbookLoading ? "" : nothingToScan ? tx("jobs.triage.nothing-to-scan-yet") : result ? `Last scan ${fmtDateTime(result.scannedAt)}${engine === "browser" ? " in your browser" : ""} · ${boards.length} compan${boards.length === 1 ? "y" : "ies"}, ${jobBoards.length} job board${jobBoards.length === 1 ? "" : "s"}` : tx("jobs.triage.not-scanned-yet")}</span>}
           <span aria-hidden>·</span>
-          <Link href="/profile/target-companies?section=schedule" className="fl-link p-0">Companies &amp; schedule →</Link>
+          <Link href="/profile/target-companies?section=schedule" className="fl-link p-0">{tx("jobs.triage.companies-schedule")}</Link>
           <span aria-hidden>·</span>
-          <button type="button" onClick={hunt} className="fl-link p-0">Hunt with AI</button>
+          <button type="button" onClick={hunt} className="fl-link p-0">{tx("jobs.triage.hunt-with-ai")}</button>
         </p>
         {notice}
         <AiHunt user={user ?? null} workbook={workbook ?? null} today={p.today} known={huntKnown} places={places} seed={huntSeed} />
       </div>
 
       {!workbookLoading && nothingToScan && (
-        <div className="card p-6"><EmptyState title="Nothing to scan yet" body="Add your tracked companies with their careers page URLs, and the target roles and archetypes that say which postings are yours." action={<><Link href="/profile/target-companies?section=tracked" className="btn-secondary btn-sm">Tracked companies</Link><Link href="/profile/targets?section=roles" className="btn-secondary btn-sm">Target roles</Link></>} /></div>
+        <div className="card p-6"><EmptyState title={tx("jobs.triage.nothing-to-scan-yet")} body={tx("jobs.triage.add-your-tracked-companies-with-their")} action={<><Link href="/profile/target-companies?section=tracked" className="btn-secondary btn-sm">{tx("jobs.triage.tracked-companies")}</Link><Link href="/profile/targets?section=roles" className="btn-secondary btn-sm">{tx("jobs.triage.target-roles")}</Link></>} /></div>
       )}
 
       {/* The scan's roles not yet quick-scored (a kept scan, or manual scoring) — only while there are some. */}
       {pending.length > 0 && (
         <section className="space-y-3" aria-label="New roles">
-          <SectionHeading count={pending.length} right={<button type="button" onClick={() => { void scoreRoles(toScore.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Quick score {selected.length ? `${Math.min(selected.length, SCORE_PER_SCAN)} selected` : Math.min(pending.length, SCORE_PER_SCAN)}</button>}>New roles, not yet scored</SectionHeading>
+          <SectionHeading count={pending.length} right={<button type="button" onClick={() => { void scoreRoles(toScore.slice(0, SCORE_PER_SCAN)); setPicked(new Set()); }} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}{tx("jobs.triage.quick-score-2")}{" "}{selected.length ? tx("jobs.triage.selected", { number: String(Math.min(selected.length, SCORE_PER_SCAN)) }) : Math.min(pending.length, SCORE_PER_SCAN)}</button>}>{tx("jobs.triage.new-roles-not-yet-scored")}</SectionHeading>
           {manual && <p className="text-sm text-jh-mute">Tick the roles worth a look, then Quick score — only those spend.</p>}
           <ol className="rows">
             {pending.slice(0, 200).map((r) => (
@@ -319,8 +322,8 @@ export default function DiscoverView() {
                   <span className="block truncate text-sm text-jh-mute">{[r.company, r.location, r.postedAt ? `posted ${fmtDate(r.postedAt)}` : ""].filter(Boolean).join(" · ")}</span>
                 </a>
                 <span className="flex items-center gap-1 transition-opacity duration-150 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-                  <button type="button" onClick={() => scoreRoles([r])} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Quick score</button>
-                  <button type="button" onClick={() => dismissRole(r)} className="icon-btn" aria-label={`Skip ${r.company} ${r.role}`} title="Skip — never show again"><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
+                  <button type="button" onClick={() => scoreRoles([r])} disabled={!!scoring} className="btn-secondary btn-sm"><Gauge className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}{tx("jobs.triage.quick-score-2")}</button>
+                  <button type="button" onClick={() => dismissRole(r)} className="icon-btn" aria-label={`Skip ${r.company} ${r.role}`} title={tx("jobs.triage.skip-never-show-again")}><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
                 </span>
               </li>
             ))}
@@ -331,29 +334,29 @@ export default function DiscoverView() {
       {/* Zone 4 — the inbox: what passed the quick score, and Needs review. */}
       <div>
         <InboxView p={p} review={reviewList} onExplore />
-        <p className="fl-foot">Skip here = skip on the quick score, before you spend a full evaluation. A pitch (Add a job › Pitch a role) lands here too; its Evaluate scores the pitch.</p>
+        <p className="fl-foot">{tx("jobs.triage.skip-here-skip-on-the-quick")}</p>
       </div>
 
       {/* Footer — every explanation and the per-source detail, one click away. */}
       {!workbookLoading && !nothingToScan && (
         <details className="group border-t border-jh-line pt-4 text-sm text-jh-mute" aria-label="Scan details">
-          <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">Scan details{hiddenTotal(hidden) > 0 || duplicates ? <span className="text-jh-mute"> · {[hiddenTotal(hidden) > 0 ? `${hiddenTotal(hidden)} hidden by filters` : "", duplicates ? `${duplicates} already seen` : ""].filter(Boolean).join(" · ")}</span> : null}</summary>
+          <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">{tx("jobs.triage.scan-details")}{hiddenTotal(hidden) > 0 || duplicates ? <span className="text-jh-mute"> · {[hiddenTotal(hidden) > 0 ? `${hiddenTotal(hidden)} hidden by filters` : "", duplicates ? `${duplicates} already seen` : ""].filter(Boolean).join(" · ")}</span> : null}</summary>
           <div className="mt-4 max-w-prose space-y-3 leading-relaxed">
             <p>We read the careers pages of the companies you follow (Greenhouse, Ashby, Lever, Workable, SmartRecruiters, Workday) and your job boards. It&rsquo;s free: no tokens are spent. With the browser extension installed, it scans in hidden tabs. What you keep lands in the inbox above; what you skip never comes back.</p>
             <p>
-              <Mono className="text-jh-ink">{boards.length}</Mono> careers page{boards.length === 1 ? "" : "s"}{companiesWithoutUrl > 0 && <> · <Mono>{companiesWithoutUrl}</Mono> tracked compan{companiesWithoutUrl === 1 ? "y" : "ies"} without a URL (not scanned)</>}
-              {archetypes.length > 0 ? <> · titles from your <Link href="/profile/targets?section=roles" className="link text-sm">archetypes</Link>: <span className="text-jh-ink">{archetypes.map((a) => a.name).join(" · ")}</span></> : include.length > 0 ? <> · titles matching your <Link href="/profile/targets?section=roles" className="link text-sm">primary role</Link>: <span className="text-jh-ink">{include.join(" · ")}</span></> : <> · <Link href="/profile/targets?section=roles" className="link text-sm">no target roles yet</Link> — every title counts</>}
-              {" · "}<Link href="/profile/targets?section=location" className="link text-sm">{filters.location_filter?.allow?.length ? `roles in ${filters.location_filter.allow.join(" · ")}` : "roles from anywhere"}</Link>{", "}<Link href="/profile/target-companies?section=scan-filters" className="link text-sm">{filters.max_posting_age_days > 0 ? `posted in the last ${filters.max_posting_age_days} days` : "any posting age"}</Link>
-              {hiddenTotal(hidden) > 0 && <> · hidden: {hiddenLine(hidden)}</>}
-              {byDescription && <> · description filters hid {byDescription}</>}
+              <Mono className="text-jh-ink">{boards.length}</Mono> careers page{boards.length === 1 ? "" : "s"}{companiesWithoutUrl > 0 && <> · <Mono>{companiesWithoutUrl}</Mono> tracked compan{companiesWithoutUrl === 1 ? "y" : "ies"}{" "}{tx("jobs.triage.without-a-url-not-scanned")}</>}
+              {archetypes.length > 0 ? <>{" "}{tx("jobs.triage.titles-from-your")}{" "}<Link href="/profile/targets?section=roles" className="link text-sm">{tx("jobs.triage.archetypes")}</Link>: <span className="text-jh-ink">{archetypes.map((a) => a.name).join(" · ")}</span></> : include.length > 0 ? <>{" "}{tx("jobs.triage.titles-matching-your")}{" "}<Link href="/profile/targets?section=roles" className="link text-sm">{tx("jobs.triage.primary-role")}</Link>: <span className="text-jh-ink">{include.join(" · ")}</span></> : <> · <Link href="/profile/targets?section=roles" className="link text-sm">{tx("jobs.triage.no-target-roles-yet")}</Link>{" "}{tx("jobs.triage.every-title-counts")}</>}
+              {" · "}<Link href="/profile/targets?section=location" className="link text-sm">{filters.location_filter?.allow?.length ? tx("jobs.triage.roles-in", { list: filters.location_filter.allow.join(" · ") }) : tx("jobs.triage.roles-from-anywhere")}</Link>{", "}<Link href="/profile/target-companies?section=scan-filters" className="link text-sm">{filters.max_posting_age_days > 0 ? tx("jobs.triage.posted-in-the-last-days", { days: String(filters.max_posting_age_days) }) : tx("jobs.triage.any-posting-age")}</Link>
+              {hiddenTotal(hidden) > 0 && <>{" "}{tx("jobs.triage.hidden", { list: hiddenLine(hidden) })}</>}
+              {byDescription && <>{" "}{tx("jobs.triage.description-filters-hid", { number: byDescription })}</>}
             </p>
             {tracked.starter && (
-              <p role="note">Scanning the <span className="text-jh-ink">starter list</span>: {lines(tracked.text).length} companies picked by JobHackers, mostly AI and tech. Make it yours under <Link href="/profile/target-companies?section=tracked" className="link text-sm">Tracked companies</Link>: keep what fits, delete the rest, add your own.</p>
+              <p role="note">{tx("jobs.triage.scanning-the")}{" "}<span className="text-jh-ink">{tx("jobs.triage.starter-list")}</span>{tx("jobs.triage.companies-picked-by-jobhackers-mostly-ai", { count: String(lines(tracked.text).length) })}{" "}<Link href="/profile/target-companies?section=tracked" className="link text-sm">{tx("jobs.triage.tracked-companies")}</Link>{tx("jobs.triage.keep-what-fits-delete-the-rest")}</p>
             )}
-            <p><span className="text-jh-ink">Quick score</span> is a fast first read of each new role against your targets: a small AI call that says keep or skip, and why. {TRIAGE_PASS_MIN} or more lands in the inbox above; the rest wait there under Needs review. It is not the full score; that comes when you evaluate. {manual ? <>It&rsquo;s manual (<Link href="/profile/target-companies?section=schedule" className="link text-sm">Schedule</Link>): nothing is scored until you press Quick score.</> : `A scan you run here is scored automatically, up to ${SCORE_PER_SCAN} roles at a time.`}{duplicates ? ` ${duplicates} role${duplicates === 1 ? "" : "s"} already on your tracker or seen before ${duplicates === 1 ? "was" : "were"} skipped.` : ""}</p>
+            <p><span className="text-jh-ink">{tx("jobs.triage.quick-score-2")}</span>{" "}{tx("jobs.triage.is-a-fast-first-read-of", { score: String(TRIAGE_PASS_MIN) })}{" "}{manual ? <>{tx("jobs.triage.its-manual")}<Link href="/profile/target-companies?section=schedule" className="link text-sm">{tx("jobs.triage.schedule")}</Link>{tx("jobs.triage.nothing-is-scored-until-you-press")}</> : tx("jobs.triage.a-scan-you-run-here-is", { limit: String(SCORE_PER_SCAN) })}{duplicates ? ` ${duplicates} role${duplicates === 1 ? "" : "s"} already on your tracker or seen before ${duplicates === 1 ? "was" : "were"} skipped.` : ""}</p>
           </div>
           <div className="mt-6 space-y-3">
-            <SectionHeading count={boards.length}>Tracked companies</SectionHeading>
+            <SectionHeading count={boards.length}>{tx("jobs.triage.tracked-companies")}</SectionHeading>
             <ol className="rows">
               {boards.map((b) => {
                 const r = result?.boards.find((x) => x.url === b.url);
@@ -362,7 +365,7 @@ export default function DiscoverView() {
                     <span className="min-w-0">
                       <span className="block truncate font-display text-ui font-semibold text-jh-ink">{b.name || hostOf(b.url)}</span>
                       <span className="block truncate text-sm text-jh-mute">
-                        {!r ? (inProgress ? "scanning…" : "not scanned yet") : r.status === "unsupported" ? `Can't read it — ${r.error ?? "not a feed we can read"}. Open it by hand, or paste the ATS board's own URL.` : r.status === "error" ? <span className="text-jh-red">{r.atsLabel ? `${r.atsLabel}: ` : ""}{r.error}</span> : <>{r.atsLabel}{r.note ? ` (${r.note})` : ""} · <Mono className="text-jh-ink">{r.total}</Mono> open · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles</>}
+                        {!r ? (inProgress ? tx("jobs.triage.scanning-2") : tx("jobs.triage.not-scanned-yet-2")) : r.status === "unsupported" ? `Can't read it — ${r.error ?? "not a feed we can read"}. Open it by hand, or paste the ATS board's own URL.` : r.status === "error" ? <span className="text-jh-red">{r.atsLabel ? `${r.atsLabel}: ` : ""}{r.error}</span> : <>{r.atsLabel}{r.note ? ` (${r.note})` : ""} · <Mono className="text-jh-ink">{r.total}</Mono> open · <Mono className="text-jh-ink">{r.matched}</Mono>{" "}{tx("jobs.triage.match-your-titles")}</>}
                       </span>
                     </span>
                     <a href={b.url} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={`Open ${b.name || b.url}`}><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a>
@@ -371,7 +374,7 @@ export default function DiscoverView() {
               })}
             </ol>
             {jobBoards.length > 0 && (<>
-              <SectionHeading count={jobBoards.length}>Job boards</SectionHeading>
+              <SectionHeading count={jobBoards.length}>{tx("jobs.triage.job-boards-2")}</SectionHeading>
               <ol className="rows">
                 {jobBoards.map((n) => {
                   const r = result?.boards.find((x) => x.kind === "board" && x.name.toLowerCase() === n.toLowerCase());
@@ -379,7 +382,7 @@ export default function DiscoverView() {
                     <li key={n} className="row grid-cols-[minmax(0,1fr)_auto]">
                       <span className="min-w-0">
                         <span className="block truncate font-display text-ui font-semibold text-jh-ink">{n}</span>
-                        <span className="block truncate text-sm text-jh-mute">{!r ? (inProgress ? "scanning…" : "not scanned yet") : r.status === "ok" ? <>{r.atsLabel} · <Mono className="text-jh-ink">{r.total}</Mono> open · <Mono className="text-jh-ink">{r.matched}</Mono> match your titles</> : <span className="text-jh-red">{r.error}</span>}</span>
+                        <span className="block truncate text-sm text-jh-mute">{!r ? (inProgress ? tx("jobs.triage.scanning-2") : tx("jobs.triage.not-scanned-yet-2")) : r.status === "ok" ? <>{r.atsLabel} · <Mono className="text-jh-ink">{r.total}</Mono> open · <Mono className="text-jh-ink">{r.matched}</Mono>{" "}{tx("jobs.triage.match-your-titles")}</> : <span className="text-jh-red">{r.error}</span>}</span>
                       </span>
                       {r?.url ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={`Open ${n}`}><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /></a> : <span />}
                     </li>
@@ -387,7 +390,7 @@ export default function DiscoverView() {
                 })}
               </ol>
             </>)}
-            <p className="max-w-prose text-xs">Readable feeds: Greenhouse, Ashby, Lever, Workable, SmartRecruiters and Workday — the public job-board APIs. Any other careers page is read directly: the board it embeds, else the page itself as a listing (its posting links and the next few pages), else the vendors tried with the company&rsquo;s name. A page that draws its list with script, or puts up a bot wall, stays a link you open yourself. Edit the list under <Link href="/profile/target-companies?section=tracked" className="link text-xs">Tracked companies</Link>.</p>
+            <p className="max-w-prose text-xs">{tx("jobs.triage.readable-feeds-greenhouse-ashby-lever-workable")}{" "}<Link href="/profile/target-companies?section=tracked" className="link text-xs">{tx("jobs.triage.tracked-companies")}</Link>.</p>
           </div>
         </details>
       )}

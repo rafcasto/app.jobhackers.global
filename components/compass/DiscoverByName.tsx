@@ -7,6 +7,8 @@ import { mergeDoc, paths } from "@/lib/firestore/db";
 import { trackedCompaniesText } from "@/lib/discover/starter";
 import type { Workbook } from "@/lib/pipeline/types";
 import { Mono } from "@/components/pipeline/shared";
+import { useText } from "@/components/text/TextProvider";
+import { NORTH_TEXT } from "@/lib/text/north";
 
 type Result = { name: string; found: { vendor: string; slug: string; url: string; openRoles: number } | null; note?: string };
 
@@ -14,6 +16,7 @@ type Result = { name: string; found: { vendor: string; slug: string; url: string
 // to track — they join Tracked companies as "Company — careers URL" lines (upstream's discover-ats.mjs --write).
 /** `bare`: no card chrome — it sits inside a shared card (CompassPage). */
 export default function DiscoverByName({ workbook, bare = false }: { workbook: Workbook | null; bare?: boolean }) {
+  const tx = useText(NORTH_TEXT);
   const { user } = useAuth();
   const [names, setNames] = useState("");
   const [results, setResults] = useState<Result[] | null>(null);
@@ -46,11 +49,11 @@ export default function DiscoverByName({ workbook, bare = false }: { workbook: W
 
   return (
     <section className={`${bare ? "" : "card "}space-y-3 p-6`} aria-label="Find boards by company name">
-      <p className="font-display text-ui font-semibold text-jh-ink">Find boards by company name</p>
-      <p className="text-sm text-jh-mute">Paste company names, one per line (up to 20). Each is probed on Greenhouse, Ashby, Lever, Workable and SmartRecruiters; tick the ones to track.</p>
+      <p className="font-display text-ui font-semibold text-jh-ink">{tx("north.companies.find-boards-by-company-name")}</p>
+      <p className="text-sm text-jh-mute">{tx("north.companies.paste-company-names-one-per-line")}</p>
       <textarea className="field" rows={3} value={names} onChange={(e) => setNames(e.target.value)} placeholder={"Linear\nVercel\nCanva"} aria-label="Company names" />
       <div className="flex items-center gap-3">
-        <button type="button" onClick={find} disabled={busy || !names.trim()} className="btn-secondary btn-sm"><Search className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? "Probing…" : "Find boards"}</button>
+        <button type="button" onClick={find} disabled={busy || !names.trim()} className="btn-secondary btn-sm"><Search className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? tx("north.companies.probing") : tx("north.companies.find-boards")}</button>
         {note && <span className="text-sm text-rb-green-dark" role="status">{note}</span>}
       </div>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
@@ -62,7 +65,7 @@ export default function DiscoverByName({ workbook, bare = false }: { workbook: W
               <span className="min-w-0"><span className="font-semibold text-jh-ink">{r.name}</span> {r.found ? <span className="text-jh-mute">— {r.found.vendor} · <Mono>{r.found.openRoles}</Mono> open · <span className="font-mono text-xs">{r.found.url}</span></span> : <span className="text-jh-mute">— {r.note}</span>}</span>
             </li>
           ))}</ol>
-          <button type="button" onClick={track} disabled={![...picked].some((n) => results.find((r) => r.name === n)?.found)} className="btn-primary btn-sm">Track selected</button>
+          <button type="button" onClick={track} disabled={![...picked].some((n) => results.find((r) => r.name === n)?.found)} className="btn-primary btn-sm">{tx("north.companies.track-selected")}</button>
         </>
       )}
     </section>

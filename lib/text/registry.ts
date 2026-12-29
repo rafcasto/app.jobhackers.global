@@ -1,7 +1,18 @@
+import { APPLY_TEXT } from "./apply";
+import { ARTEFACTS_TEXT } from "./artefacts";
+import { CLOSE_TEXT } from "./close";
 import { INVITE_TEXT, PASSWORD_TEXT } from "./entry";
+import { FOLLOWUPS_TEXT } from "./followups";
+import { INTERVIEW_TEXT } from "./interview";
+import { JOBS_TEXT } from "./jobs";
 import { LANDING_TEXT } from "./landing";
 import { LOGIN_TEXT } from "./login";
 import { MENU_TEXT } from "./menu";
+import { NORTH_TEXT } from "./north";
+import { ARTEFACT_SECTIONS, NORTH_SECTIONS } from "./sections";
+import { SETTINGS_TEXT } from "./settings";
+import { STEP_TEXT } from "./steps";
+import { TODAY_TEXT } from "./today";
 import { parseText, type TextDef, type TextDefs, type TextMap } from "./types";
 
 // Everything an editor may reword, by page. Text that isn't listed can't be edited: the server refuses the key.
@@ -11,6 +22,16 @@ export const TEXT_PAGES = [
   { key: "landing", label: "Home page", defs: LANDING_TEXT as TextDefs },
   { key: "invite", label: "Invitation pages", defs: INVITE_TEXT as TextDefs },
   { key: "password", label: "New-password page", defs: PASSWORD_TEXT as TextDefs },
+  { key: "today", label: "Today", defs: TODAY_TEXT as TextDefs },
+  { key: "jobs", label: "Triage and Evaluate", defs: JOBS_TEXT as TextDefs },
+  { key: "steps", label: "Steps in the kits", defs: STEP_TEXT },
+  { key: "apply", label: "Application kit", defs: APPLY_TEXT as TextDefs },
+  { key: "followups", label: "Follow-ups", defs: FOLLOWUPS_TEXT as TextDefs },
+  { key: "interview", label: "Interview kit", defs: INTERVIEW_TEXT as TextDefs },
+  { key: "close", label: "Close the deal", defs: CLOSE_TEXT as TextDefs },
+  { key: "north", label: "True North", defs: { ...NORTH_SECTIONS, ...NORTH_TEXT } as TextDefs },
+  { key: "artefacts", label: "Artefacts", defs: { ...ARTEFACT_SECTIONS, ...ARTEFACTS_TEXT } as TextDefs },
+  { key: "settings", label: "Settings", defs: SETTINGS_TEXT as TextDefs },
 ] as const;
 export type TextPageKey = (typeof TEXT_PAGES)[number]["key"];
 

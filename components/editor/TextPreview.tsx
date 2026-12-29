@@ -18,7 +18,11 @@ import { sayPhone, sayRows } from "@/lib/text/menu";
 import type { TextMap } from "@/lib/text/types";
 
 const noop = () => {};
-const LandingPreview = dynamic(() => import("@/components/editor/LandingPreview"), { loading: () => <p className="animate-pulse p-6 text-sm text-jh-mute">Loading…</p> });
+const Drawing = () => <p className="animate-pulse p-6 text-sm text-jh-mute">Loading…</p>;
+const StepPreview = dynamic(() => import("@/components/editor/ScreenPreview").then((m) => m.StepPreview), { loading: Drawing });
+const SectionPreview = dynamic(() => import("@/components/editor/ScreenPreview").then((m) => m.SectionPreview), { loading: Drawing });
+const SamplePreview = dynamic(() => import("@/components/editor/ScreenPreview").then((m) => m.SamplePreview), { loading: Drawing });
+const LandingPreview = dynamic(() => import("@/components/editor/LandingPreview"), { loading: Drawing });
 
 // The real screens, drawn with this wording and switched off. `transform` keeps the fixed-position pieces
 // inside the frame. The home page is drawn at desktop width and shrunk; on a phone it is the phone layout.
@@ -28,6 +32,12 @@ export default function TextPreview({ textKey, text }: { textKey: string; text: 
       <div className="overflow-x-auto rounded-md border border-jh-line"><div inert className="lg:w-[1200px] lg:[zoom:0.43]"><LandingPreview textKey={textKey} /></div></div>
     </TextProvider>
   );
+  if (/^(steps|pages|sections)\./.test(textKey)) return (
+    <TextProvider text={text}>
+      <div className="overflow-x-auto rounded-md border border-jh-line bg-jh-paper"><div inert className="lg:w-[900px] lg:[zoom:0.57]">{textKey.startsWith("steps.") ? <StepPreview textKey={textKey} /> : <SectionPreview key={textKey} textKey={textKey} />}</div></div>
+    </TextProvider>
+  );
+  if (!/^(menu|login|invite|password)\./.test(textKey)) return <TextProvider text={text}><SamplePreview textKey={textKey} /></TextProvider>;
   return (
     <TextProvider text={text}>
       <div inert className="overflow-hidden rounded-md border border-jh-line bg-jh-paper">

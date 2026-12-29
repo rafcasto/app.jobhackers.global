@@ -14,6 +14,7 @@ import { YamlImportError, yamlProposals } from "@/lib/intake/yamlImport";
 import { findPage, findSection } from "@/lib/compass/sections";
 import { ARTEFACTS_IMPORT_HREF, ARTEFACTS_LABEL as ARTEFACTS_EYEBROW } from "@/lib/nav";
 import type { Workbook } from "@/lib/pipeline/types";
+import { Word } from "@/components/intake/Word";
 
 // Intake (career-ops' intake mode, on the web): documents in → proposals per profile / CV / story bank field →
 // the member ticks → the workbook is written. Three sections on one page, in the order they happen.
@@ -197,20 +198,20 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
 
       {/* ---- 1 · Documents: the same slots on both import pages ---- */}
       <section className="space-y-3" aria-labelledby="in-docs">
-        <SectionHeading count={sources.length || undefined}>Documents</SectionHeading>
+        <SectionHeading count={sources.length || undefined}><Word k="artefacts.import.documents" /></SectionHeading>
         <div className="card space-y-4 p-6">
           <CareerOpsSlots title={isProfile ? "Your profile and search: add three files" : "Your materials: add two files"} files={slotFiles} state={slotState}
             onFile={(kind, file) => void onFile(kind, file)}
             onRemove={(kind) => { setSources((all) => all.filter((x) => x.kind !== kind)); setSlotErrors((x) => ({ ...x, [kind]: undefined })); }}
             footer={!isProfile && savedCv && !sources.some((s) => s.kind === "careerops-cv") && !reading.some((r) => r.slot === "careerops-cv")
-              ? <p className="text-sm text-jh-mute">Already saved a CV here? <button type="button" onClick={addSavedCv} className="link text-sm">Use my saved CV as cv.md</button></p>
+              ? <p className="text-sm text-jh-mute"><Word k="artefacts.import.already-saved-a-cv-here" />{" "}<button type="button" onClick={addSavedCv} className="link text-sm"><Word k="artefacts.import.use-my-saved-cv-as-cv" /></button></p>
               : undefined} />
 
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={propose} disabled={sources.length === 0 || phase !== "idle" || reading.length > 0} className={hasDrafts ? "btn-secondary" : "btn-primary"}>
-              {phase === "proposing" ? "Reading your files…" : hasDrafts ? "Propose again" : sources.length > 1 ? `Propose from ${sources.length} files` : "Propose from this file"}
+              {phase === "proposing" ? <Word k="artefacts.import.reading-your-files" /> : hasDrafts ? <Word k="artefacts.import.propose-again" /> : sources.length > 1 ? <Word k="artefacts.import.propose-from-files" v={{ count: String(sources.length) }} /> : <Word k="artefacts.import.propose-from-this-file" />}
             </button>
-            {sources.length === 0 && <p className="text-sm text-jh-mute">Add a file first.</p>}
+            {sources.length === 0 && <p className="text-sm text-jh-mute"><Word k="artefacts.import.add-a-file-first" /></p>}
           </div>
         </div>
       </section>
@@ -226,25 +227,25 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
       {/* ---- 2 · Proposals ---- */}
       {drafts !== null && (
         <section className="space-y-4" aria-labelledby="in-props">
-          <SectionHeading count={drafts.length} right={hasDrafts ? <span className="text-sm text-jh-mute"><Mono className="text-jh-ink">{chosen}</Mono> ticked</span> : undefined}>Proposals</SectionHeading>
+          <SectionHeading count={drafts.length} right={hasDrafts ? <span className="text-sm text-jh-mute"><Mono className="text-jh-ink">{chosen}</Mono> ticked</span> : undefined}><Word k="artefacts.import.proposals" /></SectionHeading>
           {!hasDrafts ? (
             <div className="card p-6"><EmptyState title="Nothing new to propose" body="The documents don't support any field that isn't already filled the same way. Add another document, or go answer the questions below." /></div>
           ) : (
             <>
-              <p className="max-w-prose text-sm text-jh-mute">Ticked by default: what a document states directly and nothing is there yet. Unticked: inferences, and anything that would replace a value you already have — those show what&rsquo;s there now so you can choose. Edit any value before applying.</p>
+              <p className="max-w-prose text-sm text-jh-mute"><Word k="artefacts.import.ticked-by-default-what-a-document" /></p>
               <div className="flex flex-wrap gap-3 text-sm">
-                <button type="button" onClick={() => setDrafts((ds) => ds!.map((d) => ({ ...d, on: true })))} className="quiet">Tick all</button>
-                <button type="button" onClick={() => setDrafts((ds) => ds!.map((d) => ({ ...d, on: false })))} className="quiet">Untick all</button>
-                <button type="button" onClick={() => setDrafts((ds) => ds!.map((d) => ({ ...d, on: !d.current && d.confidence !== "low" })))} className="quiet">Back to the defaults</button>
+                <button type="button" onClick={() => setDrafts((ds) => ds!.map((d) => ({ ...d, on: true })))} className="quiet"><Word k="artefacts.import.tick-all" /></button>
+                <button type="button" onClick={() => setDrafts((ds) => ds!.map((d) => ({ ...d, on: false })))} className="quiet"><Word k="artefacts.import.untick-all" /></button>
+                <button type="button" onClick={() => setDrafts((ds) => ds!.map((d) => ({ ...d, on: !d.current && d.confidence !== "low" })))} className="quiet"><Word k="artefacts.import.back-to-the-defaults" /></button>
               </div>
               {grouped.map((g) => (
                 <div key={g.page} className="space-y-3">
-                  <h3 className="text-lg">{findPage(g.page)?.group === "materials" ? ARTEFACTS_EYEBROW : "True North"} › {g.pageLabel}</h3>
+                  <h3 className="text-lg">{findPage(g.page)?.group === "materials" ? ARTEFACTS_EYEBROW : <Word k="artefacts.import.true-north" />} › {g.pageLabel}</h3>
                   {g.sections.map((s) => (
                     <div key={s.key} className="card p-6">
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="section-label">{s.label}</p>
-                        <Link href={s.href} className="quiet text-xs">Open the section <ChevronRight className="inline h-3 w-3" aria-hidden /></Link>
+                        <Link href={s.href} className="quiet text-xs"><Word k="artefacts.import.open-the-section" />{" "}<ChevronRight className="inline h-3 w-3" aria-hidden /></Link>
                       </div>
                       <ol className="rows mt-2">
                         {s.items.map((d) => {
@@ -258,11 +259,11 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
                                   <label htmlFor={`p-${d.key}`} className="flex flex-wrap items-center gap-2 font-display text-ui font-semibold text-jh-ink">
                                     {t.label}
                                     <span className="pill-neutral">{d.confidence}</span>
-                                    <span className="font-body text-xs font-normal text-jh-mute">from {d.source}</span>
-                                    {d.current && <span className="font-body text-xs font-normal text-jh-mute">· replaces what&rsquo;s there</span>}
+                                    <span className="font-body text-xs font-normal text-jh-mute"><Word k="artefacts.import.from" v={{ source: d.source }} /></span>
+                                    {d.current && <span className="font-body text-xs font-normal text-jh-mute"><Word k="artefacts.import.replaces-whats-there" /></span>}
                                   </label>
                                   <textarea aria-label={`${t.label} — proposed value`} className={`field text-ui ${t.kind === "text" ? "h-11 py-2" : ""} ${t.field === "cv" || t.field === "digest" ? "font-mono text-xs" : ""}`} rows={rows} value={d.value} onChange={(e) => setDrafts((ds) => ds!.map((x) => x.key === d.key ? { ...x, value: e.target.value } : x))} />
-                                  {d.current && <details className="text-sm"><summary className="quiet cursor-pointer">What&rsquo;s there now</summary><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-sm bg-jh-mist p-3 font-body text-sm text-jh-body">{d.current}</pre></details>}
+                                  {d.current && <details className="text-sm"><summary className="quiet cursor-pointer"><Word k="artefacts.import.whats-there-now" /></summary><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-sm bg-jh-mist p-3 font-body text-sm text-jh-body">{d.current}</pre></details>}
                                   {d.note && <p className="text-sm text-jh-mute">{d.note}</p>}
                                 </div>
                               </div>
@@ -275,14 +276,14 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
                 </div>
               ))}
               <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={apply} disabled={chosen === 0 || phase !== "idle"} className="btn-primary">{phase === "applying" ? "Writing…" : `Apply ${chosen} to my profile`}</button>
+                <button type="button" onClick={apply} disabled={chosen === 0 || phase !== "idle"} className="btn-primary">{phase === "applying" ? <Word k="artefacts.import.writing" /> : <Word k="artefacts.import.apply-to-my-profile" v={{ number: String(chosen) }} />}</button>
                 <p className="text-sm text-jh-mute">Written field by field; everything you didn&rsquo;t tick stays as it is.</p>
               </div>
             </>
           )}
           {unknown.length > 0 && (
             <div className="space-y-1">
-              <p className="section-label">What no document said</p>
+              <p className="section-label"><Word k="artefacts.import.what-no-document-said" /></p>
               <ul className="list-disc pl-5 text-sm text-jh-body">{unknown.map((u) => <li key={u}>{u}</li>)}</ul>
             </div>
           )}
@@ -291,15 +292,15 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
 
       {/* ---- 3 · The questions only you can answer (Artefacts › Import, with the documents that rarely answer them) ---- */}
       {!isProfile && <section className="space-y-3" aria-labelledby="in-q">
-        <SectionHeading count={questions.length || undefined}>{questions.length === 0 ? "Every onboarding question answered" : "What only you can answer"}</SectionHeading>
-        <p className="max-w-prose text-sm text-jh-mute">The basics needed to score a posting, then the questions that make the evaluation filter like a recruiter who knows you. A document rarely answers them. Each one opens its section.</p>
+        <SectionHeading count={questions.length || undefined}>{questions.length === 0 ? <Word k="artefacts.import.every-onboarding-question-answered" /> : <Word k="artefacts.import.what-only-you-can-answer" />}</SectionHeading>
+        <p className="max-w-prose text-sm text-jh-mute"><Word k="artefacts.import.the-basics-needed-to-score-a" /></p>
         {questions.length > 0 && (
           <ol className="rows">
             {questions.map((q) => (
               <li key={`${q.section}.${q.field}`} className="row grid-cols-[minmax(0,1fr)_auto]">
                 <Link href={q.href} className="min-w-0 -mx-2 rounded-sm px-2 py-1 transition-colors duration-200 ease-out hover:bg-jh-mist/60">
                   <span className="block truncate font-display text-ui font-semibold text-jh-ink">{q.q}</span>
-                  <span className="block truncate text-sm text-jh-mute">{q.pageLabel} › {q.sectionLabel}{q.step === "basics" ? " · needed to score a posting" : ""}</span>
+                  <span className="block truncate text-sm text-jh-mute">{q.pageLabel} › {q.sectionLabel}{q.step === "basics" ? <>{" "}<Word k="artefacts.import.needed-to-score-a-posting" /></> : ""}</span>
                 </Link>
                 <ChevronRight className="h-4 w-4 text-jh-mute-2" strokeWidth={1.5} aria-hidden />
               </li>
@@ -307,7 +308,7 @@ export default function IntakeView({ variant }: { variant: IntakeVariant }) {
           </ol>
         )}
       </section>}
-      {isProfile && <p className="text-sm text-jh-mute">Bringing your cv.md or article-digest.md? <Link href={ARTEFACTS_IMPORT_HREF} className="link text-sm">Import it under Artefacts</Link>.</p>}
+      {isProfile && <p className="text-sm text-jh-mute"><Word k="artefacts.import.bringing-your-cv-md-or-article" />{" "}<Link href={ARTEFACTS_IMPORT_HREF} className="link text-sm"><Word k="artefacts.import.import-it-under-artefacts" /></Link>.</p>}
     </div>
   );
 }

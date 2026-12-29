@@ -18,6 +18,10 @@ import { ALL_TEXT, applyEdit, findText, publishedOf, type TextEntries } from "..
 import { LANDING_TEXT } from "../lib/text/landing";
 import { fillTokens, original, parseText, sayFrom, textOf, tokensOf, type TextMap } from "../lib/text/types";
 import { INVITE_PROBLEM } from "../lib/access/invites";
+import { PAGES } from "../lib/compass/sections";
+import { PITCH_SUBMIT } from "../lib/flow/steps";
+import { sayPage, saySection } from "../lib/text/sections";
+import { sayFlowPage, sayStep } from "../lib/text/steps";
 import { Hero } from "../components/landing/Landing";
 import { TextProvider } from "../components/text/TextProvider";
 import LoginCard from "../components/access/LoginCard";
@@ -41,7 +45,7 @@ test("with every text reworded, the prompts and the data behind them are identic
 });
 
 test("only screens, the editor and the emails read reworded text: no prompt, mode or scoring file does", () => {
-  const allowed = [/^lib\/text\//, /^lib\/nav\.ts$/, /^lib\/access\/(siteEmails|passwordReset)\.ts$/, /^lib\/server\/(siteText|siteEmails)\.ts$/, /^app\/(layout|page)\.tsx$/, /^app\/api\/editor\//, /^app\/api\/admin\/invite-emails\//, /^components\//];
+  const allowed = [/^lib\/text\//, /^lib\/nav\.ts$/, /^lib\/access\/(siteEmails|passwordReset)\.ts$/, /^lib\/server\/(siteText|siteEmails)\.ts$/, /^app\/(layout|page)\.tsx$/, /^app\/\(app\)\/settings\/page\.tsx$/, /^app\/api\/editor\//, /^app\/api\/admin\/invite-emails\//, /^components\//];
   const files = ["app", "lib", "components"].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).map((f) => join(d, f))).filter((f) => /\.(tsx?|mjs)$/.test(f));
   const readers = files.filter((f) => /from "[^"]*(\/text\/|\/siteText"|\/siteEmails")/.test(readFileSync(f, "utf8")));
   assert.deepEqual(readers.filter((f) => !allowed.some((a) => a.test(f))), []);
@@ -135,4 +139,42 @@ test("the home page says what it is given, and its original otherwise", () => {
   assert.ok(draw({}).includes("Stop applying everywhere."));
   const page = draw({ "landing.hero.title": "Fewer, better." });
   assert.ok(page.includes("Fewer, better.") && !page.includes("Stop applying everywhere.") && page.includes("Start landing interviews."));
+});
+
+test("the CV upload and Import can place reworded text on screen but never hold it as a string", () => {
+  for (const f of ["components/compass/CvIngest.tsx", "components/intake/IntakeView.tsx"]) {
+    const src = readFileSync(f, "utf8");
+    assert.match(src, /from "@\/components\/intake\/Word"/);
+    assert.doesNotMatch(src, /useText|useSay|TextProvider|Word\(/, f);
+  }
+  assert.match(readFileSync("components/intake/Word.tsx", "utf8"), /return <>/);
+});
+
+test("steps and sections: without edits they are the originals; with edits only the wording differs", () => {
+  const none = sayFrom({}), all = sayFrom(publishedOf(ALL_CHANGED));
+  for (const p of PAGES) assert.deepEqual(sayPage(p, none), p);
+  for (const s of SECTIONS) {
+    assert.deepEqual(saySection(s, none), s);
+    const x = saySection(s, all);
+    assert.notEqual(x.ask, s.ask);
+    const bones = (d: typeof s) => [d.key, d.page, d.summaryField, d.storedIn, d.noIntake, d.fields.map((f) => [f.key, f.kind, f.rows, f.limit])];
+    assert.deepEqual(bones(x), bones(s));
+  }
+  for (const p of FLOW) {
+    assert.deepEqual(sayFlowPage(p, none), p);
+    for (const s of [...p.steps, PITCH_SUBMIT]) {
+      assert.deepEqual(sayStep(p.key, s, none), s);
+      const { key, sets, tools } = sayStep(p.key, s, all);
+      assert.deepEqual([key, sets, tools], [s.key, s.sets, s.tools]);
+    }
+  }
+});
+
+test("inside the app, what it promises about a member's data can't be edited", () => {
+  const editable = Object.values(ALL_TEXT).map((d) => d.original).join("\n");
+  for (const [f, s] of [["components/flow/FillFormPanel.tsx", "It never presses Submit"], ["components/settings/ExtensionCard.tsx", "keeps nothing itself"], ["components/settings/MailboxCard.tsx", "stored encrypted"],
+    ["components/settings/MailboxCard.tsx", "Nothing is sent until you press Send"], ["components/compass/CvIngest.tsx", "the file is not kept"], ["components/pipeline/MessagingView.tsx", "Nothing sends until you press Send"], ["components/pipeline/DiscoverView.tsx", "no tokens are spent"]]) {
+    assert.ok(readFileSync(f, "utf8").includes(s), s);
+    assert.ok(!editable.includes(s), s);
+  }
 });

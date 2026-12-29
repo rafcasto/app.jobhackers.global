@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ARTEFACTS_LABEL, TRUE_NORTH_LABEL } from "@/lib/nav";
 import { useAuth } from "@/components/AuthProvider";
+import { useSay, useText } from "@/components/text/TextProvider";
+import { sayPage, saySchedule, saySection } from "@/lib/text/sections";
 import SectionsPage from "@/components/profile/SectionsPage";
 import type { SectionItem, SectionRow } from "@/components/profile/SectionList";
 import Identity from "@/components/profile/Identity";
@@ -24,12 +26,14 @@ import CvLead from "./CvLead";
 import CoverageCheck from "./CoverageCheck";
 import ScheduledScansView from "@/components/pipeline/ScheduledScansView";
 import { CalendarClock } from "lucide-react";
+import { SCHEDULE_COPY } from "@/lib/compass/schedule";
 import { VOICE_DNA_TEMPLATE } from "@/lib/modes/careerops/voice-dna-template.generated";
 import { recordSourceChanges } from "@/lib/pipeline/recordSourceChanges";
+import { NORTH_TEXT } from "@/lib/text/north";
 
 /** Target companies' last section: the daily scan and quick-score mode (profile.scanSchedule / triageMode), not a workbook section. */
 const SCHEDULE_SECTION = "schedule";
-const SCHEDULE_ITEM = { key: SCHEDULE_SECTION, label: "Schedule & scoring", title: "Schedule & scoring", ask: "A daily scan on our server, so your browser doesn't need to be open — and whether new roles get their quick score automatically. Off by default.", icon: CalendarClock };
+const SCHEDULE_ITEM = { key: SCHEDULE_SECTION, ...SCHEDULE_COPY, icon: CalendarClock };
 
 /** Saving any of these changes what the AI reads the archetypes with (lib/server/searchProfile.ts) — so the cache is refreshed after. */
 const PROFILE_SECTIONS = new Set(["roles", "seniority"]);
@@ -37,14 +41,17 @@ const PROFILE_SECTIONS = new Set(["roles", "seniority"]);
 // Every Profile, Portals, CV and Story bank page is this component with a different key: the registry gives it
 // the sections, the workbook gives it the values, SectionsPage gives it the layout.
 export default function CompassPage({ page }: { page: PageKey }) {
-  const def = findPage(page)!;
+  const tx = useText(NORTH_TEXT);
+  const say = useSay();
+  const def = useMemo(() => sayPage(findPage(page)!, say), [page, say]);
   const { user } = useAuth();
   const uid = user?.uid;
   const params = useSearchParams();
   const active = params.get("section");
   const { data: workbook, loading } = useLiveDoc<Workbook>(uid ? paths.workbook(uid) : null);
   const { data: profile } = useLiveDoc<Profile>(uid ? paths.profile(uid) : null);
-  const sections = useMemo(() => sectionsFor(page), [page]);
+  // Only the wording follows the editor; keys, fields and where a value is stored stay the registry's.
+  const sections = useMemo(() => sectionsFor(page).map((s) => saySection(s, say)), [page, say]);
   // Article digest moved from Narrative to Artefacts: an old Narrative link to it lands on its new page.
   const router = useRouter();
   useEffect(() => { if (page === "narrative" && active === "digest") router.replace("/article-digest?section=digest"); }, [page, active, router]);
@@ -101,7 +108,7 @@ export default function CompassPage({ page }: { page: PageKey }) {
   const withSchedule = page === "companies";
   const items: SectionItem[] = [
     ...sections.map((s) => ({ key: s.key, label: s.label, title: s.title, ask: s.ask, href: sectionHref(def, s.key), icon: s.icon })),
-    ...(withSchedule ? [{ ...SCHEDULE_ITEM, href: sectionHref(def, SCHEDULE_SECTION) }] : []),
+    ...(withSchedule ? [{ ...saySchedule(SCHEDULE_ITEM, say), href: sectionHref(def, SCHEDULE_SECTION) }] : []),
   ];
   const rows: SectionRow[] = sections.map((s) => {
     const v = s.key === SCAN_FILTERS_SECTION && !loading ? scanFilter.values : valuesFor(s.key);
@@ -153,18 +160,18 @@ export default function CompassPage({ page }: { page: PageKey }) {
       title={def.title}
       intro={def.intro}
       identity={!isMaterial ? <Identity profile={profile} email={user?.email ?? ""} /> : undefined}
-      lead={page === "companies" ? <div className="card divide-y divide-jh-line"><DiscoverByName workbook={workbook ?? null} bare /><CoverageCheck bare /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : backToApp ? <Link href={backToApp} className="quiet text-sm">← Back to the application</Link> : undefined}
+      lead={page === "companies" ? <div className="card divide-y divide-jh-line"><DiscoverByName workbook={workbook ?? null} bare /><CoverageCheck bare /></div> : page === "master-cv" ? <CvLead workbook={workbook ?? null} /> : backToApp ? <Link href={backToApp} className="quiet text-sm">{tx("north.back-to-the-application")}</Link> : undefined}
       items={items}
       rows={rows}
       active={active && hasSection(active) ? active : null}
       loading={loading}
-      parent={page === "story-bank" ? { label: "Pipeline", href: backToApp ?? "/pipeline", mobileOnly: true } : isMaterial ? { label: TRUE_NORTH_LABEL, href: PAGES.find((p) => p.group === "profile")!.href, mobileOnly: true } : undefined}
+      parent={page === "story-bank" ? { label: tx("north.pipeline"), href: backToApp ?? "/pipeline", mobileOnly: true } : isMaterial ? { label: TRUE_NORTH_LABEL, href: PAGES.find((p) => p.group === "profile")!.href, mobileOnly: true } : undefined}
       panel={(key) => {
         if (withSchedule && key === SCHEDULE_SECTION) return <ScheduledScansView embedded />;
         const s = sections.find((x) => x.key === key)!;
         const under = key === "roles" ? (f: { key: string }, draft: string) => (f.key === "archetypes" ? <ArchetypePreview uid={uid} draft={draft} saved={workbook?.roles?.archetypes ?? ""} refreshing={refreshing} error={refreshError} /> : null)
           // career-ops' onboarding copies voice-dna.template.md into place; here it is one click, only while the box is empty.
-          : key === "voice-dna" ? (_f: { key: string }, draft: string) => (!draft.trim() ? <button type="button" onClick={() => void save("voice-dna", { dna: VOICE_DNA_TEMPLATE })} className="btn-secondary btn-sm mt-2">Start from the JobHackers template</button> : null)
+          : key === "voice-dna" ? (_f: { key: string }, draft: string) => (!draft.trim() ? <button type="button" onClick={() => void save("voice-dna", { dna: VOICE_DNA_TEMPLATE })} className="btn-secondary btn-sm mt-2">{tx("north.start-from-the-jobhackers-template")}</button> : null)
           : undefined;
         return <SectionPanel def={s} values={valuesFor(key)} onSave={(v) => save(key, v)} under={under} inherited={inherited[key]} />;
       }}

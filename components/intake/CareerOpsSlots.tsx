@@ -4,6 +4,8 @@ import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Check, Circle, Download, Upload, X } from "lucide-react";
 import { Mono } from "@/components/pipeline/shared";
 import type { SourceKind } from "@/lib/intake/targets";
+import { useText } from "@/components/text/TextProvider";
+import { ARTEFACTS_TEXT } from "@/lib/text/artefacts";
 
 // career-ops' files, one slot each (True North › Import: profile.yml, _profile.md, portals.yml; Artefacts › Import: cv.md,
 // article-digest.md): click or drop a file on the slot, see it read, see it in, replace or remove it
@@ -58,6 +60,7 @@ export default function CareerOpsSlots({ title, files, state, onFile, onRemove, 
 }
 
 function Slot({ f, s, onFile, onRemove }: { f: SlotFile; s: SlotState; onFile: (file: File) => void; onRemove: () => void }) {
+  const tx = useText(ARTEFACTS_TEXT);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const { over, handlers } = useDrop((list) => onFile(list[0]));
@@ -74,27 +77,27 @@ function Slot({ f, s, onFile, onRemove }: { f: SlotFile; s: SlotState; onFile: (
       </div>
       <p className="mt-1 text-sm text-jh-mute">{f.what}</p>
       {/* Above the empty slot's stretched label, so it stays its own link. */}
-      {f.template && <a href={f.template} download className="quiet relative z-10 mt-2 inline-flex w-fit items-center gap-1 text-xs"><Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Download template</a>}
+      {f.template && <a href={f.template} download className="quiet relative z-10 mt-2 inline-flex w-fit items-center gap-1 text-xs"><Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />{" "}{tx("artefacts.files.download-template")}</a>}
 
       <div className="mt-auto pt-4">
         {s.reading ? (
-          <p role="status" className="text-sm text-jh-mute">Reading{s.name ? ` ${s.name}` : ""}…</p>
+          <p role="status" className="text-sm text-jh-mute">{tx("artefacts.files.reading")}{s.name ? ` ${s.name}` : ""}…</p>
         ) : have ? (
           <div className="space-y-2">
             <p role="status" className="min-w-0 text-sm">
               <span className="block truncate text-jh-ink" title={s.name}>{s.name}</span>
-              <span className="text-jh-mute">Added · <Mono>{(s.chars ?? 0).toLocaleString()}</Mono> characters</span>
+              <span className="text-jh-mute">Added · <Mono>{(s.chars ?? 0).toLocaleString()}</Mono>{" "}{tx("artefacts.files.characters")}</span>
             </p>
             <div className="flex items-center gap-1">
-              <label htmlFor={id} className="quiet cursor-pointer">Replace</label>
+              <label htmlFor={id} className="quiet cursor-pointer">{tx("artefacts.files.replace")}</label>
               <button type="button" onClick={onRemove} className="icon-btn icon-btn-danger icon-btn-tight ml-auto" aria-label={`Remove ${f.file}`}><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
             </div>
           </div>
         ) : (
           // The whole empty slot is the target: the label stretches over the card.
           <label htmlFor={id} className="cursor-pointer text-sm after:absolute after:inset-0 after:rounded-md after:content-['']">
-            <span className="inline-flex items-center gap-1.5 font-display font-semibold text-jh-ink"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {over ? "Drop to add" : "Choose file"}</span>
-            {!over && <span className="text-jh-mute"> or drop it here</span>}
+            <span className="inline-flex items-center gap-1.5 font-display font-semibold text-jh-ink"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {over ? tx("artefacts.files.drop-to-add") : tx("artefacts.files.choose-file")}</span>
+            {!over && <span className="text-jh-mute">{" "}{tx("artefacts.files.or-drop-it-here")}</span>}
             <span className="sr-only"> — {f.file}</span>
           </label>
         )}

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { useText } from "@/components/text/TextProvider";
+import { APPLY_TEXT } from "@/lib/text/apply";
 
 export interface StepToolRow { label: string; body: string; href: string }
 
@@ -6,6 +8,7 @@ export interface StepToolRow { label: string; body: string; href: string }
 // with a quiet "Open →" into the existing panel or route. Copy comes from the application page's KIT / INTERVIEW lists
 // (lib/pipeline/kitTools.ts) through lib/flow/steps.ts.
 export default function StepTools({ tools, heading, intro, num }: { tools: readonly StepToolRow[]; heading?: string; intro?: string; num?: number }) {
+  const tx = useText(APPLY_TEXT);
   return (
     <section aria-label={heading ?? "Tools"}>
       {heading && (
@@ -22,7 +25,7 @@ export default function StepTools({ tools, heading, intro, num }: { tools: reado
               <span className="block font-display text-sm font-medium leading-tight text-jh-ink">{t.label}</span>
               <span className="mt-0.5 block text-xs text-jh-mute">{t.body}</span>
             </span>
-            <Link href={t.href} className="fl-link" aria-label={`Open ${t.label}`}>Open →</Link>
+            <Link href={t.href} className="fl-link" aria-label={`Open ${t.label}`}>{tx("apply.kit.open")}</Link>
           </li>
         ))}
       </ol>
