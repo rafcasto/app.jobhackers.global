@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { confirmPasswordReset, signInWithEmailAndPassword, verifyPasswordResetCode } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
+import { CheckFailedCard, CheckingCard, DeadLinkCard, NewPasswordCard } from "@/components/access/PasswordCards";
 import { cleanAuthError } from "@/lib/access/client";
-import { MIN_PASSWORD } from "@/lib/access/passwordReset";
 
 type Check = { state: "checking" } | { state: "ready"; email: string } | { state: "dead" } | { state: "failed" };
 const codeOf = (e: unknown) => (e as { code?: string }).code ?? "";
@@ -46,40 +45,8 @@ export default function ResetPasswordForm({ code }: { code: string }) {
     router.replace("/login");
   }
 
-  if (check.state === "checking") return <div className="card p-6 text-sm text-jh-mute" role="status">Checking your link…</div>;
-  if (check.state === "failed") return (
-    <div className="card space-y-4 p-6">
-      <h1 className="text-2xl">We couldn&rsquo;t check your link</h1>
-      <p className="text-sm text-jh-body">Check your connection and try again. Your link hasn&rsquo;t been used.</p>
-      <button type="button" onClick={() => window.location.reload()} className="btn-primary w-full">Try again</button>
-    </div>
-  );
-  if (check.state === "dead") return (
-    <div className="card space-y-4 p-6">
-      <h1 className="text-2xl">This link can&rsquo;t be used</h1>
-      <p className="text-sm text-jh-body">Reset links work once and expire after an hour. If you asked for more than one, open the newest email.</p>
-      <Link href="/login?reset=1" className="btn-primary w-full">Send me a new link</Link>
-      <p className="text-center text-sm"><Link href="/login" className="quiet">Back to sign in</Link></p>
-    </div>
-  );
-  return (
-    <form onSubmit={submit} className="card space-y-4 p-6">
-      <div>
-        <h1 className="text-2xl">Choose a new password</h1>
-        <p className="mt-1 break-words text-sm text-jh-mute">For {check.email}</p>
-      </div>
-      {/* So a password manager updates the right account. */}
-      <input type="email" name="email" autoComplete="username" value={check.email} readOnly hidden />
-      <div>
-        <div className="flex items-baseline justify-between">
-          <label className="label" htmlFor="password">New password</label>
-          <button type="button" className="quiet text-xs" aria-pressed={show} aria-label="Show password" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button>
-        </div>
-        <input id="password" className="field h-11 py-0" type={show ? "text" : "password"} autoComplete="new-password" minLength={MIN_PASSWORD} value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus aria-describedby="password-help" />
-        <p id="password-help" className="mt-1 text-xs text-jh-mute">At least {MIN_PASSWORD} characters.</p>
-      </div>
-      {err && <p role="alert" className="text-sm text-jh-red">{err}</p>}
-      <button type="submit" disabled={busy} className="btn-primary w-full">{busy ? "One moment…" : "Save and sign in"}</button>
-    </form>
-  );
+  if (check.state === "checking") return <CheckingCard />;
+  if (check.state === "failed") return <CheckFailedCard onRetry={() => window.location.reload()} />;
+  if (check.state === "dead") return <DeadLinkCard />;
+  return <NewPasswordCard email={check.email} password={password} show={show} busy={busy} err={err} onPassword={setPassword} onShow={() => setShow(!show)} onSubmit={submit} />;
 }

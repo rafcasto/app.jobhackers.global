@@ -5,7 +5,7 @@ import type { TextDef } from "./types";
 const t = (where: string, original: string, max: number): TextDef => ({ where, original, max });
 
 export const LOGIN_TEXT = {
-  "login.tagline": t("Under the logo", "Apply better to fewer.", 60),
+  "login.tagline": t("Under the logo, on the sign-in, invitation and new-password pages", "Apply better to fewer.", 60),
   "login.title": t("Sign-in heading", "Sign in", 40),
   "login.email": t("Email field label", "Email", 40),
   "login.password": t("Password field label", "Password", 40),

@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { getAdditionalUserInfo, getRedirectResult, GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, type UserCredential } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
 import { useAuth } from "@/components/AuthProvider";
-import GoogleMark from "@/components/access/GoogleMark";
+import { AlreadyMemberCard, RegisterCard } from "@/components/access/InviteCards";
 import { cleanAuthError, membershipOf, turnAway } from "@/lib/access/client";
 
 /** Create an account from an invitation, with Google or a password. The server checks that the email is the invited one. */
@@ -62,32 +61,6 @@ export default function RegisterForm({ token }: { token: string }) {
     }
   }
 
-  if (!busy && !loading && user && isMember) {
-    return (
-      <div className="card space-y-4 p-6">
-        <h1 className="text-2xl">You&rsquo;re already signed in</h1>
-        <p className="text-sm text-jh-body">You&rsquo;re using {user.email}. To use this invitation for someone else, sign out first.</p>
-        <Link href="/today" className="btn-primary w-full">Open JobHackers</Link>
-        <button type="button" onClick={() => void signOut()} className="btn-secondary w-full">Sign out</button>
-      </div>
-    );
-  }
-  return (
-    <>
-      <form onSubmit={submit} className="card space-y-4 p-6">
-        <div>
-          <h1 className="text-2xl">Create your account</h1>
-          <p className="mt-1 text-sm text-jh-mute">You&rsquo;ve been invited to JobHackers. Use the email address you were invited with.</p>
-        </div>
-        <button type="button" onClick={google} disabled={busy} className="btn-secondary w-full"><GoogleMark /> Sign up with Google</button>
-        <p className="text-center text-xs text-jh-mute">or</p>
-        <div><label className="label" htmlFor="email">Email</label><input id="email" className="field h-11 py-0" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-        <div><label className="label" htmlFor="password">Choose a password</label><input id="password" className="field h-11 py-0" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required aria-describedby="password-help" /><p id="password-help" className="mt-1 text-xs text-jh-mute">At least 8 characters.</p></div>
-        {err && <p role="alert" className="text-sm text-jh-red">{err}</p>}
-        <button type="submit" disabled={busy} className="btn-primary w-full">{busy ? "One moment…" : "Create account"}</button>
-        <p className="text-center text-sm"><Link href="/login" className="quiet">Already have an account? Sign in</Link></p>
-      </form>
-      <p className="mt-6 text-center text-xs text-jh-mute">By creating an account you agree to the <Link href="/terms" className="link text-xs">Terms of Service</Link> and <Link href="/privacy" className="link text-xs">Privacy Policy</Link>.</p>
-    </>
-  );
+  if (!busy && !loading && user && isMember) return <AlreadyMemberCard email={user.email ?? ""} onSignOut={() => void signOut()} />;
+  return <RegisterCard email={email} password={password} busy={busy} err={err} onEmail={setEmail} onPassword={setPassword} onSubmit={submit} onGoogle={google} />;
 }

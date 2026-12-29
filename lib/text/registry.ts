@@ -1,3 +1,5 @@
+import { INVITE_TEXT, PASSWORD_TEXT } from "./entry";
+import { LANDING_TEXT } from "./landing";
 import { LOGIN_TEXT } from "./login";
 import { MENU_TEXT } from "./menu";
 import { parseText, type TextDef, type TextDefs, type TextMap } from "./types";
@@ -6,6 +8,9 @@ import { parseText, type TextDef, type TextDefs, type TextMap } from "./types";
 export const TEXT_PAGES = [
   { key: "menu", label: "Menu", defs: MENU_TEXT as TextDefs },
   { key: "login", label: "Sign-in page", defs: LOGIN_TEXT as TextDefs },
+  { key: "landing", label: "Home page", defs: LANDING_TEXT as TextDefs },
+  { key: "invite", label: "Invitation pages", defs: INVITE_TEXT as TextDefs },
+  { key: "password", label: "New-password page", defs: PASSWORD_TEXT as TextDefs },
 ] as const;
 export type TextPageKey = (typeof TEXT_PAGES)[number]["key"];
 
