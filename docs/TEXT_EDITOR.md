@@ -7,6 +7,7 @@ Editors reword what members read, without a deploy. An admin gives the role in A
 | What | Where |
 |---|---|
 | The texts that can be edited, with their limits | `lib/text/` (`menu.ts`, `steps.ts` and `sections.ts` read their originals from `lib/nav.ts`, `lib/flow` and `lib/compass/sections.ts`) |
+| Where the editor lists them: pages in the order members meet them | `lib/text/journey.ts` (editor only; the menu members see is `lib/nav.ts`) |
 | Showing one | `useText(LOGIN_TEXT)("login.title")`, or `useSay()(key, original)` |
 | Showing one in a component that calls the AI | `<Word k="…" />` (`components/intake/Word.tsx`, `components/pipeline/Words.tsx`): an element, so it can't end up in a prompt |
 | Published and draft text | Firestore `config/siteText` |
@@ -18,8 +19,9 @@ Those documents are server-only; `firestore.rules` already refuses them to brows
 ## Adding a page
 
 1. List its texts in `lib/text/<page>.ts` and add the list to `TEXT_PAGES` in `lib/text/registry.ts`.
-2. Replace the words in the component with `t("…")`. If a label also goes into a prompt or is saved, leave that use on the original constant.
-3. Add its preview to `components/editor/TextPreview.tsx`. A screen made of a member's own data shows the wording by itself, with a link to the screen (`SCREENS` in `ScreenPreview.tsx`).
+2. Place them on the map in `lib/text/journey.ts`: add the start of their keys to the page that shows them. Two pages can name the same one. A test fails while a text has no page.
+3. Replace the words in the component with `t("…")`. If a label also goes into a prompt or is saved, leave that use on the original constant.
+4. Add its preview to `components/editor/TextPreview.tsx`. A screen made of a member's own data shows the wording by itself, with a link to the screen (`SCREENS` in `ScreenPreview.tsx`).
 
 A sentence with a link or a live number inside it is several texts, listed as "part of a sentence". A piece the app adds an ending to ("role" + "s") isn't listed.
 
