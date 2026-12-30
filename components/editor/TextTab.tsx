@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import JourneyMap, { JourneySelect } from "@/components/editor/JourneyMap";
+import MenuEditor from "@/components/editor/MenuEditor";
 import PageFields, { sectionOf } from "@/components/editor/PageFields";
 import ReviewSheet, { type Waiting } from "@/components/editor/ReviewSheet";
 import { fieldId, type FieldActions } from "@/components/editor/TextField";
@@ -102,7 +103,7 @@ export default function TextTab({ call }: { call: Call }) {
 
   const actions = useMemo<FieldActions>(() => ({
     call, type, focus: setActive,
-    dropDraft: (key) => void save("draft", [{ key, text: null, seen: entries?.[key]?.at ?? 0 }], "Draft discarded."),
+    dropDraft: (...keys) => void save("draft", keys.map((key) => ({ key, text: null, seen: entries?.[key]?.at ?? 0 })), keys.length > 1 ? `${texts(keys.length)}: drafts discarded.` : "Draft discarded."),
     settle: (key, keep) => { if (keep) setClashes((c) => new Set([...c].filter((k) => k !== key))); else type(key, undefined); },
   }), [call, type, save, entries]);
 
@@ -154,14 +155,15 @@ export default function TextTab({ call }: { call: Call }) {
     <div onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "s" && !reviewing) { e.preventDefault(); saveDrafts(); } }}>
       <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-[200px_minmax(0,1fr)_minmax(0,1fr)]">
         <div className="hidden xl:sticky xl:top-6 xl:block xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto"><JourneyMap {...map} /></div>
-        <section ref={list} aria-label="Text" className={`min-w-0 scroll-mt-6 space-y-4 ${across ? "lg:col-span-2" : ""}`}>
+        <section ref={list} aria-label="Text" className={`min-w-0 scroll-mt-6 space-y-4 ${across || at === "menu" ? "lg:col-span-2" : ""}`}>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-jh-mute" strokeWidth={1.5} aria-hidden />
             <input type="search" aria-label="Find text" placeholder="Find the words you see on screen" className="field h-11 py-0 !pl-9" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <div className="xl:hidden"><JourneySelect {...map} /></div>
           <Segmented<Show> size="sm" items={[{ key: "all", label: "All text" }, { key: "edited", label: "Changed" }, { key: "drafts", label: "Drafts" }]} value={show} onChange={setShow} label="Show" />
-          {!across && <PageFields key={at} stop={at} path={pathTo(at, say)} typed={typed} entries={entries} liveOf={liveOf} valueOf={valueOf} clashes={clashes} active={active} busy={busy} turned={turned} onTurn={(id, open) => setTurned((t) => ({ ...t, [id]: open }))} actions={actions} words={words} />}
+          {!across && at === "menu" && <MenuEditor active={active} onSelect={setActive} typed={typed} entries={entries} clashes={clashes} busy={busy} liveOf={liveOf} valueOf={valueOf} say={say} actions={actions} onOpen={openText} />}
+          {!across && at !== "menu" && <PageFields key={at} stop={at} path={pathTo(at, say)} typed={typed} entries={entries} liveOf={liveOf} valueOf={valueOf} clashes={clashes} active={active} busy={busy} turned={turned} onTurn={(id, open) => setTurned((t) => ({ ...t, [id]: open }))} actions={actions} words={words} />}
           {across && groups.length === 0 && <div className="card p-6"><EmptyState title={q ? "No text matches" : show === "drafts" ? "No drafts" : "Nothing changed yet"} body={q ? "Try fewer words, or pick the page it is on." : show === "drafts" ? "Save a draft to finish a wording later. Members don’t see it." : "Every text still has its original wording."} /></div>}
           {groups.map((g) => (
             <div key={g.key} className="space-y-2">
@@ -180,7 +182,7 @@ export default function TextTab({ call }: { call: Call }) {
             </div>
           ))}
         </section>
-        {!across && (
+        {!across && at !== "menu" && (
           <aside aria-label="Preview" className="hidden min-w-0 space-y-2 lg:sticky lg:top-6 lg:block lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
             <p className="text-sm text-jh-mute">Preview: {ALL_TEXT[shownKey].where}</p>
             <TextPreview textKey={shownKey} text={words} />

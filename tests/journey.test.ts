@@ -6,6 +6,8 @@ import { NAV } from "../lib/nav";
 import { JOURNEY, STOPS, keysAt, pathTo, stopsOf } from "../lib/text/journey";
 import { rowKey, tabKey } from "../lib/text/keys";
 import { fieldLabel, keysIn, sectionsAt } from "../lib/text/layout";
+import { MENU_TEXT } from "../lib/text/menu";
+import { followersOf, mentionsOf, placesOf } from "../lib/text/menuPlaces";
 import { ALL_TEXT } from "../lib/text/registry";
 import { SENTENCES } from "../lib/text/sentences";
 import { original, sayFrom } from "../lib/text/types";
@@ -37,7 +39,7 @@ test("a path names the way to a page, and follows a published rename", () => {
 test("only the editor uses the map and the page layout: no page a member opens imports them", () => {
   const files = ["app", "lib", "components", "extension/src"].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).map((f) => join(d, f))).filter((f) => /\.(tsx?|mjs)$/.test(f));
   const users = (re: RegExp) => files.filter((f) => re.test(readFileSync(f, "utf8"))).sort();
-  assert.deepEqual(users(/["/](journey|layout|sentences)"/).filter((f) => !f.startsWith("components/editor/")), ["lib/text/layout.ts"]);
+  assert.deepEqual(users(/["/](journey|layout|sentences|menuPlaces)"/).filter((f) => !f.startsWith("components/editor/")), ["lib/text/layout.ts", "lib/text/menuPlaces.ts"]);
   assert.deepEqual(users(/components\/editor\//).filter((f) => !f.startsWith("components/editor/")), ["app/(app)/editor/page.tsx"]);
 });
 
@@ -56,4 +58,27 @@ test("the pieces of a sentence sit together, and only name texts that exist", ()
   const notice = sectionsAt("triage").flatMap((s) => s.items).find((i) => i.key === "jobs.triage.added-to-your")!;
   assert.deepEqual(notice.line && notice.keys, ["jobs.triage.added-to-your", "jobs.triage.job-boards", "jobs.triage.scan-again-to-read-them"]);
   assert.ok(sectionsAt("triage").find((s) => s.name === "When there is nothing to scan")!.items.every((i) => !i.line));
+});
+
+test("a menu name knows its phone twin and its page's heading; the same word elsewhere is only offered", () => {
+  assert.deepEqual(placesOf("menu.row.board"), { own: ["board.board"], same: [] });
+  assert.deepEqual(placesOf("menu.row.today").own, ["menu.phone.today"]);
+  assert.deepEqual(placesOf("menu.tab.evaluate").own, ["jobs.evaluate.evaluate"]);
+  assert.ok(placesOf("menu.tab.evaluate").same.includes("adding.inbox.evaluate-2"));
+  assert.deepEqual(placesOf("menu.phone.add"), { own: [], same: [] });
+  for (const k of Object.keys(MENU_TEXT)) for (const p of [...placesOf(k).own, ...placesOf(k).same]) assert.ok(p in ALL_TEXT, p);
+});
+
+test("what follows a rename: what reads the same now, never a button that only shares the word", () => {
+  const read = (map: Record<string, string>) => (k: string) => map[k] ?? ALL_TEXT[k].original;
+  assert.deepEqual(followersOf("menu.tab.evaluate", read({})), ["jobs.evaluate.evaluate"]);
+  assert.deepEqual(followersOf("menu.row.find", read({})), []); // the phone says "Find", not "Find jobs"
+  assert.deepEqual(followersOf("menu.row.board", read({ "menu.row.board": "My roles" })), []);
+  assert.deepEqual(followersOf("menu.tab.triage", read({ "menu.tab.triage": "New", "jobs.triage.triage": "New", "jobs.evaluate.triage": "New" })), ["jobs.triage.triage", "jobs.evaluate.triage"]);
+});
+
+test("texts that still use an old name are found as whole words, until they are reworded", () => {
+  const first = mentionsOf(["Board"], (k) => ALL_TEXT[k].original);
+  assert.ok(first.length > 0 && first.every((k) => /\bBoard\b/.test(ALL_TEXT[k].original) && ALL_TEXT[k].original !== "Board"));
+  assert.ok(!mentionsOf(["Board"], (k) => (k === first[0] ? "Reworded" : ALL_TEXT[k].original)).includes(first[0]));
 });

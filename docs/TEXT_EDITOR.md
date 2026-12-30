@@ -25,6 +25,8 @@ Those documents are server-only; `firestore.rules` already refuses them to brows
 
 The editor shows a page at a time, in sections (`lib/text/layout.ts`), and keeps the pieces of a sentence together. That list is read from the components: run `npm run sync:sentences` after changing how a sentence is put together. Changes are saved together or not at all: if someone else changed one of the texts, nothing is saved and the editor asks which version to keep.
 
+The menu is renamed on a drawing of the menu itself (`components/editor/MenuEditor.tsx`, drawn from `lib/nav.ts`). A name can change its phone twin and its page's heading with it (`lib/text/menuPlaces.ts`). Names only: order, links and hiding stay in `lib/nav.ts`.
+
 A sentence with a link or a live number inside it is several texts, listed as "part of a sentence". A piece the app adds an ending to ("role" + "s") isn't listed.
 
 Keys are stored, so don't rename one after release: its edit would fall back to the original.
