@@ -9,11 +9,14 @@ import { usePipeline, type Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import { currentStep, flowCrumb, flowPage, pickRows, resolveTool, stepsFor, type FlowPageKey, type FlowStep } from "@/lib/flow/steps";
+import { useSay, useText } from "@/components/text/TextProvider";
+import { sayFlowPage, sayStep } from "@/lib/text/steps";
 import AppPicker from "./AppPicker";
 import StepStrip from "./StepStrip";
 import StepTools from "./StepTools";
 import NextStep from "./NextStep";
 import { useFlowParams } from "./useFlowParams";
+import { APPLY_TEXT } from "@/lib/text/apply";
 
 // One flow page with steps (Application kit, Interview kit, Close the deal), laid out as ux-mockup/flow.html draws it:
 // the crumb and title, the step strip, the picker on the left, then the picked role's focus card, the current step's
@@ -35,26 +38,28 @@ export default function KitPage({ page, pickerTitle, empty, include = null, focu
   /** The last step's final action. */
   final: (app: Application) => ReactNode;
 }) {
+  const tx = useText(APPLY_TEXT);
   const p = usePipeline();
   const { params } = useFlowParams();
-  const def = flowPage(page);
+  const say = useSay();
+  const def = sayFlowPage(flowPage(page), say);
   const rows = pickRows(p.applications, def.picker!, include);
   const app = rows.find((a) => a.id === params.get("id")) ?? rows[0] ?? null;
-  const steps = stepsFor(def, app);
+  const steps = stepsFor(def, app).map((s) => sayStep(page, s, say));
   const step = currentStep(steps, params.get("step"))!;
   const instead = app && override?.(app, p);
   const body = app && !instead ? stepBody?.(app, p, step, steps.indexOf(step) + 1) : null;
   return (
     <div className="max-w-[960px]">
       <PageHeader eyebrow={flowCrumb(page, app ? step.label : undefined)} title={def.label} />
-      {p.loading ? <p className="mt-6 animate-pulse text-sm text-jh-mute">Loading…</p> : !app ? (
+      {p.loading ? <p className="mt-6 animate-pulse text-sm text-jh-mute">{tx("apply.kit.loading")}</p> : !app ? (
         <div className="fl-empty mt-6">
           <p className="font-display text-sm font-semibold text-jh-ink">{empty.title}</p>
           <p className="mt-1 text-xs">{empty.body}</p>
           {empty.action && <div className="mt-4 flex justify-center">{empty.action}</div>}
         </div>
       ) : (<>
-        <div className="my-6"><StepStrip steps={steps} label={`${def.label} steps`} /></div>
+        <div className="my-6"><StepStrip steps={steps} label={tx("apply.kit.steps", { label: def.label })} /></div>
         <div className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
           <AppPicker applications={p.applications} picker={def.picker!} include={include} title={pickerTitle} />
           <div className="min-w-0">
@@ -64,7 +69,7 @@ export default function KitPage({ page, pickerTitle, empty, include = null, focu
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base font-semibold leading-tight md:text-base">{app.company}</h2>
                   <p className="text-xs text-jh-mute">{app.role} · score <span className="font-mono tabular-nums">{typeof app.score === "number" ? app.score.toFixed(1) : "—"}</span>/5</p>
-                  <Link href={appHref(app.id, "evaluation")} className="fl-link pl-0">Open evaluation →</Link>
+                  <Link href={appHref(app.id, "evaluation")} className="fl-link pl-0">{tx("apply.kit.open-evaluation")}</Link>
                 </div>
                 <StatePill state={app.state} />
               </div>

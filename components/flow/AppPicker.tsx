@@ -6,6 +6,8 @@ import { StatePill } from "@/components/pipeline/shared";
 import { pickRows, type Picker } from "@/lib/flow/steps";
 import type { Application } from "@/lib/pipeline/types";
 import { useFlowParams } from "./useFlowParams";
+import { useText } from "@/components/text/TextProvider";
+import { APPLY_TEXT } from "@/lib/text/apply";
 
 // The left list on a flow page: the pipeline's applications filtered by status (and kit drafts), the selection in ?id=
 // (else the first). No new data — a filter over usePipeline().applications.
@@ -14,13 +16,14 @@ export default function AppPicker({ applications, picker, title, include }: {
   /** Keep this id listed even when the filter drops it (Apply: a first draft still running). */
   include?: string | null;
 }) {
+  const tx = useText(APPLY_TEXT);
   const { params, hrefWith } = useFlowParams();
   const rows = pickRows(applications, picker, include);
   const selected = rows.find((a) => a.id === params.get("id"))?.id ?? rows[0]?.id;
   return (
     <section className="card p-2" aria-label={title}>
       <p className="fl-eyebrow mb-2 px-2 pt-2">{title} · {rows.length}</p>
-      {rows.length === 0 ? <p className="p-2 text-xs text-jh-mute">Nothing at this stage yet.</p> : (
+      {rows.length === 0 ? <p className="p-2 text-xs text-jh-mute">{tx("apply.kit.nothing-at-this-stage-yet")}</p> : (
         <ul>
           {rows.map((a) => {
             const on = a.id === selected;

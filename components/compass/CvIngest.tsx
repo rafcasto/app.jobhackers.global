@@ -13,6 +13,7 @@ import { cvReadiness } from "@/lib/pipeline/careerops/cv/readiness.mjs";
 import { cvStreamErrorMessage, parseCvStream, type CvSeed } from "@/lib/pipeline/careerops/cv/quality";
 import { cvLocation, locationFillFromCv } from "@/lib/compass/location";
 import type { Workbook } from "@/lib/pipeline/types";
+import { Word } from "@/components/intake/Word";
 
 type Phase = "input" | "parsing" | "review" | "saving" | "error";
 type User = { getIdToken: () => Promise<string> };
@@ -132,10 +133,10 @@ export default function CvIngest({ uid, user, current, workbook, onDone }: { uid
             placeholder="Paste your CV here — or drop a PDF, TeX or Markdown file below. We'll convert it to cv.md."
             className="h-28 w-full resize-none bg-transparent text-sm leading-relaxed text-jh-body outline-none placeholder:text-jh-mute" />
           <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-jh-line pt-3">
-            <button type="button" onClick={() => fileRef.current?.click()} className="btn-secondary btn-sm"><Upload className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Choose file</button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="btn-secondary btn-sm"><Upload className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />{" "}<Word k="artefacts.upload.choose-file" /></button>
             <input ref={fileRef} aria-label="Upload CV file" type="file" accept={CV_UPLOAD_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void ingestFile(f); }} />
             <span className="inline-flex items-center gap-1 text-xs text-jh-mute"><Lock className="h-3 w-3" strokeWidth={1.5} aria-hidden /> PDF, TeX, Word, Markdown or text · up to 10 MB · the file is not kept</span>
-            <button type="button" disabled={!paste.trim()} onClick={() => ingestText(paste)} className="btn-primary btn-sm ml-auto">Read my CV <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
+            <button type="button" disabled={!paste.trim()} onClick={() => ingestText(paste)} className="btn-primary btn-sm ml-auto"><Word k="artefacts.upload.read-my-cv" />{" "}<ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
           </div>
         </div>
         {phase === "error" && <p role="alert" className="flex items-center gap-1.5 text-sm text-jh-red"><AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden /> {err}</p>}
@@ -146,8 +147,8 @@ export default function CvIngest({ uid, user, current, workbook, onDone }: { uid
   if (phase === "parsing") {
     return (
       <div className="rounded-sm border border-jh-line p-4" role="status">
-        <p className="animate-pulse text-jh-ink">{trace || "Reading your CV…"}</p>
-        <p className="mt-2 text-xs text-jh-mute">Converting your CV…</p>
+        <p className="animate-pulse text-jh-ink">{trace || <Word k="artefacts.upload.reading-your-cv" />}</p>
+        <p className="mt-2 text-xs text-jh-mute"><Word k="artefacts.upload.converting-your-cv" /></p>
         {md && <div className="mt-3 max-h-40 overflow-hidden rounded-sm border border-jh-line p-3 font-mono text-xs text-jh-mute">{md.slice(0, 400)}…</div>}
       </div>
     );
@@ -162,11 +163,11 @@ export default function CvIngest({ uid, user, current, workbook, onDone }: { uid
     <div className="rounded-sm border border-jh-line p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FileText className="h-4 w-4 text-jh-ink" strokeWidth={1.5} aria-hidden />
-        <h3 className="font-display text-lg text-jh-ink">Here&rsquo;s your CV — review and save</h3>
+        <h3 className="font-display text-lg text-jh-ink"><Word k="artefacts.upload.heres-your-cv-review-and-save" /></h3>
         {readiness && (
           <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${readiness.scoreable ? "bg-jh-mist text-rb-green-dark" : "bg-jh-mist text-jh-red"}`}>
             {readiness.scoreable ? <Check className="h-3 w-3" strokeWidth={2} aria-hidden /> : <AlertTriangle className="h-3 w-3" strokeWidth={1.5} aria-hidden />}
-            {readiness.scoreable ? "Ready to match" : "A bit thin"}
+            {readiness.scoreable ? <Word k="artefacts.upload.ready-to-match" /> : <Word k="artefacts.upload.a-bit-thin" />}
           </span>
         )}
       </div>
@@ -174,7 +175,7 @@ export default function CvIngest({ uid, user, current, workbook, onDone }: { uid
       {saveErr && (
         <div className="mb-2 space-y-2">
           <p role="alert" className="flex items-center gap-1.5 text-xs text-jh-red"><AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden /> {saveErr}</p>
-          {conflict && <button type="button" onClick={() => { setBase(current); setSaveErr(""); }} className="btn-secondary btn-sm">Use the CV file as it is now</button>}
+          {conflict && <button type="button" onClick={() => { setBase(current); setSaveErr(""); }} className="btn-secondary btn-sm"><Word k="artefacts.upload.use-the-cv-file-as-it" /></button>}
         </div>
       )}
       <div className="grid gap-3 md:grid-cols-2">
@@ -187,12 +188,12 @@ export default function CvIngest({ uid, user, current, workbook, onDone }: { uid
       {fills && (
         <label className="mt-3 flex items-center gap-2 text-sm text-jh-body">
           <input type="checkbox" checked={fillLocation} disabled={phase === "saving"} onChange={(e) => setFillLocation(e.target.checked)} />
-          Also set your {fills} to <span className="text-jh-ink">{place}</span> — {fill.contact && fill.location ? "both are" : "it is"} empty now.
+          <Word k="artefacts.upload.also-set-your-to" v={{ fills }} />{" "}<span className="text-jh-ink">{place}</span> — {fill.contact && fill.location ? <Word k="artefacts.upload.both-are" /> : <Word k="artefacts.upload.it-is" />}{" "}<Word k="artefacts.upload.empty-now" />
         </label>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void save()} disabled={phase === "saving"} className="btn-primary btn-sm"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {phase === "saving" ? "Saving…" : "Update cv.md"}</button>
-        <button type="button" disabled={phase === "saving"} onClick={startOver} className="quiet inline-flex items-center gap-1.5 text-sm"><RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Start over</button>
+        <button type="button" onClick={() => void save()} disabled={phase === "saving"} className="btn-primary btn-sm"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {phase === "saving" ? <Word k="artefacts.upload.saving" /> : <Word k="artefacts.upload.update-cv-md" />}</button>
+        <button type="button" disabled={phase === "saving"} onClick={startOver} className="quiet inline-flex items-center gap-1.5 text-sm"><RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />{" "}<Word k="artefacts.upload.start-over" /></button>
         <span className="ml-auto inline-flex items-center gap-1 text-xs text-jh-mute"><Lock className="h-3 w-3" strokeWidth={1.5} aria-hidden /> Save updates cv.md and backs up the previous version</span>
       </div>
     </div>

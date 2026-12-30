@@ -10,6 +10,8 @@ import type { Application } from "@/lib/pipeline/types";
 import { OUTREACH_PARAM, OUTREACH_TO_PARAM, OUTREACH_TOOLS, outreachTool, type OutreachToolKey } from "@/lib/flow/outreach";
 import StepSubmenu, { type SubmenuStatus } from "./StepSubmenu";
 import { useFlowParams } from "./useFlowParams";
+import { useText } from "@/components/text/TextProvider";
+import { APPLY_TEXT } from "@/lib/text/apply";
 
 const noop = () => {};
 
@@ -17,13 +19,14 @@ const noop = () => {};
 // research, Outreach — each open in the page (?tool=), so the step never sends you off to the application's own
 // page and back. Each tab says where it stands; the tools themselves are the same ones the application page opens.
 export default function OutreachStep({ app, pipeline, num, heading, intro }: { app: Application; pipeline: Pipeline; num: number; heading: string; intro?: string }) {
+  const tx = useText(APPLY_TEXT);
   const { params, hrefWith } = useFlowParams();
   const current = outreachTool(params.get(OUTREACH_PARAM));
   const linked = pipeline.contacts.filter((c) => onApplication(c, app.id)).length;
   const sent = pipeline.touches.some((t) => t.applicationId === app.id && t.direction === "out");
   const status: Record<OutreachToolKey, SubmenuStatus> = {
     research: app.research ? { text: "Done", done: true } : { text: "Not started", done: false },
-    people: linked ? { text: `${linked} on this role`, done: true } : { text: "No one yet", done: false },
+    people: linked ? { text: tx("apply.outreach.on-this-role", { number: String(linked) }), done: true } : { text: "No one yet", done: false },
     email: sent ? { text: "Sent", done: true } : app.email ? { text: "Drafted", done: true } : { text: "Not started", done: false },
   };
   return (

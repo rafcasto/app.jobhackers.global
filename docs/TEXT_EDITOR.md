@@ -6,8 +6,9 @@ Editors reword what members read, without a deploy. An admin gives the role in A
 
 | What | Where |
 |---|---|
-| The texts that can be edited, with their limits | `lib/text/` (`menu.ts` reads its originals from `lib/nav.ts`) |
+| The texts that can be edited, with their limits | `lib/text/` (`menu.ts`, `steps.ts` and `sections.ts` read their originals from `lib/nav.ts`, `lib/flow` and `lib/compass/sections.ts`) |
 | Showing one | `useText(LOGIN_TEXT)("login.title")`, or `useSay()(key, original)` |
+| Showing one in a component that calls the AI | `<Word k="…" />` (`components/intake/Word.tsx`): an element, so it can't end up in a prompt |
 | Published and draft text | Firestore `config/siteText` |
 | Emails | `config/inviteEmails` (shared with Admin › Emails), `config/resetEmail`, drafts in `config/emailDrafts` |
 | History | `textHistory/{key}/versions`: what changed, when, and the account id |
@@ -18,7 +19,9 @@ Those documents are server-only; `firestore.rules` already refuses them to brows
 
 1. List its texts in `lib/text/<page>.ts` and add the list to `TEXT_PAGES` in `lib/text/registry.ts`.
 2. Replace the words in the component with `t("…")`. If a label also goes into a prompt or is saved, leave that use on the original constant.
-3. Add its preview to `components/editor/TextPreview.tsx`.
+3. Add its preview to `components/editor/TextPreview.tsx`. A screen made of a member's own data shows the wording by itself, with a link to the screen (`SCREENS` in `ScreenPreview.tsx`).
+
+A sentence with a link or a live number inside it is several texts, listed as "part of a sentence". A piece the app adds an ending to ("role" + "s") isn't listed.
 
 Keys are stored, so don't rename one after release: its edit would fall back to the original.
 
@@ -27,3 +30,5 @@ Not editable on purpose:
 - the Google buttons, legal pages, links, the terms agreement and errors from the server
 - how long a password must be and how long a link lasts, on the pages and in the emails, and the emails' small print
 - on the home page: member stories and the lines saying whose they are, the product pictures, and every statement about Gmail or members' data. Google's reviewers read those and they must match the Privacy Policy.
+- inside the app: what the extension, email and uploads do with a member's data, that nothing is sent or submitted without the member, and what a scan costs
+- the CV upload's and Import's headings and field examples (they are strings in components that call the AI), text built from counts and plurals, and tool names on the application page

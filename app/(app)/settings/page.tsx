@@ -16,17 +16,13 @@ import ExtensionCard from "@/components/settings/ExtensionCard";
 import MailboxCard from "@/components/settings/MailboxCard";
 import { setLogosOn, useLogosOn } from "@/components/shell/CompanyLogo";
 import { setBoardOn, useBoardOn } from "@/lib/pipeline/boardPref";
+import { useText } from "@/components/text/TextProvider";
+import { SETTINGS_TEXT } from "@/lib/text/settings";
 
-const CADENCE_FIELDS: { key: Exclude<keyof CadenceSettings, "interview_followups" | "enabled">; label: string; help: string }[] = [
-  { key: "applied_first", label: "First follow-up", help: "Days after applying before the 1st nudge is due." },
-  { key: "applied_subsequent", label: "Between follow-ups", help: "Days between nudges while Applied." },
-  { key: "applied_max_followups", label: "Max follow-ups", help: "After this many with no reply the lead goes cold. Two is the default." },
-  { key: "responded_initial", label: "Reply window", help: "Answer a company response within this many days." },
-  { key: "responded_subsequent", label: "Responded / assessment cadence", help: "Days between touches while in Responded or Assessment." },
-  { key: "interview_thankyou", label: "Thank-you note", help: "Due within this many days of reaching Interview." },
-];
+const CADENCE_FIELDS = ["applied_first", "applied_subsequent", "applied_max_followups", "responded_initial", "responded_subsequent", "interview_thankyou"] as const satisfies readonly (keyof CadenceSettings)[];
 
 export default function SettingsPage() {
+  const tx = useText(SETTINGS_TEXT);
   const logosOn = useLogosOn();
   const boardOn = useBoardOn();
   const { user, isAdmin, isEditor } = useAuth();
@@ -48,7 +44,7 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-2xl space-y-8">
-      <PageHeader eyebrow="JobHacking" title="Settings" intro="Your details, email, and follow-up timing." />
+      <PageHeader eyebrow="JobHacking" title={tx("settings.settings")} intro={tx("settings.your-details-email-and-follow-up")} />
 
       {isAdmin && (
         <Link href={ADMIN_HREF} className="card flex min-h-[44px] items-center gap-3 px-4 py-3 transition-colors duration-200 ease-out hover:bg-jh-mist md:hidden">
@@ -68,61 +64,61 @@ export default function SettingsPage() {
       <MailboxCard />
 
       <section className="space-y-3" aria-labelledby="s-you">
-        <h2 id="s-you" className="text-lg">You</h2>
+        <h2 id="s-you" className="text-lg">{tx("settings.you")}</h2>
         <form onSubmit={saveProfile} className="card space-y-4 p-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div><label className="label" htmlFor="fn">First name</label><input id="fn" className="field h-11 py-0" value={name.firstName} onChange={(e) => setName({ ...name, firstName: e.target.value })} /></div>
-            <div><label className="label" htmlFor="ln">Last name</label><input id="ln" className="field h-11 py-0" value={name.lastName} onChange={(e) => setName({ ...name, lastName: e.target.value })} /></div>
-            <div><label className="label" htmlFor="co">Country</label><input id="co" className="field h-11 py-0" value={name.country} onChange={(e) => setName({ ...name, country: e.target.value })} /></div>
-            <div><span className="label">Sign-in email</span><p className="fact truncate">{user?.email}</p></div>
+            <div><label className="label" htmlFor="fn">{tx("settings.first-name")}</label><input id="fn" className="field h-11 py-0" value={name.firstName} onChange={(e) => setName({ ...name, firstName: e.target.value })} /></div>
+            <div><label className="label" htmlFor="ln">{tx("settings.last-name")}</label><input id="ln" className="field h-11 py-0" value={name.lastName} onChange={(e) => setName({ ...name, lastName: e.target.value })} /></div>
+            <div><label className="label" htmlFor="co">{tx("settings.country")}</label><input id="co" className="field h-11 py-0" value={name.country} onChange={(e) => setName({ ...name, country: e.target.value })} /></div>
+            <div><span className="label">{tx("settings.sign-in-email")}</span><p className="fact truncate">{user?.email}</p></div>
           </div>
-          <div className="flex items-center gap-3"><button type="submit" className="btn-primary">Save</button>{saved === "profile" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved</p>}</div>
+          <div className="flex items-center gap-3"><button type="submit" className="btn-primary">{tx("settings.save")}</button>{saved === "profile" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}{tx("settings.saved")}</p>}</div>
         </form>
       </section>
 
       <section className="space-y-3" aria-labelledby="s-cad">
-        <h2 id="s-cad" className="text-lg">Follow-up timing</h2>
-        <p className="max-w-prose text-sm text-jh-mute">First nudge <Mono>{p.cadence.applied_first}</Mono> days after applying, then every <Mono>{p.cadence.applied_subsequent}</Mono> days, up to <Mono>{p.cadence.applied_max_followups}</Mono>. Every date on Follow-ups and Today comes from these.</p>
+        <h2 id="s-cad" className="text-lg">{tx("settings.follow-up-timing")}</h2>
+        <p className="max-w-prose text-sm text-jh-mute">{tx("settings.first-nudge")}{" "}<Mono>{p.cadence.applied_first}</Mono>{" "}{tx("settings.days-after-applying-then-every")}{" "}<Mono>{p.cadence.applied_subsequent}</Mono>{" "}{tx("settings.days-up-to")}{" "}<Mono>{p.cadence.applied_max_followups}</Mono>{tx("settings.every-date-on-follow-ups-and")}</p>
         <form onSubmit={saveCadence} className="card space-y-4 p-6">
           <details className="text-sm">
-            <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">Change the days</summary>
+            <summary className="cursor-pointer list-none text-jh-ink underline-offset-2 hover:underline">{tx("settings.change-the-days")}</summary>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             {CADENCE_FIELDS.map((f) => (
-              <div key={f.key}>
-                <label className="label" htmlFor={`c-${f.key}`}>{f.label}</label>
-                <input id={`c-${f.key}`} className="field h-11 py-0 font-mono" type="number" min={0} max={60} value={cad[f.key]} onChange={(e) => setCad({ ...cad, [f.key]: Math.max(0, Number(e.target.value) || 0) })} />
-                <p className="mt-1 text-xs text-jh-mute">{f.help}</p>
+              <div key={f}>
+                <label className="label" htmlFor={`c-${f}`}>{tx(`settings.cadence.${f}.label`)}</label>
+                <input id={`c-${f}`} className="field h-11 py-0 font-mono" type="number" min={0} max={60} value={cad[f]} onChange={(e) => setCad({ ...cad, [f]: Math.max(0, Number(e.target.value) || 0) })} />
+                <p className="mt-1 text-xs text-jh-mute">{tx(`settings.cadence.${f}.help`)}</p>
               </div>
             ))}
           </div>
           </details>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={cad.enabled !== false} onChange={(e) => setCad({ ...cad, enabled: e.target.checked })} />
-            <span><span className="font-semibold text-jh-ink">Remind me to follow up</span><span className="block text-xs text-jh-mute">Off hides the follow-up lists and due dates on Follow-ups and Today. Contacts, drafts and replies keep working, and your logged follow-ups are kept.</span></span>
+            <span><span className="font-semibold text-jh-ink">{tx("settings.remind-me-to-follow-up")}</span><span className="block text-xs text-jh-mute">{tx("settings.off-hides-the-follow-up-lists")}</span></span>
           </label>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={cad.interview_followups !== false} onChange={(e) => setCad({ ...cad, interview_followups: e.target.checked })} />
-            <span><span className="font-semibold text-jh-ink">Include interviews in follow-up reminders</span><span className="block text-xs text-jh-mute">Off leaves Interview rows out of the cadence — for when you manage interview scheduling yourself.</span></span>
+            <span><span className="font-semibold text-jh-ink">{tx("settings.include-interviews-in-follow-up-reminders")}</span><span className="block text-xs text-jh-mute">{tx("settings.off-leaves-interview-rows-out-of")}</span></span>
           </label>
           <div className="flex items-center gap-3">
-            <button type="submit" className="btn-secondary">Save timing</button>
-            <button type="button" className="quiet" onClick={() => setCad(DEFAULT_CADENCE)}>Reset to defaults</button>
-            {saved === "cadence" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved</p>}
+            <button type="submit" className="btn-secondary">{tx("settings.save-timing")}</button>
+            <button type="button" className="quiet" onClick={() => setCad(DEFAULT_CADENCE)}>{tx("settings.reset-to-defaults")}</button>
+            {saved === "cadence" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}{tx("settings.saved")}</p>}
           </div>
         </form>
       </section>
 
 
       <section className="space-y-3" aria-labelledby="s-display">
-        <h2 id="s-display" className="text-lg">Display</h2>
+        <h2 id="s-display" className="text-lg">{tx("settings.display")}</h2>
         <div className="card p-6">
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={logosOn} onChange={(e) => setLogosOn(e.target.checked)} />
-            <span><span className="font-semibold text-jh-ink">Show company logos</span><span className="block text-xs text-jh-mute">Shows each company&rsquo;s favicon beside its name, looked up by company name through this app (your browser never asks Google). Off shows a colored monogram. Saved in this browser.</span></span>
+            <span><span className="font-semibold text-jh-ink">{tx("settings.show-company-logos")}</span><span className="block text-xs text-jh-mute">Shows each company&rsquo;s favicon beside its name, looked up by company name through this app (your browser never asks Google). Off shows a colored monogram. Saved in this browser.</span></span>
           </label>
           <label className="mt-4 flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={boardOn} onChange={(e) => setBoardOn(e.target.checked)} />
-            <span><span className="font-semibold text-jh-ink">Board view in Pipeline</span><span className="block text-xs text-jh-mute">Adds a List · Board switch to the Pipeline: one column per stage, each card coloured by where the role came from — blue for the visible market (job boards, company portals, scans), amber for the hidden market (referrals, intros, contacts, your own pitches). Saved in this browser.</span></span>
+            <span><span className="font-semibold text-jh-ink">{tx("settings.board-view-in-pipeline")}</span><span className="block text-xs text-jh-mute">{tx("settings.adds-a-list-board-switch-to")}</span></span>
           </label>
         </div>
       </section>

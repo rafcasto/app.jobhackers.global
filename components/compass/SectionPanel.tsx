@@ -4,10 +4,13 @@ import { useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { FieldDef, SectionDef } from "@/lib/compass/sections";
 import type { SectionValues } from "@/lib/pipeline/types";
+import { useText } from "@/components/text/TextProvider";
+import { NORTH_TEXT } from "@/lib/text/north";
 
 // One editor for every section: the fields the registry names, one Save, a saved line.
 // Labels recede (.label), values lead (15px ink). A counter is mono and red only over its limit.
 export default function SectionPanel({ def, values, onSave, under, inherited }: { def: SectionDef; values: SectionValues | undefined; onSave: (next: SectionValues) => Promise<void>; /** Something to show under a field, given the field and its draft — a preview, a reading. */ under?: (field: FieldDef, draft: string) => ReactNode; /** What an empty field uses instead, and where that comes from (lib/discover/scanFilters.ts targetDefaults). */ inherited?: Record<string, { value: string; from: string }> }) {
+  const tx = useText(NORTH_TEXT);
   const [draft, setDraft] = useState<SectionValues>(() => fromValues(def, values));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -36,14 +39,14 @@ export default function SectionPanel({ def, values, onSave, under, inherited }: 
           {/* A single-field section uses the h2 as its label — don't repeat the word. */}
           {!single && f.kind !== "switch" && <label htmlFor={`${def.key}-${f.key}`} className="label">{f.label}</label>}
           <Field id={`${def.key}-${f.key}`} def={f} value={draft[f.key] ?? ""} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))} ariaLabel={single ? f.label : undefined} inherited={inherited?.[f.key]?.value} />
-          {inherited?.[f.key] && !(draft[f.key] ?? "").trim() && <p className="mt-1 text-xs text-jh-ink">Using your {inherited[f.key].from}. Type here only to use something else.</p>}
+          {inherited?.[f.key] && !(draft[f.key] ?? "").trim() && <p className="mt-1 text-xs text-jh-ink">{tx("north.using-your-type-here-only-to", { from: inherited[f.key].from })}</p>}
           <Under def={f} value={draft[f.key] ?? ""} />
           {under?.(f, draft[f.key] ?? "")}
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-3 pt-1">
-        <button type="submit" className="btn-primary" disabled={busy || !dirty || over}>{busy ? "Saving…" : "Save"}</button>
-        {saved && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved</p>}
+        <button type="submit" className="btn-primary" disabled={busy || !dirty || over}>{busy ? tx("north.saving") : tx("north.save")}</button>
+        {saved && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}{tx("north.saved")}</p>}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </div>
     </form>
@@ -55,6 +58,7 @@ function fromValues(def: SectionDef, values: SectionValues | undefined): Section
 }
 
 function Field({ id, def, value, onChange, ariaLabel, inherited }: { id: string; def: FieldDef; value: string; onChange: (v: string) => void; ariaLabel?: string; inherited?: string }) {
+  const tx = useText(NORTH_TEXT);
   const placeholder = inherited || undefined;
   if (def.kind === "switch") {
     const on = value !== "off";
@@ -70,7 +74,7 @@ function Field({ id, def, value, onChange, ariaLabel, inherited }: { id: string;
   }
   const invalid = !!def.limit && value.length > def.limit;
   if (def.kind === "text") return <input id={id} className="field h-11 py-0" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder ?? def.placeholder} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
-  return <textarea id={id} className="field resize-none text-ui" rows={def.rows ?? (def.kind === "list" ? 5 : 4)} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder ?? def.placeholder ?? (def.kind === "list" ? "One per line" : undefined)} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
+  return <textarea id={id} className="field resize-none text-ui" rows={def.rows ?? (def.kind === "list" ? 5 : 4)} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder ?? def.placeholder ?? (def.kind === "list" ? tx("north.one-per-line") : undefined)} aria-label={ariaLabel} aria-invalid={invalid || undefined} />;
 }
 
 function Under({ def, value }: { def: FieldDef; value: string }) {

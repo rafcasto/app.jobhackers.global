@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import PageHeader from "@/components/shell/PageHeader";
 import SectionList, { type SectionItem, type SectionRow } from "./SectionList";
+import { useText } from "@/components/text/TextProvider";
+import { NORTH_TEXT } from "@/lib/text/north";
 
 // The one layout behind every sectioned page.
 //
@@ -59,6 +61,7 @@ export default function SectionsPage<K extends string>({
    *  back row and prev / next. "rail" (default): the desktop rail beside the open section. */
   layout?: "rail" | "cards";
 }) {
+  const tx = useText(NORTH_TEXT);
   const progress = sectionsProgress(rows);
   const shown: K = active ?? items[0].key;
   const meta = items.find((s) => s.key === shown) ?? items[0];
@@ -77,7 +80,7 @@ export default function SectionsPage<K extends string>({
   const progressBar = (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm text-jh-mute">{progress.done} of {progress.total} sections</span>
+        <span className="text-sm text-jh-mute">{tx("north.of-sections", { done: String(progress.done), total: String(progress.total) })}</span>
         <span className="font-mono text-xs text-jh-mute" aria-hidden>{progress.pct}%</span>
       </div>
       {/* Information, not a call to action — ink, not red. */}
@@ -98,7 +101,7 @@ export default function SectionsPage<K extends string>({
         {count && <span className="shrink-0 font-mono text-xs text-jh-mute pt-1.5">{count}</span>}
       </header>
       <div className="card p-6">
-        {loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : <div key={`${shown}-${panelKey ?? 0}`}>{panel(shown)}</div>}
+        {loading ? <p className="text-jh-mute animate-pulse">{tx("north.loading")}</p> : <div key={`${shown}-${panelKey ?? 0}`}>{panel(shown)}</div>}
       </div>
     </section>
   );
@@ -111,7 +114,7 @@ export default function SectionsPage<K extends string>({
         {active || items.length === 1 ? (
           <>
             {items.length > 1 && <Link href={backHref} className="-ml-2 inline-flex min-h-[44px] items-center gap-1 px-2 font-display font-semibold text-sm text-jh-mute hover:text-jh-ink">
-              <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden /> All {title} sections
+              <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}{tx("north.all-sections", { title })}
             </Link>}
             {items.length === 1 && lead}
             {sectionView}
@@ -130,7 +133,7 @@ export default function SectionsPage<K extends string>({
               </div>
             )}
             {lead}
-            {loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : <SectionList items={items} rows={rows} variant="cards" label={listLabel} />}
+            {loading ? <p className="text-jh-mute animate-pulse">{tx("north.loading")}</p> : <SectionList items={items} rows={rows} variant="cards" label={listLabel} />}
           </>
         )}
       </div>
@@ -183,7 +186,7 @@ export default function SectionsPage<K extends string>({
               {count && <span className="shrink-0 font-mono text-xs text-jh-mute pt-1.5">{count}</span>}
             </header>
             <div className="card p-6">
-              {loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : <div key={`${shown}-${panelKey ?? 0}`}>{panel(shown)}</div>}
+              {loading ? <p className="text-jh-mute animate-pulse">{tx("north.loading")}</p> : <div key={`${shown}-${panelKey ?? 0}`}>{panel(shown)}</div>}
             </div>
             <nav className="flex items-center justify-between gap-3 md:hidden" aria-label="Neighbouring sections">
               {prev ? <Link href={prev.href} className="btn-secondary btn-sm">← {prev.label}</Link> : <span />}

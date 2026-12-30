@@ -7,12 +7,15 @@ import { paths, useLiveDoc } from "@/lib/firestore/db";
 import { OAUTH_PROVIDERS, PROVIDER_LABEL, connectedAccounts, providerShown, type MailProvider, type MailboxSettings } from "@/lib/mail/types";
 import { connectImap, connectMailbox, disconnectMailbox, setDefaultMailbox } from "@/lib/mail/client";
 import { IMAP_PRESETS, presetFor, type ServerSettings } from "@/lib/mail/presets";
+import { useText } from "@/components/text/TextProvider";
+import { SETTINGS_TEXT } from "@/lib/text/settings";
 
 const fmt = (ms: number | null | undefined) => (ms ? new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 
 // Settings › Email: link Gmail (Outlook and IMAP behind NEXT_PUBLIC_MAIL_PROVIDERS) so Follow-ups can send from your own address and pick up replies on its own.
 // Nothing is ever sent without a click in the composer; replies arrive unclassified and wait for you.
 export default function MailboxCard() {
+  const tx = useText(SETTINGS_TEXT);
   const { user } = useAuth();
   const uid = user?.uid;
   const { data } = useLiveDoc<MailboxSettings>(uid ? paths.mailbox(uid) : null);
@@ -41,8 +44,8 @@ export default function MailboxCard() {
 
   return (
     <section className="space-y-3" aria-labelledby="s-mail">
-      <h2 id="s-mail" className="text-lg">Email</h2>
-      <p className="max-w-prose text-sm text-jh-mute">Send follow-ups from your own address. Replies show up by themselves — even on threads you started outside the app.</p>
+      <h2 id="s-mail" className="text-lg">{tx("settings.email.email")}</h2>
+      <p className="max-w-prose text-sm text-jh-mute">{tx("settings.email.send-follow-ups-from-your-own")}</p>
       <div className="card divide-y divide-jh-line px-5">
         {OAUTH_PROVIDERS.filter((p) => providerShown(p, data)).map((p) => {
           const a = data?.accounts?.[p];
@@ -52,17 +55,17 @@ export default function MailboxCard() {
               <div className="min-w-0">
                 <p className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink">
                   <Mail className={`h-4 w-4 ${a?.email && !a.needsReconnect ? "text-rb-green-dark" : "text-jh-mute"}`} strokeWidth={1.5} aria-hidden />
-                  {PROVIDER_LABEL[p]}{isDefault && <span className="pill-neutral">sends</span>}
+                  {PROVIDER_LABEL[p]}{isDefault && <span className="pill-neutral">{tx("settings.email.sends")}</span>}
                 </p>
                 <p className="truncate text-sm text-jh-mute">
-                  {a?.email ? <>{a.email}{a.needsReconnect ? <span className="text-jh-red"> · needs reconnecting</span> : a.lastSyncAt ? <> · replies checked {fmt(a.lastSyncAt)}{a.lastSyncResult ? ` — ${a.lastSyncResult}` : ""}</> : " · connected"}</> : p === "gmail" ? "Google Workspace or @gmail.com" : "Outlook.com, Hotmail, Microsoft 365"}
+                  {a?.email ? <>{a.email}{a.needsReconnect ? <span className="text-jh-red">{" "}{tx("settings.email.needs-reconnecting")}</span> : a.lastSyncAt ? <>{" "}{tx("settings.email.replies-checked", { date: fmt(a.lastSyncAt) })}{a.lastSyncResult ? ` — ${a.lastSyncResult}` : ""}</> : ` ${tx("settings.email.connected")}`}</> : p === "gmail" ? tx("settings.email.google-workspace-or-gmail-com") : tx("settings.email.outlook-com-hotmail-microsoft-365")}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {a?.email && linked.length > 1 && !isDefault && <button type="button" className="quiet text-sm" disabled={!!busy} onClick={() => user && run(p, () => setDefaultMailbox(user, p))}>Send from this</button>}
+                {a?.email && linked.length > 1 && !isDefault && <button type="button" className="quiet text-sm" disabled={!!busy} onClick={() => user && run(p, () => setDefaultMailbox(user, p))}>{tx("settings.email.send-from-this")}</button>}
                 {a?.email && !a.needsReconnect
-                  ? <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => user && run(p, () => disconnectMailbox(user, p))}>{busy === p ? "Disconnecting…" : "Disconnect"}</button>
-                  : <button type="button" className="btn-primary btn-sm" disabled={!!busy} onClick={() => user && run(p, () => connectMailbox(user, p))}>{busy === p ? "Opening…" : a?.email ? "Reconnect" : "Connect"}</button>}
+                  ? <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => user && run(p, () => disconnectMailbox(user, p))}>{busy === p ? tx("settings.email.disconnecting") : tx("settings.email.disconnect")}</button>
+                  : <button type="button" className="btn-primary btn-sm" disabled={!!busy} onClick={() => user && run(p, () => connectMailbox(user, p))}>{busy === p ? tx("settings.email.opening") : a?.email ? tx("settings.email.reconnect") : tx("settings.email.connect")}</button>}
               </div>
             </div>
           );
@@ -85,6 +88,7 @@ const EMPTY = { email: "", user: "", pass: "", preset: "custom", imap: { host: "
 
 /** Any other mailbox — Yahoo, iCloud, Zoho, Fastmail, a custom domain — over IMAP (read) and SMTP (send). */
 function ImapRow({ data, linkedCount, busy, run }: { data: MailboxSettings | null; linkedCount: number; busy: MailProvider | null; run: (p: MailProvider, fn: () => Promise<unknown>) => Promise<void> }) {
+  const tx = useText(SETTINGS_TEXT);
   const { user } = useAuth();
   const a = data?.accounts?.imap;
   const isDefault = linkedCount > 1 && data?.defaultProvider === "imap";
@@ -117,33 +121,33 @@ function ImapRow({ data, linkedCount, busy, run }: { data: MailboxSettings | nul
         <div className="min-w-0">
           <p className="flex items-center gap-2 font-display text-ui font-semibold text-jh-ink">
             <Mail className={`h-4 w-4 ${a?.email && !a.needsReconnect ? "text-rb-green-dark" : "text-jh-mute"}`} strokeWidth={1.5} aria-hidden />
-            Other mailbox (IMAP/SMTP){isDefault && <span className="pill-neutral">sends</span>}
+            {tx("settings.email.other-mailbox-imap-smtp")}{isDefault && <span className="pill-neutral">{tx("settings.email.sends")}</span>}
           </p>
           <p className="truncate text-sm text-jh-mute">
-            {a?.email ? <>{a.email} · {a.imapHost}{a.needsReconnect ? <span className="text-jh-red"> · password refused — reconnect</span> : a.lastSyncAt ? <> · checked {fmt(a.lastSyncAt)}{a.lastSyncResult ? ` — ${a.lastSyncResult}` : ""}</> : ""}</> : "Yahoo, iCloud, Zoho, Fastmail, AOL, your own domain…"}
+            {a?.email ? <>{a.email} · {a.imapHost}{a.needsReconnect ? <span className="text-jh-red">{" "}{tx("settings.email.password-refused-reconnect")}</span> : a.lastSyncAt ? <>{" "}{tx("settings.email.checked", { date: fmt(a.lastSyncAt) })}{a.lastSyncResult ? ` — ${a.lastSyncResult}` : ""}</> : ""}</> : tx("settings.email.yahoo-icloud-zoho-fastmail-aol-your")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {a?.email && linkedCount > 1 && !isDefault && <button type="button" className="quiet text-sm" disabled={!!busy} onClick={() => user && run("imap", () => setDefaultMailbox(user, "imap"))}>Send from this</button>}
-          {a?.email && <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => user && run("imap", () => disconnectMailbox(user, "imap"))}>{busy === "imap" && !open ? "Disconnecting…" : "Disconnect"}</button>}
-          {(!a?.email || a.needsReconnect) && <button type="button" className={open ? "btn-secondary btn-sm" : "btn-primary btn-sm"} aria-expanded={open} onClick={() => { setOpen(!open); if (a?.email && !f.email) onEmail(a.email); }}>{open ? "Cancel" : a?.email ? "Reconnect" : "Connect"}</button>}
+          {a?.email && linkedCount > 1 && !isDefault && <button type="button" className="quiet text-sm" disabled={!!busy} onClick={() => user && run("imap", () => setDefaultMailbox(user, "imap"))}>{tx("settings.email.send-from-this")}</button>}
+          {a?.email && <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => user && run("imap", () => disconnectMailbox(user, "imap"))}>{busy === "imap" && !open ? tx("settings.email.disconnecting") : tx("settings.email.disconnect")}</button>}
+          {(!a?.email || a.needsReconnect) && <button type="button" className={open ? "btn-secondary btn-sm" : "btn-primary btn-sm"} aria-expanded={open} onClick={() => { setOpen(!open); if (a?.email && !f.email) onEmail(a.email); }}>{open ? tx("settings.email.cancel") : a?.email ? tx("settings.email.reconnect") : tx("settings.email.connect")}</button>}
         </div>
       </div>
       {open && (
         <form onSubmit={submit} className="space-y-4 rounded-sm border border-jh-line p-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div><label className="label" htmlFor="im-email">Email address</label><input id="im-email" type="email" className="field h-11 py-0" value={f.email} onChange={(e) => onEmail(e.target.value.trim())} required autoComplete="email" /></div>
+            <div><label className="label" htmlFor="im-email">{tx("settings.email.email-address")}</label><input id="im-email" type="email" className="field h-11 py-0" value={f.email} onChange={(e) => onEmail(e.target.value.trim())} required autoComplete="email" /></div>
             <div>
-              <label className="label" htmlFor="im-preset">Provider</label>
+              <label className="label" htmlFor="im-preset">{tx("settings.email.provider")}</label>
               <select id="im-preset" className="field h-11 py-0" value={f.preset} onChange={(e) => pick(e.target.value)}>{IMAP_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
             </div>
-            <div><label className="label" htmlFor="im-pass">App password</label><input id="im-pass" type="password" className="field h-11 py-0 font-mono" value={f.pass} onChange={(e) => setF({ ...f, pass: e.target.value })} required autoComplete="off" /></div>
-            <div><label className="label" htmlFor="im-user">Username <span className="font-normal text-jh-mute">(if not the address)</span></label><input id="im-user" className="field h-11 py-0" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} placeholder={f.email} autoComplete="username" /></div>
+            <div><label className="label" htmlFor="im-pass">{tx("settings.email.app-password")}</label><input id="im-pass" type="password" className="field h-11 py-0 font-mono" value={f.pass} onChange={(e) => setF({ ...f, pass: e.target.value })} required autoComplete="off" /></div>
+            <div><label className="label" htmlFor="im-user">{tx("settings.email.username")}{" "}<span className="font-normal text-jh-mute">{tx("settings.email.if-not-the-address")}</span></label><input id="im-user" className="field h-11 py-0" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} placeholder={f.email} autoComplete="username" /></div>
           </div>
-          <p className="text-xs text-jh-mute">{preset.help}{preset.helpUrl && <> <a href={preset.helpUrl} target="_blank" rel="noopener noreferrer" className="link text-xs">Make one</a>.</>} Use an app password, not your normal password.</p>
+          <p className="text-xs text-jh-mute">{preset.help}{preset.helpUrl && <> <a href={preset.helpUrl} target="_blank" rel="noopener noreferrer" className="link text-xs">{tx("settings.email.make-one")}</a>.</>} Use an app password, not your normal password.</p>
           <div className="grid gap-4 sm:grid-cols-2">{srv("imap", "Incoming (IMAP)")}{srv("smtp", "Outgoing (SMTP)")}</div>
           <div className="flex items-center gap-3">
-            <button type="submit" className="btn-primary" disabled={!!busy}>{busy === "imap" ? "Checking both servers…" : "Connect"}</button>
+            <button type="submit" className="btn-primary" disabled={!!busy}>{busy === "imap" ? tx("settings.email.checking-both-servers") : tx("settings.email.connect")}</button>
             <span className="text-xs text-jh-mute">We log in to both servers before saving anything.</span>
           </div>
         </form>
