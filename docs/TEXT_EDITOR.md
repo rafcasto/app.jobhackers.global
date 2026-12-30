@@ -21,7 +21,9 @@ Those documents are server-only; `firestore.rules` already refuses them to brows
 1. List its texts in `lib/text/<page>.ts` and add the list to `TEXT_PAGES` in `lib/text/registry.ts`.
 2. Place them on the map in `lib/text/journey.ts`: add the start of their keys to the page that shows them. Two pages can name the same one. A test fails while a text has no page.
 3. Replace the words in the component with `t("…")`. If a label also goes into a prompt or is saved, leave that use on the original constant.
-4. Add its preview to `components/editor/TextPreview.tsx`. A screen made of a member's own data shows the wording by itself, with a link to the screen (`SCREENS` in `ScreenPreview.tsx`).
+4. Add its preview to `components/editor/TextPreview.tsx`. A screen made of a member's own data shows the wording by itself, with a link to the screen (`SCREENS` in `ScreenPreview.tsx`), unless it has drawn screens.
+
+**Drawn screens** (Board, Application kit, Follow-ups): `npm run sync:previews` draws the real components with a made-up member (`scripts/previews/sample.ts`) in the states listed in `scenes.tsx`, and saves plain HTML with every text marked to `lib/text/previews/`. The app's own code isn't changed for it, and nothing in the result runs or reads data. Run it after changing one of these screens or its wording: `tests/previews.test.ts` fails until you do. To cover another page, add its scenes, a `Page`, and a line in `SnapshotPreview.tsx`.
 
 The editor shows a page at a time, in sections (`lib/text/layout.ts`), and keeps the pieces of a sentence together. That list is read from the components: run `npm run sync:sentences` after changing how a sentence is put together. Changes are saved together or not at all: if someone else changed one of the texts, nothing is saved and the editor asks which version to keep.
 

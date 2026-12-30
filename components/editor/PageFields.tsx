@@ -18,7 +18,7 @@ export default function PageFields({ stop, path, typed, entries, liveOf, valueOf
   turned: Readonly<Record<string, boolean>>; onTurn: (id: string, open: boolean) => void; actions: FieldActions; words: TextMap;
 }) {
   const names = path.split(" › ");
-  const field = (k: string) => <TextField key={k} k={k} typed={typed[k]} entry={entries[k]} live={liveOf(k)} clash={clashes.has(k)} active={active === k} busy={busy} actions={actions} words={active === k ? words : undefined} />;
+  const field = (k: string) => <TextField key={k} k={k} typed={typed[k]} entry={entries[k]} live={liveOf(k)} clash={clashes.has(k)} active={active === k} busy={busy} actions={actions} words={active === k ? words : undefined} stop={stop} />;
   // Enter goes to the next field: a text is one line, so there is nothing else for it to do.
   function onKeyDown(e: React.KeyboardEvent<HTMLElement>) {
     if (e.key !== "Enter" || e.nativeEvent.isComposing || !(e.target instanceof HTMLTextAreaElement)) return;
