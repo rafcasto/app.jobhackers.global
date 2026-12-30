@@ -62,7 +62,7 @@ export default memo(function TextField({ k, typed, entry, live, clash, active, b
             {!isTyped && draft !== undefined && <button type="button" className="quiet !text-xs" disabled={busy} onClick={() => actions.dropDraft(k)}>Discard draft</button>}
             {value !== def.original && <button type="button" className="quiet !text-xs" onClick={() => actions.type(k, (draft ?? live) === def.original ? undefined : def.original)}>Use the original</button>}
             <button type="button" className="quiet !text-xs" aria-expanded={past} onClick={() => setPast(!past)}>{past ? "Hide history" : "History"}</button>
-            <button type="button" className="quiet !text-xs lg:hidden" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? "Hide preview" : "Preview"}</button>
+            {words && <button type="button" className="quiet !text-xs lg:hidden" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? "Hide preview" : "Preview"}</button>}
           </div>
           {past && <History<string> key={entry?.at ?? 0} call={actions.call} id={k} show={(v) => v ?? `${def.original} (original)`} onUse={(v) => { const text = v ?? def.original; actions.type(k, text === (draft ?? live) ? undefined : text); }} />}
           {shown && words && <div className="lg:hidden"><TextPreview textKey={k} text={words} stop={stop} /></div>}

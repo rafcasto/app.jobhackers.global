@@ -99,7 +99,7 @@ export default function TodayView() {
     for (const c of reeval.candidates) out.push({ key: `e:${c.app.id}`, rank: 4, kind: "Re-score", score: c.app.score, href: appHref(c.app.id),
       title: <>{c.app.company} <Sub>— {c.app.role}</Sub></>, detail: `evaluated ${fmtDate(c.evaluated)} · since then: ${c.changedSince.map((x) => `${SOURCE_LABEL[x.source] ?? x.source} (${fmtDate(x.changed)})`).join(", ")}` });
     return out.sort((a, b) => a.rank - b.rank);
-  }, [due, replied, takeHomes, closing, bestFit, reeval]); // eslint-disable-line react-hooks/exhaustive-deps -- draftTo/setters are stable per render
+  }, [due, replied, takeHomes, closing, bestFit, reeval, tx]); // eslint-disable-line react-hooks/exhaustive-deps -- draftTo/setters are stable per render
   const shown = queue.filter((q) => !done.has(q.key));
   const hiddenDone = queue.length - shown.length;
   const hotCount = shown.filter((q) => q.hot).length;

@@ -39,9 +39,12 @@ test("a path names the way to a page, and follows a published rename", () => {
 test("only the editor uses the map and the page layout: no page a member opens imports them", () => {
   const files = ["app", "lib", "components", "extension/src"].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).map((f) => join(d, f))).filter((f) => /\.(tsx?|mjs)$/.test(f));
   const users = (re: RegExp) => files.filter((f) => re.test(readFileSync(f, "utf8"))).sort();
-  assert.deepEqual(users(/["/](journey|layout|sentences|menuPlaces)"/).filter((f) => !f.startsWith("components/editor/")), ["lib/text/layout.ts", "lib/text/menuPlaces.ts"]);
+  assert.deepEqual(users(/["/](journey|layout|sentences|menuPlaces)"/).filter((f) => !f.startsWith("components/editor/")), ["lib/text/inPlace.ts", "lib/text/layout.ts", "lib/text/menuPlaces.ts"]);
+  assert.deepEqual(users(/["/]inPlace"/).filter((f) => !f.startsWith("components/editor/")), []);
   assert.deepEqual(users(/text\/previews\/|scripts\/previews/).filter((f) => !f.startsWith("components/editor/")), []);
-  assert.deepEqual(users(/components\/editor\//).filter((f) => !f.startsWith("components/editor/")), ["app/(app)/editor/page.tsx"]);
+  assert.deepEqual(users(/components\/editor\//).filter((f) => !f.startsWith("components/editor/")), ["app/(app)/editor/page.tsx", "components/AppShell.tsx"]);
+  // The shell has the pencils, fetched only once an editor turns them on.
+  assert.deepEqual(readFileSync("components/AppShell.tsx", "utf8").match(/.*components\/editor\/.*/g), ['const InPlaceEditor = dynamic(() => import("@/components/editor/InPlaceEditor"), { ssr: false });']);
 });
 
 test("a page's sections hold each of its texts once, named, with something open to start", () => {

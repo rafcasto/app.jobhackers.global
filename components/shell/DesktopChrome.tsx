@@ -25,12 +25,14 @@ export function groupTabs(items: readonly TabItem[]): { group: string | null; it
   return out;
 }
 
-export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, bell, search, action, settingsHref = "/settings", settingsActive = false, settingsLabel = "Settings" }: {
+export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, bell, search, action, staff, settingsHref = "/settings", settingsActive = false, settingsLabel = "Settings" }: {
   items: TabItem[]; onSignOut: () => void; signingOut?: boolean; brand: ReactNode; search?: ReactNode;
   /** The notification bell, at the right of the brand. */
   bell?: ReactNode; settingsHref?: string; settingsActive?: boolean;
   /** One button under the search (Add a job). Ink, not red: the page keeps the one red button. */
   action?: ReactNode; settingsLabel?: string;
+  /** Above the account rows, for editors: start editing text in place. */
+  staff?: ReactNode;
 }) {
   const say = useSay();
   return (
@@ -50,6 +52,7 @@ export function DesktopSidebar({ items, onSignOut, signingOut = false, brand, be
           </div>
         ))}
       </nav>
+      {staff}
       {/* Account group — separated from the product nav by a hairline + 16px. Settings is navigation, quieter than the
           pages; Sign out is the exit: an 8px gap so it isn't hit reaching for Settings, red tint on hover. */}
       <div className="mt-auto border-t border-jh-line pt-4" aria-label="Account">
