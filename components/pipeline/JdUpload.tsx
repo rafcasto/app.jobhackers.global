@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Upload } from "lucide-react";
+import { AddingWord as Word } from "@/components/pipeline/Words";
 
 // A job description from a file — for a lead with no posting URL (a referral, a recruiter's email attachment, a PDF
 // someone handed over). The file goes to /api/intake/extract (career-ops' intake.mjs: PDF text layer, .docx paragraphs,
@@ -35,7 +36,7 @@ export default function JdUpload({ user, onText, disabled }: { user: { getIdToke
     <div className="flex flex-wrap items-center gap-2">
       <input ref={input} type="file" accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); }} />
       <button type="button" className="btn-secondary btn-sm" onClick={() => input.current?.click()} disabled={disabled || busy || !user}>
-        <Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? "Reading…" : "Upload the JD (.pdf, .md, .txt, .docx)"}
+        <Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? <Word k="adding.upload.reading" /> : <Word k="adding.upload.upload-the-jd-pdf-md-txt" />}
       </button>
       {note && <span role={note.ok ? "status" : "alert"} className={`text-xs ${note.ok ? "text-jh-mute" : "text-jh-red"}`}>{note.text}</span>}
     </div>

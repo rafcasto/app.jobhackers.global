@@ -67,6 +67,8 @@ const SCREENS: [prefix: string, href: string, name: string][] = [
   ["today.", "/today", "Today"], ["jobs.evaluate.", "/evaluate", "Evaluate"], ["jobs.", "/explore", "Triage"], ["apply.", "/apply", "the Application kit"],
   ["followups.", "/followups", "Follow-ups"], ["interview.", "/interview", "the Interview kit"], ["close.", "/close", "Close the deal"],
   ["board.", "/pipeline", "the Board"], ["analytics.", "/analytics", "Analytics"], ["mail.", "/followups", "Follow-ups"],
+  ["role.workspace.", "/workspace", "New application"], ["role.compare.", "/pipeline/compare", "Compare"], ["role.intros.", "/followups", "Follow-ups, then Contacts,"], ["role.", "/pipeline", "the Board, then a role,"],
+  ["adding.evaluate.", "/pipeline/new", "Evaluate a posting"], ["adding.upload.", "/pipeline/new", "Evaluate a posting"], ["adding.manual.", "/pipeline", "the Board"], ["adding.invite.", "/followups", "Follow-ups"], ["adding.start.", "/today", "Today"], ["adding.capture.", "/capture", "Capture"], ["adding.", "/explore", "Triage"],
   ["records.documents.", "/documents", "Documents"], ["records.preparation.", "/preparation", "Preparation"], ["records.answers.", "/answers", "the Answer library"], ["records.scans.", "/profile/target-companies?section=schedule", "the daily scan"], ["records.", "/pipeline", "the Board, then a role,"],
   ["north.companies.", "/profile/target-companies", "Target companies"], ["north.", "/profile/targets", "Targets"],
   ["artefacts.cv.", "/cv", "the CV page"], ["artefacts.upload.", "/cv", "the CV page"], ["artefacts.", "/artefacts/import", "Import"], ["settings.", "/settings", "Settings"],

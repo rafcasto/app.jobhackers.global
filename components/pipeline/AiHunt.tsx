@@ -11,6 +11,7 @@ import { placeLine } from "@/lib/discover/localBoards";
 import type { ScoreResult } from "@/app/api/discover/score/route";
 import type { Workbook } from "@/lib/pipeline/types";
 import CompanyLogo from "@/components/shell/CompanyLogo";
+import { AddingWord as Word } from "@/components/pipeline/Words";
 
 type Offer = Extract<AiTraceChunk, { kind: "offer" }>["offer"];
 type User = { getIdToken: () => Promise<string> };
@@ -107,7 +108,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
   return (
     <section ref={panel} hidden={!open} className="card scroll-mt-6 p-4" aria-label="AI hunt">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="flex items-center gap-1.5 font-display text-ui font-semibold text-jh-ink"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Search the web with AI</span><span className="block text-sm text-jh-mute">Describe the role in your own words. The AI searches the public web and shows its reasoning as it goes.</span></span>
+        <span><span className="flex items-center gap-1.5 font-display text-ui font-semibold text-jh-ink"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="adding.hunt.search-the-web-with-ai" /></span><span className="block text-sm text-jh-mute"><Word k="adding.hunt.describe-the-role-in-your-own" /></span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
@@ -119,7 +120,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
               className="w-full resize-none bg-transparent text-base leading-relaxed text-jh-body outline-none placeholder:text-jh-mute" />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-jh-mute">Reads the public web — it spends tokens. The Scan above is free.</span>
-              <button type="button" disabled={!intent.trim() || hunting || !user} onClick={() => void hunt()} className="btn-secondary btn-sm">{hunting ? "Hunting…" : "Search the open web"} <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
+              <button type="button" disabled={!intent.trim() || hunting || !user} onClick={() => void hunt()} className="btn-secondary btn-sm">{hunting ? <Word k="adding.hunt.hunting" /> : <Word k="adding.hunt.search-the-open-web" />} <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
@@ -128,12 +129,12 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
               <>
                 <label className="flex items-center gap-2 text-jh-body">
                   <input type="checkbox" checked={local} onChange={(e) => setLocal(e.target.checked)} />
-                  <span>Only roles in <span className="font-medium text-jh-ink">{places.join(" · ")}</span> or remote from there</span>
+                  <span><Word k="adding.hunt.only-roles-in" />{" "}<span className="font-medium text-jh-ink">{places.join(" · ")}</span>{" "}<Word k="adding.hunt.or-remote-from-there" /></span>
                 </label>
-                <Link href="/profile/targets?section=location" className="link text-xs">Change</Link>
+                <Link href="/profile/targets?section=location" className="link text-xs"><Word k="adding.hunt.change" /></Link>
               </>
             ) : (
-              <span className="text-jh-mute">No location set — the hunt leans US unless you name a place. <Link href="/profile/targets?section=location" className="link text-sm">Set your location</Link></span>
+              <span className="text-jh-mute"><Word k="adding.hunt.no-location-set-the-hunt-leans" />{" "}<Link href="/profile/targets?section=location" className="link text-sm"><Word k="adding.hunt.set-your-location" /></Link></span>
             )}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -143,12 +144,12 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
           {(hunting || done) && (
             <div className="space-y-3">
               <p className="text-sm text-jh-ink" role="status">
-                <span className="font-display text-lg">{offers.length > 0 ? `${offers.length} candidate${offers.length === 1 ? "" : "s"}` : hunting ? "Hunting the open web" : "No candidates"}</span>
-                <span className="ml-2 text-jh-mute">{done ? (offers.length ? "found — review them below" : "— try wider words") : offers.length ? "found so far · streaming in" : "casting across the public web…"}</span>
+                <span className="font-display text-lg">{offers.length > 0 ? `${offers.length} candidate${offers.length === 1 ? "" : "s"}` : hunting ? <Word k="adding.hunt.hunting-the-open-web" /> : <Word k="adding.hunt.no-candidates" />}</span>
+                <span className="ml-2 text-jh-mute">{done ? (offers.length ? <Word k="adding.hunt.found-review-them-below" /> : <Word k="adding.hunt.try-wider-words" />) : offers.length ? <Word k="adding.hunt.found-so-far-streaming-in" /> : <Word k="adding.hunt.casting-across-the-public-web" />}</span>
               </p>
               {sentences.length > 0 && (
                 <div className="rounded-sm border border-jh-line">
-                  <p className="flex items-center gap-2 border-b border-jh-line px-3 py-1.5 text-xs font-medium text-jh-ink">{hunting && <span className="h-2 w-2 animate-pulse rounded-full bg-jh-ink" aria-hidden />} Reasoning{hunting ? " live" : ""}</p>
+                  <p className="flex items-center gap-2 border-b border-jh-line px-3 py-1.5 text-xs font-medium text-jh-ink">{hunting && <span className="h-2 w-2 animate-pulse rounded-full bg-jh-ink" aria-hidden />}{" "}<Word k="adding.hunt.reasoning" />{hunting ? " live" : ""}</p>
                   <div className="max-h-52 space-y-1.5 overflow-y-auto px-3 py-2">
                     {sentences.map((s, i) => <p key={`${sentences.length}-${i}`} className={`text-sm leading-relaxed ${i === sentences.length - 1 ? "text-jh-ink" : "text-jh-mute"}`}>{s}</p>)}
                   </div>
@@ -163,7 +164,7 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
                       return (
                         <li key={o.url} className="flex flex-col justify-between rounded-sm border border-jh-line p-3">
                           <div>
-                            <p className="font-medium text-jh-ink">{o.title || "Untitled role"}</p>
+                            <p className="font-medium text-jh-ink">{o.title || <Word k="adding.hunt.untitled-role" />}</p>
                             <p className="flex items-center gap-1.5 text-sm text-jh-body"><CompanyLogo name={o.company} size={16} />{o.company}{o.location ? <span className="text-jh-mute"> · {o.location}</span> : null}</p>
                             {o.why && <p className="mt-2 text-xs text-jh-mute">{o.why}</p>}
                             <p className="mt-2 flex flex-wrap gap-x-2 text-xs text-jh-mute">
@@ -173,18 +174,18 @@ export default function AiHunt({ user, workbook, today, known, places = [], seed
                             </p>
                           </div>
                           <div className="mt-3 flex items-center justify-between gap-2">
-                            <a href={o.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs">Posting <ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>
+                            <a href={o.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs"><Word k="adding.hunt.posting" />{" "}<ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>
                             {st && st !== "adding"
-                              ? <span className="flex items-center gap-1 text-xs text-jh-body"><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> {STATUS_TEXT[st] ?? "Added"}</span>
-                              : <button type="button" onClick={() => void add([o])} disabled={st === "adding"} className="btn-secondary btn-sm">{st === "adding" ? "Scoring…" : "Add to inbox"}</button>}
+                              ? <span className="flex items-center gap-1 text-xs text-jh-body"><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> {STATUS_TEXT[st] ?? <Word k="adding.hunt.added" />}</span>
+                              : <button type="button" onClick={() => void add([o])} disabled={st === "adding"} className="btn-secondary btn-sm">{st === "adding" ? <Word k="adding.hunt.scoring" /> : <Word k="adding.hunt.add-to-inbox" />}</button>}
                           </div>
                         </li>
                       );
                     })}
                   </ul>
                   <div className="flex flex-wrap items-center gap-3">
-                    {notAdded.length > 1 && !hunting && <button type="button" onClick={() => void add(notAdded)} className="btn-secondary btn-sm">Add all {notAdded.length}</button>}
-                    <span className="text-xs text-jh-mute">Every candidate is unverified. Adding runs the posting check and a quick score, one small AI call each — 3.5 or more lands in your <Link href="/explore" className="link text-xs">inbox</Link>, the rest under Needs review.</span>
+                    {notAdded.length > 1 && !hunting && <button type="button" onClick={() => void add(notAdded)} className="btn-secondary btn-sm"><Word k="adding.hunt.add-all" v={{ count: String(notAdded.length) }} /></button>}
+                    <span className="text-xs text-jh-mute">Every candidate is unverified. Adding runs the posting check and a quick score, one small AI call each — 3.5 or more lands in your <Link href="/explore" className="link text-xs">inbox</Link><Word k="adding.hunt.the-rest-under-needs-review" /></span>
                   </div>
                 </>
               )}

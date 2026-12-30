@@ -9,6 +9,8 @@ import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import { STATE_LABEL } from "@/lib/pipeline/stages";
 import { appHref } from "@/lib/pipeline/routes";
 import { fmtReportNum } from "@/lib/pipeline/reportLabel";
+import { useText } from "@/components/text/TextProvider";
+import { ADDING_TEXT } from "@/lib/text/adding";
 
 type Candidate = { appNumber: number; company: string; role: string; status: string; matchConfidence: number; nameScore: number };
 type Signals = { company: string | null; date: string | null; reqId: string | null; platform: string | null; isAIInterviewer: boolean; interviewer: string | null };
@@ -21,6 +23,7 @@ type Analysis = { signals: Signals; classification: "invite" | "rejection" | "un
 // rejection. Upstream's gate decides when one row is clear enough to preselect; otherwise you pick the row (its --id).
 // Zero tokens; nothing changes until you press the button.
 export default function InvitePaste({ pipeline, defaultOpen = false }: { pipeline: Pipeline; defaultOpen?: boolean }) {
+  const tx = useText(ADDING_TEXT);
   const [open, setOpen] = useState(defaultOpen);
   const [text, setText] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -68,33 +71,33 @@ export default function InvitePaste({ pipeline, defaultOpen = false }: { pipelin
   return (
     <section className="card p-4" aria-label="Paste an invite or rejection">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="block font-display text-ui font-semibold text-jh-ink">Paste an invite or rejection</span><span className="block text-sm text-jh-mute">Find the application it belongs to and move it on — no AI, nothing changes until you confirm.</span></span>
+        <span><span className="block font-display text-ui font-semibold text-jh-ink">{tx("adding.invite.paste-an-invite-or-rejection")}</span><span className="block text-sm text-jh-mute">Find the application it belongs to and move it on — no AI, nothing changes until you confirm.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
         <div className="mt-3 space-y-4">
-          <textarea className="field" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the whole email — subject line included, if you have it" aria-label="Invite or rejection email" />
-          <button type="button" onClick={read} disabled={!text.trim()} className="btn-secondary btn-sm">Read it</button>
+          <textarea className="field" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={tx("adding.invite.paste-the-whole-email-subject-line")} aria-label="Invite or rejection email" />
+          <button type="button" onClick={read} disabled={!text.trim()} className="btn-secondary btn-sm">{tx("adding.invite.read-it")}</button>
 
           {analysis && (
             <div className="space-y-4">
               <p className="text-sm text-jh-body">
-                <span className="font-semibold text-jh-ink">{analysis.classification === "invite" ? "An interview invite" : analysis.classification === "rejection" ? "A rejection" : "Neither an invite nor a rejection, as far as the wording shows"}</span>
-                {analysis.phraseStrength && <span className="text-jh-mute"> · {analysis.phraseStrength} wording{analysis.matchedPhrases.length ? ` (“${analysis.matchedPhrases[0]}”)` : ""}</span>}
+                <span className="font-semibold text-jh-ink">{analysis.classification === "invite" ? tx("adding.invite.an-interview-invite") : analysis.classification === "rejection" ? tx("adding.invite.a-rejection") : tx("adding.invite.neither-an-invite-nor-a-rejection")}</span>
+                {analysis.phraseStrength && <span className="text-jh-mute">{" "}{tx("adding.invite.wording", { strength: analysis.phraseStrength })}{analysis.matchedPhrases.length ? ` (“${analysis.matchedPhrases[0]}”)` : ""}</span>}
               </p>
               <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
-                <dt className="text-jh-mute"><label htmlFor="invite-company">Company</label></dt>
-                <dd><input id="invite-company" className="field h-9 py-0" value={company} onChange={(e) => { setCompany(e.target.value); setPicked(null); }} placeholder="Not found in the text — type it" /></dd>
-                {analysis.signals.date && <><dt className="text-jh-mute">Date</dt><dd className="text-jh-ink">{analysis.signals.date}</dd></>}
-                {analysis.signals.platform && <><dt className="text-jh-mute">Platform</dt><dd className="text-jh-ink">{analysis.signals.platform}{analysis.signals.isAIInterviewer ? " — an AI interviewer" : ""}</dd></>}
-                {analysis.signals.interviewer && <><dt className="text-jh-mute">Interviewer</dt><dd className="text-jh-ink">{analysis.signals.interviewer}</dd></>}
-                {analysis.signals.reqId && <><dt className="text-jh-mute">Req id</dt><dd className="font-mono text-jh-ink">{analysis.signals.reqId}</dd></>}
+                <dt className="text-jh-mute"><label htmlFor="invite-company">{tx("adding.invite.company")}</label></dt>
+                <dd><input id="invite-company" className="field h-9 py-0" value={company} onChange={(e) => { setCompany(e.target.value); setPicked(null); }} placeholder={tx("adding.invite.not-found-in-the-text-type")} /></dd>
+                {analysis.signals.date && <><dt className="text-jh-mute">{tx("adding.invite.date")}</dt><dd className="text-jh-ink">{analysis.signals.date}</dd></>}
+                {analysis.signals.platform && <><dt className="text-jh-mute">{tx("adding.invite.platform")}</dt><dd className="text-jh-ink">{analysis.signals.platform}{analysis.signals.isAIInterviewer ? ` ${tx("adding.invite.an-ai-interviewer")}` : ""}</dd></>}
+                {analysis.signals.interviewer && <><dt className="text-jh-mute">{tx("adding.invite.interviewer")}</dt><dd className="text-jh-ink">{analysis.signals.interviewer}</dd></>}
+                {analysis.signals.reqId && <><dt className="text-jh-mute">{tx("adding.invite.req-id")}</dt><dd className="font-mono text-jh-ink">{analysis.signals.reqId}</dd></>}
               </dl>
               {analysis.constraints.length > 0 && <p className="flex flex-wrap gap-1.5">{analysis.constraints.map((c) => <span key={c.key} className="rounded-full border border-jh-line px-2 py-0.5 font-mono text-xs text-jh-body" title={c.detail}>{c.tag}</span>)}</p>}
 
               <div className="space-y-2">
-                <p className="section-label">Which application</p>
-                {candidates.length === 0 ? <p className="text-sm text-jh-mute">No application at {company.trim() || "that company"} on your tracker.</p> : (
+                <p className="section-label">{tx("adding.invite.which-application")}</p>
+                {candidates.length === 0 ? <p className="text-sm text-jh-mute">{tx("adding.invite.no-application-at")}{" "}{company.trim() || tx("adding.invite.that-company")}{" "}{tx("adding.invite.on-your-tracker")}</p> : (
                   <ul className="space-y-1">
                     {candidates.map((c) => {
                       const app = appOf(c.appNumber);
@@ -104,22 +107,22 @@ export default function InvitePaste({ pipeline, defaultOpen = false }: { pipelin
                             <input type="radio" name="invite-target" checked={picked === c.appNumber} onChange={() => setPicked(c.appNumber)} />
                             <span className="min-w-0 flex-1 truncate"><span className="text-jh-ink">{c.company}</span> <span className="text-jh-mute">— {c.role} · {c.status}</span></span>
                             {app && typeof app.reportNum === "number" && <span className="font-mono text-xs text-jh-mute">{fmtReportNum(app.reportNum)}</span>}
-                            {app && <Link href={appHref(app.id)} className="quiet text-xs">open</Link>}
+                            {app && <Link href={appHref(app.id)} className="quiet text-xs">{tx("adding.invite.open")}</Link>}
                           </label>
                         </li>
                       );
                     })}
                   </ul>
                 )}
-                {gate?.error && candidates.length > 0 && !gate.target && <p className="text-xs text-jh-mute">{candidates.length > 1 ? "Several applications match — pick the one this is about." : "Not clear enough to pick for you — choose it if it's right."}</p>}
+                {gate?.error && candidates.length > 0 && !gate.target && <p className="text-xs text-jh-mute">{candidates.length > 1 ? tx("adding.invite.several-applications-match-pick-the-one") : tx("adding.invite.not-clear-enough-to-pick-for")}</p>}
               </div>
 
               {to && (
                 <div className="flex flex-wrap items-center gap-3">
                   <button type="button" onClick={() => void apply()} disabled={!target || busy || appOf(target.appNumber)?.state === to} className="btn-primary btn-sm">
-                    {busy ? "Moving…" : `Move to ${STATE_LABEL[to]}`}
+                    {busy ? tx("adding.invite.moving") : tx("adding.invite.move-to", { to: STATE_LABEL[to] })}
                   </button>
-                  {target && ["rejected", "discarded", "skip"].includes(appOf(target.appNumber)?.state ?? "") && to === "interview" && <span className="text-xs text-jh-mute">This reopens a closed application.</span>}
+                  {target && ["rejected", "discarded", "skip"].includes(appOf(target.appNumber)?.state ?? "") && to === "interview" && <span className="text-xs text-jh-mute">{tx("adding.invite.this-reopens-a-closed-application")}</span>}
                 </div>
               )}
               {done && <p role="status" className="flex items-center gap-1.5 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {done}</p>}
@@ -127,14 +130,14 @@ export default function InvitePaste({ pipeline, defaultOpen = false }: { pipelin
               {draft && !draft.skipped && draft.body && (
                 <div className="space-y-2 rounded-sm border border-jh-line p-3">
                   <div className="flex items-center justify-between gap-3">
-                    <p className="section-label">Before the interview — a clarification email</p>
-                    <button type="button" onClick={() => { void navigator.clipboard.writeText(`Subject: ${draft.subject}\n\n${draft.body}`).then(() => setCopied(true)); }} className="quiet inline-flex items-center gap-1 text-xs">{copied ? <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> : <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />} {copied ? "Copied" : "Copy"}</button>
+                    <p className="section-label">{tx("adding.invite.before-the-interview-a-clarification-email")}</p>
+                    <button type="button" onClick={() => { void navigator.clipboard.writeText(`Subject: ${draft.subject}\n\n${draft.body}`).then(() => setCopied(true)); }} className="quiet inline-flex items-center gap-1 text-xs">{copied ? <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> : <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />} {copied ? tx("adding.invite.copied") : tx("adding.invite.copy")}</button>
                   </div>
                   <p className="text-sm font-medium text-jh-ink">{draft.subject}</p>
                   <pre className="whitespace-pre-wrap font-body text-sm text-jh-body">{draft.body}</pre>
                 </div>
               )}
-              {draft?.skipped && draft.skipReason && <p className="text-xs text-jh-mute">No clarification email: {draft.skipReason}.</p>}
+              {draft?.skipped && draft.skipReason && <p className="text-xs text-jh-mute">{tx("adding.invite.no-clarification-email", { reason: draft.skipReason })}</p>}
             </div>
           )}
         </div>

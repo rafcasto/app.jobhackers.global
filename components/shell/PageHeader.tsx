@@ -11,8 +11,8 @@ import { sayCrumb } from "@/lib/text/menu";
 // below the text instead of squeezing it into a sliver beside the buttons.
 export default function PageHeader({ eyebrow, title, intro, actions, className = "" }: {
   eyebrow?: string;
-  title: string;
-  intro?: string;
+  title: ReactNode;
+  intro?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {

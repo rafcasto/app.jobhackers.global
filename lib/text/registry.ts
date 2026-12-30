@@ -1,3 +1,4 @@
+import { ADDING_TEXT } from "./adding";
 import { ANALYTICS_TEXT } from "./analytics";
 import { APPLY_TEXT } from "./apply";
 import { ARTEFACTS_TEXT } from "./artefacts";
@@ -14,6 +15,7 @@ import { MENU_TEXT } from "./menu";
 import { NORTH_TEXT } from "./north";
 import { ARTEFACT_SECTIONS, NORTH_SECTIONS } from "./sections";
 import { RECORDS_TEXT } from "./records";
+import { ROLE_TEXT } from "./role";
 import { SETTINGS_TEXT } from "./settings";
 import { STEP_TEXT } from "./steps";
 import { TODAY_TEXT } from "./today";
@@ -34,6 +36,8 @@ export const TEXT_PAGES = [
   { key: "interview", label: "Interview kit", defs: INTERVIEW_TEXT as TextDefs },
   { key: "close", label: "Close the deal", defs: CLOSE_TEXT as TextDefs },
   { key: "board", label: "Board and roles", defs: BOARD_TEXT as TextDefs },
+  { key: "role", label: "Role page and Compare", defs: ROLE_TEXT as TextDefs },
+  { key: "adding", label: "Adding and scoring roles", defs: ADDING_TEXT as TextDefs },
   { key: "analytics", label: "Analytics", defs: ANALYTICS_TEXT as TextDefs },
   { key: "mail", label: "Mail and follow-up forms", defs: MAIL_TEXT as TextDefs },
   { key: "records", label: "Documents and checklists", defs: RECORDS_TEXT as TextDefs },

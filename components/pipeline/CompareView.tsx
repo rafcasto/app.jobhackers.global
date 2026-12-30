@@ -13,6 +13,7 @@ import type { Workbook } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import { runMode } from "@/lib/modes/client";
 import { EmptyState, Mono, Report, ScoreMark, SectionHeading, fmtDate } from "./shared";
+import { RoleWord as Word } from "@/components/pipeline/Words";
 
 // career-ops' Compare (web /pipeline/compare) and ofertas mode: up to three evaluated applications side by side —
 // score, legitimacy, status, date, archetype, then each report's Role Summary rows aligned — and, on request, the
@@ -52,15 +53,15 @@ export default function CompareView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Pipeline" title="Compare" intro={`Up to ${COMPARE_MAX} evaluated applications side by side, then a ranking: ten weighted dimensions scored against your own targets.`}
-        actions={<Link href="/pipeline?tab=tracked" className="quiet">Pipeline</Link>} />
+      <PageHeader eyebrow="Pipeline" title={<Word k="role.compare.compare" />} intro={<Word k="role.compare.up-to-evaluated-applications-side-by" v={{ limit: String(COMPARE_MAX) }} />}
+        actions={<Link href="/pipeline?tab=tracked" className="quiet"><Word k="role.compare.pipeline" /></Link>} />
 
-      {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : evaluated.length < 2 ? (
-        <div className="card p-6"><EmptyState title="Nothing to compare yet" body="Compare needs at least two evaluated applications. Evaluate a posting from your inbox first." action={<Link href="/explore" className="btn-secondary btn-sm">Open inbox</Link>} /></div>
+      {p.loading ? <p className="text-jh-mute animate-pulse"><Word k="role.compare.loading" /></p> : evaluated.length < 2 ? (
+        <div className="card p-6"><EmptyState title={<Word k="role.compare.nothing-to-compare-yet" />} body={<Word k="role.compare.compare-needs-at-least-two-evaluated" />} action={<Link href="/explore" className="btn-secondary btn-sm"><Word k="role.compare.open-inbox" /></Link>} /></div>
       ) : (
         <>
           <section className="space-y-3" aria-label="Choose applications">
-            <SectionHeading count={`${chosen.length} of ${COMPARE_MAX}`}>Choose up to {COMPARE_MAX}</SectionHeading>
+            <SectionHeading count={`${chosen.length} of ${COMPARE_MAX}`}><Word k="role.compare.choose-up-to" v={{ limit: String(COMPARE_MAX) }} /></SectionHeading>
             <ol className="rows">
               {evaluated.slice(0, 40).map((a) => {
                 const on = ids.includes(a.id);
@@ -80,7 +81,7 @@ export default function CompareView() {
 
           {chosen.length >= 2 && (
             <section className="space-y-3" aria-label="Side by side">
-              <SectionHeading right={<button type="button" onClick={rank} disabled={running} className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {running ? "Ranking…" : ranking ? "Rank again" : "Rank these roles"}</button>}>Side by side</SectionHeading>
+              <SectionHeading right={<button type="button" onClick={rank} disabled={running} className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {running ? <Word k="role.compare.ranking" /> : ranking ? <Word k="role.compare.rank-again" /> : <Word k="role.compare.rank-these-roles" />}</button>}><Word k="role.compare.side-by-side" /></SectionHeading>
               <div className="card overflow-x-auto p-0">
                 <table className="w-full min-w-[36rem] text-sm">
                   <thead>
@@ -109,8 +110,8 @@ export default function CompareView() {
               {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
               {(ranking || running) && (
                 <div className="card p-6">
-                  <p className="section-label mb-2 flex items-center gap-2"><Scale className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Role ranking</p>
-                  {ranking ? <Report markdown={ranking} /> : <p className="text-jh-mute animate-pulse">Scoring ten dimensions…</p>}
+                  <p className="section-label mb-2 flex items-center gap-2"><Scale className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="role.compare.role-ranking" /></p>
+                  {ranking ? <Report markdown={ranking} /> : <p className="text-jh-mute animate-pulse"><Word k="role.compare.scoring-ten-dimensions" /></p>}
                 </div>
               )}
             </section>

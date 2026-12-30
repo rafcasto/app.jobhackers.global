@@ -103,7 +103,7 @@ export const useSheetFixed = () => useContext(InlineCtx) === "fixed";
 export function Sheet({
   title, onClose, children, size = "md", eyebrow, description, onBack, headerActions, footer, dirty = false, viewKey, bodyClassName = "", dock,
 }: {
-  title: string;
+  title: ReactNode;
   /** Called with why — Esc, a backdrop click, or the × — so a caller can step back instead of closing. */
   onClose: (reason: SheetCloseReason) => void;
   children: ReactNode;
@@ -111,7 +111,7 @@ export function Sheet({
   size?: SheetSize;
   /** Small uppercase line above the title — a step ("Step 1 of 3") or a parent record (company). */
   eyebrow?: string;
-  description?: string;
+  description?: ReactNode;
   /** Renders a ← button; use when the sheet swaps views in place instead of nesting. */
   onBack?: () => void;
   headerActions?: ReactNode;
@@ -276,8 +276,8 @@ export function Sheet({
 // ONE footer system: primary on the right (top on mobile), secondary as a ghost,
 // optional destructive action pushed to the far left. The primary can submit a form
 // that lives in the body via `form={id}` so it stays sticky.
-export interface FooterAction { label: string; onClick?: () => void; disabled?: boolean }
-export interface FooterPrimary extends FooterAction { form?: string; busy?: boolean; busyLabel?: string }
+export interface FooterAction { label: ReactNode; onClick?: () => void; disabled?: boolean }
+export interface FooterPrimary extends FooterAction { form?: string; busy?: boolean; busyLabel?: ReactNode }
 
 export function SheetFooter({ primary, secondary, danger }: {
   primary: FooterPrimary; secondary?: FooterAction; danger?: FooterAction;

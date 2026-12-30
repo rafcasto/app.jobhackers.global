@@ -7,6 +7,7 @@ import { STATE_LABEL, type ApplicationState } from "@/lib/pipeline/stages";
 import JdUpload from "./JdUpload";
 import MarketSwitch from "./MarketSwitch";
 import { defaultMarket, type Market } from "@/lib/pipeline/market";
+import { AddingWord as Word } from "@/components/pipeline/Words";
 
 const START_STATES: ApplicationState[] = ["discovered", "evaluated", "applied"];
 /** Triage reads at least this much posting text (lib/server/triage.ts' MIN_JD_CHARS). */
@@ -44,27 +45,27 @@ export default function AddApplicationSheet({ uid, user, today, onClose, onAdded
   }
 
   return (
-    <Sheet title="Add application" eyebrow="Pipeline" onClose={onClose} dirty={dirty} footer={<SheetFooter primary={{ label: "Add", form: "add-app", busy, busyLabel: "Adding…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
+    <Sheet title={<Word k="adding.manual.add-application" />} eyebrow="Pipeline" onClose={onClose} dirty={dirty} footer={<SheetFooter primary={{ label: <Word k="adding.manual.add" />, form: "add-app", busy, busyLabel: <Word k="adding.manual.adding" /> }} secondary={{ label: <Word k="adding.manual.cancel" />, onClick: onClose }} />}>
       <form id="add-app" onSubmit={submit} className="space-y-4">
-        <div><label className="label" htmlFor="a-company">Company</label><input id="a-company" className="field h-11 py-0" value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} required autoFocus /></div>
-        <div><label className="label" htmlFor="a-role">Role</label><input id="a-role" className="field h-11 py-0" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} required /></div>
-        <div><label className="label" htmlFor="a-url">Posting URL</label><input id="a-url" className="field h-11 py-0" type="url" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https:// — leave blank for an offline lead" /></div>
+        <div><label className="label" htmlFor="a-company"><Word k="adding.manual.company" /></label><input id="a-company" className="field h-11 py-0" value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} required autoFocus /></div>
+        <div><label className="label" htmlFor="a-role"><Word k="adding.manual.role" /></label><input id="a-role" className="field h-11 py-0" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })} required /></div>
+        <div><label className="label" htmlFor="a-url"><Word k="adding.manual.posting-url" /></label><input id="a-url" className="field h-11 py-0" type="url" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https:// — leave blank for an offline lead" /></div>
         <div>
-          <label className="label" htmlFor="a-jd">The posting</label>
+          <label className="label" htmlFor="a-jd"><Word k="adding.manual.the-posting" /></label>
           <div className="mb-2"><JdUpload user={user} onText={(text) => setF((cur) => ({ ...cur, jd: text }))} disabled={busy} /></div>
           <textarea id="a-jd" className="field resize-none text-ui" rows={8} value={f.jd} onChange={(e) => setF({ ...f, jd: e.target.value })} placeholder="No URL? Upload the job description, or paste it here — title, company, the full description." />
           <p className="mt-1 text-xs text-jh-mute">
-            {jd && jd.length < MIN_JD_CHARS ? `The quick score needs at least ${MIN_JD_CHARS} characters of the posting — this has ${jd.length}.` : willTriage ? "A quick score runs against your profile as soon as it's added. Evaluate from the row for the full report." : "Optional. With the posting here, a quick score runs straight away and Evaluate reads it."}
+            {jd && jd.length < MIN_JD_CHARS ? <Word k="adding.manual.the-quick-score-needs-at-least" v={{ minimum: String(MIN_JD_CHARS), count: String(jd.length) }} /> : willTriage ? <Word k="adding.manual.a-quick-score-runs-against-your" /> : <Word k="adding.manual.optional-with-the-posting-here-a" />}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><label className="label" htmlFor="a-industry">Industry</label><input id="a-industry" className="field h-11 py-0" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} /></div>
-          <div><label className="label" htmlFor="a-source">Source</label><input id="a-source" className="field h-11 py-0" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} placeholder="Seek · LinkedIn · referral" /></div>
-          <div><label className="label" htmlFor="a-score">Score (1–5)</label><input id="a-score" className="field h-11 py-0 font-mono" inputMode="decimal" value={f.score} onChange={(e) => setF({ ...f, score: e.target.value })} placeholder="4.2" /><p className="mt-1 text-xs text-jh-mute">4.0 is the apply line.</p></div>
-          <div><label className="label" htmlFor="a-state">Starts as</label><select id="a-state" className="field h-11 py-0" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value as ApplicationState })}>{START_STATES.map((s) => <option key={s} value={s}>{STATE_LABEL[s]}</option>)}</select></div>
+          <div><label className="label" htmlFor="a-industry"><Word k="adding.manual.industry" /></label><input id="a-industry" className="field h-11 py-0" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} /></div>
+          <div><label className="label" htmlFor="a-source"><Word k="adding.manual.source" /></label><input id="a-source" className="field h-11 py-0" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} placeholder="Seek · LinkedIn · referral" /></div>
+          <div><label className="label" htmlFor="a-score"><Word k="adding.manual.score-1-5" /></label><input id="a-score" className="field h-11 py-0 font-mono" inputMode="decimal" value={f.score} onChange={(e) => setF({ ...f, score: e.target.value })} placeholder="4.2" /><p className="mt-1 text-xs text-jh-mute"><Word k="adding.manual.4-0-is-the-apply-line" /></p></div>
+          <div><label className="label" htmlFor="a-state"><Word k="adding.manual.starts-as" /></label><select id="a-state" className="field h-11 py-0" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value as ApplicationState })}>{START_STATES.map((s) => <option key={s} value={s}>{STATE_LABEL[s]}</option>)}</select></div>
         </div>
-        <div role="group" aria-labelledby="a-market"><p id="a-market" className="label">Market</p><MarketSwitch value={market} onChange={setMarket} hint /></div>
-        <div><label className="label" htmlFor="a-at">On</label><input id="a-at" type="date" className="field h-11 py-0" value={f.at} max={today} onChange={(e) => setF({ ...f, at: e.target.value })} /></div>
+        <div role="group" aria-labelledby="a-market"><p id="a-market" className="label"><Word k="adding.manual.market" /></p><MarketSwitch value={market} onChange={setMarket} hint /></div>
+        <div><label className="label" htmlFor="a-at"><Word k="adding.manual.on" /></label><input id="a-at" type="date" className="field h-11 py-0" value={f.at} max={today} onChange={(e) => setF({ ...f, at: e.target.value })} /></div>
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </form>
     </Sheet>
