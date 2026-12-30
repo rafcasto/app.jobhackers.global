@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { createElement, type FunctionComponent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import LoginCard from "../components/access/LoginCard";
@@ -25,13 +26,13 @@ test("no original has the characters the marks are made of", () => {
   for (const [k, d] of Object.entries(ALL_TEXT)) assert.equal(bare(d.original), d.original, k);
 });
 
-test("only Today and the menu are marked; a draft shows in place of what is published", () => {
+test("every signed-in page is marked, the ones before sign-in are not; a draft shows in place of what is published", () => {
   const say = markedSay({ "today.log": "Note it", "board.x": "no" });
   const shown = say("today.log", "Log"), [m] = marksIn(shown);
   assert.deepEqual([keyAt(m.n), bare(shown)], ["today.log", "Note it"]);
   assert.equal(bare(say("menu.row.board", "My roles")), "My roles");
-  for (const k of ["login.title", "kit.cover.x", "menu.row.editor"]) assert.equal(say(k, "Words"), "Words", k);
-  assert.ok(hasPencil("adding.start.finish-setting-up") && !hasPencil("adding.inbox.x"));
+  for (const k of ["login.title", "landing.hero.title", "menu.row.editor"]) assert.equal(say(k, "Words"), "Words", k);
+  assert.deepEqual([...new Set(Object.keys(ALL_TEXT).filter((k) => !hasPencil(k)).map((k) => k.split(".")[0]))].sort(), ["invite", "landing", "login", "password"]);
 });
 
 test("without the editor nothing is marked", () => {
@@ -40,11 +41,30 @@ test("without the editor nothing is marked", () => {
   assert.ok(!hasMark(renderToStaticMarkup(createElement(TextProvider as FunctionComponent<{ text: object }>, { text: {} }, card))));
 });
 
-test("the screens with pencils save and send none of the wording they show", () => {
-  for (const f of ["pipeline/TodayView", "pipeline/OnboardingBanner", "shell/DesktopChrome", "shell/MobileChrome", "shell/SectionTabs", "shell/PageHeader"]) {
-    const src = readFileSync(`components/${f}.tsx`, "utf8");
-    for (const m of src.matchAll(/\b(mergeDoc|setItem|createDoc|patchDoc|fetch|runMode)\(([^;]*)/g)) assert.doesNotMatch(m[2], /\b(tx|say)\(/, f);
+/** What is between the bracket at `from` and its partner. */
+function inside(src: string, from: number): string {
+  let depth = 0, i = from;
+  do { if (src[i] === "(") depth++; else if (src[i] === ")") depth--; i++; } while (depth && i < src.length);
+  return src.slice(from, i);
+}
+
+test("no screen saves, sends, copies, compares or keeps the wording it shows", () => {
+  const files = ["app", "components"].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).map((f) => join(d, f))).filter((f) => f.endsWith(".tsx") && !/components\/(editor|landing|access)\//.test(f));
+  let read = 0;
+  for (const f of files) {
+    const src = readFileSync(f, "utf8");
+    if (!/useText\(|useSay\(/.test(src)) continue;
+    read++;
+    for (const m of src.matchAll(/\b(mergeDoc|replaceDoc|createDoc|patchDoc|patchFromCurrent|setItem|writeText|fetch|call|stringify|runMode|useState|useRef)(?:<[^()]*>)?\(/g))
+      assert.doesNotMatch(inside(src, m.index + m[0].length - 1), /\b(tx|say)\(/, `${f}: ${m[1]}`);
+    assert.doesNotMatch(src, /\b(tx|say)\("[^"]+"\)\s*(===|!==|\.\w)|(===|!==)\s*(tx|say)\(/, f);
+    // What a screen keeps between draws must follow the wording.
+    for (const m of src.matchAll(/\buseMemo(?:<[^()]*>)?\(/g)) {
+      const memo = inside(src, m.index + m[0].length - 1), deps = memo.slice(memo.lastIndexOf("["));
+      for (const w of ["tx", "say"]) if (new RegExp(`\\b${w}\\(|, ${w}\\)`).test(memo)) assert.match(deps, new RegExp(`\\b${w}\\b`), `${f}: useMemo`);
+    }
   }
+  assert.ok(read > 40);
   // The app's search compares names, so it reads them without marks.
   assert.match(readFileSync("components/AppShell.tsx", "utf8"), /allPages\(isAdmin, isEditor, published\)/);
 });

@@ -15,9 +15,10 @@ export default function SectionPanel({ def, values, onSave, under, inherited }: 
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // When the saved values change under the editor (a save, an intake apply), the draft resets to them.
+  // When the saved values change under the editor (a save, an intake apply), the draft resets to them. A reworded label
+  // is the same section: it must not cost a member what they have typed.
   const [seen, setSeen] = useState({ def, values });
-  if (seen.def !== def || seen.values !== values) { setSeen({ def, values }); setDraft(fromValues(def, values)); }
+  if (seen.def.key !== def.key || seen.values !== values) { setSeen({ def, values }); setDraft(fromValues(def, values)); }
 
   const dirty = def.fields.some((f) => (draft[f.key] ?? "") !== (values?.[f.key] ?? ""));
   const over = def.fields.some((f) => f.limit && (draft[f.key] ?? "").length > f.limit);

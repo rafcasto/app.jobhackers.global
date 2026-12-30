@@ -18,7 +18,7 @@ export default function EditorPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Editor" intro="Change the words members read. How the app works stays the same."
-        actions={<button type="button" className="btn-secondary btn-sm" onClick={() => { setEditMode(true); router.push(TODAY_HREF); }}>Edit Today and the menu in place</button>} />
+        actions={<button type="button" className="btn-secondary btn-sm" onClick={() => { setEditMode(true); router.push(TODAY_HREF); }}>Edit on the pages</button>} />
       <EditorView />
     </div>
   );

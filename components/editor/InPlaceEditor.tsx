@@ -25,11 +25,13 @@ interface Box { key: string; value?: string; twins: readonly string[]; follow: b
 let left: Box | null = null;
 const texts = (n: number) => `${n} text${n === 1 ? "" : "s"}`;
 
-/** The part of `r` that its scrolling or cut-off parents let through. */
-function clip(r: Rect, el: Element): Rect {
+/** The part of `r` that its scrolling or cut-off parents let through; null when one of them is see-through (it shows on hover). */
+function clip(r: Rect, el: Element): Rect | null {
   let { left, top, right, bottom } = r;
   for (let up: Element | null = el; up && up !== document.body; up = up.parentElement) {
-    if (getComputedStyle(up).overflow === "visible") continue;
+    const style = getComputedStyle(up);
+    if (style.opacity === "0") return null;
+    if (style.overflow === "visible") continue;
     const c = up.getBoundingClientRect();
     left = Math.max(left, c.left); top = Math.max(top, c.top); right = Math.min(right, c.right); bottom = Math.min(bottom, c.bottom);
   }
@@ -38,17 +40,18 @@ function clip(r: Rect, el: Element): Rect {
 
 /** Every editable text a person can see right now. Not one behind a sheet, scrolled away or cut off. */
 function look(): Spot[] {
-  const spots: Spot[] = [], count = new Map<string, number>(), listed = new Map<Element, Set<string>>();
+  const spots: Spot[] = [], count = new Map<string, number>(), had = new Map<Element, Set<string>>();
   const add = (n: number, words: string, el: Element, box: Rect, corner: boolean) => {
     const key = keyAt(n);
-    if (!key) return;
+    if (!key || box.bottom < 0 || box.top > window.innerHeight) return;
+    // The same words on every row or card are one text: one pencil in each part of the screen.
+    const part = el.closest("nav, aside, main, [role=dialog]") ?? document.body, got = had.get(part) ?? new Set<string>();
+    if (got.has(key)) return;
     const rect = clip(box, el);
-    if (rect.right - rect.left < 4 || rect.bottom - rect.top < 4) return;
+    if (!rect || rect.right - rect.left < 4 || rect.bottom - rect.top < 4) return;
     const top = document.elementsFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2).find((e) => !e.closest("[data-pencil]"));
     if (!top || !(el.contains(top) || top.contains(el))) return;
-    // The same words on every row of a list are one text: one pencil.
-    const list = el.closest("ol, ul, table");
-    if (list) { const had = listed.get(list) ?? new Set(); if (had.has(key)) return; listed.set(list, had.add(key)); }
+    had.set(part, got.add(key));
     const nth = count.get(key) ?? 0;
     count.set(key, nth + 1);
     spots.push({ id: `${key}:${nth}`, key, words, rect, x: rect.right + (corner ? 6 : 13), y: corner ? rect.top - 5 : (rect.top + rect.bottom) / 2 });
@@ -56,7 +59,7 @@ function look(): Spot[] {
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const node = walk.currentNode as Text, el = node.parentElement;
-    if (!el || !hasMark(node.data) || el.closest("script, style")) continue;
+    if (!el || !hasMark(node.data) || el.closest("script, style, option")) continue;
     for (const m of marksIn(node.data)) {
       const range = document.createRange();
       range.setStart(node, m.start); range.setEnd(node, m.end);
@@ -66,8 +69,14 @@ function look(): Spot[] {
     }
   }
   for (const el of document.body.querySelectorAll("[title], [placeholder], a[aria-label], button[aria-label]")) for (const name of ["title", "placeholder", "aria-label"]) {
+    if (name === "placeholder" && (el as HTMLInputElement).value) continue; // not showing
     const value = el.getAttribute(name);
     if (value && hasMark(value)) for (const m of marksIn(value)) add(m.n, bare(value.slice(m.start, m.end)), el, el.getBoundingClientRect(), true);
+  }
+  // A closed list shows one choice: the pencil is for that one.
+  for (const el of document.body.querySelectorAll("select")) {
+    const value = el.selectedOptions[0]?.text ?? "";
+    for (const m of marksIn(value)) add(m.n, bare(value.slice(m.start, m.end)), el, el.getBoundingClientRect(), true);
   }
   // Never over the next words: up to the corner instead.
   for (const s of spots) {
@@ -138,6 +147,20 @@ export default function InPlaceEditor({ onDone }: { onDone: () => void }) {
     return () => { cancelAnimationFrame(frame); seen.disconnect(); sized.disconnect(); window.removeEventListener("scroll", again, true); window.removeEventListener("resize", again); document.removeEventListener("transitionend", again); };
   }, []);
 
+  // An open menu closes at a press outside it, and a sheet keeps Tab and Escape to itself: neither hears about ours. Copied
+  // words leave their marks behind.
+  useEffect(() => {
+    const own = layer.current, stop = (e: Event) => e.stopPropagation();
+    const press = (e: Event) => { e.stopPropagation(); if ((e.target as Element).closest("[data-pencil]")) e.preventDefault(); };
+    const copy = (e: ClipboardEvent) => {
+      const words = document.getSelection()?.toString() ?? "";
+      if (!hasMark(words) || !e.clipboardData) return;
+      e.clipboardData.setData("text/plain", bare(words)); e.preventDefault();
+    };
+    own?.addEventListener("pointerdown", stop); own?.addEventListener("mousedown", press); document.addEventListener("copy", copy);
+    return () => { own?.removeEventListener("pointerdown", stop); own?.removeEventListener("mousedown", press); document.removeEventListener("copy", copy); };
+  }, []);
+
   const open = box?.key;
   const ready = !!entries;
   useEffect(() => {
@@ -200,13 +223,13 @@ export default function InPlaceEditor({ onDone }: { onDone: () => void }) {
 
   return createPortal(
     <div ref={layer}>
-      {entries && marked && <div aria-hidden data-pencil className="pointer-events-none fixed z-[44] rounded-xs ring-2 ring-jh-red/60" style={{ left: marked.rect.left - 3, top: marked.rect.top - 2, width: marked.rect.right - marked.rect.left + 6, height: marked.rect.bottom - marked.rect.top + 4 }} />}
+      {entries && marked && <div aria-hidden data-pencil className="pointer-events-none fixed z-[84] rounded-xs ring-2 ring-jh-red/60" style={{ left: marked.rect.left - 3, top: marked.rect.top - 2, width: marked.rect.right - marked.rect.left + 6, height: marked.rect.bottom - marked.rect.top + 4 }} />}
       {entries && spots.map((s) => {
         const pending = entries[s.key]?.draft !== undefined || (box?.key === s.key && dirty);
         return (
           <button key={s.id} type="button" data-pencil aria-label={`Edit “${s.words}”${pending ? ", not published" : ""}`} title={`Edit “${s.words}”`} style={{ left: s.x, top: s.y }}
             onClick={(e) => edit(s, e.currentTarget)} onPointerEnter={() => setOver(s.id)} onPointerLeave={() => setOver(null)} onFocus={() => setOver(s.id)} onBlur={() => setOver(null)}
-            className="group fixed z-[45] grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-pill [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9">
+            className="group fixed z-[85] grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-pill [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9">
             <span className={`grid h-5 w-5 place-items-center rounded-pill border shadow-jh-1 transition-colors duration-200 ease-out group-hover:border-jh-ink group-hover:bg-jh-ink group-hover:text-white ${pending ? "border-jh-warn-dot bg-mkt-hid-soft text-jh-warn" : "border-jh-line-2 bg-white text-jh-body"}`}><Pencil className="h-3 w-3" strokeWidth={1.75} aria-hidden /></span>
           </button>
         );
@@ -215,11 +238,12 @@ export default function InPlaceEditor({ onDone }: { onDone: () => void }) {
       {box && entries && (
         <form role="dialog" aria-label="Edit this text" style={placeOf(box.rect)} onSubmit={(e) => { e.preventDefault(); if (name && !clash && !busy) void draft(box, name); }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (settled()) close(); }
+            e.stopPropagation();
+            if (e.key === "Escape") { e.preventDefault(); if (settled()) close(); }
             // One line of text, so Enter saves it.
             if (e.key === "Enter" && !e.nativeEvent.isComposing && e.target instanceof HTMLTextAreaElement) { e.preventDefault(); e.currentTarget.requestSubmit(); }
           }}
-          className="fixed z-[46] max-h-[70dvh] space-y-3 overflow-y-auto rounded-md border border-jh-line bg-white p-4 shadow-jh-3">
+          className="fixed z-[86] max-h-[70dvh] space-y-3 overflow-y-auto rounded-md border border-jh-line bg-white p-4 shadow-jh-3">
           <TextField k={box.key} typed={box.value} entry={entries[box.key]} live={liveOf(box.key)} clash={clash} active busy={busy} actions={actions} />
           {box.twins.length > 0 && (
             <label className="flex cursor-pointer items-start gap-2 text-sm text-jh-body">
