@@ -9,10 +9,10 @@ import { parseText, type Say, type TextMap } from "./types";
 const KEYS = Object.keys(ALL_TEXT), AT = new Map(KEYS.map((k, i) => [k, i]));
 export const keyAt = (n: number): string | undefined => KEYS[n];
 
-/** The texts that get a pencil: Today and the menu. Before adding a page, check that nothing on it saves, sends or
- *  compares the wording it shows: while editing, that wording carries marks. */
-const HAS_PENCIL = ["today.", "adding.start.", "menu."];
-export const hasPencil = (key: string) => HAS_PENCIL.some((p) => key.startsWith(p));
+/** Pages an editor can't open while signed in: their text is on the Editor page only. Everything else gets a pencil, so no
+ *  screen may save, send, copy or compare the wording it shows: while editing it carries marks (tests/inPlace.test.ts). */
+const SIGNED_OUT = ["landing.", "invite.", "login.", "password."];
+export const hasPencil = (key: string) => !SIGNED_OUT.some((p) => key.startsWith(p));
 
 /** What the app says while its text is edited: `words` over the published wording, marked so the pencils find it. */
 export const markedSay = (words: TextMap): Say => (key, shown) => {
