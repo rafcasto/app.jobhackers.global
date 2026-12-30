@@ -14,6 +14,7 @@ import type { Workbook } from "@/lib/pipeline/types";
 import type { PostingFetch } from "@/app/api/posting/route";
 import { appHref } from "@/lib/pipeline/routes";
 import { Mono, SectionHeading } from "./shared";
+import { RoleWord as Word } from "@/components/pipeline/Words";
 
 // career-ops' web New application (/workspace): paste a posting and its application questions; the kit — form answers,
 // cover letter, tailored CV, outreach messages — is drafted in one run from cv.md and the profile. Edit the drafts
@@ -90,23 +91,23 @@ export default function WorkspaceView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Search" title="New application" intro="Paste a posting and its application questions. Your kit — form answers, cover letter, tailored CV and outreach messages — is drafted from your CV and profile. Edit it here; it is saved only when you mark it applied. Nothing is ever submitted for you." />
+      <PageHeader eyebrow="Search" title={<Word k="role.workspace.new-application" />} intro="Paste a posting and its application questions. Your kit — form answers, cover letter, tailored CV and outreach messages — is drafted from your CV and profile. Edit it here; it is saved only when you mark it applied. Nothing is ever submitted for you." />
 
-      {!hasCv && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › CV</span> first — every draft can only use what&rsquo;s there.</p>}
+      {!hasCv && <p className="fact"><Word k="role.workspace.fill-in" />{" "}<span className="font-semibold text-jh-ink"><Word k="role.workspace.artefacts-cv" /></span>{" "}<Word k="role.workspace.first-every-draft-can-only-use" /></p>}
 
       <section className="card space-y-4 p-6" aria-label="The posting">
         <div>
-          <label className="label" htmlFor="ws-url">Posting URL <span className="font-normal text-jh-mute">(optional)</span></label>
+          <label className="label" htmlFor="ws-url"><Word k="role.workspace.posting-url" />{" "}<span className="font-normal text-jh-mute"><Word k="role.workspace.optional" /></span></label>
           <div className="flex gap-2">
             <input id="ws-url" className="field h-11 flex-1 py-0" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://jobs.example.com/…" />
-            <button type="button" onClick={fetchPosting} disabled={!url.trim() || fetching} className="btn-secondary btn-sm"><Globe className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {fetching ? "Fetching…" : "Fetch"}</button>
+            <button type="button" onClick={fetchPosting} disabled={!url.trim() || fetching} className="btn-secondary btn-sm"><Globe className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {fetching ? <Word k="role.workspace.fetching" /> : <Word k="role.workspace.fetch" />}</button>
           </div>
         </div>
-        <div><label className="label" htmlFor="ws-jd">Job description</label><textarea id="ws-jd" className="field font-mono text-xs" rows={10} value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Paste the whole posting." /></div>
-        <div><label className="label" htmlFor="ws-q">Application questions <span className="font-normal text-jh-mute">(optional)</span></label><textarea id="ws-q" className="field" rows={5} value={questions} onChange={(e) => setQuestions(e.target.value)} placeholder="Paste the form's questions, one per line, with any character limits." /></div>
+        <div><label className="label" htmlFor="ws-jd"><Word k="role.workspace.job-description" /></label><textarea id="ws-jd" className="field font-mono text-xs" rows={10} value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Paste the whole posting." /></div>
+        <div><label className="label" htmlFor="ws-q"><Word k="role.workspace.application-questions" />{" "}<span className="font-normal text-jh-mute"><Word k="role.workspace.optional" /></span></label><textarea id="ws-q" className="field" rows={5} value={questions} onChange={(e) => setQuestions(e.target.value)} placeholder="Paste the form's questions, one per line, with any character limits." /></div>
         <div className="flex items-center justify-end gap-3">
-          {running && <p className="text-sm text-jh-mute" role="status">Drafting the kit… <Mono>{streamed}</Mono> characters</p>}
-          <button type="button" onClick={draft} disabled={!jd.trim() || running || !hasCv} className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {kit ? "Draft again" : "Draft the kit"}</button>
+          {running && <p className="text-sm text-jh-mute" role="status"><Word k="role.workspace.drafting-the-kit" />{" "}<Mono>{streamed}</Mono>{" "}<Word k="role.workspace.characters" /></p>}
+          <button type="button" onClick={draft} disabled={!jd.trim() || running || !hasCv} className="btn-primary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {kit ? <Word k="role.workspace.draft-again" /> : <Word k="role.workspace.draft-the-kit" />}</button>
         </div>
       </section>
 
@@ -116,31 +117,31 @@ export default function WorkspaceView() {
         <>
           <section className="card space-y-4 p-6" aria-label="The application">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div><label className="label" htmlFor="ws-co">Company</label><input id="ws-co" className="field h-11 py-0" value={kit.company} onChange={(e) => set("company", e.target.value)} /></div>
-              <div><label className="label" htmlFor="ws-ro">Role</label><input id="ws-ro" className="field h-11 py-0" value={kit.role} onChange={(e) => set("role", e.target.value)} /></div>
+              <div><label className="label" htmlFor="ws-co"><Word k="role.workspace.company" /></label><input id="ws-co" className="field h-11 py-0" value={kit.company} onChange={(e) => set("company", e.target.value)} /></div>
+              <div><label className="label" htmlFor="ws-ro"><Word k="role.workspace.role" /></label><input id="ws-ro" className="field h-11 py-0" value={kit.role} onChange={(e) => set("role", e.target.value)} /></div>
             </div>
             <p className="text-sm text-jh-body">{kit.matchScore !== null && <><Mono className="text-jh-ink">{kit.matchScore.toFixed(1)} / 5</Mono> · </>}{kit.fitSummary}</p>
-            {kit.gaps.length > 0 && <p className="text-sm text-jh-mute">Gaps: {kit.gaps.join(" · ")}</p>}
-            {existing && <p className="text-sm text-jh-mute">Already on your tracker as <span className="text-jh-ink">{STATE_LABEL[existing.state]}</span> — marking applied updates that row.</p>}
+            {kit.gaps.length > 0 && <p className="text-sm text-jh-mute"><Word k="role.workspace.gaps" v={{ list: kit.gaps.join(" · ") }} /></p>}
+            {existing && <p className="text-sm text-jh-mute"><Word k="role.workspace.already-on-your-tracker-as" />{" "}<span className="text-jh-ink">{STATE_LABEL[existing.state]}</span>{" "}<Word k="role.workspace.marking-applied-updates-that-row" /></p>}
           </section>
 
           {kit.answers.length > 0 && (
             <section className="space-y-3" aria-label="Form answers">
-              <SectionHeading count={kit.answers.length}>Form answers</SectionHeading>
+              <SectionHeading count={kit.answers.length}><Word k="role.workspace.form-answers" /></SectionHeading>
               {kit.answers.map((a, i) => (
                 <div key={i} className="card space-y-2 p-4">
                   <p className="text-sm font-semibold text-jh-ink">{i + 1}. {a.question}</p>
                   <textarea className="field" rows={4} value={a.answer} aria-label={`Answer to ${a.question}`} onChange={(e) => set("answers", kit.answers.map((x, j) => (j === i ? { ...x, answer: e.target.value } : x)))} />
-                  {a.needsConfirmation && <p className="text-xs text-jh-red">Needs your confirmation.</p>}
+                  {a.needsConfirmation && <p className="text-xs text-jh-red"><Word k="role.workspace.needs-your-confirmation" /></p>}
                 </div>
               ))}
             </section>
           )}
 
-          <section className="space-y-3" aria-label="Cover letter"><SectionHeading>Cover letter</SectionHeading><textarea className="field" rows={14} value={kit.coverLetter} aria-label="Cover letter" onChange={(e) => set("coverLetter", e.target.value)} /></section>
-          <section className="space-y-3" aria-label="Tailored CV"><SectionHeading>Tailored CV</SectionHeading><textarea className="field font-mono text-xs" rows={18} value={kit.tailoredCvMarkdown} aria-label="Tailored CV" onChange={(e) => set("tailoredCvMarkdown", e.target.value)} /></section>
+          <section className="space-y-3" aria-label="Cover letter"><SectionHeading><Word k="role.workspace.cover-letter" /></SectionHeading><textarea className="field" rows={14} value={kit.coverLetter} aria-label="Cover letter" onChange={(e) => set("coverLetter", e.target.value)} /></section>
+          <section className="space-y-3" aria-label="Tailored CV"><SectionHeading><Word k="role.workspace.tailored-cv" /></SectionHeading><textarea className="field font-mono text-xs" rows={18} value={kit.tailoredCvMarkdown} aria-label="Tailored CV" onChange={(e) => set("tailoredCvMarkdown", e.target.value)} /></section>
           <section className="space-y-3" aria-label="Outreach">
-            <SectionHeading>Outreach messages</SectionHeading>
+            <SectionHeading><Word k="role.workspace.outreach-messages" /></SectionHeading>
             {OUTREACH_FIELDS.map((f) => (
               <div key={f.key}><label className="label" htmlFor={`ws-${f.key}`}>{f.label}</label><textarea id={`ws-${f.key}`} className="field" rows={f.key.endsWith("Subject") ? 1 : 4} value={kit.outreach[f.key]} onChange={(e) => set("outreach", { ...kit.outreach, [f.key]: e.target.value })} /></div>
             ))}
@@ -148,7 +149,7 @@ export default function WorkspaceView() {
 
           <div className="flex items-center justify-end gap-3">
             <p className="text-sm text-jh-mute">Edits are saved only when you mark it applied.</p>
-            <button type="button" onClick={markApplied} disabled={busy} className="btn-primary btn-sm"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {busy ? "Saving…" : "Mark applied now"}</button>
+            <button type="button" onClick={markApplied} disabled={busy} className="btn-primary btn-sm"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> {busy ? <Word k="role.workspace.saving" /> : <Word k="role.workspace.mark-applied-now" />}</button>
           </div>
         </>
       )}

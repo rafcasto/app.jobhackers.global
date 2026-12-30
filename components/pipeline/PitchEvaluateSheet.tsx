@@ -8,6 +8,7 @@ import { effectiveStatus, TIMED_OUT, type EvaluationRun } from "@/lib/pipeline/e
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application } from "@/lib/pipeline/types";
 import { Report } from "./shared";
+import { AddingWord as Word } from "@/components/pipeline/Words";
 
 // Evaluate on a pitch row (no posting): career-ops' gambit runs as the evaluation, on the server, like any evaluation —
 // the same run document, the same "Evaluating…" badge. It researches the company, ranks the role ideas, takes the top one,
@@ -53,22 +54,22 @@ export default function PitchEvaluateSheet({ pipeline, app, onClose, onSaved }: 
 
   const problem = status === "error" ? (run?.status === "running" ? TIMED_OUT : run?.error ?? "The evaluation didn't complete.")
     : status === "review" ? `The report can't be saved as is — ${(run?.reasons ?? []).join(", ") || "it's missing part of the pitch report"}. Evaluate again.` : null;
-  const footer = <SheetFooter primary={{ label: running ? "Evaluating…" : runId ? "Evaluate again" : "Evaluate the pitch", onClick: () => void start(), disabled: running, busy: running }} secondary={{ label: "Close", onClick: onClose }} />;
+  const footer = <SheetFooter primary={{ label: running ? <Word k="adding.pitch.evaluating" /> : runId ? <Word k="adding.pitch.evaluate-again" /> : <Word k="adding.pitch.evaluate-the-pitch" />, onClick: () => void start(), disabled: running, busy: running }} secondary={{ label: <Word k="adding.pitch.close" />, onClick: onClose }} />;
 
   return (
-    <Sheet title={`Evaluate the pitch: ${app.company}`} eyebrow="Pipeline · Pitch" size="xl" onClose={onClose} footer={footer}
-      description="No posting to read: JobHackers researches the company, ranks the roles it could need, takes the top one, and scores your conviction. The report includes the pitch package and who to send it to.">
+    <Sheet title={<Word k="adding.pitch.evaluate-the-pitch-2" v={{ company: app.company }} />} eyebrow="Pipeline · Pitch" size="xl" onClose={onClose} footer={footer}
+      description={<Word k="adding.pitch.no-posting-to-read-jobhackers-researches" />}>
       <div className="space-y-4">
         {!runId && (
           <p className="fact">
-            <span className="font-semibold text-jh-ink">{app.company}</span>{app.role && app.role !== "Create-a-role pitch" ? <> · your idea: {app.role}</> : " · no role idea yet: we'll suggest one"}.{" "}
+            <span className="font-semibold text-jh-ink">{app.company}</span>{app.role && app.role !== "Create-a-role pitch" ? <>{" "}<Word k="adding.pitch.your-idea" v={{ role: app.role }} /></> : <>{" "}<Word k="adding.pitch.no-role-idea-yet-well-suggest" /></>}.{" "}
             Send or hold → Evaluated; skip (no evidenced need) → SKIP. Nothing is sent for you.
           </p>
         )}
-        {running && <p role="status" className="text-xs text-jh-mute">Running on our server — you can close this. The row shows &ldquo;Evaluating…&rdquo; until it&rsquo;s done.</p>}
+        {running && <p role="status" className="text-xs text-jh-mute"><Word k="adding.pitch.running-on-our-server-you-can" /></p>}
         {problem && <p role="alert" className="text-sm text-jh-red">{problem}</p>}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
-        {run?.text ? <Report markdown={status === "running" ? run.text : displayReport(run.text)} /> : running ? <p className="flex items-center gap-2 text-sm text-jh-mute"><span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-jh-mute" aria-hidden /> Researching {app.company}…</p> : null}
+        {run?.text ? <Report markdown={status === "running" ? run.text : displayReport(run.text)} /> : running ? <p className="flex items-center gap-2 text-sm text-jh-mute"><span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-jh-mute" aria-hidden />{" "}<Word k="adding.pitch.researching" v={{ company: app.company }} /></p> : null}
       </div>
     </Sheet>
   );

@@ -16,11 +16,14 @@ import { EmptyState, fmtDate } from "@/components/pipeline/shared";
 import { appHref } from "@/lib/pipeline/routes";
 import { toSearchArchetypes, type SearchProfile } from "@/lib/search/expand";
 import { titleMatchFor } from "@/lib/discover/scanInput";
+import { useText } from "@/components/text/TextProvider";
+import { ADDING_TEXT } from "@/lib/text/adding";
 
 // /capture — where a shared link lands (the PWA's share target), and a paste-a-link page in its own right. The server
 // reads the page and the member gets the extension's choices: Inbox, Evaluate, Track this company. Rows already on the
 // tracker are recognised by URL, the same way the popup does it.
 export default function CaptureView() {
+  const tx = useText(ADDING_TEXT);
   const q = useSearchParams();
   const router = useRouter();
   const { user } = useAuth();
@@ -82,16 +85,16 @@ export default function CaptureView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="JobHacking" title="Capture" intro="A posting or a careers page, by link. Share it here from your phone, or paste it. What you keep lands in the inbox." />
+      <PageHeader eyebrow="JobHacking" title={tx("adding.capture.capture")} intro={tx("adding.capture.a-posting-or-a-careers-page")} />
 
       <form onSubmit={(e) => { e.preventDefault(); void read(); }} className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-        <label className="sr-only" htmlFor="cap-url">Link</label>
+        <label className="sr-only" htmlFor="cap-url">{tx("adding.capture.link")}</label>
         <input id="cap-url" className="field h-11 flex-1 py-0" type="url" inputMode="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
-        <button type="submit" className="btn-primary h-11" disabled={reading || !url.trim()}>{reading ? "Reading…" : "Read it"}</button>
+        <button type="submit" className="btn-primary h-11" disabled={reading || !url.trim()}>{reading ? tx("adding.capture.reading") : tx("adding.capture.read-it")}</button>
       </form>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
-      {result?.kind === "none" && <div className="card p-6"><EmptyState title={result.title || "This page"} body={result.listingUrl ? `Nothing to keep on this page — its job list is behind “${result.listingLabel || "its search page"}”.` : `Nothing to keep here — ${result.reason}. If the page draws its roles with script or asks you to prove you're human, the browser extension can read it where the server can't.`} action={result.listingUrl ? <button type="button" className="btn-secondary btn-sm" onClick={() => { setUrl(result.listingUrl!); void read(result.listingUrl!); }}>Read {result.listingLabel || "the job list"}</button> : undefined} /></div>}
+      {result?.kind === "none" && <div className="card p-6"><EmptyState title={result.title || tx("adding.capture.this-page")} body={result.listingUrl ? `Nothing to keep on this page — its job list is behind “${result.listingLabel || "its search page"}”.` : tx("adding.capture.nothing-to-keep-here-if-the", { reason: result.reason })} action={result.listingUrl ? <button type="button" className="btn-secondary btn-sm" onClick={() => { setUrl(result.listingUrl!); void read(result.listingUrl!); }}>Read {result.listingLabel || tx("adding.capture.the-job-list")}</button> : undefined} /></div>}
 
       {result?.kind === "posting" && (() => {
         const r = result, po = r.posting, have = onTracker(po.finalUrl || r.url);
@@ -101,14 +104,14 @@ export default function CaptureView() {
           <section className="card space-y-3 p-6" aria-label="Posting">
             <h2 className="font-display text-lg font-semibold text-jh-ink">{po.title || "Untitled posting"}</h2>
             {facts && <p className="text-sm text-jh-mute">{facts}</p>}
-            <p className="text-sm"><span className={`rounded-full border px-2 py-0.5 text-xs ${live === "active" ? "border-rb-green-dark/30 bg-rb-green-soft text-rb-green-dark" : live === "closed" ? "border-jh-red/30 bg-jh-red-soft text-jh-red" : "border-jh-line bg-jh-mist text-jh-mute"}`}>{live === "active" ? "Open" : live === "closed" ? "Closed" : "Unsure"}</span> <span className="text-jh-mute">{po.liveness.evidence}</span></p>
-            {r.confidence !== "high" && <p className="text-xs text-jh-mute">{r.confidence === "medium" ? "Looks like a posting from its address; check the title before you keep it." : "This may not be a job posting — keep it only if it is."}</p>}
+            <p className="text-sm"><span className={`rounded-full border px-2 py-0.5 text-xs ${live === "active" ? "border-rb-green-dark/30 bg-rb-green-soft text-rb-green-dark" : live === "closed" ? "border-jh-red/30 bg-jh-red-soft text-jh-red" : "border-jh-line bg-jh-mist text-jh-mute"}`}>{live === "active" ? tx("adding.capture.open") : live === "closed" ? tx("adding.capture.closed") : tx("adding.capture.unsure")}</span> <span className="text-jh-mute">{po.liveness.evidence}</span></p>
+            {r.confidence !== "high" && <p className="text-xs text-jh-mute">{r.confidence === "medium" ? tx("adding.capture.looks-like-a-posting-from-its") : tx("adding.capture.this-may-not-be-a-job")}</p>}
             <div className="flex flex-wrap items-center gap-3">
-              {have ? <Link href={appHref(have)} className="btn-primary btn-sm">Already on your tracker — open the row</Link> : <>
-                <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromPosting(r)], "posting")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "posting" ? "Adding…" : "Add to inbox"}</button>
-                <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromPosting(r)], "posting", true)}>Evaluate</button>
+              {have ? <Link href={appHref(have)} className="btn-primary btn-sm">{tx("adding.capture.already-on-your-tracker-open-the")}</Link> : <>
+                <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromPosting(r)], "posting")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "posting" ? tx("adding.capture.adding") : tx("adding.capture.add-to-inbox")}</button>
+                <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromPosting(r)], "posting", true)}>{tx("adding.capture.evaluate")}</button>
               </>}
-              <a href={po.finalUrl || r.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-sm">Open the page <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>
+              <a href={po.finalUrl || r.url} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-sm">{tx("adding.capture.open-the-page")}{" "}<ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>
             </div>
             {notes.posting && <p role="status" className="text-sm text-jh-mute">{notes.posting}</p>}
           </section>
@@ -121,11 +124,11 @@ export default function CaptureView() {
         return (
           <section className="space-y-3" aria-label="Roles on the page">
             <div className="card space-y-2 p-6">
-              <h2 className="font-display text-lg font-semibold text-jh-ink">{r.title || "Open roles"}</h2>
-              <p className="text-sm text-jh-mute">{r.total} role{r.total === 1 ? "" : "s"} on this page{r.next ? " · there's a next page" : ""}{match.archetypes.length || match.include.length ? ` · ${r.matched} match your titles` : ""}.</p>
+              <h2 className="font-display text-lg font-semibold text-jh-ink">{r.title || tx("adding.capture.open-roles")}</h2>
+              <p className="text-sm text-jh-mute">{r.total} role{r.total === 1 ? "" : "s"}{" "}{tx("adding.capture.on-this-page")}{r.next ? ` ${tx("adding.capture.theres-a-next-page")}` : ""}{match.archetypes.length || match.include.length ? ` ${tx("adding.capture.match-your-titles", { matched: String(r.matched) })}` : ""}.</p>
               <div className="flex flex-wrap items-center gap-3">
-                {fresh.length > 1 && <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox(fresh.map((j) => itemFromJob(r, j)), "all")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "all" ? "Adding…" : `Add all ${fresh.length} matching to inbox`}</button>}
-                <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => track(r)}>{r.board ? `Track this company (${r.board.label})` : "Track this careers page"}</button>
+                {fresh.length > 1 && <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => toInbox(fresh.map((j) => itemFromJob(r, j)), "all")}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === "all" ? tx("adding.capture.adding") : tx("adding.capture.add-all-matching-to-inbox", { count: String(fresh.length) })}</button>}
+                <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => track(r)}>{r.board ? tx("adding.capture.track-this-company", { label: r.board.label }) : tx("adding.capture.track-this-careers-page")}</button>
               </div>
               {(notes.all || notes.track) && <p role="status" className="text-sm text-jh-mute">{[notes.all, notes.track].filter(Boolean).join(" ")}</p>}
             </div>
@@ -136,8 +139,8 @@ export default function CaptureView() {
                     <span className="block truncate font-display text-ui font-semibold text-jh-ink">{j.title}</span>
                     <span className="block truncate text-sm text-jh-mute">{[j.location, j.postedAt ? `posted ${fmtDate(j.postedAt)}` : "", notes[key]].filter(Boolean).join(" · ")}</span>
                   </a>
-                  {have || notes[key]?.startsWith("1 ") ? <Link href={have ? appHref(have) : "/pipeline"} className="quiet text-sm">On tracker</Link>
-                    : <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromJob(r, j)], key)}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === key ? "Adding…" : "Add to inbox"}</button>}
+                  {have || notes[key]?.startsWith("1 ") ? <Link href={have ? appHref(have) : "/pipeline"} className="quiet text-sm">{tx("adding.capture.on-tracker")}</Link>
+                    : <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => toInbox([itemFromJob(r, j)], key)}><Inbox className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy === key ? tx("adding.capture.adding") : tx("adding.capture.add-to-inbox")}</button>}
                 </li>
               ); })}
             </ol>

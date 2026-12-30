@@ -5,6 +5,8 @@ import { ChevronDown } from "lucide-react";
 import { linkedInOffers, planLinkedInImport } from "@/lib/discover/careerops/linkedin/linkedin-import.mjs";
 import { SCORE_BATCH, SCORE_PER_SCAN } from "@/lib/discover/candidates";
 import type { ScoreResult } from "@/app/api/discover/score/route";
+import { useText } from "@/components/text/TextProvider";
+import { ADDING_TEXT } from "@/lib/text/adding";
 
 // career-ops' LinkedIn job alerts (web linkedin-paste, linkedin-import.mjs): paste an alert email, a saved .eml or a
 // list of LinkedIn job links; upstream's own parser (vendored verbatim) finds every posting, drops the ones already
@@ -12,6 +14,7 @@ import type { ScoreResult } from "@/app/api/discover/score/route";
 // pipeline step every new role here takes (liveness, triage) — 3.5 or more lands in the inbox, the rest under Needs
 // review. The scan's title filters do not apply: you picked these. No Google account, nothing read from your mail.
 export default function LinkedInPaste({ user, today, seenUrls }: { user: { getIdToken: () => Promise<string> } | null; today: string; seenUrls: string[] }) {
+  const tx = useText(ADDING_TEXT);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
@@ -56,17 +59,17 @@ export default function LinkedInPaste({ user, today, seenUrls }: { user: { getId
   return (
     <section className="card p-4" aria-label="LinkedIn job alerts">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="block font-display text-ui font-semibold text-jh-ink">LinkedIn job alerts</span><span className="block text-sm text-jh-mute">Paste an alert email and its jobs come into your inbox.</span></span>
+        <span><span className="block font-display text-ui font-semibold text-jh-ink">{tx("adding.linkedin.linkedin-job-alerts")}</span><span className="block text-sm text-jh-mute">{tx("adding.linkedin.paste-an-alert-email-and-its")}</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
         <div className="mt-3 space-y-3">
           <p className="max-w-prose text-sm text-jh-mute">Open a LinkedIn job alert. Select all, copy, and paste it here. Each new job is triaged like a scan&rsquo;s — one small AI call each, up to {SCORE_PER_SCAN} a paste. You do not need a Google account.</p>
-          <textarea className="field" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the alert email, or a list of LinkedIn job links" aria-label="LinkedIn alert email or job links" />
+          <textarea className="field" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={tx("adding.linkedin.paste-the-alert-email-or-a")} aria-label="LinkedIn alert email or job links" />
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => void submit(text)} disabled={!!busy || !text.trim() || !user} className="btn-primary btn-sm">{busy ? `Scoring ${busy.done}/${busy.total}…` : "Add these jobs"}</button>
+            <button type="button" onClick={() => void submit(text)} disabled={!!busy || !text.trim() || !user} className="btn-primary btn-sm">{busy ? tx("adding.linkedin.scoring", { done: String(busy.done), total: String(busy.total) }) : tx("adding.linkedin.add-these-jobs")}</button>
             <label className="cursor-pointer text-sm text-jh-mute">
-              Or choose a saved email
+              {tx("adding.linkedin.or-choose-a-saved-email")}
               <input type="file" accept=".eml,.txt,.mbox,text/plain,message/rfc822" className="sr-only" disabled={!!busy}
                 onChange={(e) => {
                   const file = e.target.files?.[0];

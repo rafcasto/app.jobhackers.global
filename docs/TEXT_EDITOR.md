@@ -8,7 +8,7 @@ Editors reword what members read, without a deploy. An admin gives the role in A
 |---|---|
 | The texts that can be edited, with their limits | `lib/text/` (`menu.ts`, `steps.ts` and `sections.ts` read their originals from `lib/nav.ts`, `lib/flow` and `lib/compass/sections.ts`) |
 | Showing one | `useText(LOGIN_TEXT)("login.title")`, or `useSay()(key, original)` |
-| Showing one in a component that calls the AI | `<Word k="…" />` (`components/intake/Word.tsx`): an element, so it can't end up in a prompt |
+| Showing one in a component that calls the AI | `<Word k="…" />` (`components/intake/Word.tsx`, `components/pipeline/Words.tsx`): an element, so it can't end up in a prompt |
 | Published and draft text | Firestore `config/siteText` |
 | Emails | `config/inviteEmails` (shared with Admin › Emails), `config/resetEmail`, drafts in `config/emailDrafts` |
 | History | `textHistory/{key}/versions`: what changed, when, and the account id |
@@ -32,7 +32,8 @@ Not editable on purpose:
 - on the home page: member stories and the lines saying whose they are, the product pictures, and every statement about Gmail or members' data. Google's reviewers read those and they must match the Privacy Policy.
 - inside the app: what the extension, email and uploads do with a member's data, that nothing is sent or submitted without the member, and what a scan costs
 - the CV upload's and Import's headings and field examples (they are strings in components that call the AI), text built from counts and plurals, and tool names on the application page
+- on the role, evaluate, inbox and hunt screens: section names and field examples (strings in components that call the AI)
 - status names, and the notes the app saves on a role: other screens, prompts and stored records use the same words
 - what the sponsor register and a posting comparison do and don't prove
 
-Before listing a text, check it isn't inside an object passed to a save (`note:`, `notes:`), and that the component doesn't write the message `DraftSheet` or `ConversationRunner` sends. The tests check the second for every component.
+Before listing a text, check it isn't inside an object passed to a save (`note:`, `notes:`, or a fallback such as a title for an untitled role), and that the component doesn't write the message `DraftSheet` or `ConversationRunner` sends. The tests check the second for every component.

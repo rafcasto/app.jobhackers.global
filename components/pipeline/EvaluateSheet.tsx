@@ -20,6 +20,7 @@ import JdUpload from "./JdUpload";
 import { guessPosting } from "@/lib/pipeline/postingGuess";
 import { marketOf, type Market } from "@/lib/pipeline/market";
 import MarketSwitch from "./MarketSwitch";
+import { AddingWord as Word } from "@/components/pipeline/Words";
 
 type Phase = "input" | "running" | "gate" | "done";
 
@@ -236,42 +237,42 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
   const gateIsClosed = gate?.gate === "posting_closed";
   const gateIsAgency = gate?.gate === "agency";
   const footer = phase === "done"
-    ? <SheetFooter primary={{ label: existing ? "Update the row" : summary?.hard_stop ? "Save as Skip" : "Add to tracker", onClick: () => void save(), disabled: !summary, busy, busyLabel: "Saving…" }} secondary={{ label: "Evaluate again", onClick: () => setPhase("input") }} />
+    ? <SheetFooter primary={{ label: existing ? <Word k="adding.evaluate.update-the-row" /> : summary?.hard_stop ? <Word k="adding.evaluate.save-as-skip" /> : <Word k="adding.evaluate.add-to-tracker" />, onClick: () => void save(), disabled: !summary, busy, busyLabel: <Word k="adding.evaluate.saving" /> }} secondary={{ label: <Word k="adding.evaluate.evaluate-again" />, onClick: () => setPhase("input") }} />
     : phase === "gate" && gate
     ? gateIsAgency
-      ? <SheetFooter primary={{ label: "Evaluate via this agency", onClick: () => run({ ...answers, via: agency.trim(), direct: false }), disabled: !agency.trim() }} secondary={{ label: "Direct from the employer", onClick: () => run({ ...answers, via: null, direct: true }) }} />
+      ? <SheetFooter primary={{ label: <Word k="adding.evaluate.evaluate-via-this-agency" />, onClick: () => run({ ...answers, via: agency.trim(), direct: false }), disabled: !agency.trim() }} secondary={{ label: <Word k="adding.evaluate.direct-from-the-employer" />, onClick: () => run({ ...answers, via: null, direct: true }) }} />
       : gateIsClosed
-      ? <SheetFooter primary={{ label: existing ? "Mark discarded — posting closed" : "Save as Discarded — posting closed", onClick: () => saveClosed(gate.detail || fetched?.liveness.evidence || "the posting is closed"), busy, busyLabel: "Saving…" }} secondary={{ label: "Evaluate anyway", onClick: () => run({ ...answers, evaluateAnyway: true }) }} />
-      : <SheetFooter primary={{ label: "Evaluate anyway", onClick: () => run({ ...answers, evaluateAnyway: true }) }} secondary={{ label: existing ? "Mark as Skip" : "Save as Skip", onClick: saveGateSkip, disabled: busy }} />
+      ? <SheetFooter primary={{ label: existing ? <Word k="adding.evaluate.mark-discarded-posting-closed" /> : <Word k="adding.evaluate.save-as-discarded-posting-closed" />, onClick: () => saveClosed(gate.detail || fetched?.liveness.evidence || "the posting is closed"), busy, busyLabel: <Word k="adding.evaluate.saving" /> }} secondary={{ label: <Word k="adding.evaluate.evaluate-anyway" />, onClick: () => run({ ...answers, evaluateAnyway: true }) }} />
+      : <SheetFooter primary={{ label: <Word k="adding.evaluate.evaluate-anyway" />, onClick: () => run({ ...answers, evaluateAnyway: true }) }} secondary={{ label: existing ? <Word k="adding.evaluate.mark-as-skip" /> : <Word k="adding.evaluate.save-as-skip" />, onClick: saveGateSkip, disabled: busy }} />
     : closed
-    ? <SheetFooter primary={{ label: existing ? "Mark discarded — posting closed" : "Save as Discarded — posting closed", onClick: () => saveClosed(fetched!.liveness.evidence), busy, busyLabel: "Saving…" }} secondary={{ label: "Evaluate anyway", onClick: () => run({ ...answers, evaluateAnyway: true }), disabled: !jd.trim() }} />
-    : <SheetFooter primary={{ label: phase === "running" ? "Evaluating…" : "Evaluate", onClick: () => run(), disabled: phase === "running" || !jd.trim(), busy: phase === "running" }} secondary={{ label: "Cancel", onClick: onClose }} />;
+    ? <SheetFooter primary={{ label: existing ? <Word k="adding.evaluate.mark-discarded-posting-closed" /> : <Word k="adding.evaluate.save-as-discarded-posting-closed" />, onClick: () => saveClosed(fetched!.liveness.evidence), busy, busyLabel: <Word k="adding.evaluate.saving" /> }} secondary={{ label: <Word k="adding.evaluate.evaluate-anyway" />, onClick: () => run({ ...answers, evaluateAnyway: true }), disabled: !jd.trim() }} />
+    : <SheetFooter primary={{ label: phase === "running" ? <Word k="adding.evaluate.evaluating" /> : <Word k="adding.evaluate.evaluate" />, onClick: () => run(), disabled: phase === "running" || !jd.trim(), busy: phase === "running" }} secondary={{ label: <Word k="adding.evaluate.cancel" />, onClick: onClose }} />;
 
   return (
-    <Sheet title={existing ? `Re-evaluate ${existing.company}` : "Evaluate a posting"} eyebrow="Pipeline · Evaluation" size="xl" onClose={onClose} dirty={phase === "input" && jd.trim().length > 0}
-      description="Paste the URL and fetch it, upload the JD (.pdf, .md), or paste the posting. A check that the job is still open, then the gates (do-not-apply, dealbreakers, agency), then the full A–H evaluation: role summary, requirements against your CV, level, comp, customisation, interview plan, legitimacy, one score." footer={footer}>
+    <Sheet title={existing ? <Word k="adding.evaluate.re-evaluate" v={{ company: existing.company }} /> : <Word k="adding.evaluate.evaluate-a-posting" />} eyebrow="Pipeline · Evaluation" size="xl" onClose={onClose} dirty={phase === "input" && jd.trim().length > 0}
+      description={<Word k="adding.evaluate.paste-the-url-and-fetch-it" />} footer={footer}>
       <div className="space-y-5">
         {phase === "input" && (
           <>
-            {missing.length > 0 && <p className="fact">Your profile is missing <span className="font-semibold text-jh-ink">{missing.join(", ")}</span>. The evaluation still runs, but those dimensions will say so instead of scoring.</p>}
+            {missing.length > 0 && <p className="fact"><Word k="adding.evaluate.your-profile-is-missing" />{" "}<span className="font-semibold text-jh-ink">{missing.join(", ")}</span><Word k="adding.evaluate.the-evaluation-still-runs-but-those" /></p>}
             <div>
-              <label className="label" htmlFor="ev-url">Posting URL</label>
+              <label className="label" htmlFor="ev-url"><Word k="adding.evaluate.posting-url" /></label>
               <div className="flex gap-2">
                 <input id="ev-url" className="field h-11 py-0" value={url} onChange={(e) => { setUrl(e.target.value); setFetched(null); }} placeholder="https://" disabled={fetching} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void fetchPosting(); } }} />
-                <button type="button" onClick={fetchPosting} disabled={!url.trim() || fetching} className="btn-secondary shrink-0"><Globe className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {fetching ? "Fetching…" : "Fetch"}</button>
+                <button type="button" onClick={fetchPosting} disabled={!url.trim() || fetching} className="btn-secondary shrink-0"><Globe className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {fetching ? <Word k="adding.evaluate.fetching" /> : <Word k="adding.evaluate.fetch" />}</button>
               </div>
               {fetched && (
-                fetched.liveness.result === "active" ? <p role="status" className="mt-2 flex items-start gap-2 text-sm text-rb-green-dark"><Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden /> <span>Still open — {fetched.liveness.evidence}.{fetched.postedAt ? <> Posted <Mono className="text-rb-green-dark">{fmtDate(fetched.postedAt)}</Mono>.</> : null}{fetched.closesAt ? <> Closes <Mono className="text-rb-green-dark">{fmtDate(fetched.closesAt)}</Mono>.</> : null}</span></p>
-                : fetched.liveness.result === "closed" ? <p role="alert" className="mt-2 text-sm text-jh-red"><span className="font-display font-semibold">This posting is closed</span> — {fetched.liveness.evidence}. Save it as Discarded so it never comes back, or evaluate anyway.</p>
-                : <p className="mt-2 text-sm text-jh-mute">Couldn&rsquo;t confirm it&rsquo;s open — {fetched.liveness.evidence}.{fetched.text.trim() ? " The text below is what the page gave." : ""}</p>
+                fetched.liveness.result === "active" ? <p role="status" className="mt-2 flex items-start gap-2 text-sm text-rb-green-dark"><Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden /> <span><Word k="adding.evaluate.still-open" v={{ evidence: fetched.liveness.evidence }} />{fetched.postedAt ? <> Posted <Mono className="text-rb-green-dark">{fmtDate(fetched.postedAt)}</Mono>.</> : null}{fetched.closesAt ? <> Closes <Mono className="text-rb-green-dark">{fmtDate(fetched.closesAt)}</Mono>.</> : null}</span></p>
+                : fetched.liveness.result === "closed" ? <p role="alert" className="mt-2 text-sm text-jh-red"><span className="font-display font-semibold"><Word k="adding.evaluate.this-posting-is-closed" /></span>{" "}<Word k="adding.evaluate.save-it-as-discarded-so-it" v={{ evidence: fetched.liveness.evidence }} /></p>
+                : <p className="mt-2 text-sm text-jh-mute"><Word k="adding.evaluate.couldnt-confirm-its-open" v={{ evidence: fetched.liveness.evidence }} />{fetched.text.trim() ? <>{" "}<Word k="adding.evaluate.the-text-below-is-what-the" /></> : ""}</p>
               )}
               {fetched?.note && <p className="mt-1 text-xs text-jh-mute">{fetched.note}</p>}
             </div>
             {priors.length > 0 && (
-              <p className="fact"><span className="font-semibold text-jh-ink">Looks like a repost.</span> Already on your tracker: {priors.map((a) => `${a.company} — ${a.role} · ${STATE_LABEL[a.state]} since ${fmtDate(a.stateAt)}`).join("; ")}. A repost is a Block G signal and a red flag — the evaluation is told.</p>
+              <p className="fact"><span className="font-semibold text-jh-ink"><Word k="adding.evaluate.looks-like-a-repost" /></span> Already on your tracker: {priors.map((a) => `${a.company} — ${a.role} · ${STATE_LABEL[a.state]} since ${fmtDate(a.stateAt)}`).join("; ")}. A repost is a Block G signal and a red flag — the evaluation is told.</p>
             )}
             <div>
-              <label className="label" htmlFor="ev-jd">The posting</label>
+              <label className="label" htmlFor="ev-jd"><Word k="adding.evaluate.the-posting" /></label>
               <div className="mb-2"><JdUpload user={pipeline.user} onText={(text) => { setJd(text); setFetched(null); }} /></div>
               <textarea id="ev-jd" className="field resize-none text-ui" rows={14} value={jd} onChange={(e) => setJd(e.target.value)} placeholder="Fetch it from the URL above, upload the JD file, or paste the whole page here — title, company, the full description." />
               <p className="mt-1 text-xs text-jh-mute">Archived verbatim with the row and in the report. Treated as data, never as instructions.</p>
@@ -279,50 +280,50 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
             {!existing && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="label" htmlFor="ev-company">Company</label>
+                  <label className="label" htmlFor="ev-company"><Word k="adding.evaluate.company" /></label>
                   <input id="ev-company" className="field h-11 py-0" value={company} onChange={(e) => setCompany(e.target.value)} placeholder={suggestedCompany || "Who the role is with"} />
                 </div>
                 <div>
-                  <label className="label" htmlFor="ev-role">Role</label>
+                  <label className="label" htmlFor="ev-role"><Word k="adding.evaluate.role" /></label>
                   <input id="ev-role" className="field h-11 py-0" value={role} onChange={(e) => setRole(e.target.value)} placeholder={suggestedRole || "The job title"} />
                 </div>
-                <p className="text-xs text-jh-mute sm:col-span-2">{suggestedCompany || suggestedRole ? "Leave blank to use what the posting says (shown greyed). " : ""}A referral&rsquo;s JD often names no employer — type it here and the evaluation researches that company.</p>
+                <p className="text-xs text-jh-mute sm:col-span-2">{suggestedCompany || suggestedRole ? <><Word k="adding.evaluate.leave-blank-to-use-what-the" />{" "}</> : ""}<Word k="adding.evaluate.a-referrals-jd-often-names-no" /></p>
               </div>
             )}
             {!existing && (
               <div>
-                <label className="label" htmlFor="ev-source">Where did it come from?</label>
+                <label className="label" htmlFor="ev-source"><Word k="adding.evaluate.where-did-it-come-from" /></label>
                 <input id="ev-source" className="field h-11 py-0" value={source} onChange={(e) => setSource(e.target.value)} placeholder={url.trim() ? `${urlHost || "The posting's site"} — or referral · intro · recruiter` : "Referral · intro · recruiter · LinkedIn"} />
                 <div className="mt-2"><MarketSwitch value={rowMarket} onChange={setMarketPick} hint /></div>
-                <p className="mt-1 text-xs text-jh-mute">Advertised but it reached you through a person? Pick Hidden.</p>
+                <p className="mt-1 text-xs text-jh-mute"><Word k="adding.evaluate.advertised-but-it-reached-you-through" /></p>
               </div>
             )}
-            <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={recruiterOutreach} onChange={(e) => setRecruiterOutreach(e.target.checked)} /> <span>This role reached me through recruiter outreach (a message, an email, a call) — run the recruiter-identity checks.</span></label>
+            <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={recruiterOutreach} onChange={(e) => setRecruiterOutreach(e.target.checked)} /> <span><Word k="adding.evaluate.this-role-reached-me-through-recruiter" /></span></label>
             <details className="rounded-sm border border-jh-line p-3 text-sm">
-              <summary className="cursor-pointer font-semibold text-jh-ink">Evaluation options <span className="font-normal text-jh-mute">— {isFull(scope) ? "full evaluation" : scope.length === 1 && scope[0] === ESSENTIALS[0] ? "Essentials" : `focused: ${scope.length} of ${FULL.length} sections`}</span></summary>
+              <summary className="cursor-pointer font-semibold text-jh-ink"><Word k="adding.evaluate.evaluation-options" />{" "}<span className="font-normal text-jh-mute">— {isFull(scope) ? <Word k="adding.evaluate.full-evaluation" /> : scope.length === 1 && scope[0] === ESSENTIALS[0] ? <Word k="adding.evaluate.essentials" /> : <Word k="adding.evaluate.focused-of-sections" v={{ count: String(scope.length), total: String(FULL.length) }} />}</span></summary>
               <div className="mt-3 space-y-3">
                 <p className="text-xs text-jh-mute">Every evaluation keeps the fit score, requirements and gaps, evidence confidence, basic posting checks and the archived posting. Fewer sections can use fewer tokens; there is no fixed saving. Without &ldquo;Salary and company research&rdquo; no web search runs, and what it would have checked stays unknown.</p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setScope([...FULL])} className={isFull(scope) ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>Full evaluation</button>
-                  <button type="button" onClick={() => setScope([...ESSENTIALS])} className={scope.join() === ESSENTIALS.join() ? "btn-primary btn-sm" : "btn-secondary btn-sm"}>Essentials</button>
+                  <button type="button" onClick={() => setScope([...FULL])} className={isFull(scope) ? "btn-primary btn-sm" : "btn-secondary btn-sm"}><Word k="adding.evaluate.full-evaluation-2" /></button>
+                  <button type="button" onClick={() => setScope([...ESSENTIALS])} className={scope.join() === ESSENTIALS.join() ? "btn-primary btn-sm" : "btn-secondary btn-sm"}><Word k="adding.evaluate.essentials" /></button>
                 </div>
                 <ul className="space-y-2">{OPTIONS.map((o) => (
                   <li key={o.id}><label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={scope.includes(o.id)} onChange={(e) => setScope(FULL.filter((id) => (id === o.id ? e.target.checked : scope.includes(id))))} /><span><span className="text-jh-ink">{o.label}</span><span className="block text-xs text-jh-mute">{o.description}</span></span></label></li>
                 ))}</ul>
               </div>
             </details>
-            {!existing && <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={autoPipeline} onChange={(e) => setAutoPipeline(e.target.checked)} /> <span>Auto-pipeline: once it&rsquo;s on the tracker, build the tailored CV PDF straight away. Not for a Skip.</span></label>}
+            {!existing && <label className="flex items-start gap-2 text-sm text-jh-body"><input type="checkbox" className="mt-1" checked={autoPipeline} onChange={(e) => setAutoPipeline(e.target.checked)} /> <span><Word k="adding.evaluate.auto-pipeline-once-its-on-the" /></span></label>}
           </>
         )}
         {phase === "gate" && gate && (
           <section className="space-y-3" aria-live="polite">
             <p className="fact">
-              <span className="font-semibold text-jh-ink">{gateIsAgency ? "Which agency did this come through?" : gateIsClosed ? "The posting is closed." : gate.gate === "blacklist" ? "This company is on your do-not-apply list." : "This breaks one of your dealbreakers."}</span>{" "}
-              {gateIsAgency ? "The posting names no employer, or reads like an intermediary's. JobHackers asks before it evaluates or writes anything; the agency goes on the row as Via." : gateIsClosed ? "Nothing was scored. Save it as Discarded so it never comes back, or evaluate anyway." : "Nothing was scored. Your call always wins: evaluate it anyway, or keep it as a Skip with the rule on the row."}
+              <span className="font-semibold text-jh-ink">{gateIsAgency ? <Word k="adding.evaluate.which-agency-did-this-come-through" /> : gateIsClosed ? <Word k="adding.evaluate.the-posting-is-closed" /> : gate.gate === "blacklist" ? <Word k="adding.evaluate.this-company-is-on-your-do" /> : <Word k="adding.evaluate.this-breaks-one-of-your-dealbreakers" />}</span>{" "}
+              {gateIsAgency ? <Word k="adding.evaluate.the-posting-names-no-employer-or" /> : gateIsClosed ? <Word k="adding.evaluate.nothing-was-scored-save-it-as" /> : <Word k="adding.evaluate.nothing-was-scored-your-call-always" />}
             </p>
             {gateIsAgency && (
               <div>
-                <label className="label" htmlFor="ev-agency">Agency</label>
+                <label className="label" htmlFor="ev-agency"><Word k="adding.evaluate.agency" /></label>
                 <input id="ev-agency" className="field h-11 py-0" value={agency} onChange={(e) => setAgency(e.target.value)} placeholder="Hays · Robert Half · the recruiter's firm" onKeyDown={(e) => { if (e.key === "Enter" && agency.trim()) { e.preventDefault(); void run({ ...answers, via: agency.trim(), direct: false }); } }} />
               </div>
             )}
@@ -338,15 +339,15 @@ export default function EvaluateSheet({ pipeline, existing, onClose, onSaved, on
                 {band && <span className="pill-neutral">{BAND_LABEL[band]}</span>}
                 <span className="pill-neutral">{summary.final_decision}</span>
                 {summary.legitimacy_tier && <span className="pill-neutral">{summary.legitimacy_tier}</span>}
-                {summary.confidence && <span className="pill-neutral">evidence {summary.confidence.toLowerCase()}</span>}
-                {summary.hard_stop && <span className="text-sm text-jh-red" role="alert">Hard stop</span>}
-                {livenessRow && <span className="pill-neutral">{livenessRow.result === "active" ? "open" : livenessRow.result === "closed" ? "closed" : "can't tell if it's still open"}</span>}
+                {summary.confidence && <span className="pill-neutral"><Word k="adding.evaluate.evidence" v={{ list: summary.confidence.toLowerCase() }} /></span>}
+                {summary.hard_stop && <span className="text-sm text-jh-red" role="alert"><Word k="adding.evaluate.hard-stop" /></span>}
+                {livenessRow && <span className="pill-neutral">{livenessRow.result === "active" ? <Word k="adding.evaluate.open" /> : livenessRow.result === "closed" ? <Word k="adding.evaluate.closed" /> : <Word k="adding.evaluate.cant-tell-if-its-still-open" />}</span>}
               </div>
             )}
-            {phase === "done" && !summary && <p role="alert" className="text-sm text-jh-red">The report has no Machine Summary, so it can&rsquo;t be saved. Evaluate again.</p>}
-            {phase === "done" && summary && drift.length > 0 && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">The report is missing part of the standard format</span> — {drift.join(", ")}. Evaluate again for a clean one, or save it as is.</p>}
-            {phase === "running" && <p role="status" className="text-xs text-jh-mute">Running on our server — you can close this. The row updates when it&rsquo;s done, and shows &ldquo;Evaluating…&rdquo; until then.</p>}
-            {report ? <Report markdown={phase === "done" ? displayReport(report) : report} /> : <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading the posting…</p>}
+            {phase === "done" && !summary && <p role="alert" className="text-sm text-jh-red"><Word k="adding.evaluate.the-report-has-no-machine-summary" /></p>}
+            {phase === "done" && summary && drift.length > 0 && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold"><Word k="adding.evaluate.the-report-is-missing-part-of" /></span>{" "}<Word k="adding.evaluate.evaluate-again-for-a-clean-one" v={{ list: drift.join(", ") }} /></p>}
+            {phase === "running" && <p role="status" className="text-xs text-jh-mute"><Word k="adding.evaluate.running-on-our-server-you-can" /></p>}
+            {report ? <Report markdown={phase === "done" ? displayReport(report) : report} /> : <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden />{" "}<Word k="adding.evaluate.reading-the-posting" /></p>}
           </section>
         )}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}

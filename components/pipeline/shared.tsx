@@ -49,7 +49,7 @@ export function Mono({ children, className = "", title }: { children: ReactNode;
   return <span title={title} className={`font-mono text-xs tabular-nums text-jh-mute ${className}`}>{children}</span>;
 }
 
-export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+export function EmptyState({ title, body, action }: { title: ReactNode; body: ReactNode; action?: ReactNode }) {
   return (
     <div className="mx-auto max-w-md py-6 text-center">
       <p className="font-display font-semibold text-jh-ink">{title}</p>
