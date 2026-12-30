@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application } from "@/lib/pipeline/types";
 import DraftSheet, { postingContext } from "./DraftSheet";
+import { KitWord as Word } from "@/components/pipeline/Words";
 
 // career-ops' interview-redflag: the interviewer's side of real interviews, four observable signals, no verdict.
 export default function RedFlagSheet({ app, pipeline, onClose }: { app: Application; pipeline: Pipeline; onClose: () => void }) {
@@ -21,15 +22,15 @@ export default function RedFlagSheet({ app, pipeline, onClose }: { app: Applicat
 
   return (
     <DraftSheet app={app} pipeline={pipeline} onClose={onClose} mode="redflags" saveKey="redFlags" fileStem="red-flags"
-      title={`Red flags — ${app.company}`} eyebrow={`Tracker · ${app.role}`} runLabel="Read the signals"
-      description="Even if you win this process — is this company safe to join? Only what the interviewers observably did counts; one session is one data point."
+      title={<Word k="kit.flags.red-flags" v={{ company: app.company }} />} eyebrow={`Tracker · ${app.role}`} runLabel={<Word k="kit.flags.read-the-signals" />}
+      description={<Word k="kit.flags.even-if-you-win-this-process" />}
       ready={ready} notReady="Paste a transcript or notes from a real interview — or debrief a round first."
       inputs={<>
         <div>
-          <label className="label" htmlFor="rf-notes">Transcripts or notes {app.debrief ? "(the debriefs on this row are read too)" : ""}</label>
+          <label className="label" htmlFor="rf-notes"><Word k="kit.flags.transcripts-or-notes" />{" "}{app.debrief ? <Word k="kit.flags.the-debriefs-on-this-row-are" /> : ""}</label>
           <textarea id="rf-notes" className="field resize-none text-ui" rows={8} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Real interviews only — a mock says nothing about the company. Separate rounds with a line naming the round and date." />
         </div>
-        <div><label className="label" htmlFor="rf-junior">Is the posting junior / entry-level, and what does it pay? (optional)</label><input id="rf-junior" className="field h-11 py-0" value={junior} onChange={(e) => setJunior(e.target.value)} placeholder="Posted as Associate, 65–70k — below market for the title in my notes" /><p className="mt-1 text-xs text-jh-mute">Only used for the scope / compensation mismatch check, and only with a stated figure.</p></div>
+        <div><label className="label" htmlFor="rf-junior"><Word k="kit.flags.is-the-posting-junior-entry-level" /></label><input id="rf-junior" className="field h-11 py-0" value={junior} onChange={(e) => setJunior(e.target.value)} placeholder="Posted as Associate, 65–70k — below market for the title in my notes" /><p className="mt-1 text-xs text-jh-mute"><Word k="kit.flags.only-used-for-the-scope-compensation" /></p></div>
       </>}
       buildAsk={buildAsk} />
   );

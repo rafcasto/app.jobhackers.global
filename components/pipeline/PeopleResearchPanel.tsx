@@ -14,6 +14,7 @@ import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Contact } from "@/lib/pipeline/types";
 import { ApplicationContacts } from "./ApplicationPeople";
 import { fmtDate } from "./shared";
+import { ToolsWord as Word } from "@/components/pipeline/Words";
 
 const noop = () => {};
 const sameCompany = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -76,15 +77,15 @@ export default function PeopleResearchPanel({ app, pipeline, outreachHref }: { a
 
   return (
     <>
-      <Sheet title={`People — ${app.company}`} eyebrow={`Tracker · ${app.role}`} onClose={noop}
-        description="A named person reads you before the form does. Start with who you already know here; search the public web only if you need to."
-        footer={<SheetFooter primary={{ label: found ? "Search again" : `Find someone at ${app.company}`, onClick: find, busy: running, busyLabel: "Searching the public web…", disabled: !pipeline.user }} />}>
+      <Sheet title={<Word k="tools.people.people" v={{ company: app.company }} />} eyebrow={`Tracker · ${app.role}`} onClose={noop}
+        description={<Word k="tools.people.a-named-person-reads-you-before" />}
+        footer={<SheetFooter primary={{ label: found ? <Word k="tools.people.search-again" /> : <Word k="tools.people.find-someone-at" v={{ company: app.company }} />, onClick: find, busy: running, busyLabel: <Word k="tools.people.searching-the-public-web" />, disabled: !pipeline.user }} />}>
         <div className="space-y-8">
           {warm.length > 0 && (
             <section className="space-y-3 rounded-sm border border-jh-line bg-jh-mist/40 p-4" aria-label="People you already know here">
               <div>
-                <h3 className="font-display text-sm font-semibold text-jh-ink">You already know {warm.length === 1 ? "someone" : `${warm.length} people`} at {app.company}</h3>
-                <p className="mt-0.5 text-xs text-jh-mute">A real prior conversation beats a cold search. If you have spoken, ask them for a referral directly.</p>
+                <h3 className="font-display text-sm font-semibold text-jh-ink"><Word k="tools.people.you-already-know" />{" "}{warm.length === 1 ? <Word k="tools.people.someone" /> : `${warm.length} people`} at {app.company}</h3>
+                <p className="mt-0.5 text-xs text-jh-mute"><Word k="tools.people.a-real-prior-conversation-beats-a" /></p>
               </div>
               <ul className="space-y-3">
                 {warm.map((c) => (
@@ -94,8 +95,8 @@ export default function PeopleResearchPanel({ app, pipeline, outreachHref }: { a
                       <span className="block truncate text-sm text-jh-mute">{[c.title, CONTACT_TYPE_LABEL[c.type]].filter(Boolean).join(" · ")}</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <button type="button" className="quiet text-xs" disabled={!!busy} onClick={() => void linkWarm(c, true)} title="Links them as an internal referral: the message will ask directly">We&rsquo;ve spoken before</button>
-                      <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => void linkWarm(c, false)}>{busy === c.id ? "Linking…" : "Add to this role"}</button>
+                      <button type="button" className="quiet text-xs" disabled={!!busy} onClick={() => void linkWarm(c, true)} title="Links them as an internal referral: the message will ask directly"><Word k="tools.people.weve-spoken-before" /></button>
+                      <button type="button" className="btn-secondary btn-sm" disabled={!!busy} onClick={() => void linkWarm(c, false)}>{busy === c.id ? <Word k="tools.people.linking" /> : <Word k="tools.people.add-to-this-role" />}</button>
                     </span>
                   </li>
                 ))}
@@ -105,15 +106,15 @@ export default function PeopleResearchPanel({ app, pipeline, outreachHref }: { a
 
           <ApplicationContacts app={app} pipeline={pipeline} title="On this role" editable
             empty="No one yet. Find someone below, or add a person you already have in mind."
-            rowAction={(c) => <Link href={outreachHref(c.id)} className="quiet text-xs">Write to them</Link>} />
+            rowAction={(c) => <Link href={outreachHref(c.id)} className="quiet text-xs"><Word k="tools.people.write-to-them" /></Link>} />
 
           <section className="space-y-3" aria-label="Found on the public web" aria-live="polite">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h3 className="section-label">Found on the public web{found?.at ? <span className="ml-2 font-mono text-xs font-normal normal-case tracking-normal">{fmtDate(found.at)}</span> : null}</h3>
-              <a href={linkedinSearchUrl(app.company, app.role)} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs">Search LinkedIn yourself <ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>
+              <h3 className="section-label"><Word k="tools.people.found-on-the-public-web" />{found?.at ? <span className="ml-2 font-mono text-xs font-normal normal-case tracking-normal">{fmtDate(found.at)}</span> : null}</h3>
+              <a href={linkedinSearchUrl(app.company, app.role)} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs"><Word k="tools.people.search-linkedin-yourself" />{" "}<ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>
             </div>
             {running ? (
-              <p className="flex items-center gap-2 text-sm text-jh-mute" role="status"><span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-jh-mute" aria-hidden /> Looking for the hiring manager, then the recruiter, then a peer — {PEOPLE_MAX_SEARCHES} searches at most. About a minute.</p>
+              <p className="flex items-center gap-2 text-sm text-jh-mute" role="status"><span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-jh-mute" aria-hidden />{" "}<Word k="tools.people.looking-for-the-hiring-manager-then" v={{ limit: String(PEOPLE_MAX_SEARCHES) }} /></p>
             ) : !found ? (
               <p className="max-w-prose text-sm text-jh-mute">Nothing searched yet. The search looks for one person it can confirm on a public page — the hiring manager first — and never guesses a name.</p>
             ) : found.targets.length === 0 ? (
@@ -126,7 +127,7 @@ export default function PeopleResearchPanel({ app, pipeline, outreachHref }: { a
             {!running && found && (found.unconfirmed.length > 0 || found.note) && (
               <div className="space-y-1 text-xs text-jh-mute">
                 {found.note && <p className="max-w-prose">{found.note}</p>}
-                {found.unconfirmed.length > 0 && <p className="max-w-prose">Not confirmed: {found.unconfirmed.join(" · ")}</p>}
+                {found.unconfirmed.length > 0 && <p className="max-w-prose"><Word k="tools.people.not-confirmed" v={{ list: found.unconfirmed.join(" · ") }} /></p>}
               </div>
             )}
             {!running && found && found.targets.length > 0 && <p className="max-w-prose text-xs text-jh-mute">From public pages, which go stale. Open the source before you write. Nothing is saved or sent until you say so.</p>}
@@ -145,24 +146,24 @@ function TargetCard({ t, saved, appId, busy, disabled, onSave }: { t: PersonTarg
     <li className={`rounded-md border p-4 ${t.primary ? "border-jh-line-2 bg-white shadow-jh-1" : "border-jh-line"}`}>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-64">
-          {t.primary && <p className="fl-eyebrow mb-1">Best first contact</p>}
+          {t.primary && <p className="fl-eyebrow mb-1"><Word k="tools.people.best-first-contact" /></p>}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={`font-display text-jh-ink ${t.primary ? "text-base font-semibold" : "text-ui font-medium"}`}>{t.name}</span>
             <span className="pill-neutral">{CONTACT_TYPE_LABEL[t.type]}</span>
           </p>
           {t.title && <p className="text-sm text-jh-mute">{t.title}</p>}
           {t.why && <p className="mt-2 max-w-prose text-sm leading-relaxed text-jh-body">{t.why}</p>}
-          {t.hook && <p className="mt-2 max-w-prose text-sm leading-relaxed text-jh-body"><span className="font-medium text-jh-ink">To mention: </span>{t.hook}</p>}
+          {t.hook && <p className="mt-2 max-w-prose text-sm leading-relaxed text-jh-body"><span className="font-medium text-jh-ink"><Word k="tools.people.to-mention" />{" "}</span>{t.hook}</p>}
           {(t.source || t.linkedin) && (
             <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-              {t.source && <a href={t.source} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs">Source <ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>}
-              {t.linkedin && <a href={t.linkedin} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs">LinkedIn profile <ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>}
+              {t.source && <a href={t.source} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs"><Word k="tools.people.source" />{" "}<ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>}
+              {t.linkedin && <a href={t.linkedin} target="_blank" rel="noopener noreferrer" className="quiet inline-flex items-center gap-1 text-xs"><Word k="tools.people.linkedin-profile" />{" "}<ExternalLink className="h-3 w-3" strokeWidth={1.5} aria-hidden /></a>}
             </p>
           )}
         </div>
         {on
-          ? <p className="flex items-center gap-1.5 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> On this role</p>
-          : <button type="button" className={t.primary ? "btn-primary btn-sm" : "btn-secondary btn-sm"} disabled={disabled} onClick={onSave}>{busy ? "Saving…" : saved ? "Add to this role" : "Save to this role"}</button>}
+          ? <p className="flex items-center gap-1.5 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}<Word k="tools.people.on-this-role" /></p>
+          : <button type="button" className={t.primary ? "btn-primary btn-sm" : "btn-secondary btn-sm"} disabled={disabled} onClick={onSave}>{busy ? <Word k="tools.people.saving" /> : saved ? <Word k="tools.people.add-to-this-role" /> : <Word k="tools.people.save-to-this-role" />}</button>}
       </div>
     </li>
   );

@@ -19,6 +19,8 @@ import { ROLE_TEXT } from "./role";
 import { SETTINGS_TEXT } from "./settings";
 import { STEP_TEXT } from "./steps";
 import { TODAY_TEXT } from "./today";
+import { KIT_TEXT } from "./kit";
+import { TOOLS_TEXT } from "./tools";
 import { parseText, type TextDef, type TextDefs, type TextMap } from "./types";
 
 // Everything an editor may reword, by page. Text that isn't listed can't be edited: the server refuses the key.
@@ -38,6 +40,8 @@ export const TEXT_PAGES = [
   { key: "board", label: "Board and roles", defs: BOARD_TEXT as TextDefs },
   { key: "role", label: "Role page and Compare", defs: ROLE_TEXT as TextDefs },
   { key: "adding", label: "Adding and scoring roles", defs: ADDING_TEXT as TextDefs },
+  { key: "kit", label: "Kit drafting forms", defs: KIT_TEXT as TextDefs },
+  { key: "tools", label: "Messages, CV studio and tools", defs: TOOLS_TEXT as TextDefs },
   { key: "analytics", label: "Analytics", defs: ANALYTICS_TEXT as TextDefs },
   { key: "mail", label: "Mail and follow-up forms", defs: MAIL_TEXT as TextDefs },
   { key: "records", label: "Documents and checklists", defs: RECORDS_TEXT as TextDefs },

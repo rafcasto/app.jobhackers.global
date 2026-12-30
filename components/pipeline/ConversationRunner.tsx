@@ -6,6 +6,7 @@ import { runMode } from "@/lib/modes/client";
 import type { ToolDef } from "@/lib/modes/tools";
 import type { Workbook } from "@/lib/pipeline/types";
 import { Report } from "./shared";
+import { ToolsWord as Word } from "@/components/pipeline/Words";
 
 type Turn = { role: "user" | "assistant"; content: string };
 const START = "Start the interview.";
@@ -40,7 +41,7 @@ export default function ConversationRunner({ tool, user, workbook }: { tool: Too
   return (
     <div className="space-y-3">
       {!started ? (
-        <button type="button" onClick={() => send(START)} disabled={running || !user} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Start the interview</button>
+        <button type="button" onClick={() => send(START)} disabled={running || !user} className="btn-secondary btn-sm"><Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="tools.talk.start-the-interview" /></button>
       ) : (
         <ol className="space-y-3" aria-label="Interview">
           {shown.map((t, i) => (
@@ -48,18 +49,18 @@ export default function ConversationRunner({ tool, user, workbook }: { tool: Too
               {t.role === "assistant" ? <Report markdown={t.content} /> : t.content}
             </li>
           ))}
-          {running && <li className="rounded-sm border border-jh-line p-4">{streaming ? <Report markdown={streaming} /> : <p className="text-jh-mute animate-pulse">Thinking…</p>}</li>}
+          {running && <li className="rounded-sm border border-jh-line p-4">{streaming ? <Report markdown={streaming} /> : <p className="text-jh-mute animate-pulse"><Word k="tools.talk.thinking" /></p>}</li>}
         </ol>
       )}
       {started && !running && (
         <form onSubmit={(e) => { e.preventDefault(); void send(answer); }} className="space-y-2">
-          <label className="label" htmlFor={`conv-${tool.id}`}>Your answer</label>
+          <label className="label" htmlFor={`conv-${tool.id}`}><Word k="tools.talk.your-answer" /></label>
           <textarea id={`conv-${tool.id}`} className="field" rows={4} value={answer} onChange={(e) => setAnswer(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(answer); } }} />
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={!answer.trim()} className="btn-primary btn-sm">Answer</button>
-            <button type="button" onClick={() => send(DONE)} className="btn-secondary btn-sm">Finish — show the changes</button>
-            <button type="button" onClick={() => { setTurns([]); setAnswer(""); setError(null); }} className="quiet text-sm">Start over</button>
+            <button type="submit" disabled={!answer.trim()} className="btn-primary btn-sm"><Word k="tools.talk.answer" /></button>
+            <button type="button" onClick={() => send(DONE)} className="btn-secondary btn-sm"><Word k="tools.talk.finish-show-the-changes" /></button>
+            <button type="button" onClick={() => { setTurns([]); setAnswer(""); setError(null); }} className="quiet text-sm"><Word k="tools.talk.start-over" /></button>
             <span className="text-xs text-jh-mute">Nothing is saved until you paste it in</span>
           </div>
         </form>

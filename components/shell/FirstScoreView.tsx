@@ -7,6 +7,7 @@ import { FIRST_SCORE_EVENT, FIRST_SCORE_SEEN_KEY, extractWhy, type EvaluationDon
 import { appHref } from "@/lib/pipeline/routes";
 import { APPLY_MIN } from "@/lib/pipeline/stages";
 import CompanyLogo from "./CompanyLogo";
+import { ToolsWord as Word } from "@/components/pipeline/Words";
 
 const seen = () => { try { return localStorage.getItem(FIRST_SCORE_SEEN_KEY) === "1"; } catch { return false; } };
 const markSeen = () => { try { localStorage.setItem(FIRST_SCORE_SEEN_KEY, "1"); } catch { /* blocked storage: this visit only */ } };
@@ -56,7 +57,7 @@ export default function FirstScoreView() {
       <div ref={panelRef} className="relative w-full max-w-[34rem] overflow-hidden rounded-md border border-jh-line bg-white shadow-jh-3" onClick={(e) => e.stopPropagation()}>
         <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 rounded-sm p-1.5 text-jh-mute hover:text-jh-ink"><X className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
         <div className="px-7 pb-7 pt-8">
-          <p className="font-mono text-xs uppercase tracking-widest text-jh-ink"><span className="text-jh-mute">{"//"}</span> your first score</p>
+          <p className="font-mono text-xs uppercase tracking-widest text-jh-ink"><span className="text-jh-mute">{"//"}</span>{" "}<Word k="tools.first.your-first-score" /></p>
           <div className="mt-4 flex items-start gap-4">
             <CompanyLogo name={done.company} size={36} className="mt-1" />
             <div className="min-w-0 flex-1">
@@ -66,7 +67,7 @@ export default function FirstScoreView() {
             {done.score != null && (
               <div className="shrink-0 text-right">
                 <div className={`font-mono text-5xl font-semibold leading-none tabular-nums ${tone}`}>{done.score.toFixed(1)}</div>
-                <div className="text-xs uppercase tracking-wide text-jh-mute">/ 5 fit</div>
+                <div className="text-xs uppercase tracking-wide text-jh-mute"><Word k="tools.first.5-fit" /></div>
               </div>
             )}
           </div>
@@ -75,13 +76,13 @@ export default function FirstScoreView() {
           </blockquote>
           {done.legitimacy && (
             <p className={`mt-4 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${legitOk ? "border-rb-green-dark/30 text-rb-green-dark" : "border-jh-line text-jh-body"}`}>
-              <ShieldCheck className="h-3 w-3" strokeWidth={1.5} aria-hidden /> Legitimacy: {done.legitimacy}
+              <ShieldCheck className="h-3 w-3" strokeWidth={1.5} aria-hidden />{" "}<Word k="tools.first.legitimacy" v={{ legitimacy: done.legitimacy }} />
             </p>
           )}
           <p className="mt-5 text-xs text-jh-mute">Finding roles is free — the scan reads your portals at zero tokens. The evaluation is the AI step.</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => { close(); router.push(appHref(done.id, "evaluation")); }} className="btn-primary btn-sm"><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> See the full report</button>
-            <button type="button" onClick={() => { close(); router.push("/explore"); }} className="btn-secondary btn-sm"><Compass className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Find more like this</button>
+            <button type="button" onClick={() => { close(); router.push(appHref(done.id, "evaluation")); }} className="btn-primary btn-sm"><FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="tools.first.see-the-full-report" /></button>
+            <button type="button" onClick={() => { close(); router.push("/explore"); }} className="btn-secondary btn-sm"><Compass className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="tools.first.find-more-like-this" /></button>
           </div>
         </div>
       </div>

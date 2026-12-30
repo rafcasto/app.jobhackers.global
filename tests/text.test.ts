@@ -141,13 +141,15 @@ test("the home page says what it is given, and its original otherwise", () => {
   assert.ok(page.includes("Fewer, better.") && !page.includes("Stop applying everywhere.") && page.includes("Start landing interviews."));
 });
 
-test("the role, evaluate, inbox and hunt screens can place reworded text but never hold it as a string", () => {
-  for (const n of ["ApplicationPage", "WorkspaceView", "CompareView", "EvaluateSheet", "PitchEvaluateSheet", "AddApplicationSheet", "InboxView", "AiHunt", "JdUpload"]) {
+test("every screen that calls the AI, or writes what it is sent, can place reworded text but never hold it as a string", () => {
+  for (const n of ["ApplicationPage", "WorkspaceView", "CompareView", "EvaluateSheet", "PitchEvaluateSheet", "AddApplicationSheet", "InboxView", "AiHunt", "JdUpload",
+    "kit/DraftSheet", "kit/EmailSheet", "kit/PdfSheet", "kit/CoverSheet", "kit/AnswersSheet", "kit/FactGate", "kit/MarkerAudit", "kit/InterviewPlanSheet", "kit/InterviewPrepSheet", "kit/PracticeSheet", "kit/DebriefSheet", "kit/RedFlagSheet", "kit/SalaryGapSheet", "kit/OfferPrepSheet", "kit/ResearchSheet", "TailorSheet",
+    "ComposerSheet", "ReplySheet", "PeopleResearchPanel", "CvStudioView", "CvStudioParts", "LatexView", "ToolsView", "ToolRunner", "ConversationRunner"]) {
     const src = readFileSync(`components/pipeline/${n}.tsx`, "utf8");
     assert.match(src, /as Word } from "@\/components\/pipeline\/Words"/, n);
     assert.doesNotMatch(src, /useText|useSay|TextProvider|Word\(|renderToString/, n);
   }
-  assert.equal(readFileSync("components/pipeline/Words.tsx", "utf8").match(/return <>\{useText/g)?.length, 2);
+  assert.equal(readFileSync("components/pipeline/Words.tsx", "utf8").match(/return <>\{useText/g)?.length, 4);
 });
 
 test("the CV upload and Import can place reworded text on screen but never hold it as a string", () => {
@@ -192,4 +194,9 @@ test("notes the app saves on a role are fixed wording", () => {
   const editable = new Set(Object.values(ALL_TEXT).map((d) => d.original));
   for (const [f, s] of [["OutcomePanel", "note: `Outcome: ${OUTCOME_MAP[type].note}"], ["ApplyChecklistView", 'note: "Marked applied from the apply checklist"'], ["MailView", 'note: "Tracked from an email"'], ["WorkspaceView", 'note: "Marked applied from New application"'], ["InboxView", 'note: "Skipped from the inbox"']]) assert.ok(readFileSync(`components/pipeline/${f}.tsx`, "utf8").includes(s), s);
   for (const s of ["Marked applied from the apply checklist", "Tracked from an email", "Marked applied from New application", "Skipped from the inbox", "Untitled posting"]) assert.ok(!editable.has(s), s);
+});
+
+test("a choice's reworded text is never the value it sends", () => {
+  const files = readdirSync("components", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"));
+  for (const f of files) for (const [tag] of readFileSync(`components/${f}`, "utf8").matchAll(/<option\b(?:[^>]|=>)*>\s*(?:<Word|\{(?:tx|say)\()/g)) assert.match(tag, /value=/, `${f}: ${tag}`);
 });

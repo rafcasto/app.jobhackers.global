@@ -17,6 +17,7 @@ import { skillGapCheck, skillGapSummary } from "@/lib/pipeline/jdSkillGap";
 import { checkCvFacts } from "@/lib/pdf/factGate";
 import FactGate from "./FactGate";
 import { fmtDate } from "../shared";
+import { KitWord as Word } from "@/components/pipeline/Words";
 
 type Phase = "idle" | "building" | "ready" | "rendering";
 
@@ -120,31 +121,31 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false, st
   const busy = phase === "building" || phase === "rendering";
   const canDownload = !!printed && !!preview && !preview.problem && !busy && facts?.verdict !== "block";
   const footer = payload
-    ? <SheetFooter primary={{ label: phase === "rendering" ? "Rendering…" : "Download PDF", onClick: download, disabled: !canDownload, busy: phase === "rendering", busyLabel: "Rendering…" }} secondary={{ label: phase === "building" ? "Tailoring…" : "Build again", onClick: build, disabled: busy || !hasMaster }} />
-    : <SheetFooter primary={{ label: phase === "building" ? "Tailoring…" : "Build the PDF", onClick: build, disabled: busy || !hasMaster, busy: phase === "building", busyLabel: "Tailoring…" }} secondary={fixed ? undefined : { label: "Cancel", onClick: onClose }} />;
+    ? <SheetFooter primary={{ label: phase === "rendering" ? <Word k="kit.pdf.rendering" /> : <Word k="kit.pdf.download-pdf" />, onClick: download, disabled: !canDownload, busy: phase === "rendering", busyLabel: <Word k="kit.pdf.rendering" /> }} secondary={{ label: phase === "building" ? <Word k="kit.pdf.tailoring" /> : <Word k="kit.pdf.build-again" />, onClick: build, disabled: busy || !hasMaster }} />
+    : <SheetFooter primary={{ label: phase === "building" ? <Word k="kit.pdf.tailoring" /> : <Word k="kit.pdf.build-the-pdf" />, onClick: build, disabled: busy || !hasMaster, busy: phase === "building", busyLabel: <Word k="kit.pdf.tailoring" /> }} secondary={fixed ? undefined : { label: <Word k="kit.pdf.cancel" />, onClick: onClose }} />;
 
   return (
-    <Sheet title={`CV PDF — ${app.company}`} eyebrow={`Pipeline · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={busy} footer={footer}
-      description="Your CV tailored to this posting, in the ATS-clean template, rendered to a PDF you download. The tailoring is saved on the row, so the same file downloads again without a new run.">
+    <Sheet title={<Word k="kit.pdf.cv-pdf" v={{ company: app.company }} />} eyebrow={`Pipeline · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={busy} footer={footer}
+      description={<Word k="kit.pdf.your-cv-tailored-to-this-posting" />}>
       <div className="space-y-5">
-        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › CV</span> first — the PDF can only carry what&rsquo;s there.</p>}
-        {!app.tailoredCv && hasMaster && <p className="text-sm text-jh-mute">No tailored CV on this row yet: the PDF is tailored straight from your CV. Draft the <span className="font-semibold text-jh-ink">Tailored CV</span> first if you want to review the wording before it becomes a PDF.</p>}
+        {!hasMaster && <p className="fact"><Word k="kit.pdf.fill-in" />{" "}<span className="font-semibold text-jh-ink"><Word k="kit.pdf.artefacts-cv" /></span>{" "}<Word k="kit.pdf.first-the-pdf-can-only-carry" /></p>}
+        {!app.tailoredCv && hasMaster && <p className="text-sm text-jh-mute"><Word k="kit.pdf.no-tailored-cv-on-this-row" />{" "}<span className="font-semibold text-jh-ink"><Word k="kit.pdf.tailored-cv" /></span>{" "}<Word k="kit.pdf.first-if-you-want-to-review" /></p>}
         <div className="flex flex-wrap items-center gap-3">
-          <label className="label mb-0" htmlFor="pdf-format">Paper</label>
+          <label className="label mb-0" htmlFor="pdf-format"><Word k="kit.pdf.paper" /></label>
           <select id="pdf-format" className="field h-9 w-auto py-0" value={format} onChange={(e) => setFormat(e.target.value as PageFormat)} disabled={busy}>
             <option value="a4">A4</option>
-            <option value="letter">US Letter</option>
+            <option value="letter"><Word k="kit.pdf.us-letter" /></option>
           </select>
-          {payload && !busy && <Link href={studioHref ?? `/pipeline/${encodeURIComponent(app.id)}/cv-studio`} className="btn-secondary btn-sm"><PenLine className="h-4 w-4" strokeWidth={1.5} aria-hidden /> CV Studio</Link>}
-          {app.cvPdfAt && <span className="text-sm text-jh-mute">Last downloaded {fmtDate(app.cvPdfAt)}</span>}
-          {downloaded && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Downloaded</p>}
+          {payload && !busy && <Link href={studioHref ?? `/pipeline/${encodeURIComponent(app.id)}/cv-studio`} className="btn-secondary btn-sm"><PenLine className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="kit.pdf.cv-studio" /></Link>}
+          {app.cvPdfAt && <span className="text-sm text-jh-mute"><Word k="kit.pdf.last-downloaded" v={{ date: fmtDate(app.cvPdfAt) }} /></span>}
+          {downloaded && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}<Word k="kit.pdf.downloaded" /></p>}
         </div>
         {hasMaster && <SkillGapPanel check={gaps} />}
-        {studioApplied && <p className="text-sm text-jh-mute">Your CV Studio edits are applied to this PDF.</p>}
-        {phase === "building" && <p className="flex items-center gap-2 text-sm text-jh-mute"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Tailoring your CV… {streamed > 0 && <span className="font-mono text-xs">{Math.round(streamed / 1000)}k</span>}</p>}
-        {preview?.problem && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold">Won&rsquo;t render:</span> {preview.problem}</p>}
+        {studioApplied && <p className="text-sm text-jh-mute"><Word k="kit.pdf.your-cv-studio-edits-are-applied" /></p>}
+        {phase === "building" && <p className="flex items-center gap-2 text-sm text-jh-mute"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden />{" "}<Word k="kit.pdf.tailoring-your-cv" />{" "}{streamed > 0 && <span className="font-mono text-xs">{Math.round(streamed / 1000)}k</span>}</p>}
+        {preview?.problem && <p role="alert" className="text-sm text-jh-red"><span className="font-display font-semibold"><Word k="kit.pdf.wont-render" /></span> {preview.problem}</p>}
         {(warnings.length > 0 || (preview?.warnings.length ?? 0) > 0) && <ul className="text-xs text-jh-mute list-disc pl-4">{[...warnings, ...(preview?.warnings ?? [])].map((w, i) => <li key={i}>{w}</li>)}</ul>}
-        {notes && <section className="space-y-1"><p className="label">Notes from the tailoring</p><p className="fact whitespace-pre-wrap text-sm">{notes}</p></section>}
+        {notes && <section className="space-y-1"><p className="label"><Word k="kit.pdf.notes-from-the-tailoring" /></p><p className="fact whitespace-pre-wrap text-sm">{notes}</p></section>}
         {facts && phase !== "building" && <FactGate result={facts} workbook={workbook} uid={pipeline.uid} app={app} />}
         {preview?.html ? (
           <div className="rounded-sm border border-jh-line bg-jh-mist/40 p-2">
@@ -153,11 +154,11 @@ export default function PdfSheet({ app, pipeline, onClose, autoStart = false, st
         ) : phase !== "building" && (
           <div className="mx-auto max-w-md py-6 text-center">
             <FileDown className="mx-auto h-6 w-6 text-jh-mute" strokeWidth={1.5} aria-hidden />
-            <p className="mt-2 font-display font-semibold text-jh-ink">No PDF built yet</p>
-            <p className="mt-1 text-sm text-jh-mute">The model tailors your CV; you see the exact page before you download it.</p>
+            <p className="mt-2 font-display font-semibold text-jh-ink"><Word k="kit.pdf.no-pdf-built-yet" /></p>
+            <p className="mt-1 text-sm text-jh-mute"><Word k="kit.pdf.the-model-tailors-your-cv-you" /></p>
           </div>
         )}
-        {printed && !busy && <p className="text-xs text-jh-mute flex items-center gap-1"><Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> Downloads as <span className="font-mono">{cvFileStem(printed.candidate?.name ?? "", app.company, pipeline.today)}.pdf</span>. Nothing is submitted or sent from JobHackers.</p>}
+        {printed && !busy && <p className="text-xs text-jh-mute flex items-center gap-1"><Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />{" "}<Word k="kit.pdf.downloads-as" />{" "}<span className="font-mono">{cvFileStem(printed.candidate?.name ?? "", app.company, pipeline.today)}.pdf</span>. Nothing is submitted or sent from JobHackers.</p>}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </div>
     </Sheet>
@@ -177,15 +178,15 @@ const GAP_REASON: Record<string, string> = {
 
 /** modes/pdf.md Step 4, shown to the member before the CV is drafted: gaps named, never papered over. */
 function SkillGapPanel({ check }: { check: ReturnType<typeof skillGapCheck> | null }) {
-  if (!check) return <p className="text-sm text-jh-mute">No job description is saved on this row, so the skill-gap check can&rsquo;t run. Paste the posting on the row to see which requirements your CV covers.</p>;
+  if (!check) return <p className="text-sm text-jh-mute"><Word k="kit.pdf.no-job-description-is-saved-on" /></p>;
   const row = (label: string, items: string[], tone: string) => (
     <div className="grid gap-1 sm:grid-cols-[11rem_minmax(0,1fr)]"><dt className="text-jh-mute">{label}</dt><dd className={tone}>{items.length ? items.join(", ") : "—"}</dd></div>
   );
   return (
     <section className="space-y-2 rounded-sm border border-jh-line p-3" aria-label="Skill-gap check">
-      <p className="section-label">Skill-gap check — {check.jdSkills.length} requirement{check.jdSkills.length === 1 ? "" : "s"} read from the posting</p>
+      <p className="section-label">Skill-gap check — {check.jdSkills.length} requirement{check.jdSkills.length === 1 ? "" : "s"}{" "}<Word k="kit.pdf.read-from-the-posting" /></p>
       {check.lowConfidence ? (
-        <p className="text-sm text-jh-body"><span className="font-semibold text-jh-ink">Inconclusive:</span> {GAP_REASON[check.lowConfidence.reason] ?? check.lowConfidence.message}. Empty results here don&rsquo;t mean &ldquo;no gaps&rdquo; — the tailoring reads the posting itself instead.</p>
+        <p className="text-sm text-jh-body"><span className="font-semibold text-jh-ink"><Word k="kit.pdf.inconclusive" /></span> {GAP_REASON[check.lowConfidence.reason] ?? check.lowConfidence.message}<Word k="kit.pdf.empty-results-here-dont-mean-no" /></p>
       ) : (
         <dl className="space-y-1 text-sm">
           {row("Already in your Skills", check.existing, "text-jh-ink")}
@@ -194,8 +195,8 @@ function SkillGapPanel({ check }: { check: ReturnType<typeof skillGapCheck> | nu
         </dl>
       )}
       {!check.lowConfidence && check.gap.length > 0 && <p className="text-xs text-jh-mute">The PDF won&rsquo;t claim these. Decide whether to apply anyway, cover them in the letter or interview, or skip the role.</p>}
-      {check.noSkillsSection && !check.lowConfidence && <p className="text-xs text-jh-mute">No Skills heading found in your CV, so nothing counts as &ldquo;already in your Skills&rdquo;.</p>}
-      {check.partialCoverage && <p className="text-xs text-jh-mute">Not every requirement was read: {check.partialCoverage.unreadLines.slice(0, 3).map((l) => `“${l}”`).join(", ")}{check.partialCoverage.unreadLines.length > 3 ? "…" : ""}</p>}
+      {check.noSkillsSection && !check.lowConfidence && <p className="text-xs text-jh-mute"><Word k="kit.pdf.no-skills-heading-found-in-your" /></p>}
+      {check.partialCoverage && <p className="text-xs text-jh-mute"><Word k="kit.pdf.not-every-requirement-was-read" v={{ list: check.partialCoverage.unreadLines.slice(0, 3).map((l) => `“${l}”`).join(", ") }} />{check.partialCoverage.unreadLines.length > 3 ? "…" : ""}</p>}
       <p className="text-xs text-jh-mute">Matched by name, no AI. Things like &ldquo;k8s&rdquo; and &ldquo;Kubernetes&rdquo; count as the same.</p>
     </section>
   );

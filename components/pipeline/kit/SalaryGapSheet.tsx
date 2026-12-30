@@ -6,6 +6,7 @@ import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { Mono } from "../shared";
 import DraftSheet, { postingContext } from "./DraftSheet";
+import { KitWord as Word } from "@/components/pipeline/Words";
 
 // career-ops' salary-gap (desired · advertised · actual, with the floor as the walk-away line) computed here,
 // then negotiation-roi: talking points anchored only in figures your CV carries.
@@ -45,24 +46,24 @@ export default function SalaryGapSheet({ app, pipeline, onClose }: { app: Applic
 
   return (
     <DraftSheet app={app} pipeline={pipeline} onClose={onClose} mode="negotiation" saveKey="salaryGap" fileStem="negotiation"
-      title={`Salary gap — ${app.company}`} eyebrow={`Tracker · ${app.role}`} runLabel="Draft the talking points"
-      description="Where the offer sits against your range, your floor and the posted band — then three things to say, each anchored in a figure your CV actually carries."
+      title={<Word k="kit.salary.salary-gap" v={{ company: app.company }} />} eyebrow={`Tracker · ${app.role}`} runLabel={<Word k="kit.salary.draft-the-talking-points" />}
+      description={<Word k="kit.salary.where-the-offer-sits-against-your" />}
       ready={!!actual.trim() || !!advertised.trim()} notReady="Enter the offer, or at least the advertised figure."
       prelude={g.rows.length > 0 ? (
         <section className="space-y-2" aria-label="Gaps">
           <ol className="rows">{g.rows.map((r) => <li key={r.label} className="row grid-cols-[minmax(0,1fr)_auto]"><span className="min-w-0"><span className="block font-display text-ui font-semibold text-jh-ink">{r.label}</span><span className={`block text-sm ${r.note.startsWith("UNDER") ? "text-jh-red font-semibold" : "text-jh-mute"}`}>{r.note}</span></span><Mono className="text-jh-ink">{r.value}</Mono></li>)}</ol>
-          {g.underFloor && <p role="alert" className="text-sm text-jh-red">Under your floor. Your profile calls that a walk-away; the talking points will say so and use your script.</p>}
+          {g.underFloor && <p role="alert" className="text-sm text-jh-red"><Word k="kit.salary.under-your-floor-your-profile-calls" /></p>}
         </section>
       ) : undefined}
       inputs={<>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><label className="label" htmlFor="sg-desired">Your target range</label><input id="sg-desired" className="field h-11 py-0 font-mono" value={desired} onChange={(e) => setDesired(e.target.value)} placeholder="180,000 – 220,000" /></div>
-          <div><label className="label" htmlFor="sg-floor">Your walk-away floor</label><input id="sg-floor" className="field h-11 py-0 font-mono" value={floor} onChange={(e) => setFloor(e.target.value)} placeholder="160,000" /></div>
-          <div><label className="label" htmlFor="sg-adv">Advertised in the posting</label><input id="sg-adv" className="field h-11 py-0 font-mono" value={advertised} onChange={(e) => setAdvertised(e.target.value)} placeholder="170k – 200k, or blank" /></div>
-          <div><label className="label" htmlFor="sg-actual">Offered</label><input id="sg-actual" className="field h-11 py-0 font-mono" value={actual} onChange={(e) => setActual(e.target.value)} placeholder="185,000" /></div>
+          <div><label className="label" htmlFor="sg-desired"><Word k="kit.salary.your-target-range" /></label><input id="sg-desired" className="field h-11 py-0 font-mono" value={desired} onChange={(e) => setDesired(e.target.value)} placeholder="180,000 – 220,000" /></div>
+          <div><label className="label" htmlFor="sg-floor"><Word k="kit.salary.your-walk-away-floor" /></label><input id="sg-floor" className="field h-11 py-0 font-mono" value={floor} onChange={(e) => setFloor(e.target.value)} placeholder="160,000" /></div>
+          <div><label className="label" htmlFor="sg-adv"><Word k="kit.salary.advertised-in-the-posting" /></label><input id="sg-adv" className="field h-11 py-0 font-mono" value={advertised} onChange={(e) => setAdvertised(e.target.value)} placeholder="170k – 200k, or blank" /></div>
+          <div><label className="label" htmlFor="sg-actual"><Word k="kit.salary.offered" /></label><input id="sg-actual" className="field h-11 py-0 font-mono" value={actual} onChange={(e) => setActual(e.target.value)} placeholder="185,000" /></div>
         </div>
-        <div><label className="label" htmlFor="sg-comp">Competing offer (optional)</label><input id="sg-comp" className="field h-11 py-0" value={competing} onChange={(e) => setCompeting(e.target.value)} placeholder="Only if real: company and number" /></div>
-        <p className="text-xs text-jh-mute">Base figures, same currency{cur ? ` (${cur})` : ""}. Nothing here estimates a market rate — the comparison is to your own numbers and the posting&rsquo;s.</p>
+        <div><label className="label" htmlFor="sg-comp"><Word k="kit.salary.competing-offer-optional" /></label><input id="sg-comp" className="field h-11 py-0" value={competing} onChange={(e) => setCompeting(e.target.value)} placeholder="Only if real: company and number" /></div>
+        <p className="text-xs text-jh-mute"><Word k="kit.salary.base-figures-same-currency" />{cur ? ` (${cur})` : ""}. Nothing here estimates a market rate — the comparison is to your own numbers and the posting&rsquo;s.</p>
       </>}
       buildAsk={buildAsk} />
   );

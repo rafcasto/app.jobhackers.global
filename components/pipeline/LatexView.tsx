@@ -16,6 +16,7 @@ import FactGate from "./kit/FactGate";
 import Segmented from "@/components/shell/Segmented";
 import { postingContext } from "./kit/DraftSheet";
 import { EmptyState } from "./shared";
+import { ToolsWord as Word } from "@/components/pipeline/Words";
 
 type Tab = "latex" | "latex-tex";
 type User = { getIdToken: () => Promise<string> };
@@ -31,24 +32,24 @@ export default function LatexView({ id }: { id: string }) {
   const { data: workbook } = useLiveDoc<Workbook>(p.uid ? paths.workbook(p.uid) : null);
   const [tab, setTab] = useState<Tab>("latex");
 
-  if (p.loading) return <p className="text-jh-mute animate-pulse">Loading…</p>;
-  if (!app) return <div className="card p-6"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
+  if (p.loading) return <p className="text-jh-mute animate-pulse"><Word k="tools.latex.loading" /></p>;
+  if (!app) return <div className="card p-6"><EmptyState title={<Word k="tools.latex.this-application-isnt-on-your-tracker" />} body={<Word k="tools.latex.it-may-have-been-deleted-or" />} action={<Link href="/pipeline" className="btn-secondary btn-sm"><Word k="tools.latex.back-to-pipeline" /></Link>} /></div>;
   const stem = cvFileStem(workbook?.contact?.name ?? "", app.company, p.today);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link href={appHref(app.id, "kit")} className="quiet inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Back to the kit</Link>
+      <Link href={appHref(app.id, "kit")} className="quiet inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="tools.latex.back-to-the-kit" /></Link>
       <header>
-        <p className="section-label">LaTeX / Overleaf</p>
+        <p className="section-label"><Word k="tools.latex.latex-overleaf" /></p>
         <h1 className="mt-2 text-3xl">{app.company}</h1>
         <p className="mt-1 text-jh-mute">{app.role}</p>
-        <p className="mt-3 max-w-prose text-sm text-jh-mute">A tailored CV as a <span className="font-mono">.tex</span> file. Compile it on Overleaf or with tectonic — this app writes the file, it doesn&rsquo;t run a TeX engine.</p>
+        <p className="mt-3 max-w-prose text-sm text-jh-mute"><Word k="tools.latex.a-tailored-cv-as-a" />{" "}<span className="font-mono">.tex</span> file. Compile it on Overleaf or with tectonic — this app writes the file, it doesn&rsquo;t run a TeX engine.</p>
       </header>
       <Segmented items={[{ key: "latex" as Tab, label: "From your CV" }, { key: "latex-tex" as Tab, label: "Your own .tex" }]} value={tab} onChange={setTab} fill label="LaTeX source" />
       {tab === "latex"
         ? <FromCv app={app} workbook={workbook} user={p.user ?? null} uid={p.uid} stem={stem} />
         : <OwnTex app={app} workbook={workbook} user={p.user ?? null} uid={p.uid} stem={stem} />}
-      {app.cvTex && <p className="text-xs text-jh-mute">The last .tex is saved on this application — it shows under <Link href={`/preparation?company=${encodeURIComponent(app.company.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""))}`} className="link text-xs">Preparation</Link>.</p>}
+      {app.cvTex && <p className="text-xs text-jh-mute"><Word k="tools.latex.the-last-tex-is-saved-on" />{" "}<Link href={`/preparation?company=${encodeURIComponent(app.company.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""))}`} className="link text-xs"><Word k="tools.latex.preparation" /></Link>.</p>}
     </div>
   );
 }
@@ -64,18 +65,18 @@ function Output({ tex, stem, cjk, warnings, facts, workbook, uid, app }: { tex: 
   }
   return (
     <div className="space-y-3">
-      {warnings.length > 0 && <ul className="space-y-1 text-xs text-jh-mute">{warnings.map((w) => <li key={w}>Warning: {w}</li>)}</ul>}
+      {warnings.length > 0 && <ul className="space-y-1 text-xs text-jh-mute">{warnings.map((w) => <li key={w}><Word k="tools.latex.warning" v={{ warning: w }} /></li>)}</ul>}
       {facts && <FactGate result={facts} workbook={workbook} uid={uid} app={app} />}
       {!blocked && <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={download} className="btn-primary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download .tex</button>
+        <button type="button" onClick={download} className="btn-primary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="tools.latex.download-tex" /></button>
         {/* Overleaf's documented /docs endpoint: the file opens as a new project in your Overleaf account. */}
         <form action="https://www.overleaf.com/docs" method="post" target="_blank">
           <input type="hidden" name="encoded_snip" value={encodeURIComponent(tex)} />
           <input type="hidden" name="snip_name" value={`${stem}.tex`} />
           {cjk && <input type="hidden" name="engine" value="xelatex" />}
-          <button type="submit" className="btn-secondary btn-sm"><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Open in Overleaf</button>
+          <button type="submit" className="btn-secondary btn-sm"><ExternalLink className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="tools.latex.open-in-overleaf" /></button>
         </form>
-        <span className="text-xs text-jh-mute">Open in Overleaf sends this .tex to overleaf.com{cjk ? " and sets the XeLaTeX compiler (the CJK template needs it)" : ""}.</span>
+        <span className="text-xs text-jh-mute">Open in Overleaf sends this .tex to overleaf.com{cjk ? <>{" "}<Word k="tools.latex.and-sets-the-xelatex-compiler-the" /></> : ""}.</span>
       </div>}
       <pre className="max-h-96 overflow-auto rounded-sm border border-jh-line bg-jh-mist p-3 font-mono text-xs leading-relaxed text-jh-body">{tex}</pre>
     </div>
@@ -110,13 +111,13 @@ function FromCv({ app, workbook, user, uid, stem }: { app: Application; workbook
 
   return (
     <section className="space-y-4">
-      <p className="text-sm text-jh-body">Your CV tailored to this posting — keywords reordered and woven in, nothing invented — in a one-column ATS template. {app.cvPdfFormat === "letter" ? "US Letter" : "A4"}, as your CV PDF.</p>
-      {!hasCv && <p className="text-sm text-jh-red">Add your CV first — <Link href="/cv" className="link text-sm">CV</Link>.</p>}
-      <button type="button" onClick={() => void build()} disabled={busy || !hasCv || !user} className="btn-secondary btn-sm"><FileCode className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? "Tailoring…" : built ? "Build again" : "Build the .tex"}</button>
+      <p className="text-sm text-jh-body">Your CV tailored to this posting — keywords reordered and woven in, nothing invented — in a one-column ATS template. {app.cvPdfFormat === "letter" ? <Word k="tools.latex.us-letter" /> : "A4"}<Word k="tools.latex.as-your-cv-pdf" /></p>
+      {!hasCv && <p className="text-sm text-jh-red"><Word k="tools.latex.add-your-cv-first" />{" "}<Link href="/cv" className="link text-sm"><Word k="tools.latex.cv" /></Link>.</p>}
+      <button type="button" onClick={() => void build()} disabled={busy || !hasCv || !user} className="btn-secondary btn-sm"><FileCode className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? <Word k="tools.latex.tailoring" /> : built ? <Word k="tools.latex.build-again" /> : <Word k="tools.latex.build-the-tex" />}</button>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       {built && (
         <>
-          <p className="text-xs text-jh-mute">{built.counts.experience} roles · {built.counts.bullets} bullets · {built.counts.projects} projects · {built.counts.education} education · {built.counts.skills} skill lines{built.cjk ? " · CJK template (XeLaTeX)" : ""}</p>
+          <p className="text-xs text-jh-mute"><Word k="tools.latex.roles-bullets-projects-education-skill-lines" v={{ experience: String(built.counts.experience), bullets: String(built.counts.bullets), projects: String(built.counts.projects), education: String(built.counts.education), skills: String(built.counts.skills) }} />{built.cjk ? <>{" "}<Word k="tools.latex.cjk-template-xelatex" /></> : ""}</p>
           <Output tex={built.tex} stem={stem} cjk={built.cjk} warnings={built.warnings} facts={facts} workbook={workbook} uid={uid} app={app} />
         </>
       )}
@@ -161,15 +162,15 @@ function OwnTex({ app, workbook, user, uid, stem }: { app: Application; workbook
 
   return (
     <section className="space-y-4">
-      <p className="text-sm text-jh-body">For a CV you keep in LaTeX. Only the bullets and skill lines change; your preamble, macros, section titles, dates, companies and titles stay as you wrote them. Supported layouts: <span className="font-mono">\resumeSubheading</span> / <span className="font-mono">\resumeItem</span> (Jake&rsquo;s resume and its relatives) and <span className="font-mono">tabularx</span> + <span className="font-mono">itemize</span>.</p>
-      <label className="btn-secondary btn-sm inline-flex cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {source ? "Choose another .tex" : "Choose your .tex"}
+      <p className="text-sm text-jh-body"><Word k="tools.latex.for-a-cv-you-keep-in" />{" "}<span className="font-mono">\resumeSubheading</span> / <span className="font-mono">\resumeItem</span>{" "}<Word k="tools.latex.jakes-resume-and-its-relatives-and" />{" "}<span className="font-mono">tabularx</span> + <span className="font-mono">itemize</span>.</p>
+      <label className="btn-secondary btn-sm inline-flex cursor-pointer"><Upload className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {source ? <Word k="tools.latex.choose-another-tex" /> : <Word k="tools.latex.choose-your-tex" />}
         <input type="file" accept=".tex,text/x-tex" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void load(f); }} />
       </label>
       {source && !source.manifest.supported && <p role="alert" className="text-sm text-jh-red">{source.manifest.error} {source.manifest.hint ? <span className="text-jh-mute">{source.manifest.hint}</span> : null}</p>}
       {source?.manifest.supported && (
         <div className="space-y-3">
           <p className="text-sm text-jh-mute"><span className="font-mono text-jh-ink">{source.name}</span> · layout <span className="font-mono">{source.manifest.family}</span> · {source.manifest.slots.length} editable slot{source.manifest.slots.length === 1 ? "" : "s"}</p>
-          <button type="button" onClick={() => void tailor()} disabled={busy || !user} className="btn-secondary btn-sm"><FileCode className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? "Tailoring…" : out ? "Tailor again" : "Tailor for this posting"}</button>
+          <button type="button" onClick={() => void tailor()} disabled={busy || !user} className="btn-secondary btn-sm"><FileCode className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {busy ? <Word k="tools.latex.tailoring" /> : out ? <Word k="tools.latex.tailor-again" /> : <Word k="tools.latex.tailor-for-this-posting" />}</button>
         </div>
       )}
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
