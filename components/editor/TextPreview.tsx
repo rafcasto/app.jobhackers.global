@@ -5,6 +5,7 @@ import EntryHeader from "@/components/access/EntryHeader";
 import { AlreadyMemberCard, DeadInviteCard, RegisterCard, StopRemindersCard } from "@/components/access/InviteCards";
 import LoginCard, { type LoginMode } from "@/components/access/LoginCard";
 import { CheckFailedCard, CheckingCard, DeadLinkCard, NewPasswordCard } from "@/components/access/PasswordCards";
+import SnapshotPreview, { hasSnapshots } from "@/components/editor/SnapshotPreview";
 import { TextProvider } from "@/components/text/TextProvider";
 import { INVITE_PROBLEM } from "@/lib/access/invites";
 import type { TextMap } from "@/lib/text/types";
@@ -17,7 +18,13 @@ const SamplePreview = dynamic(() => import("@/components/editor/ScreenPreview").
 const LandingPreview = dynamic(() => import("@/components/editor/LandingPreview"), { loading: Drawing });
 
 // The real screens, drawn with this wording and switched off. The menu has its own editor (MenuEditor). The home page is drawn at desktop width and shrunk; on a phone it is the phone layout.
-export default function TextPreview({ textKey, text }: { textKey: string; text: TextMap }) {
+/** `stop`: the page being edited. `onPick`: click a text in the preview to edit it. */
+export default function TextPreview({ textKey, text, stop, onPick }: { textKey: string; text: TextMap; stop?: string; onPick?: (key: string) => void }) {
+  if (stop && hasSnapshots(stop)) return <SnapshotPreview stop={stop} textKey={textKey} text={text} onPick={onPick} fallback={<Drawn textKey={textKey} text={text} />} />;
+  return <Drawn textKey={textKey} text={text} />;
+}
+
+function Drawn({ textKey, text }: { textKey: string; text: TextMap }) {
   if (textKey.startsWith("landing.")) return (
     <TextProvider text={text}>
       <div className="overflow-x-auto rounded-md border border-jh-line"><div inert className="lg:w-[1200px] lg:[zoom:0.43]"><LandingPreview textKey={textKey} /></div></div>

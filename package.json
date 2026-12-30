@@ -16,6 +16,7 @@
     "ext:watch": "node extension/build.mjs --watch",
     "ext:pack": "node extension/build.mjs --pack",
     "sync:careerops": "node scripts/sync-careerops.mjs --clone main",
+    "sync:previews": "node --import tsx scripts/previews/sync.mts",
     "sync:sentences": "node --import tsx scripts/editor-sentences.mts"
   },
   "dependencies": {
@@ -40,6 +41,7 @@
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.20",
     "@types/chrome": "^0.3.9",
+    "@types/jsdom": "^28.0.3",
     "@types/mailparser": "^3.9.0",
     "@types/node": "^24.0.0",
     "@types/nodemailer": "^8.0.2",
@@ -49,6 +51,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.0",
+    "jsdom": "^28.1.0",
     "postcss": "^8.5.18",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.23.15",

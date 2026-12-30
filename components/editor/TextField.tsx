@@ -22,10 +22,12 @@ export interface FieldActions {
 }
 
 /** One text to reword. What it was, the limits and its history show while it is in use. */
-export default memo(function TextField({ k, typed, entry, live, clash, active, busy, actions, words }: {
+export default memo(function TextField({ k, typed, entry, live, clash, active, busy, actions, words, stop }: {
   k: string; typed?: string; entry?: TextEntry; live: string; clash: boolean; active: boolean; busy: boolean; actions: FieldActions;
   /** For the preview under the field, where there is no room beside it. Given to the active field only. */
   words?: TextMap;
+  /** The page it is on, for that preview. */
+  stop?: string;
 }) {
   const [past, setPast] = useState(false), [shown, setShown] = useState(false);
   const def = ALL_TEXT[k], draft = entry?.draft, value = typed ?? draft ?? live;
@@ -63,7 +65,7 @@ export default memo(function TextField({ k, typed, entry, live, clash, active, b
             <button type="button" className="quiet !text-xs lg:hidden" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? "Hide preview" : "Preview"}</button>
           </div>
           {past && <History<string> key={entry?.at ?? 0} call={actions.call} id={k} show={(v) => v ?? `${def.original} (original)`} onUse={(v) => { const text = v ?? def.original; actions.type(k, text === (draft ?? live) ? undefined : text); }} />}
-          {shown && words && <div className="lg:hidden"><TextPreview textKey={k} text={words} /></div>}
+          {shown && words && <div className="lg:hidden"><TextPreview textKey={k} text={words} stop={stop} /></div>}
         </div>
       )}
     </div>

@@ -185,7 +185,7 @@ export default function TextTab({ call }: { call: Call }) {
         {!across && at !== "menu" && (
           <aside aria-label="Preview" className="hidden min-w-0 space-y-2 lg:sticky lg:top-6 lg:block lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
             <p className="text-sm text-jh-mute">Preview: {ALL_TEXT[shownKey].where}</p>
-            <TextPreview textKey={shownKey} text={words} />
+            <TextPreview textKey={shownKey} text={words} stop={at} onPick={openText} />
           </aside>
         )}
       </div>
