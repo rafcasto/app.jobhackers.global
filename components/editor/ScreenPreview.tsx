@@ -66,6 +66,8 @@ export function SectionPreview({ textKey }: { textKey: string }) {
 const SCREENS: [prefix: string, href: string, name: string][] = [
   ["today.", "/today", "Today"], ["jobs.evaluate.", "/evaluate", "Evaluate"], ["jobs.", "/explore", "Triage"], ["apply.", "/apply", "the Application kit"],
   ["followups.", "/followups", "Follow-ups"], ["interview.", "/interview", "the Interview kit"], ["close.", "/close", "Close the deal"],
+  ["board.", "/pipeline", "the Board"], ["analytics.", "/analytics", "Analytics"], ["mail.", "/followups", "Follow-ups"],
+  ["records.documents.", "/documents", "Documents"], ["records.preparation.", "/preparation", "Preparation"], ["records.answers.", "/answers", "the Answer library"], ["records.scans.", "/profile/target-companies?section=schedule", "the daily scan"], ["records.", "/pipeline", "the Board, then a role,"],
   ["north.companies.", "/profile/target-companies", "Target companies"], ["north.", "/profile/targets", "Targets"],
   ["artefacts.cv.", "/cv", "the CV page"], ["artefacts.upload.", "/cv", "the CV page"], ["artefacts.", "/artefacts/import", "Import"], ["settings.", "/settings", "Settings"],
 ];

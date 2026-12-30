@@ -50,8 +50,8 @@ test("only screens, the editor and the emails read reworded text: no prompt, mod
   const readers = files.filter((f) => /from "[^"]*(\/text\/|\/siteText"|\/siteEmails")/.test(readFileSync(f, "utf8")));
   assert.deepEqual(readers.filter((f) => !allowed.some((a) => a.test(f))), []);
   assert.ok(readers.length > 10);
-  // Components also build prompts, so a component that calls the AI may not read reworded text.
-  assert.deepEqual(readers.filter((f) => f.startsWith("components/") && /runMode|\/api\/(modes|evaluate|triage|drafts|intake)/.test(readFileSync(f, "utf8"))), []);
+  // Components also build prompts, so a component that calls the AI, or writes the message another one sends, may not read reworded text.
+  assert.deepEqual(readers.filter((f) => f.startsWith("components/") && /runMode|\/api\/(modes|evaluate|triage|drafts|intake)|<(DraftSheet|ConversationRunner)\b/.test(readFileSync(f, "utf8"))), []);
 });
 
 test("every original passes its own checks, and the menu's come from the menu", () => {
@@ -173,8 +173,14 @@ test("steps and sections: without edits they are the originals; with edits only 
 test("inside the app, what it promises about a member's data can't be edited", () => {
   const editable = Object.values(ALL_TEXT).map((d) => d.original).join("\n");
   for (const [f, s] of [["components/flow/FillFormPanel.tsx", "It never presses Submit"], ["components/settings/ExtensionCard.tsx", "keeps nothing itself"], ["components/settings/MailboxCard.tsx", "stored encrypted"],
-    ["components/settings/MailboxCard.tsx", "Nothing is sent until you press Send"], ["components/compass/CvIngest.tsx", "the file is not kept"], ["components/pipeline/MessagingView.tsx", "Nothing sends until you press Send"], ["components/pipeline/DiscoverView.tsx", "no tokens are spent"]]) {
+    ["components/settings/MailboxCard.tsx", "Nothing is sent until you press Send"], ["components/compass/CvIngest.tsx", "the file is not kept"], ["components/pipeline/MessagingView.tsx", "Nothing sends until you press Send"], ["components/pipeline/DiscoverView.tsx", "no tokens are spent"], ["components/pipeline/ContactSheet.tsx", "never enter a prompt"], ["components/pipeline/AssessmentsPanel.tsx", "Nothing is submitted from here"]]) {
     assert.ok(readFileSync(f, "utf8").includes(s), s);
     assert.ok(!editable.includes(s), s);
   }
+});
+
+test("notes the app saves on a role are fixed wording", () => {
+  const editable = new Set(Object.values(ALL_TEXT).map((d) => d.original));
+  for (const [f, s] of [["OutcomePanel", "note: `Outcome: ${OUTCOME_MAP[type].note}"], ["ApplyChecklistView", 'note: "Marked applied from the apply checklist"'], ["MailView", 'note: "Tracked from an email"']]) assert.ok(readFileSync(`components/pipeline/${f}.tsx`, "utf8").includes(s), s);
+  for (const s of ["Marked applied from the apply checklist", "Tracked from an email"]) assert.ok(!editable.has(s), s);
 });

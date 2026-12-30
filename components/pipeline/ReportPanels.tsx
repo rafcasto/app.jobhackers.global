@@ -8,6 +8,8 @@ import { companyCardPayload } from "@/lib/pipeline/companyHistory";
 import type { Application, Touch } from "@/lib/pipeline/types";
 import { paths, useLiveCollection } from "@/lib/firestore/db";
 import type { DiscoverCandidate } from "@/lib/discover/candidates";
+import { useText } from "@/components/text/TextProvider";
+import { BOARD_TEXT } from "@/lib/text/board";
 
 // career-ops' web report view, around the report (components/report-view.tsx): score levers above it, then the prep
 // pack, the company evidence card and the score methodology — upstream's pure modules (lib/pipeline/careerops/web,
@@ -62,14 +64,15 @@ const MATCH_LABEL: Record<string, { text: string; className: string }> = {
 
 /** web prep-pack.tsx: one likely screening question per important requirement, from Block B's mirrored table. */
 export function PrepPack({ report, company }: { report: string; company: string }) {
+  const tx = useText(BOARD_TEXT);
   const s = readMachineSummary(report);
   const questions = (s ? prepQuestions(s) : []) as { requirement: string; importance: string; match: string; question: string }[];
   if (!questions.length) return null;
   return (
     <details className="card group overflow-hidden">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3">
-        <span className="text-sm font-semibold text-jh-ink">Interview prep</span>
-        <span className="hidden truncate text-xs text-jh-mute sm:inline">{questions.length} likely question{questions.length === 1 ? "" : "s"} from the requirements this role weighs most</span>
+        <span className="text-sm font-semibold text-jh-ink">{tx("board.report.interview-prep")}</span>
+        <span className="hidden truncate text-xs text-jh-mute sm:inline">{questions.length} likely question{questions.length === 1 ? "" : "s"}{" "}{tx("board.report.from-the-requirements-this-role-weighs")}</span>
         <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-jh-mute transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="border-t border-jh-line px-4 py-3">
@@ -81,7 +84,7 @@ export function PrepPack({ report, company }: { report: string; company: string 
             </li>
           ))}
         </ol>
-        <p className="mt-4 text-xs text-jh-mute">Pair each question with a STAR story from your Story bank. For drafted answers and a company brief, run Interview prep for {company || "this role"} under Interview and offer.</p>
+        <p className="mt-4 text-xs text-jh-mute">{tx("board.report.pair-each-question-with-a-star")}{" "}{company || tx("board.report.this-role")}{" "}{tx("board.report.under-interview-and-offer")}</p>
       </div>
     </details>
   );
@@ -92,6 +95,7 @@ const ICON = { finding: CircleCheck, absence: CircleSlash, "not-checked": Circle
 
 /** web company-evidence.tsx: what you already know about this company, from your own tracker. */
 export function CompanyEvidence({ uid, company, applications, touches, today }: { uid?: string; company: string; applications: Application[]; touches: Touch[]; today: string }) {
+  const tx = useText(BOARD_TEXT);
   // Upstream's scan history: every posting your scans found, and every row's posting URL.
   const { data: candidates, loading } = useLiveCollection<DiscoverCandidate>(uid, paths.discoverCandidates, "foundAt");
   const sightings = loading ? [] : [
@@ -103,7 +107,7 @@ export function CompanyEvidence({ uid, company, applications, touches, today }: 
   const lines = model.facts.slice(0, 5).map((f) => factLine(f) as string | null).filter((l): l is string => typeof l === "string");
   return (
     <section className="card p-4" aria-label="Company evidence">
-      <div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-jh-ink" strokeWidth={1.5} aria-hidden /><h2 className="font-display text-ui font-semibold text-jh-ink">What you already know about {model.company ?? company}</h2></div>
+      <div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-jh-ink" strokeWidth={1.5} aria-hidden /><h2 className="font-display text-ui font-semibold text-jh-ink">{tx("board.report.what-you-already-know-about")}{" "}{model.company ?? company}</h2></div>
       <div className="mt-3 grid gap-2.5">
         {[model.responsiveness, model.churn].filter((v): v is Verdict => !!v).map((v) => {
           const Icon = ICON[v.kind] ?? CircleHelp;
@@ -132,22 +136,23 @@ const BLOCKS: [string, string][] = [
 
 /** web score-methodology.tsx: the five dimensions, the bands, what does not move the score, what each block means. */
 export function ScoreMethodology() {
+  const tx = useText(BOARD_TEXT);
   return (
     <details className="card group overflow-hidden">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-jh-ink">
-        How JobHackers scored this, and why it is for you
+        {tx("board.report.how-jobhackers-scored-this-and-why")}
         <ChevronDown className="ml-auto h-4 w-4 text-jh-mute transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="space-y-5 border-t border-jh-line px-4 py-4 text-sm">
-        <p className="text-jh-mute">Every role is scored <strong className="text-jh-ink">1.0 to 5.0</strong> from five dimensions. The global score is that judgment. It is not a sixth input.</p>
+        <p className="text-jh-mute">{tx("board.report.every-role-is-scored")}{" "}<strong className="text-jh-ink">{tx("board.report.1-0-to-5-0")}</strong>{" "}{tx("board.report.from-five-dimensions-the-global-score")}</p>
         <ul className="space-y-1 text-jh-mute">{(scoreBandSummary() as string[]).map((l) => <li key={l}>{l}</li>)}</ul>
         <div>
-          <p className="section-label mb-2">The five dimensions</p>
+          <p className="section-label mb-2">{tx("board.report.the-five-dimensions")}</p>
           <ul className="space-y-1.5">{(scoringDimensions() as { name: string; detail: string }[]).map((r) => <li key={r.name}><span className="font-semibold text-jh-ink">{r.name}.</span> <span className="text-jh-mute">{r.detail}</span></li>)}</ul>
         </div>
-        <p className="text-jh-mute">These do not move the score: {(ignoredByScore() as string[]).join(", ")}.</p>
+        <p className="text-jh-mute">{tx("board.report.these-do-not-move-the-score", { list: (ignoredByScore() as string[]).join(", ") })}</p>
         <div>
-          <p className="section-label mb-2">What each report block means</p>
+          <p className="section-label mb-2">{tx("board.report.what-each-report-block-means")}</p>
           <ul className="space-y-2">{BLOCKS.map(([k, v]) => <li key={k} className="flex items-start gap-2.5"><span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-jh-mist text-xs font-semibold text-jh-ink">{k}</span><span className="text-jh-mute">{v}</span></li>)}</ul>
         </div>
       </div>

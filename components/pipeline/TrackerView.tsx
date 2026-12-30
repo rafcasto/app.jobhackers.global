@@ -28,6 +28,8 @@ import { MARKET_LABEL, MARKET_MEANING, isExitFree, marketOf, pastApplied, type M
 import { patchDoc, paths } from "@/lib/firestore/db";
 import { setBoardOn, useBoardOn } from "@/lib/pipeline/boardPref";
 import PipelineBoard from "./PipelineBoard";
+import { useText } from "@/components/text/TextProvider";
+import { BOARD_TEXT } from "@/lib/text/board";
 
 type MarketFilter = "all" | Market;
 type PipelineLayout = "list" | "board";
@@ -51,6 +53,7 @@ const ALL_ORDER: ApplicationState[] = ["hired", "offer", "interview", "assessmen
 // SKIP and closed postings until "Show …". Then upstream's search, score floor, saved views, CSV download, and status
 // changes for the selected rows.
 export default function TrackerView() {
+  const tx = useText(BOARD_TEXT);
   const p = usePipeline();
   const router = useRouter();
   const params = useSearchParams();
@@ -141,10 +144,10 @@ export default function TrackerView() {
     return { all: list.length + extra, visible: list.length - hid + extra, hidden: hid };
   }, [tab, tabRows, p.applications, review]);
   const marketSwitch = (n: { all: number; visible: number; hidden: number }) => (
-    <Segmented<MarketFilter> size="sm" label="Market" value={market} onChange={setMarket} items={[
-      { key: "all", label: "All", badge: { n: n.all } },
-      { key: "visible", label: "Visible market", swatch: "bg-mkt-vis", badge: { n: n.visible } },
-      { key: "hidden", label: "Hidden market", swatch: "bg-mkt-hid", badge: { n: n.hidden } },
+    <Segmented<MarketFilter> size="sm" label={tx("board.market")} value={market} onChange={setMarket} items={[
+      { key: "all", label: tx("board.all"), badge: { n: n.all } },
+      { key: "visible", label: tx("board.visible-market"), swatch: "bg-mkt-vis", badge: { n: n.visible } },
+      { key: "hidden", label: tx("board.hidden-market"), swatch: "bg-mkt-hid", badge: { n: n.hidden } },
     ]} />
   );
   const selectedRows = rows.filter((a) => selected.has(a.id));
@@ -206,7 +209,7 @@ export default function TrackerView() {
           <span key={m} title={MARKET_MEANING[m]}>
             <span className={`mr-1.5 inline-block h-2 w-2 rounded-[2px] align-[0px] ${m === "visible" ? "bg-mkt-vis" : "bg-mkt-hid"}`} aria-hidden />
             <span className="text-jh-ink">{MARKET_LABEL[m]}</span> <Mono className="text-jh-ink">{mix[m]}</Mono>
-            {mix[m === "visible" ? "vPast" : "hPast"] > 0 && <span title="Responded, Assessment, Interview, Offer or Hired"> · <Mono>{mix[m === "visible" ? "vPast" : "hPast"]}</Mono> beyond Applied</span>}
+            {mix[m === "visible" ? "vPast" : "hPast"] > 0 && <span title={tx("board.responded-assessment-interview-offer-or-hired")}> · <Mono>{mix[m === "visible" ? "vPast" : "hPast"]}</Mono>{" "}{tx("board.beyond-applied")}</span>}
           </span>
         ))}
       </p>
@@ -217,29 +220,29 @@ export default function TrackerView() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersOn = (market !== "all" ? 1 : 0) + (min !== null ? 1 : 0);
   const filtersButton = (
-    <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} className="btn-secondary btn-sm h-9"><SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Filters{filtersOn ? ` (${filtersOn})` : ""}</button>
+    <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} className="btn-secondary btn-sm h-9"><SlidersHorizontal className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}{tx("board.filters")}{filtersOn ? ` (${filtersOn})` : ""}</button>
   );
   const scoreSelect = (
     <select className="field h-9 w-auto py-0 text-sm" value={min ?? ""} onChange={(e) => setMin(e.target.value ? Number(e.target.value) : null)} aria-label="Minimum score">
-      <option value="">Any score</option>
-      {SCORE_FLOORS.map((f) => <option key={f} value={f}>score ≥ {f}</option>)}
+      <option value="">{tx("board.any-score")}</option>
+      {SCORE_FLOORS.map((f) => <option key={f} value={f}>{tx("board.score", { f: String(f) })}</option>)}
     </select>
   );
-  const searchBox = <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role…" aria-label="Search applications" />;
+  const searchBox = <input type="search" className="field h-9 min-w-[12rem] flex-1 py-0 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx("board.search-company-or-role")} aria-label="Search applications" />;
   const filterPanel = (extra?: ReactNode, n = marketCounts) => (filtersOpen || filtersOn > 0) && (
     <div className="flex flex-wrap items-center gap-2" aria-label="Filters">
       {marketSwitch(n)}
       {scoreSelect}
       {extra}
-      {filtersOn > 0 && <button type="button" onClick={() => { setMarket("all"); setMin(null); }} className="quiet text-sm">Clear filters</button>}
+      {filtersOn > 0 && <button type="button" onClick={() => { setMarket("all"); setMin(null); }} className="quiet text-sm">{tx("board.clear-filters")}</button>}
     </div>
   );
   // Footer: what every status, score and market means (career-ops' legend), one click away.
   const key = (
     <details className="group border-t border-jh-line pt-4 text-label text-jh-mute">
-      <summary className="cursor-pointer list-none text-sm text-jh-ink underline-offset-2 hover:underline">What the statuses, scores and markets mean</summary>
+      <summary className="cursor-pointer list-none text-sm text-jh-ink underline-offset-2 hover:underline">{tx("board.what-the-statuses-scores-and-markets")}</summary>
       <div className="mt-3 max-w-prose space-y-3">
-        <p><span className="font-medium text-jh-ink">Score</span> is the fit out of 5 from the evaluation report: {scoreLegendSentence() as string}. <span className="font-medium text-jh-ink">No score</span> {NO_SCORE_KEY as string}</p>
+        <p><span className="font-medium text-jh-ink">{tx("board.score-2")}</span>{" "}{tx("board.is-the-fit-out-of-5", { legend: scoreLegendSentence() as string })}{" "}<span className="font-medium text-jh-ink">{tx("board.no-score")}</span> {NO_SCORE_KEY as string}</p>
         <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
           {TABS.map((t) => (
             <div key={t} className="flex gap-2">
@@ -248,7 +251,7 @@ export default function TrackerView() {
             </div>
           ))}
         </dl>
-        <p><span className="font-medium text-jh-ink">Visible market</span> {MARKET_MEANING.visible} · <span className="font-medium text-jh-ink">Hidden market</span> {MARKET_MEANING.hidden}</p>
+        <p><span className="font-medium text-jh-ink">{tx("board.visible-market")}</span> {MARKET_MEANING.visible} · <span className="font-medium text-jh-ink">{tx("board.hidden-market")}</span> {MARKET_MEANING.hidden}</p>
       </div>
     </details>
   );
@@ -284,7 +287,7 @@ export default function TrackerView() {
       })}
       {foldedTabs.length > 0 && (
         <button type="button" onClick={() => setShowEmpty(!showEmpty)} aria-expanded={showEmpty} className="quiet text-sm">
-          {showEmpty ? "Hide empty" : `+ ${foldedTabs.length} empty`}
+          {showEmpty ? tx("board.hide-empty") : tx("board.empty", { count: String(foldedTabs.length) })}
         </button>
       )}
     </div>
@@ -293,29 +296,29 @@ export default function TrackerView() {
   return (
     <div className="space-y-8">
       {/* Zone 1 — header: Add a job; everything else in More. */}
-      <PageHeader eyebrow={flowCrumb("board", "Board")} title="Board" intro="Where every application stands. The steps move cards for you; drag one to correct it."
+      <PageHeader eyebrow={flowCrumb("board", "Board")} title={tx("board.board")} intro={tx("board.where-every-application-stands-the-steps")}
         actions={<>
           <MoreMenu items={[
-            { key: "compare", label: "Compare roles", icon: Scale, onSelect: () => router.push("/pipeline/compare") },
-            ...(!boardOn ? [{ key: "board", label: "Try the board view", icon: Kanban, onSelect: () => { setBoardOn(true); setLayout("board"); } }] : []),
+            { key: "compare", label: tx("board.compare-roles"), icon: Scale, onSelect: () => router.push("/pipeline/compare") },
+            ...(!boardOn ? [{ key: "board", label: tx("board.try-the-board-view"), icon: Kanban, onSelect: () => { setBoardOn(true); setLayout("board"); } }] : []),
             ...(tab !== "INBOX" && !isBoard ? [
-              { key: "csv", label: rows.length === 1 ? "Download the 1 row shown (CSV)" : `Download the ${rows.length} rows shown (CSV)`, icon: Download, disabled: rows.length === 0, onSelect: downloadCsv },
-              { key: "bulk", label: bulk ? "Stop changing rows in bulk" : "Change status or market in bulk", icon: ListChecks, disabled: rows.length === 0, onSelect: () => { setBulk(!bulk); setSelected(new Set()); } },
-              { key: "sweep", label: "Check visa sponsors", icon: BadgeCheck, disabled: rows.length === 0, onSelect: () => setSweep(true) },
+              { key: "csv", label: rows.length === 1 ? tx("board.download-the-1-row-shown-csv") : tx("board.download-the-rows-shown-csv", { count: String(rows.length) }), icon: Download, disabled: rows.length === 0, onSelect: downloadCsv },
+              { key: "bulk", label: bulk ? tx("board.stop-changing-rows-in-bulk") : tx("board.change-status-or-market-in-bulk"), icon: ListChecks, disabled: rows.length === 0, onSelect: () => { setBulk(!bulk); setSelected(new Set()); } },
+              { key: "sweep", label: tx("board.check-visa-sponsors"), icon: BadgeCheck, disabled: rows.length === 0, onSelect: () => setSweep(true) },
             ] : []),
           ]} />
-          <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Add a job</button>
+          <button type="button" onClick={openAddJob} aria-haspopup="dialog" className="btn-primary btn-sm"><Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}{tx("board.add-a-job")}</button>
         </>} />
 
       {/* Zone 2 — where you are, how to narrow it, and one status line. */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {isBoard ? <span /> : <Segmented<Group> label="Pipeline" value={group} onChange={pickGroup} items={[
+          {isBoard ? <span /> : <Segmented<Group> label={tx("board.pipeline")} value={group} onChange={pickGroup} items={[
             { key: "inbox", label: "Inbox", ...(counts.INBOX ? { badge: { n: counts.INBOX } } : {}) },
-            { key: "active", label: "Active", ...(counts.ALL ? { badge: { n: counts.ALL } } : {}) },
-            { key: "closed", label: "Closed", ...(closedTotal ? { badge: { n: closedTotal } } : {}) },
+            { key: "active", label: tx("board.active"), ...(counts.ALL ? { badge: { n: counts.ALL } } : {}) },
+            { key: "closed", label: tx("board.closed"), ...(closedTotal ? { badge: { n: closedTotal } } : {}) },
           ]} />}
-          {boardOn && <Segmented<PipelineLayout> label="Pipeline layout" value={layout} onChange={setLayout} items={[{ key: "list", label: "List", icon: List }, { key: "board", label: "Board", icon: Kanban }]} />}
+          {boardOn && <Segmented<PipelineLayout> label={tx("board.pipeline-layout")} value={layout} onChange={setLayout} items={[{ key: "list", label: tx("board.list"), icon: List }, { key: "board", label: tx("board.board"), icon: Kanban }]} />}
         </div>
         {isBoard ? <>
           <div className="flex flex-wrap items-center gap-2">{searchBox}{filtersButton}</div>
@@ -330,19 +333,19 @@ export default function TrackerView() {
             {filtersButton}
           </div>
           {filterPanel(
-            <MoreMenu label="Saved views" trigger={<><Star className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Saved views</>} items={[
+            <MoreMenu label={tx("board.saved-views")} trigger={<><Star className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}{tx("board.saved-views")}</>} items={[
               ...views.map((v) => ({ key: `open-${v.name}`, label: v.name, onSelect: () => applyView(v) })),
-              { key: "save", label: "Save this view…", icon: BookmarkPlus, onSelect: () => setSavingView(true) },
-              ...views.map((v) => ({ key: `rm-${v.name}`, label: `Remove “${v.name}”`, icon: X, tone: "danger" as const, onSelect: () => setViews(removeView(views, v.name)) })),
+              { key: "save", label: tx("board.save-this-view"), icon: BookmarkPlus, onSelect: () => setSavingView(true) },
+              ...views.map((v) => ({ key: `rm-${v.name}`, label: tx("board.remove", { name: v.name }), icon: X, tone: "danger" as const, onSelect: () => setViews(removeView(views, v.name)) })),
             ]} />,
           )}
           {savingView && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <input autoFocus className="field h-8 w-40 py-0 text-sm" value={viewName} onChange={(e) => setViewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveView(); } if (e.key === "Escape") setSavingView(false); }} placeholder="View name" aria-label="View name" maxLength={40} />
-              <button type="button" onClick={saveView} className="quiet text-sm">Save view</button>
-              <button type="button" onClick={() => { setSavingView(false); setViewError(null); }} className="quiet text-sm">Cancel</button>
+              <input autoFocus className="field h-8 w-40 py-0 text-sm" value={viewName} onChange={(e) => setViewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveView(); } if (e.key === "Escape") setSavingView(false); }} placeholder={tx("board.view-name")} aria-label="View name" maxLength={40} />
+              <button type="button" onClick={saveView} className="quiet text-sm">{tx("board.save-view")}</button>
+              <button type="button" onClick={() => { setSavingView(false); setViewError(null); }} className="quiet text-sm">{tx("board.cancel")}</button>
               {viewError && <span className="text-jh-red">{viewError}</span>}
-              <span className="text-xs text-jh-mute">Saved in this browser only.</span>
+              <span className="text-xs text-jh-mute">{tx("board.saved-in-this-browser-only")}</span>
             </div>
           )}
           {group === "active" && mixLine}
@@ -352,9 +355,9 @@ export default function TrackerView() {
       {/* Zone 3 + 4 — one notice, then the rows. */}
       {isBoard ? (
         <div className="space-y-3">
-          {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p>
+          {p.loading ? <p className="text-jh-mute animate-pulse">{tx("board.loading")}</p>
             : <PipelineBoard rows={boardRows} onMove={(a, state) => setApplicationStatus(p.uid!, a, state, p.today, "Moved on the board")} />}
-          {inboxCount > 0 && <p className="text-sm text-jh-mute">Not on the board: <button type="button" className="link text-sm" onClick={() => { setLayout("list"); setChosen("INBOX"); }}><Mono>{inboxCount}</Mono> in Inbox</button>, waiting to be evaluated.</p>}
+          {inboxCount > 0 && <p className="text-sm text-jh-mute">{tx("board.not-on-the-board")}{" "}<button type="button" className="link text-sm" onClick={() => { setLayout("list"); setChosen("INBOX"); }}><Mono>{inboxCount}</Mono>{" "}{tx("board.in-inbox")}</button>{tx("board.waiting-to-be-evaluated")}</p>}
         </div>
       ) : tab === "INBOX" ? (
         <InboxView p={p} review={review} market={market} />
@@ -362,29 +365,29 @@ export default function TrackerView() {
         <div className="space-y-3">
           {bulk && (
             <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-sm border border-jh-line bg-white p-2 text-sm shadow-jh-2" role="region" aria-label="Status for selected applications">
-              <span className="text-jh-ink"><Mono>{selectedRows.length}</Mono> selected</span>
+              <span className="text-jh-ink"><Mono>{selectedRows.length}</Mono>{" "}{tx("board.selected")}</span>
               <select className="field h-8 w-auto py-0 text-sm" defaultValue="" disabled={bulkBusy} onChange={(e) => { if (e.target.value) void setStatusFor(e.target.value as ApplicationState); e.target.value = ""; }} aria-label="Set status…">
-                <option value="" disabled>{bulkBusy ? "Saving…" : "Set status…"}</option>
+                <option value="" disabled>{bulkBusy ? tx("board.saving") : tx("board.set-status")}</option>
                 {BULK_STATES.map((s) => <option key={s} value={s}>{STATE_LABEL[s]}</option>)}
               </select>
               <select className="field h-8 w-auto py-0 text-sm" defaultValue="" disabled={bulkBusy} onChange={(e) => { if (e.target.value) void setMarketFor(e.target.value as Market); e.target.value = ""; }} aria-label="Set market…">
-                <option value="" disabled>Set market…</option>
-                <option value="visible">Visible market</option>
-                <option value="hidden">Hidden market</option>
+                <option value="" disabled>{tx("board.set-market")}</option>
+                <option value="visible">{tx("board.visible-market")}</option>
+                <option value="hidden">{tx("board.hidden-market")}</option>
               </select>
-              <button type="button" onClick={() => setSelected(new Set(rows.map((a) => a.id)))} className="quiet text-sm">Select all shown</button>
-              <button type="button" onClick={() => setSelected(new Set())} className="quiet text-sm">Clear</button>
-              <button type="button" onClick={() => { setBulk(false); setSelected(new Set()); }} className="quiet text-sm">Done</button>
+              <button type="button" onClick={() => setSelected(new Set(rows.map((a) => a.id)))} className="quiet text-sm">{tx("board.select-all-shown")}</button>
+              <button type="button" onClick={() => setSelected(new Set())} className="quiet text-sm">{tx("board.clear")}</button>
+              <button type="button" onClick={() => { setBulk(false); setSelected(new Set()); }} className="quiet text-sm">{tx("board.done")}</button>
             </div>
           )}
           {bulkNote && <p className="text-sm text-jh-mute" role="status">{bulkNote}</p>}
           {shownLine}
-          {p.loading ? <p className="text-jh-mute animate-pulse">Loading…</p> : tracked.length === 0 ? (
+          {p.loading ? <p className="text-jh-mute animate-pulse">{tx("board.loading")}</p> : tracked.length === 0 ? (
             <div className="card p-6">
-              <EmptyState title="No tracked applications yet" body="Evaluate a posting from your inbox, or paste the one you were about to apply to tonight and let the evaluation tell you whether it's worth it." action={<Link href="/pipeline/new" className="btn-secondary btn-sm">Evaluate a posting</Link>} />
+              <EmptyState title={tx("board.no-tracked-applications-yet")} body={tx("board.evaluate-a-posting-from-your-inbox")} action={<Link href="/pipeline/new" className="btn-secondary btn-sm">{tx("board.evaluate-a-posting")}</Link>} />
             </div>
           ) : rows.length === 0 ? (
-            <div className="card p-6"><EmptyState title="Nothing here" body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : market !== "all" && tabRows.length > 0 ? `No ${market} market roles here.` : "No application matches this filter."} /></div>
+            <div className="card p-6"><EmptyState title={tx("board.nothing-here")} body={tabTotal === 0 ? `No application is ${tab === "ALL" ? "active" : STATE_LABEL[tab.toLowerCase() as ApplicationState]} right now.` : market !== "all" && tabRows.length > 0 ? tx("board.no-market-roles-here", { market }) : tx("board.no-application-matches-this-filter")} /></div>
           ) : (
             <div className="space-y-6">
               {grouped.map((g) => (
