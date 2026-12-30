@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { NAV } from "../lib/nav";
 import { JOURNEY, STOPS, keysAt, pathTo, stopsOf } from "../lib/text/journey";
 import { rowKey, tabKey } from "../lib/text/keys";
+import { fieldLabel, keysIn, sectionsAt } from "../lib/text/layout";
 import { ALL_TEXT } from "../lib/text/registry";
+import { SENTENCES } from "../lib/text/sentences";
 import { original, sayFrom } from "../lib/text/types";
 
 test("every editable text has a page on the editor's map, and every page and prefix has texts", () => {
@@ -32,9 +34,26 @@ test("a path names the way to a page, and follows a published rename", () => {
   assert.deepEqual(stopsOf("board.outcome.optional").map((s) => s.id), ["gonogo", "role"]);
 });
 
-test("only the editor uses the map: no page a member opens imports it", () => {
+test("only the editor uses the map and the page layout: no page a member opens imports them", () => {
   const files = ["app", "lib", "components", "extension/src"].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).map((f) => join(d, f))).filter((f) => /\.(tsx?|mjs)$/.test(f));
   const users = (re: RegExp) => files.filter((f) => re.test(readFileSync(f, "utf8"))).sort();
-  assert.deepEqual(users(/["/]journey"/), ["components/editor/JourneyMap.tsx", "components/editor/TextTab.tsx"]);
+  assert.deepEqual(users(/["/](journey|layout|sentences)"/).filter((f) => !f.startsWith("components/editor/")), ["lib/text/layout.ts"]);
   assert.deepEqual(users(/components\/editor\//).filter((f) => !f.startsWith("components/editor/")), ["app/(app)/editor/page.tsx"]);
+});
+
+test("a page's sections hold each of its texts once, named, with something open to start", () => {
+  for (const s of STOPS) {
+    const sections = sectionsAt(s.id);
+    assert.deepEqual(sections.flatMap(keysIn).sort(), [...keysAt(s.id)].sort(), s.id);
+    assert.ok(!sections[0].folded && sections.every((x) => x.name && x.items.length), s.id);
+    assert.equal(new Set(sections.map((x) => x.name)).size, sections.length, `${s.id}: two sections share a name`);
+  }
+  for (const k of Object.keys(ALL_TEXT)) assert.ok(fieldLabel(k).trim(), k);
+});
+
+test("the pieces of a sentence sit together, and only name texts that exist", () => {
+  for (const line of SENTENCES) for (const p of line) assert.ok(p.startsWith("=") || p in ALL_TEXT, `${p}: run npm run sync:sentences`);
+  const notice = sectionsAt("triage").flatMap((s) => s.items).find((i) => i.key === "jobs.triage.added-to-your")!;
+  assert.deepEqual(notice.line && notice.keys, ["jobs.triage.added-to-your", "jobs.triage.job-boards", "jobs.triage.scan-again-to-read-them"]);
+  assert.ok(sectionsAt("triage").find((s) => s.name === "When there is nothing to scan")!.items.every((i) => !i.line));
 });

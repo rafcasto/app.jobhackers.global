@@ -14,7 +14,7 @@ import { BATCH_PROMPT_MD, MODE_TEXT, SHARED_MD_FULL } from "../lib/modes/careero
 import { NAV, allPages, sidebarItems, tabItems } from "../lib/nav";
 import { STATE_LABEL, CONTACT_TYPE_LABEL } from "../lib/pipeline/stages";
 import { MENU_TEXT, sayCrumb, sayPhone, sayRows, sayTabs } from "../lib/text/menu";
-import { ALL_TEXT, applyEdit, findText, publishedOf, type TextEntries } from "../lib/text/registry";
+import { ALL_TEXT, applyEdit, applyEdits, findText, publishedOf, type TextEntries } from "../lib/text/registry";
 import { LANDING_TEXT } from "../lib/text/landing";
 import { fillTokens, original, parseText, sayFrom, textOf, tokensOf, type TextMap } from "../lib/text/types";
 import { INVITE_PROBLEM } from "../lib/access/invites";
@@ -106,6 +106,20 @@ test("drafts stay private; publishing clears the draft; restoring leaves nothing
   assert.deepEqual(applyEdit(def, live, "draft", "Hello", 3), { at: 3, live: "Welcome", draft: "Hello" });
   assert.equal(applyEdit(def, live, "publish", null, 4), undefined);
   assert.equal(applyEdit(def, live, "publish", def.original, 4), undefined);
+});
+
+test("several edits are saved together or not at all", () => {
+  const before: TextEntries = { "login.title": { live: "Hi", draft: "Hey", at: 5 }, "login.email": { live: "Mail", at: 6 } };
+  const edits = [{ key: "login.title", text: "Welcome", seen: 5 }, { key: "login.email", text: null, seen: 6 }, { key: "login.submit", text: "Go", seen: 0 }];
+  const done = applyEdits(before, edits, "publish", 9);
+  assert.deepEqual(done.entries, { "login.title": { live: "Welcome", at: 9 }, "login.submit": { live: "Go", at: 9 } });
+  assert.deepEqual(done.published, [{ key: "login.title", from: "Hi", to: "Welcome" }, { key: "login.email", from: "Mail", to: null }, { key: "login.submit", from: null, to: "Go" }]);
+  // One text moved on since it was loaded: nothing at all is saved, and it is named.
+  const clash = applyEdits(before, edits.map((e) => (e.key === "login.email" ? { ...e, seen: 1 } : e)), "publish", 9);
+  assert.deepEqual([clash.conflicts, clash.published], [["login.email"], []]);
+  assert.equal(clash.entries, before);
+  const draft = applyEdits(before, edits.slice(0, 1), "draft", 9);
+  assert.deepEqual([draft.entries["login.title"], draft.published], [{ live: "Hi", draft: "Welcome", at: 9 }, []]);
 });
 
 test("a stored edit that is no longer valid or listed falls back to the original", () => {

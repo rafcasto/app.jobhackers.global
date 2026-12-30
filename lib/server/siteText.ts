@@ -1,7 +1,7 @@
 import "server-only";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { adminAuth, adminDb } from "../firebase/admin";
-import { ALL_TEXT, applyEdit, publishedOf, type TextAction, type TextEntries } from "../text/registry";
+import { applyEdits, publishedOf, type TextAction, type TextChange, type TextEntries } from "../text/registry";
 import type { TextMap } from "../text/types";
 
 // Reworded text: `config/siteText` holds every entry ({ live, draft }), `textHistory/{key}/versions` what was published,
@@ -27,21 +27,19 @@ export async function publishedText(): Promise<TextMap> {
   finally { clearTimeout(timer); }
 }
 
-/** Save one change. False when someone else changed this text since `seen` (the `at` the editor last loaded). */
-export async function saveEdit(key: string, action: TextAction, text: string | null, seen: number, uid: string): Promise<boolean> {
-  const def = ALL_TEXT[key], now = Date.now();
-  const saved = await adminDb().runTransaction(async (tx) => {
-    const entries = { ...(((await tx.get(doc())).data()?.entries ?? {}) as TextEntries) }, before = entries[key];
-    if ((before?.at ?? 0) !== seen) return false;
-    const next = applyEdit(def, before, action, text, now);
-    if (next) entries[key] = next; else delete entries[key];
-    tx.set(doc(), { entries });
-    if (action === "publish" && before?.live !== next?.live) tx.create(versions(key).doc(), { at: now, uid, from: before?.live ?? null, to: next?.live ?? null });
-    return true;
+/** Save changes together, all or none. Returns the texts someone else changed since they were `seen`; empty when saved. */
+export async function saveEdits(changes: readonly TextChange[], action: TextAction, uid: string): Promise<string[]> {
+  const now = Date.now();
+  const conflicts = await adminDb().runTransaction(async (tx) => {
+    const done = applyEdits(((await tx.get(doc())).data()?.entries ?? {}) as TextEntries, changes, action, now);
+    if (done.conflicts.length) return done.conflicts;
+    tx.set(doc(), { entries: done.entries });
+    for (const { key, from, to } of done.published) tx.create(versions(key).doc(), { at: now, uid, from, to });
+    return [];
   });
   // The next page load reads the new wording instead of the cached one.
-  if (saved && action === "publish") revalidateTag(TAG, { expire: 0 });
-  return saved;
+  if (!conflicts.length && action === "publish") revalidateTag(TAG, { expire: 0 });
+  return conflicts;
 }
 
 /** `from` and `to`: a text, an email template, or null for the original wording. */
