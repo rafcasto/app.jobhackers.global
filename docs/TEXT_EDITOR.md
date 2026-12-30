@@ -23,6 +23,8 @@ Those documents are server-only; `firestore.rules` already refuses them to brows
 3. Replace the words in the component with `t("…")`. If a label also goes into a prompt or is saved, leave that use on the original constant.
 4. Add its preview to `components/editor/TextPreview.tsx`. A screen made of a member's own data shows the wording by itself, with a link to the screen (`SCREENS` in `ScreenPreview.tsx`).
 
+The editor shows a page at a time, in sections (`lib/text/layout.ts`), and keeps the pieces of a sentence together. That list is read from the components: run `npm run sync:sentences` after changing how a sentence is put together. Changes are saved together or not at all: if someone else changed one of the texts, nothing is saved and the editor asks which version to keep.
+
 A sentence with a link or a live number inside it is several texts, listed as "part of a sentence". A piece the app adds an ending to ("role" + "s") isn't listed.
 
 Keys are stored, so don't rename one after release: its edit would fall back to the original.

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import History from "@/components/editor/History";
-import { Past } from "@/components/editor/TextTab";
 import Segmented from "@/components/shell/Segmented";
 import type { EmailTemplate } from "@/lib/access/inviteEmails";
 import { EMAILS, originalEmail, parseEmail, placeholdersOf, previewEmail, sameEmail, type EmailKey } from "@/lib/access/siteEmails";
@@ -82,6 +81,17 @@ export default function EmailTab({ call }: { call: Call }) {
           <iframe title="Email preview" sandbox="" srcDoc={preview.html} className="h-[760px] w-full rounded-lg border border-jh-line bg-white" />
         </section>
       </div>
+    </div>
+  );
+}
+
+/** Earlier versions, read only when opened. */
+function Past({ children }: { children: React.ReactNode }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="border-t border-jh-line pt-3">
+      <button type="button" className="quiet" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown ? "Hide history" : "History"}</button>
+      {shown && <div className="mt-3">{children}</div>}
     </div>
   );
 }

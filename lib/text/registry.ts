@@ -78,3 +78,21 @@ export function applyEdit(def: TextDef, entry: TextEntry | undefined, action: Te
   if (live === undefined && draft === undefined) return undefined;
   return { at: now, ...(live !== undefined && { live }), ...(draft !== undefined && { draft }) };
 }
+
+/** One text to change. `seen`: the entry's `at` when the editor loaded it, so nobody's newer wording is overwritten. */
+export interface TextChange { key: string; text: string | null; seen: number }
+/** The most texts one save takes. */
+export const MAX_CHANGES = 200;
+export interface Applied { entries: TextEntries; conflicts: string[]; published: { key: string; from: string | null; to: string | null }[] }
+/** Several changes at once, all or none: when someone else changed any of these texts, nothing changes and `conflicts` names them. */
+export function applyEdits(entries: TextEntries, changes: readonly TextChange[], action: TextAction, now: number): Applied {
+  const conflicts = changes.filter((c) => (entries[c.key]?.at ?? 0) !== c.seen).map((c) => c.key);
+  if (conflicts.length) return { entries, conflicts, published: [] };
+  const next = { ...entries }, published: Applied["published"] = [];
+  for (const { key, text } of changes) {
+    const before = entries[key], after = applyEdit(ALL_TEXT[key], before, action, text, now);
+    if (after) next[key] = after; else delete next[key];
+    if (action === "publish" && before?.live !== after?.live) published.push({ key, from: before?.live ?? null, to: after?.live ?? null });
+  }
+  return { entries: next, conflicts, published };
+}

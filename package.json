@@ -15,7 +15,8 @@
     "ext:build": "node extension/build.mjs",
     "ext:watch": "node extension/build.mjs --watch",
     "ext:pack": "node extension/build.mjs --pack",
-    "sync:careerops": "node scripts/sync-careerops.mjs --clone main"
+    "sync:careerops": "node scripts/sync-careerops.mjs --clone main",
+    "sync:sentences": "node --import tsx scripts/editor-sentences.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
