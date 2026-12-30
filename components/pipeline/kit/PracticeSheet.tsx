@@ -10,6 +10,7 @@ import { runMode, type ModeMessage } from "@/lib/modes/client";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import { postingContext } from "./DraftSheet";
+import { KitWord as Word } from "@/components/pipeline/Words";
 
 const AUDIENCES = [
   { key: "recruiter-screen", label: "Recruiter screen", help: "fit, comp, logistics, timeline" },
@@ -58,10 +59,10 @@ export default function PracticeSheet({ app, pipeline, onClose }: { app: Applica
   }
 
   return (
-    <Sheet title={`Practice — ${app.company}`} eyebrow={`Tracker · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={started && !saved}
-      description="A mock round, one question at a time. Answer out loud or in writing; after each answer: what landed, what was missing, which of your stories would have carried it. Write “end” for the summary."
+    <Sheet title={<Word k="kit.practice.practice" v={{ company: app.company }} />} eyebrow={`Tracker · ${app.role}`} size="lg" dock="right" onClose={onClose} dirty={started && !saved}
+      description={<Word k="kit.practice.a-mock-round-one-question-at" />}
       footer={!started
-        ? <SheetFooter primary={{ label: "Start the round", onClick: start, disabled: busy || !workbook?.["master-cv"]?.cv?.trim() }} secondary={{ label: "Cancel", onClick: onClose }} />
+        ? <SheetFooter primary={{ label: <Word k="kit.practice.start-the-round" />, onClick: start, disabled: busy || !workbook?.["master-cv"]?.cv?.trim() }} secondary={{ label: <Word k="kit.practice.cancel" />, onClick: onClose }} />
         : <div className="space-y-2">
             <div className="flex items-end gap-2">
               <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} placeholder={ended ? "The round is over — save it, or start another." : "Your answer…"} disabled={busy || ended} aria-label="Your answer" className="field resize-none text-ui"
@@ -69,17 +70,17 @@ export default function PracticeSheet({ app, pipeline, onClose }: { app: Applica
               <button type="button" onClick={() => draft.trim() && void send(draft.trim())} disabled={busy || ended || !draft.trim()} aria-label="Send" className="btn-primary h-11 w-11 shrink-0 !px-0"><Send className="h-4 w-4" strokeWidth={1.5} aria-hidden /></button>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              {!ended && <button type="button" onClick={() => void send("end")} disabled={busy} className="quiet">End the round</button>}
-              <button type="button" onClick={save} disabled={messages.length < 2 || busy} className="btn-secondary btn-sm">{saved ? "Saved" : "Save transcript to this row"}</button>
-              {saved && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved</p>}
+              {!ended && <button type="button" onClick={() => void send("end")} disabled={busy} className="quiet"><Word k="kit.practice.end-the-round" /></button>}
+              <button type="button" onClick={save} disabled={messages.length < 2 || busy} className="btn-secondary btn-sm">{saved ? <Word k="kit.practice.saved" /> : <Word k="kit.practice.save-transcript-to-this-row" />}</button>
+              {saved && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}<Word k="kit.practice.saved" /></p>}
             </div>
           </div>}>
       <div className="space-y-5" aria-live="polite">
         {!started && (
           <div>
-            <label className="label" htmlFor="pr-aud">Which round</label>
+            <label className="label" htmlFor="pr-aud"><Word k="kit.practice.which-round" /></label>
             <select id="pr-aud" className="field h-11 py-0" value={audience} onChange={(e) => setAudience(e.target.value as typeof audience)}>{AUDIENCES.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select>
-            <p className="mt-1 text-xs text-jh-mute">{AUDIENCES.find((x) => x.key === audience)?.help}.{app.interviewPrep ? " The interviewer has read your prep." : " Build the prep first and the interviewer asks sharper questions."}</p>
+            <p className="mt-1 text-xs text-jh-mute">{AUDIENCES.find((x) => x.key === audience)?.help}.{app.interviewPrep ? <>{" "}<Word k="kit.practice.the-interviewer-has-read-your-prep" /></> : <>{" "}<Word k="kit.practice.build-the-prep-first-and-the" /></>}</p>
           </div>
         )}
         {messages.slice(1).map((m, i) =>

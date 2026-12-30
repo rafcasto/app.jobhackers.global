@@ -32,8 +32,12 @@ Not editable on purpose:
 - on the home page: member stories and the lines saying whose they are, the product pictures, and every statement about Gmail or members' data. Google's reviewers read those and they must match the Privacy Policy.
 - inside the app: what the extension, email and uploads do with a member's data, that nothing is sent or submitted without the member, and what a scan costs
 - the CV upload's and Import's headings and field examples (they are strings in components that call the AI), text built from counts and plurals, and tool names on the application page
-- on the role, evaluate, inbox and hunt screens: section names and field examples (strings in components that call the AI)
+- on the role, evaluate, inbox, hunt and kit screens: section names, the choices that go into a message, and field examples (strings in components that call the AI)
+- what a fact check found, that names are never guessed, and the lines comparing an offer to a target (they go into the negotiation prompt)
+- the print view of a CV, letter or report: it is the member's document
 - status names, and the notes the app saves on a role: other screens, prompts and stored records use the same words
 - what the sponsor register and a posting comparison do and don't prove
 
 Before listing a text, check it isn't inside an object passed to a save (`note:`, `notes:`, or a fallback such as a title for an untitled role), and that the component doesn't write the message `DraftSheet` or `ConversationRunner` sends. The tests check the second for every component.
+
+A `<option>` whose text is editable must carry a `value`: without one, its text is what gets saved or sent. A test checks this.

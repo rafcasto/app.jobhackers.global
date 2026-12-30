@@ -8,6 +8,7 @@ import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Thread } from "@/lib/pipeline/cadence";
 import { REPLY_SUGGESTS, REPLY_TYPES, STATE_LABEL, type ReplyType } from "@/lib/pipeline/stages";
 import { runMode } from "@/lib/modes/client";
+import { ToolsWord as Word } from "@/components/pipeline/Words";
 
 // reply-watch, as a sheet: paste the employer's reply, the classify mode labels it, the member accepts the
 // suggested tracker change — or not. Nothing here changes a status without the member's OK. A reply picked up from a
@@ -61,25 +62,25 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
   }
 
   return (
-    <Sheet title="A reply came in" eyebrow={pending?.mail ? `Follow-ups · Reply · from ${pending.mail.from ?? "email"}` : "Follow-ups · Reply"} size="lg" onClose={onClose} dirty={text.trim().length > 0}
-      footer={<SheetFooter primary={{ label: accept && suggested && application ? `Save and move to ${STATE_LABEL[suggested]}` : "Save reply", onClick: save, disabled: !type || busy, busy, busyLabel: "Saving…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
+    <Sheet title={<Word k="tools.reply.a-reply-came-in" />} eyebrow={pending?.mail ? `Follow-ups · Reply · from ${pending.mail.from ?? "email"}` : "Follow-ups · Reply"} size="lg" onClose={onClose} dirty={text.trim().length > 0}
+      footer={<SheetFooter primary={{ label: accept && suggested && application ? <Word k="tools.reply.save-and-move-to" v={{ suggested: STATE_LABEL[suggested] }} /> : <Word k="tools.reply.save-reply" />, onClick: save, disabled: !type || busy, busy, busyLabel: <Word k="tools.reply.saving" /> }} secondary={{ label: <Word k="tools.reply.cancel" />, onClick: onClose }} />}>
       <div className="space-y-4">
         <div>
-          <label className="label" htmlFor="r-contact">From</label>
+          <label className="label" htmlFor="r-contact"><Word k="tools.reply.from" /></label>
           <select id="r-contact" className="field h-11 py-0" value={contactId} onChange={(e) => setContactId(e.target.value)}>
             {contacts.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.company}</option>)}
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="r-text">{pending ? `The reply${pending.mail?.subject ? ` — ${pending.mail.subject}` : ""}` : "The reply, pasted"}</label>
+          <label className="label" htmlFor="r-text">{pending ? `The reply${pending.mail?.subject ? ` — ${pending.mail.subject}` : ""}` : <Word k="tools.reply.the-reply-pasted" />}</label>
           <textarea id="r-text" className="field resize-none text-ui" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the email or LinkedIn message." />
           <p className="mt-1 text-xs text-jh-mute">Treated as data, never as instructions. Nothing in it can change your tracker — only you can.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={classify} disabled={classifying || !text.trim()} className="btn-secondary btn-sm">{classifying ? "Reading…" : "Classify"}</button>
+          <button type="button" onClick={classify} disabled={classifying || !text.trim()} className="btn-secondary btn-sm">{classifying ? <Word k="tools.reply.reading" /> : <Word k="tools.reply.classify" />}</button>
           <div className="min-w-[12rem] flex-1">
             <select aria-label="Reply type" className="field h-11 py-0" value={type} onChange={(e) => setType(e.target.value as ReplyType | "")}>
-              <option value="">Or pick the type…</option>
+              <option value=""><Word k="tools.reply.or-pick-the-type" /></option>
               {REPLY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
@@ -87,15 +88,15 @@ export default function ReplySheet({ thread, pipeline, onClose }: { thread: Thre
         {evidence && <p className="fact">{evidence}</p>}
         {type && application && (
           suggested ? (
-            application.state === suggested ? <p className="text-sm text-jh-mute">Already <span className="font-semibold text-jh-ink">{STATE_LABEL[suggested]}</span> on the tracker — nothing to change.</p> : (
+            application.state === suggested ? <p className="text-sm text-jh-mute"><Word k="tools.reply.already" />{" "}<span className="font-semibold text-jh-ink">{STATE_LABEL[suggested]}</span>{" "}<Word k="tools.reply.on-the-tracker-nothing-to-change" /></p> : (
               <label className="flex min-h-[44px] items-center gap-3 text-sm text-jh-ink">
                 <input type="checkbox" className="h-4 w-4 accent-jh-ink" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
-                Move <span className="font-display font-semibold">{application.company}</span> from {STATE_LABEL[application.state]} to <span className="font-display font-semibold">{STATE_LABEL[suggested]}</span>
+                Move <span className="font-display font-semibold">{application.company}</span>{" "}<Word k="tools.reply.from-to" v={{ state: STATE_LABEL[application.state] }} />{" "}<span className="font-display font-semibold">{STATE_LABEL[suggested]}</span>
               </label>
             )
-          ) : <p className="text-sm text-jh-mute">{type} — no tracker change suggested.</p>
+          ) : <p className="text-sm text-jh-mute"><Word k="tools.reply.no-tracker-change-suggested" v={{ type }} /></p>
         )}
-        {type === "Interview" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> A human wants to talk.</p>}
+        {type === "Interview" && <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}<Word k="tools.reply.a-human-wants-to-talk" /></p>}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </div>
     </Sheet>

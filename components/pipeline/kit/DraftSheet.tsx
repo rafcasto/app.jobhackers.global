@@ -13,6 +13,7 @@ import { DRAFT_TIMED_OUT, VERSION_CAP, addVersion, draftStatus, isBackgroundDraf
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Workbook } from "@/lib/pipeline/types";
 import MarkerAudit from "./MarkerAudit";
+import { KitWord as Word } from "@/components/pipeline/Words";
 
 export type KitKey = "coverLetter" | "answers" | "email" | "tailoredCv";
 export type DraftKey = KitKey | "cvPayload" | "research" | "interviewPrep" | "interviewPlan" | "practice" | "debrief" | "redFlags" | "offerPrep" | "salaryGap";
@@ -25,21 +26,21 @@ const versionLabel = (v: DraftVersion) => `Version ${v.n}${v.at ? ` · ${new Dat
  *  There is no Save: every finished run is written to the row as a new version, and the member picks which version is in use.
  *  The slow drafts (lib/pipeline/draftRunState.ts BACKGROUND_DRAFTS) run on the server — the sheet can be closed while
  *  they do, and the bell says when they're ready; the rest stream here and save as they land. */
-export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, runningLabel = "Drafting…", againLabel = "Draft again", inputs, buildAsk, ready = true, notReady, needsMaster = true, prelude, after, hideDraft = false }: {
+export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, title, eyebrow, description, fileStem, runLabel, runningLabel = <Word k="kit.draft.drafting" />, againLabel = <Word k="kit.draft.draft-again" />, inputs, buildAsk, ready = true, notReady, needsMaster = true, prelude, after, hideDraft = false }: {
   app: Application; pipeline: Pipeline; onClose: () => void;
   mode: Mode; saveKey: DraftKey;
-  title: string; eyebrow: string; description: string;
+  title: ReactNode; eyebrow: string; description: ReactNode;
   /** cv · cover · answers · email — the download is `{stem}-{company}-{date}.md`. */
   fileStem: string;
   /** The button before a first run, while one is out, and once there is a draft. */
-  runLabel: string; runningLabel?: string; againLabel?: string;
+  runLabel: ReactNode; runningLabel?: ReactNode; againLabel?: ReactNode;
   /** The member's inputs, rendered above the draft. */
   inputs?: ReactNode;
   /** The user message for the mode, from the inputs. */
   buildAsk: () => string;
   /** False while a required input is missing; `notReady` says which. */
   ready?: boolean;
-  notReady?: string;
+  notReady?: ReactNode;
   /** Most drafts are built from your CV; a few (the offer walk-through) are not. */
   needsMaster?: boolean;
   /** Rendered above the inputs — a warning, a computed table. */
@@ -153,35 +154,35 @@ export default function DraftSheet({ app, pipeline, onClose, mode, saveKey, titl
       footer={<SheetFooter primary={{ label: running ? runningLabel : text ? againLabel : runLabel, onClick: run, disabled: running || !ready || !hasMaster, busy: running }} />}>
       <div className="space-y-5">
         {prelude}
-        {!hasMaster && <p className="fact">Fill in <span className="font-semibold text-jh-ink">Artefacts › CV</span> first — every draft can only use what&rsquo;s there.</p>}
+        {!hasMaster && <p className="fact"><Word k="kit.draft.fill-in" />{" "}<span className="font-semibold text-jh-ink"><Word k="kit.draft.artefacts-cv" /></span>{" "}<Word k="kit.draft.first-every-draft-can-only-use" /></p>}
         {inputs && <section className="space-y-4" aria-label="Your inputs">{inputs}</section>}
         {!ready && notReady && <p className="text-sm text-jh-mute">{notReady}</p>}
-        {background && running && <p className="fact" role="status">This runs on our server. You can close this and carry on: the bell tells you when it&rsquo;s ready, and it saves itself{current ? " as a new version" : ""}.</p>}
+        {background && running && <p className="fact" role="status"><Word k="kit.draft.this-runs-on-our-server-you" />{current ? <>{" "}<Word k="kit.draft.as-a-new-version" /></> : ""}.</p>}
         {text && !running && !hideDraft && (
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={copy} className="btn-secondary btn-sm"><Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {copied ? "Copied" : "Copy"}</button>
-            <button type="button" onClick={download} className="btn-secondary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Download .md</button>
-            {printDoc && saved && <Link href={`/print/${app.id}?doc=${printDoc}`} target="_blank" className="btn-secondary btn-sm"><Printer className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Print / PDF</Link>}
+            <button type="button" onClick={copy} className="btn-secondary btn-sm"><Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden /> {copied ? <Word k="kit.draft.copied" /> : <Word k="kit.draft.copy" />}</button>
+            <button type="button" onClick={download} className="btn-secondary btn-sm"><Download className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="kit.draft.download-md" /></button>
+            {printDoc && saved && <Link href={`/print/${app.id}?doc=${printDoc}`} target="_blank" className="btn-secondary btn-sm"><Printer className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}<Word k="kit.draft.print-pdf" /></Link>}
             {saved && (justSaved
-              ? <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Saved to the row</p>
-              : <p className="text-sm text-jh-mute">Saved to the row</p>)}
-            {stream !== null && <p className="text-sm text-jh-mute">Not saved.</p>}
+              ? <p role="status" className="flex items-center gap-2 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}<Word k="kit.draft.saved-to-the-row" /></p>
+              : <p className="text-sm text-jh-mute"><Word k="kit.draft.saved-to-the-row" /></p>)}
+            {stream !== null && <p className="text-sm text-jh-mute"><Word k="kit.draft.not-saved" /></p>}
           </div>
         )}
         {saved && versions.length > 1 && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <label className="label mb-0" htmlFor={`version-${saveKey}`}>Version in use</label>
+            <label className="label mb-0" htmlFor={`version-${saveKey}`}><Word k="kit.draft.version-in-use" /></label>
             <select id={`version-${saveKey}`} className="field h-11 w-auto py-0" value={currentN} onChange={(e) => void pickVersion(Number(e.target.value))}>
               {versions.map((v) => <option key={v.n} value={v.n}>{versionLabel(v)}</option>)}
             </select>
-            <p className="text-xs text-jh-mute">Every run is kept as a version (the last {VERSION_CAP}). The one you pick is the one this row uses{printDoc ? " and prints" : ""}.</p>
+            <p className="text-xs text-jh-mute"><Word k="kit.draft.every-run-is-kept-as-a" v={{ limit: String(VERSION_CAP) }} />{printDoc ? <>{" "}<Word k="kit.draft.and-prints" /></> : ""}.</p>
           </div>
         )}
         {hideDraft ? (
-          running ? <p className="flex items-center gap-2 text-sm text-jh-mute" role="status"><span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-jh-mute" aria-hidden /> Reading your documents and the posting, then writing it…</p>
-          : !text ? <p className="text-sm text-jh-mute">Nothing drafted yet.</p> : null
+          running ? <p className="flex items-center gap-2 text-sm text-jh-mute" role="status"><span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-jh-mute" aria-hidden />{" "}<Word k="kit.draft.reading-your-documents-and-the-posting" /></p>
+          : !text ? <p className="text-sm text-jh-mute"><Word k="kit.draft.nothing-drafted-yet" /></p> : null
         ) : <div className="prose prose-sm max-w-none text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink prose-blockquote:border-jh-line prose-blockquote:text-jh-ink prose-blockquote:not-italic" aria-live="polite">
-          {text ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown> : running ? <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden /> Reading your documents and the posting…</p> : <p className="text-sm text-jh-mute not-prose">Nothing drafted yet.</p>}
+          {text ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown> : running ? <p className="flex items-center gap-2 text-sm text-jh-mute not-prose"><span className="inline-block h-1.5 w-1.5 rounded-full bg-jh-mute animate-pulse" aria-hidden />{" "}<Word k="kit.draft.reading-your-documents-and-the-posting-2" /></p> : <p className="text-sm text-jh-mute not-prose"><Word k="kit.draft.nothing-drafted-yet" /></p>}
         </div>}
         {/* clean-markers.mjs: before it is copied or downloaded. */}
         {text && !running && !hideDraft && <MarkerAudit text={text} onClean={(t) => void clean(t)} />}

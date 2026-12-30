@@ -11,6 +11,7 @@ import type { Application, Workbook } from "@/lib/pipeline/types";
 import { appHref } from "@/lib/pipeline/routes";
 import ToolRunner from "./ToolRunner";
 import ConversationRunner from "./ConversationRunner";
+import { ToolsWord as Word } from "@/components/pipeline/Words";
 
 /** The gap and requirement sections of a report, for upskill's read across the pipeline. */
 function gapsOf(report: string): string {
@@ -52,7 +53,7 @@ export default function ToolsView() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="You › Career tools" title="Career tools" intro="Each tool reads your profile and CV and answers in one go. Anything it proposes for your CV is yours to confirm and paste in." />
+      <PageHeader eyebrow="You › Career tools" title={<Word k="tools.list.career-tools" />} intro="Each tool reads your profile and CV and answers in one go. Anything it proposes for your CV is yours to confirm and paste in." />
       {grouped.map((g) => (
       <section key={g.key} className="space-y-3" aria-labelledby={`tools-${g.key}`}>
         <h2 id={`tools-${g.key}`} className="section-label flex items-baseline gap-2">{g.label} <span className="font-mono text-xs font-normal normal-case tracking-normal text-jh-mute">{g.tools.length}</span></h2>
@@ -65,13 +66,13 @@ export default function ToolsView() {
             </button>
             {open === t.id && (
               <div className="mt-4">
-                {t.id === "upskill" && <p className="mb-3 text-sm text-jh-mute">Reads {evaluated.length} evaluated application{evaluated.length === 1 ? "" : "s"}{evaluated.length === 0 ? " — evaluate a few first" : ""}.</p>}
+                {t.id === "upskill" && <p className="mb-3 text-sm text-jh-mute">Reads {evaluated.length} evaluated application{evaluated.length === 1 ? "" : "s"}{evaluated.length === 0 ? <>{" "}<Word k="tools.list.evaluate-a-few-first" /></> : ""}.</p>}
                 {t.conversation ? <ConversationRunner tool={t} user={p.user ?? null} workbook={workbook ?? null} /> : <ToolRunner tool={t} user={p.user ?? null} workbook={workbook ?? null} buildAsk={askFor(t.id)}
                   after={t.id === "gambit" ? (text) => (
                     <div className="flex flex-wrap items-end gap-2">
-                      <div><label className="label" htmlFor="g-co">Company</label><input id="g-co" className="field h-9 py-0" value={pitch.company} onChange={(e) => setPitch({ ...pitch, company: e.target.value })} /></div>
-                      <div><label className="label" htmlFor="g-ro">Role you pitched</label><input id="g-ro" className="field h-9 py-0" value={pitch.role} onChange={(e) => setPitch({ ...pitch, role: e.target.value })} /></div>
-                      <button type="button" onClick={() => trackPitch(text)} disabled={!pitch.company.trim()} className="btn-primary btn-sm">Add to Triage</button>
+                      <div><label className="label" htmlFor="g-co"><Word k="tools.list.company" /></label><input id="g-co" className="field h-9 py-0" value={pitch.company} onChange={(e) => setPitch({ ...pitch, company: e.target.value })} /></div>
+                      <div><label className="label" htmlFor="g-ro"><Word k="tools.list.role-you-pitched" /></label><input id="g-ro" className="field h-9 py-0" value={pitch.role} onChange={(e) => setPitch({ ...pitch, role: e.target.value })} /></div>
+                      <button type="button" onClick={() => trackPitch(text)} disabled={!pitch.company.trim()} className="btn-primary btn-sm"><Word k="tools.list.add-to-triage" /></button>
                     </div>
                   ) : undefined} />}
               </div>

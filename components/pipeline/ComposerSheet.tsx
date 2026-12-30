@@ -16,6 +16,7 @@ import { isEmail, replySubject } from "@/lib/mail/mime";
 import { sendMail } from "@/lib/mail/client";
 import { followupAsk, isCold, nudgeChannel, nudgeMode, splitSubject } from "@/lib/pipeline/followupDraft";
 import { Mono, fmtDate } from "./shared";
+import { ToolsWord as Word } from "@/components/pipeline/Words";
 
 const LIMIT = 300;
 const KIND_LABEL: Record<string, string> = { outreach: "First message", thankyou: "Thank-you", followup: "Follow-up" };
@@ -187,8 +188,8 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
   const sendLabel = sent ? "Sent" : `Send from ${senderLabel(from?.provider ?? "imap", from?.account.email ?? "")}`;
 
   const sheetFooter = viaEmail
-    ? <SheetFooter primary={{ label: sendLabel, onClick: send, disabled: cantSend, busy, busyLabel: "Sending…" }} secondary={{ label: "Mark sent (sent elsewhere)", onClick: markSent, disabled: busy || drafting || empty }} />
-    : <SheetFooter primary={{ label: "Mark sent", onClick: markSent, disabled: over || busy || drafting, busy, busyLabel: "Saving…" }} secondary={{ label: copied ? "Copied" : "Copy", onClick: copy, disabled: empty || drafting }} />;
+    ? <SheetFooter primary={{ label: sendLabel, onClick: send, disabled: cantSend, busy, busyLabel: <Word k="tools.composer.sending" /> }} secondary={{ label: <Word k="tools.composer.mark-sent-sent-elsewhere" />, onClick: markSent, disabled: busy || drafting || empty }} />
+    : <SheetFooter primary={{ label: <Word k="tools.composer.mark-sent" />, onClick: markSent, disabled: over || busy || drafting, busy, busyLabel: <Word k="tools.composer.saving" /> }} secondary={{ label: copied ? <Word k="tools.composer.copied" /> : <Word k="tools.composer.copy" />, onClick: copy, disabled: empty || drafting }} />;
   useSheetSlot(inline ? null : sheetFooter, !inline && !empty);
 
   const headRow = "flex min-h-10 items-center gap-3 border-b border-jh-line px-3";
@@ -200,37 +201,37 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
       {/* Who and what, then the one thing the AI does here. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <p className="fl-eyebrow">{KIND_LABEL[kind] ?? "Message"}{thread.position ? ` · ${thread.position.replace(/^follow-up\s*/i, "")}` : ""}</p>
+          <p className="fl-eyebrow">{KIND_LABEL[kind] ?? <Word k="tools.composer.message" />}{thread.position ? ` · ${thread.position.replace(/^follow-up\s*/i, "")}` : ""}</p>
           {inline && <p className="mt-1 truncate font-display text-sm font-semibold leading-tight text-jh-ink">To {contact.name} <span className="font-body text-xs font-normal text-jh-mute">· {contact.title || CONTACT_TYPE_LABEL[contact.type]}</span></p>}
         </div>
         <span className="flex shrink-0 items-center gap-1">
-          {previous && !drafting && <button type="button" onClick={() => { setBody(previous); setPrevious(null); }} className="fl-link">Bring back my text</button>}
-          {!cold && <button type="button" onClick={draft} disabled={drafting} className="fl-btn"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> {drafting ? "Drafting…" : empty ? "Draft it for me" : "Draft again"}</button>}
+          {previous && !drafting && <button type="button" onClick={() => { setBody(previous); setPrevious(null); }} className="fl-link"><Word k="tools.composer.bring-back-my-text" /></button>}
+          {!cold && <button type="button" onClick={draft} disabled={drafting} className="fl-btn"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> {drafting ? <Word k="tools.composer.drafting" /> : empty ? <Word k="tools.composer.draft-it-for-me" /> : <Word k="tools.composer.draft-again" />}</button>}
         </span>
       </div>
       {/* career-ops' cold rule: no further draft, three ways on. Writing one by hand stays possible. */}
-      {cold && <p className="!mt-2 max-w-prose text-xs text-jh-body">{thread.followups} follow-up{thread.followups === 1 ? "" : "s"} sent with no reply, so there is no further draft. Mark it Discarded if the role looks filled, try a different contact, or leave it Applied and move on.</p>}
+      {cold && <p className="!mt-2 max-w-prose text-xs text-jh-body">{thread.followups} follow-up{thread.followups === 1 ? "" : "s"}{" "}<Word k="tools.composer.sent-with-no-reply-so-there" /></p>}
       {others.length > 0 && onSwitch && (
-        <p className="!mt-2 flex flex-wrap items-center gap-x-1 text-xs text-jh-mute">Or write to {others.map((o) => <button key={o.contact.id} type="button" onClick={() => onSwitch(o)} className="font-medium text-jh-ink underline decoration-jh-line-2 underline-offset-2 hover:decoration-jh-ink">{o.contact.name}</button>)}</p>
+        <p className="!mt-2 flex flex-wrap items-center gap-x-1 text-xs text-jh-mute"><Word k="tools.composer.or-write-to" />{" "}{others.map((o) => <button key={o.contact.id} type="button" onClick={() => onSwitch(o)} className="font-medium text-jh-ink underline decoration-jh-line-2 underline-offset-2 hover:decoration-jh-ink">{o.contact.name}</button>)}</p>
       )}
 
       {/* One white surface, like a letter: the address lines sit quietly above the message, which is the part that matters. */}
       <div className="overflow-hidden rounded-sm border border-jh-line-2 bg-white shadow-jh-1 transition-colors duration-200 ease-out focus-within:border-jh-red focus-within:ring-2 focus-within:ring-jh-red/15">
         {viaEmail && (<>
           <label className={headRow}>
-            <span className={headLabel}>To</span>
+            <span className={headLabel}><Word k="tools.composer.to" /></span>
             <input className={`${headInput} ${toBad ? "text-jh-red" : ""}`} type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={`${first}'s email address`} aria-invalid={toBad || undefined} />
           </label>
           <label className={headRow}>
-            <span className={headLabel}>From</span>
+            <span className={headLabel}><Word k="tools.composer.from" /></span>
             {accounts.length > 1
               ? <select className={`${headInput} cursor-pointer`} value={from.provider} onChange={(e) => setProvider(e.target.value as MailProvider)}>{accounts.map((a) => <option key={a.provider} value={a.provider}>{a.account.email} · {PROVIDER_LABEL[a.provider]}</option>)}</select>
               : <span className="min-w-0 flex-1 truncate text-sm text-jh-body">{from.account.email}</span>}
           </label>
           <label className={headRow}>
-            <span className={headLabel}>Subject</span>
+            <span className={headLabel}><Word k="tools.composer.subject" /></span>
             {lastMail
-              ? <span className="min-w-0 flex-1 truncate text-sm text-jh-body" title="Goes into the same email thread">{replySubject(lastMail.subject)} <span className="text-xs text-jh-mute">· same thread</span></span>
+              ? <span className="min-w-0 flex-1 truncate text-sm text-jh-body" title="Goes into the same email thread">{replySubject(lastMail.subject)} <span className="text-xs text-jh-mute"><Word k="tools.composer.same-thread" /></span></span>
               : <input className={headInput} value={subject} onChange={(e) => setSubject(e.target.value)} />}
           </label>
         </>)}
@@ -239,7 +240,7 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
       </div>
 
       <div className="!mt-2 flex items-baseline justify-between gap-3 text-xs text-jh-mute">
-        <p>{viaEmail ? (capped ? <>No address for {first} yet: this is the {LIMIT}-character LinkedIn form. Add their email above for the full follow-up.</> : "Read it once before it goes. It sends in your name.") : capped ? <>LinkedIn connection requests cap at {LIMIT} characters. <a href="/settings#s-mail" className="link text-xs">Connect your email</a> to send from here.</> : <>An email, its subject on top: copy it into your own mail. <a href="/settings#s-mail" className="link text-xs">Connect your email</a> to send from here.</>}</p>
+        <p>{viaEmail ? (capped ? <><Word k="tools.composer.no-address-for-yet-this-is" v={{ first, limit: String(LIMIT) }} /></> : "Read it once before it goes. It sends in your name.") : capped ? <><Word k="tools.composer.linkedin-connection-requests-cap-at-characters" v={{ limit: String(LIMIT) }} />{" "}<a href="/settings#s-mail" className="link text-xs"><Word k="tools.composer.connect-your-email" /></a>{" "}<Word k="tools.composer.to-send-from-here" /></> : <><Word k="tools.composer.an-email-its-subject-on-top" />{" "}<a href="/settings#s-mail" className="link text-xs"><Word k="tools.composer.connect-your-email" /></a>{" "}<Word k="tools.composer.to-send-from-here" /></>}</p>
         {capped
           ? <span className={`shrink-0 font-mono tabular-nums ${over ? "font-semibold text-jh-red" : ""}`} role={over ? "alert" : undefined}>{body.length} / {LIMIT}</span>
           : <span className="shrink-0 font-mono tabular-nums">{body.trim() ? body.trim().split(/\s+/).length : 0} words</span>}
@@ -250,25 +251,25 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
       {inline && (
         <div className="flex flex-wrap items-center gap-2">
           {viaEmail ? (<>
-            <button type="button" onClick={send} disabled={cantSend} className="fl-btn-primary">{busy ? "Sending…" : sendLabel}</button>
-            <button type="button" onClick={markSent} disabled={busy || drafting || empty} className="fl-btn" title="You sent it somewhere else — record it without emailing">Mark sent</button>
-            <button type="button" onClick={copy} disabled={empty || drafting} className="fl-link"><Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> {copied ? "Copied" : "Copy"}</button>
+            <button type="button" onClick={send} disabled={cantSend} className="fl-btn-primary">{busy ? <Word k="tools.composer.sending" /> : sendLabel}</button>
+            <button type="button" onClick={markSent} disabled={busy || drafting || empty} className="fl-btn" title="You sent it somewhere else — record it without emailing"><Word k="tools.composer.mark-sent" /></button>
+            <button type="button" onClick={copy} disabled={empty || drafting} className="fl-link"><Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> {copied ? <Word k="tools.composer.copied" /> : <Word k="tools.composer.copy" />}</button>
           </>) : (<>
             {/* Two steps, in order: copy it out, then record it. The red button is the step you're on. */}
-            <button type="button" onClick={copy} disabled={empty || drafting} className={copied ? "fl-btn" : "fl-btn-primary"}><Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> {copied ? "Copied" : "Copy message"}</button>
-            <button type="button" onClick={markSent} disabled={over || busy || drafting} className={copied ? "fl-btn-primary" : "fl-btn"}>{busy ? "Saving…" : "Mark sent"}</button>
+            <button type="button" onClick={copy} disabled={empty || drafting} className={copied ? "fl-btn" : "fl-btn-primary"}><Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /> {copied ? <Word k="tools.composer.copied" /> : <Word k="tools.composer.copy-message" />}</button>
+            <button type="button" onClick={markSent} disabled={over || busy || drafting} className={copied ? "fl-btn-primary" : "fl-btn"}>{busy ? <Word k="tools.composer.saving" /> : <Word k="tools.composer.mark-sent" />}</button>
           </>)}
-          <button type="button" onClick={onClose} className="fl-link ml-auto">{empty ? "Close" : "Close · keeps this draft"}</button>
+          <button type="button" onClick={onClose} className="fl-link ml-auto">{empty ? <Word k="tools.composer.close" /> : <Word k="tools.composer.close-keeps-this-draft" />}</button>
         </div>
       )}
       {sendHint && inline && <p className="!mt-2 text-xs text-jh-mute">{sendHint}</p>}
-      {copied && <p role="status" className="flex items-center gap-2 text-xs text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Copied — paste it {capped ? "on LinkedIn" : "into your mail"}, then mark it sent.</p>}
-      {sent && <p role="status" className="flex items-center gap-2 text-xs text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Sent from {from?.account.email}. Replies will show up under Replies.</p>}
+      {copied && <p role="status" className="flex items-center gap-2 text-xs text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}<Word k="tools.composer.copied-paste-it" />{" "}{capped ? <Word k="tools.composer.on-linkedin" /> : <Word k="tools.composer.into-your-mail" />}<Word k="tools.composer.then-mark-it-sent" /></p>}
+      {sent && <p role="status" className="flex items-center gap-2 text-xs text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden />{" "}<Word k="tools.composer.sent-from" />{" "}{from?.account.email}<Word k="tools.composer.replies-will-show-up-under-replies" /></p>}
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
 
       {/* The thread so far: its latest line is the context a nudge needs; the rest opens on request. */}
       <section className="border-t border-jh-line pt-3" aria-label="Thread">
-        {history.length === 0 ? <p className="text-xs text-jh-mute">You haven&rsquo;t written to {first} yet.</p> : (<>
+        {history.length === 0 ? <p className="text-xs text-jh-mute"><Word k="tools.composer.you-havent-written-to-yet" v={{ first }} /></p> : (<>
           <button type="button" onClick={() => setShowThread(!showThread)} aria-expanded={showThread} className="flex w-full items-center gap-2 rounded-sm text-left text-xs text-jh-mute hover:text-jh-ink">
             <span className="fl-eyebrow shrink-0">Thread <span className="font-mono font-normal tracking-normal">{history.length}</span></span>
             {!showThread && latest && <span className="min-w-0 flex-1 truncate">{latest.direction === "out" ? "You" : first} · {fmtDate(latest.at)}{latest.body ? ` — ${latest.body}` : ""}</span>}
@@ -285,7 +286,7 @@ export function Composer({ thread, pipeline, onClose, inline = false, autoDraft 
             </ol>
           )}
         </>)}
-        {contact.linkedin && <p className="mt-3 truncate text-xs text-jh-mute">LinkedIn: <a href={contact.linkedin} target="_blank" rel="noopener noreferrer" className="underline decoration-jh-line-2 underline-offset-2 hover:decoration-jh-ink">{contact.linkedin}</a></p>}
+        {contact.linkedin && <p className="mt-3 truncate text-xs text-jh-mute"><Word k="tools.composer.linkedin" />{" "}<a href={contact.linkedin} target="_blank" rel="noopener noreferrer" className="underline decoration-jh-line-2 underline-offset-2 hover:decoration-jh-ink">{contact.linkedin}</a></p>}
       </section>
     </div>
   );
