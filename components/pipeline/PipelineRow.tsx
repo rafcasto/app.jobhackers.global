@@ -7,11 +7,14 @@ import { nextStepFor } from "@/lib/pipeline/nextStep";
 import { ScoreMark, StatePill, TriageMark } from "./shared";
 import { runBadge } from "@/lib/pipeline/evaluationRunState";
 import MarketTag, { marketStripe } from "./MarketTag";
+import { useText } from "@/components/text/TextProvider";
+import { BOARD_TEXT } from "@/lib/text/board";
 
 /** One application on the Pipeline — in the inbox (with its triage line) or tracked. Selectable when `onToggle` is given. */
 /** `showState={false}`: the list already names the status above the rows (a status heading or the chosen status). */
 /** `actions`: buttons beside a selectable row (the inbox's Evaluate · Skip), outside its link. */
 export default function PipelineRow({ app, selected, onToggle, focused, next, showState = true, actions }: { app: Application; today: string; selected?: boolean; onToggle?: () => void; focused?: boolean; next?: string; showState?: boolean; actions?: ReactNode }) {
+  const tx = useText(BOARD_TEXT);
   const inbox = app.state === "discovered";
   const sub = inbox && app.triage ? `quick score: ${app.triage.reason}`
     : inbox && app.triageStatus === "pending" ? "quick score running…"
@@ -32,7 +35,7 @@ export default function PipelineRow({ app, selected, onToggle, focused, next, sh
         <span className="block truncate font-display text-[15px] font-semibold text-jh-ink">{app.company} <span className="font-body text-sm font-normal text-jh-mute">· {app.role}</span></span>
         <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-jh-mute">
           <MarketTag app={app} quiet={!showState} className="max-w-full" />
-          {inbox && app.source === "gambit" && <span className="pill-neutral whitespace-nowrap">Pitch · no posting</span>}
+          {inbox && app.source === "gambit" && <span className="pill-neutral whitespace-nowrap">{tx("board.row.pitch-no-posting")}</span>}
           {run ? <span className={`truncate ${run === "Evaluating…" ? "animate-pulse text-jh-ink" : "text-jh-red"}`}>{run}</span>
             : sub && <span className="min-w-0 truncate">{sub}</span>}
         </span>

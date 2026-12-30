@@ -6,6 +6,8 @@ import { paths, patchDoc } from "@/lib/firestore/db";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application } from "@/lib/pipeline/types";
 import type { ConfirmResponse } from "@/app/api/confirm-employer/route";
+import { useText } from "@/components/text/TextProvider";
+import { BOARD_TEXT } from "@/lib/text/board";
 
 const VERDICT: Record<ConfirmResponse["verdict"], string> = {
   employer_url: "This is already the employer's own posting.",
@@ -18,6 +20,7 @@ const VERDICT: Record<ConfirmResponse["verdict"], string> = {
 // career-ops' "Aggregator Listings — Confirm at the Employer": before you evaluate or apply, find the role on the
 // employer's own careers board (confirm-at-employer.mjs, zero tokens). A match is a candidate to compare, not proof.
 export default function ConfirmAtEmployer({ app, pipeline: p }: { app: Application; pipeline: Pipeline }) {
+  const tx = useText(BOARD_TEXT);
   const [busy, setBusy] = useState(false);
   const [r, setR] = useState<ConfirmResponse | null>(null);
   const [error, setError] = useState("");
@@ -41,8 +44,8 @@ export default function ConfirmAtEmployer({ app, pipeline: p }: { app: Applicati
   return (
     <div className="space-y-2 text-sm">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void check()} disabled={busy || !p.user} className="btn-secondary btn-sm">{busy ? "Checking the employer's board…" : "Confirm at the employer"}</button>
-        <span className="text-xs text-jh-mute">Find this role on the employer&rsquo;s own careers board — no AI.</span>
+        <button type="button" onClick={() => void check()} disabled={busy || !p.user} className="btn-secondary btn-sm">{busy ? tx("board.confirm.checking-the-employers-board") : tx("board.confirm.confirm-at-the-employer")}</button>
+        <span className="text-xs text-jh-mute">{tx("board.confirm.find-this-role-on-the-employers")}</span>
       </div>
       {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       {r && (
@@ -51,12 +54,12 @@ export default function ConfirmAtEmployer({ app, pipeline: p }: { app: Applicati
           <p className="text-xs text-jh-mute">{r.evidence}</p>
           {r.employerUrl && r.employerUrl !== app.url && (
             <p className="flex flex-wrap items-center gap-3">
-              <a href={r.employerUrl} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1 text-sm">The employer&rsquo;s posting <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>
-              <button type="button" onClick={() => void adoptUrl(r.employerUrl)} className="quiet text-xs">Use this link for the application</button>
+              <a href={r.employerUrl} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1 text-sm">{tx("board.confirm.the-employers-posting")}{" "}<ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></a>
+              <button type="button" onClick={() => void adoptUrl(r.employerUrl)} className="quiet text-xs">{tx("board.confirm.use-this-link-for-the-application")}</button>
             </p>
           )}
-          {r.near.length > 0 && <p className="text-xs text-jh-body">Nearest titles there: {r.near.map((n, i) => <span key={n.url}>{i ? ", " : ""}<a href={n.url} target="_blank" rel="noopener noreferrer" className="link text-xs">{n.title}</a></span>)} — renamed, or gone?</p>}
-          {r.verdict === "board_without_role" && !r.complete && <p className="text-xs text-jh-mute">Not conclusive: a board was read in part or found by guessing its address.</p>}
+          {r.near.length > 0 && <p className="text-xs text-jh-body">{tx("board.confirm.nearest-titles-there")}{" "}{r.near.map((n, i) => <span key={n.url}>{i ? ", " : ""}<a href={n.url} target="_blank" rel="noopener noreferrer" className="link text-xs">{n.title}</a></span>)}{" "}{tx("board.confirm.renamed-or-gone")}</p>}
+          {r.verdict === "board_without_role" && !r.complete && <p className="text-xs text-jh-mute">{tx("board.confirm.not-conclusive-a-board-was-read")}</p>}
         </div>
       )}
     </div>

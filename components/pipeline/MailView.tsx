@@ -14,6 +14,8 @@ import { isExit } from "@/lib/pipeline/stages";
 import type { Pipeline } from "@/lib/pipeline/usePipeline";
 import type { Application, Contact, Touch } from "@/lib/pipeline/types";
 import { EmptyState, Mono, SectionHeading, fmtDate } from "./shared";
+import { useText } from "@/components/text/TextProvider";
+import { MAIL_TEXT } from "@/lib/text/mail";
 
 // Follow-ups › Mail: every email the sync picked up or the member sent, grouped by the other side's domain — the
 // company. Three jobs: pick the role for mail from a contact on several roles (lib/mail/attribute.ts couldn't tell),
@@ -27,6 +29,7 @@ const touchDomain = (t: Touch) => t.domain || domainOf(addressOf(t.direction ===
 export const cleanSubject = (s: string) => s.replace(/^\s*((re|fwd?|aw|tr|sv)\s*:\s*)+/i, "").trim();
 
 export default function MailView({ pipeline }: { pipeline: Pipeline }) {
+  const tx = useText(MAIL_TEXT);
   const suggestions = useLiveCollection<MailSuggestion>(pipeline.uid, paths.mailSuggestions, "lastSeenAt");
   const leads = suggestions.data.filter((s) => s.status === "pending" && s.kind === "lead");
   const appById = useMemo(() => new Map(pipeline.applications.map((a) => [a.id, a])), [pipeline.applications]);
@@ -69,15 +72,15 @@ export default function MailView({ pipeline }: { pipeline: Pipeline }) {
   const active = pipeline.applications.filter((a) => !isExit(a.state)).sort((a, b) => a.company.localeCompare(b.company));
 
   if (!groups.length && !unplaced.length) {
-    return <div className="card p-6"><EmptyState title="No mail yet" body="Connect Gmail and press Check replies. Mail with your contacts and your pipeline companies shows up here, grouped by company, along with recruiters writing about roles you haven't tracked." action={<Link href="/settings#s-mail" className="btn-secondary btn-sm">Email settings</Link>} /></div>;
+    return <div className="card p-6"><EmptyState title={tx("mail.no-mail-yet")} body={tx("mail.connect-gmail-and-press-check-replies")} action={<Link href="/settings#s-mail" className="btn-secondary btn-sm">{tx("mail.email-settings")}</Link>} /></div>;
   }
 
   return (
     <div className="space-y-8">
       {unplaced.length > 0 && (
         <section className="space-y-3" aria-label="Needs a role">
-          <SectionHeading count={unplaced.length}>Which role is this about?</SectionHeading>
-          <p className="text-sm text-jh-mute">These people are on more than one of your roles and the email doesn&rsquo;t say which.</p>
+          <SectionHeading count={unplaced.length}>{tx("mail.which-role-is-this-about")}</SectionHeading>
+          <p className="text-sm text-jh-mute">{tx("mail.these-people-are-on-more-than")}</p>
           <ol className="card divide-y divide-jh-line px-4">
             {unplaced.map((t) => {
               const c = contactById.get(t.contactId);
@@ -86,7 +89,7 @@ export default function MailView({ pipeline }: { pipeline: Pipeline }) {
                 <li key={t.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center">
                   <MailLine t={t} who={c?.name ?? ""} />
                   <select className="field h-9 py-0 text-sm" defaultValue="" onChange={(e) => move(t, e.target.value)} aria-label="Pick the role">
-                    <option value="" disabled>Pick the role…</option>
+                    <option value="" disabled>{tx("mail.pick-the-role")}</option>
                     {(options.length ? options : active).map((a) => <option key={a.id} value={a.id}>{a.company} — {a.role}</option>)}
                   </select>
                 </li>
@@ -97,7 +100,7 @@ export default function MailView({ pipeline }: { pipeline: Pipeline }) {
       )}
 
       <section className="space-y-3" aria-label="Mail by company">
-        <SectionHeading count={groups.length}>By company</SectionHeading>
+        <SectionHeading count={groups.length}>{tx("mail.by-company")}</SectionHeading>
         <ol className="space-y-3">
           {groups.map((g) => {
             const isOpen = open.has(g.domain) || groups.length <= 3;
@@ -105,10 +108,10 @@ export default function MailView({ pipeline }: { pipeline: Pipeline }) {
               <li key={g.domain} className="card">
                 <button type="button" className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left" onClick={() => toggle(g.domain)} aria-expanded={isOpen}>
                   <span className="min-w-0">
-                    <span className="block truncate font-display text-ui font-semibold text-jh-ink">{g.company || g.domain}{g.leads.length > 0 && <span className="pill-neutral ml-2 align-middle"><Sparkles className="mr-1 inline h-3 w-3" strokeWidth={1.5} aria-hidden />new lead</span>}</span>
+                    <span className="block truncate font-display text-ui font-semibold text-jh-ink">{g.company || g.domain}{g.leads.length > 0 && <span className="pill-neutral ml-2 align-middle"><Sparkles className="mr-1 inline h-3 w-3" strokeWidth={1.5} aria-hidden />{tx("mail.new-lead")}</span>}</span>
                     <span className="block truncate text-sm text-jh-mute">
                       <span className="font-mono">{g.domain}</span>
-                      {g.apps.length ? <> · {g.apps.map((a) => a.role).join(", ")}</> : g.leads.length ? <> · not on your pipeline</> : null}
+                      {g.apps.length ? <> · {g.apps.map((a) => a.role).join(", ")}</> : g.leads.length ? <>{" "}{tx("mail.not-on-your-pipeline")}</> : null}
                     </span>
                   </span>
                   <span className="flex items-center gap-3 text-sm text-jh-mute"><Mono>{g.touches.length + g.leads.length}</Mono><Mono>{g.last ? fmtDate(g.last) : ""}</Mono><ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden /></span>
@@ -118,13 +121,13 @@ export default function MailView({ pipeline }: { pipeline: Pipeline }) {
                     {g.leads.map((s) => (
                       <li key={s.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                         <div className="min-w-0">
-                          <p className="truncate text-ui text-jh-ink">{s.last.subject || "(no subject)"}</p>
+                          <p className="truncate text-ui text-jh-ink">{s.last.subject || tx("mail.no-subject")}</p>
                           <p className="truncate text-sm text-jh-mute">from {s.name} · {s.email} · <Mono>{fmtDate(s.last.at)}</Mono>{s.count > 1 ? <> · <Mono>{s.count}</Mono> emails</> : null}</p>
                           {s.last.body && <p className="mt-1 line-clamp-2 max-w-prose text-sm text-jh-body">{s.last.body}</p>}
                         </div>
                         <div className="flex items-center gap-2">
-                          <button type="button" className="btn-primary btn-sm" onClick={() => setTracking({ email: s.email, name: s.name, company: s.company, subject: s.last.subject, lead: s })}>Track as opportunity</button>
-                          <button type="button" className="quiet" onClick={() => dismiss(s)}>Not relevant</button>
+                          <button type="button" className="btn-primary btn-sm" onClick={() => setTracking({ email: s.email, name: s.name, company: s.company, subject: s.last.subject, lead: s })}>{tx("mail.track-as-opportunity")}</button>
+                          <button type="button" className="quiet" onClick={() => dismiss(s)}>{tx("mail.not-relevant")}</button>
                         </div>
                       </li>
                     ))}
@@ -135,14 +138,14 @@ export default function MailView({ pipeline }: { pipeline: Pipeline }) {
                         <li key={t.id} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center">
                           <div className="min-w-0">
                             <MailLine t={t} who={c?.name ?? t.contactName ?? ""} />
-                            <p className="text-xs text-jh-mute">{app ? <>On <Link href={appHref(app.id)} className="hover:underline">{app.company} — {app.role}</Link></> : "Not on a role"}</p>
+                            <p className="text-xs text-jh-mute">{app ? <>On <Link href={appHref(app.id)} className="hover:underline">{app.company} — {app.role}</Link></> : tx("mail.not-on-a-role")}</p>
                           </div>
                           <div className="flex items-center gap-2">
                             <select className="field h-9 min-w-0 flex-1 py-0 text-sm" value={t.applicationId ?? ""} onChange={(e) => move(t, e.target.value)} aria-label="Move to a role">
-                              <option value="" disabled>Move to a role…</option>
+                              <option value="" disabled>{tx("mail.move-to-a-role")}</option>
                               {active.map((a) => <option key={a.id} value={a.id}>{a.company} — {a.role}</option>)}
                             </select>
-                            {!app && t.direction === "in" && <button type="button" className="btn-secondary btn-sm" onClick={() => setTracking({ email: addressOf(t.mail?.from), name: c?.name ?? "", company: c?.company || g.company, subject: t.mail?.subject ?? "", touch: t })}>Track</button>}
+                            {!app && t.direction === "in" && <button type="button" className="btn-secondary btn-sm" onClick={() => setTracking({ email: addressOf(t.mail?.from), name: c?.name ?? "", company: c?.company || g.company, subject: t.mail?.subject ?? "", touch: t })}>{tx("mail.track")}</button>}
                           </div>
                         </li>
                       );
@@ -153,7 +156,7 @@ export default function MailView({ pipeline }: { pipeline: Pipeline }) {
             );
           })}
         </ol>
-        <p className="text-xs text-jh-mute">Grouped by the sender&rsquo;s or recipient&rsquo;s email domain. Moving an email to a role links its contact to that role too.</p>
+        <p className="text-xs text-jh-mute">{tx("mail.grouped-by-the-senders-or-recipients")}</p>
       </section>
 
       {tracking && <OpportunitySheet pipeline={pipeline} seed={tracking} onClose={() => setTracking(null)} />}
@@ -162,12 +165,13 @@ export default function MailView({ pipeline }: { pipeline: Pipeline }) {
 }
 
 function MailLine({ t, who }: { t: Touch; who: string }) {
+  const tx = useText(MAIL_TEXT);
   const Icon = t.direction === "in" ? ArrowDownLeft : ArrowUpRight;
   return (
     <div className="grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)] gap-2">
       <Icon className={`mt-1 h-4 w-4 ${t.direction === "in" ? "text-jh-ink" : "text-jh-mute"}`} strokeWidth={1.5} aria-label={t.direction === "in" ? "Received" : "Sent"} />
       <span className="min-w-0">
-        <span className="block truncate text-ui text-jh-ink">{t.mail?.subject || "(no subject)"}</span>
+        <span className="block truncate text-ui text-jh-ink">{t.mail?.subject || tx("mail.no-subject")}</span>
         <span className="block truncate text-sm text-jh-mute">{t.direction === "in" ? "from" : "to"} {who || addressOf(t.direction === "in" ? t.mail?.from : t.mail?.to) || "—"} · <Mono>{fmtDate(t.at)}</Mono>{t.body ? <> · {t.body.slice(0, 140)}</> : null}</span>
       </span>
     </div>
@@ -176,6 +180,7 @@ function MailLine({ t, who }: { t: Touch; who: string }) {
 
 /** Contact email + subject + company → a Hidden-market application with that person on it, their mail moved onto it. */
 function OpportunitySheet({ pipeline, seed, onClose }: { pipeline: Pipeline; seed: { email: string; name: string; company: string; subject: string; lead?: MailSuggestion; touch?: Touch }; onClose: () => void }) {
+  const tx = useText(MAIL_TEXT);
   const [company, setCompany] = useState(seed.company);
   const [role, setRole] = useState(cleanSubject(seed.subject).slice(0, 120));
   const [name, setName] = useState(seed.name);
@@ -197,6 +202,7 @@ function OpportunitySheet({ pipeline, seed, onClose }: { pipeline: Pipeline; see
         const ref = await createDoc(paths.applications(uid), {
           company: company.trim(), role: role.trim(), url: "", industry: "", source: "Email", market: "hidden",
           score: null, state: "discovered", stateAt: today, discoveredAt: today, appliedAt: null, discardReason: null,
+          // eslint-disable-next-line react-hooks/purity -- runs on submit, not while rendering
           notes: `From an email by ${name.trim() || seed.email}: "${cleanSubject(seed.subject)}"`, updatedAt: Date.now(),
         });
         await createDoc(paths.statusEvents(uid), { applicationId: ref.id, from: null, to: "discovered", at: today, source: "web", note: "Tracked from an email" });
@@ -223,25 +229,25 @@ function OpportunitySheet({ pipeline, seed, onClose }: { pipeline: Pipeline; see
   }
 
   return (
-    <Sheet title="Track as opportunity" eyebrow="Hidden market" onClose={onClose} dirty={busy}
-      footer={<SheetFooter primary={{ label: target === "new" ? "Track it" : "Add to role", form: "track-opp", busy, busyLabel: "Saving…" }} secondary={{ label: "Cancel", onClick: onClose }} />}>
+    <Sheet title={tx("mail.track-as-opportunity")} eyebrow="Hidden market" onClose={onClose} dirty={busy}
+      footer={<SheetFooter primary={{ label: target === "new" ? tx("mail.track-it") : tx("mail.add-to-role"), form: "track-opp", busy, busyLabel: tx("mail.saving") }} secondary={{ label: tx("mail.cancel"), onClick: onClose }} />}>
       <form id="track-opp" onSubmit={save} className="space-y-4">
         <div>
-          <label className="label" htmlFor="op-target">Where it goes</label>
+          <label className="label" htmlFor="op-target">{tx("mail.where-it-goes")}</label>
           <select id="op-target" className="field h-11 py-0" value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="new">A new role on the Hidden market</option>
+            <option value="new">{tx("mail.a-new-role-on-the-hidden")}</option>
             {active.map((a) => <option key={a.id} value={a.id}>{a.company} — {a.role}</option>)}
           </select>
         </div>
         {target === "new" && <>
-          <div><label className="label" htmlFor="op-company">Company</label><input id="op-company" className="field h-11 py-0" value={company} onChange={(e) => setCompany(e.target.value)} required /></div>
-          <div><label className="label" htmlFor="op-role">Role</label><input id="op-role" className="field h-11 py-0" value={role} onChange={(e) => setRole(e.target.value)} required /><p className="mt-1 text-xs text-jh-mute">From the subject. Rename it to the actual role if the email names one.</p></div>
+          <div><label className="label" htmlFor="op-company">{tx("mail.company")}</label><input id="op-company" className="field h-11 py-0" value={company} onChange={(e) => setCompany(e.target.value)} required /></div>
+          <div><label className="label" htmlFor="op-role">{tx("mail.role")}</label><input id="op-role" className="field h-11 py-0" value={role} onChange={(e) => setRole(e.target.value)} required /><p className="mt-1 text-xs text-jh-mute">{tx("mail.from-the-subject-rename-it-to")}</p></div>
         </>}
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><label className="label" htmlFor="op-name">Contact</label><input id="op-name" className="field h-11 py-0" value={name} onChange={(e) => setName(e.target.value)} disabled={!!existing} /></div>
-          <div><span className="label">Email</span><p className="flex h-11 items-center truncate font-mono text-sm text-jh-ink">{seed.email}</p></div>
+          <div><label className="label" htmlFor="op-name">{tx("mail.contact")}</label><input id="op-name" className="field h-11 py-0" value={name} onChange={(e) => setName(e.target.value)} disabled={!!existing} /></div>
+          <div><span className="label">{tx("mail.email")}</span><p className="flex h-11 items-center truncate font-mono text-sm text-jh-ink">{seed.email}</p></div>
         </div>
-        {existing && <p className="text-xs text-jh-mute">{existing.name} is already a contact. They&rsquo;ll be linked to this role too.</p>}
+        {existing && <p className="text-xs text-jh-mute">{tx("mail.is-already-a-contact-theyll-be", { name: existing.name })}</p>}
         {error && <p role="alert" className="text-sm text-jh-red">{error}</p>}
       </form>
     </Sheet>

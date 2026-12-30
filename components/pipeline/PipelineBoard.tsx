@@ -9,6 +9,8 @@ import { BOARD_COLUMNS, BOARD_COLUMN_LABEL, BOARD_EXITS, boardColumnOf, columnSt
 import { useLocalPref } from "@/lib/pipeline/localPref";
 import { Mono, ScoreMark, StatePill } from "./shared";
 import MarketTag, { marketStripe } from "./MarketTag";
+import { useText } from "@/components/text/TextProvider";
+import { BOARD_TEXT } from "@/lib/text/board";
 
 const EMPTY: Record<BoardColumn, string> = {
   evaluated: STATE_DESCRIPTION.evaluated, applied: STATE_DESCRIPTION.applied, responded: STATE_DESCRIPTION.responded,
@@ -27,6 +29,7 @@ const parseCollapsed = (raw: string | null): BoardColumn[] => { try { const v = 
 // exits. Dragging a card sets its status the same way the list's "Set status…" does; a drop on Closed asks which exit.
 // Every column folds to a thin strip with its count. Cards keep the row's link, so a click still opens the application.
 export default function PipelineBoard({ rows, onMove }: { rows: Application[]; onMove: (app: Application, state: ApplicationState) => Promise<void> }) {
+  const tx = useText(BOARD_TEXT);
   const [collapsed, setCollapsed] = useLocalPref<BoardColumn[]>(COLLAPSED_KEY, parseCollapsed, (v) => JSON.stringify(v));
   const [over, setOver] = useState<BoardColumn | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -68,8 +71,8 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-end gap-4 text-sm">
-        <button type="button" className="quiet" onClick={() => setCollapsed(BOARD_COLUMNS.filter((c) => (byColumn.get(c) ?? []).length === 0))}>Collapse empty</button>
-        <button type="button" className="quiet" onClick={() => setCollapsed(anyOpen ? [...BOARD_COLUMNS] : [])}>{anyOpen ? "Collapse all" : "Expand all"}</button>
+        <button type="button" className="quiet" onClick={() => setCollapsed(BOARD_COLUMNS.filter((c) => (byColumn.get(c) ?? []).length === 0))}>{tx("board.columns.collapse-empty")}</button>
+        <button type="button" className="quiet" onClick={() => setCollapsed(anyOpen ? [...BOARD_COLUMNS] : [])}>{anyOpen ? tx("board.columns.collapse-all") : tx("board.columns.expand-all")}</button>
       </div>
       {note && <p className="text-sm text-jh-mute" role="status">{note}</p>}
 
@@ -92,14 +95,14 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-display text-xs font-semibold leading-tight text-jh-ink">{label}</h3>
                   <span className="flex items-baseline gap-2"><Mono className="text-xs text-jh-mute">{cards.length}</Mono>
-                    <button type="button" onClick={() => toggle(c)} aria-expanded aria-label={`Collapse ${label}`} className="text-xs text-jh-mute hover:text-jh-ink">Hide</button></span>
+                    <button type="button" onClick={() => toggle(c)} aria-expanded aria-label={`Collapse ${label}`} className="text-xs text-jh-mute hover:text-jh-ink">{tx("board.columns.hide")}</button></span>
                 </div>
                 <p className="text-xs text-jh-mute">{FED_BY[c]}</p>
               </header>
 
               {exit && exitFor && (
                 <div className="rounded-sm border border-jh-line-2 bg-white p-3 shadow-jh-2" role="group" aria-label={`Close ${exitFor.company}`}>
-                  <p className="font-display text-label font-semibold text-jh-ink">Why is {exitFor.company} closed?</p>
+                  <p className="font-display text-label font-semibold text-jh-ink">{tx("board.columns.why-is-closed", { company: exitFor.company })}</p>
                   {BOARD_EXITS.map((s: ExitState) => (
                     <button key={s} type="button" disabled={busy === exitFor.id} onClick={() => { const a = exitFor; setExitFor(null); void move(a, s); }}
                       className="mt-2 block w-full rounded-sm border border-jh-line bg-white px-3 py-2 text-left hover:bg-jh-mist disabled:opacity-60">
@@ -107,7 +110,7 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
                       <span className="block text-xs text-jh-mute">{STATE_DESCRIPTION[s]}</span>
                     </button>
                   ))}
-                  <button type="button" onClick={() => setExitFor(null)} className="quiet mt-2 text-xs">Cancel</button>
+                  <button type="button" onClick={() => setExitFor(null)} className="quiet mt-2 text-xs">{tx("board.columns.cancel")}</button>
                 </div>
               )}
 
@@ -118,7 +121,7 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
                     <Link key={a.id} href={appHref(a.id)} draggable
                       onDragStart={(e) => { e.dataTransfer.setData("text/plain", a.id); e.dataTransfer.effectAllowed = "move"; setDragId(a.id); }}
                       onDragEnd={() => { setDragId(null); setOver(null); }}
-                      title="Drag to change status · click to open"
+                      title={tx("board.columns.drag-to-change-status-click-to")}
                       className={`block cursor-grab rounded-sm border-l-[3px] ${marketStripe(a)} bg-white px-3 py-2 shadow-jh-1 transition-[box-shadow,opacity] duration-200 ease-out hover:shadow-jh-2 ${dragId === a.id || busy === a.id ? "opacity-40" : ""}`}>
                       <span className="block truncate font-display text-sm font-medium text-jh-ink">{a.company}</span>
                       <span className="block text-xs leading-snug text-jh-mute">{a.role}</span>
@@ -131,7 +134,7 @@ export default function PipelineBoard({ rows, onMove }: { rows: Application[]; o
           );
         })}
       </div>
-      <p className="fl-foot">Inbox and SKIP stay in Find jobs and never reach the board. Drag a card to change its status. A drop on Closed asks why. On a phone, open the card and change the status there.</p>
+      <p className="fl-foot">{tx("board.columns.inbox-and-skip-stay-in-find")}</p>
     </div>
   );
 }

@@ -1,5 +1,7 @@
+import { ANALYTICS_TEXT } from "./analytics";
 import { APPLY_TEXT } from "./apply";
 import { ARTEFACTS_TEXT } from "./artefacts";
+import { BOARD_TEXT } from "./board";
 import { CLOSE_TEXT } from "./close";
 import { INVITE_TEXT, PASSWORD_TEXT } from "./entry";
 import { FOLLOWUPS_TEXT } from "./followups";
@@ -7,9 +9,11 @@ import { INTERVIEW_TEXT } from "./interview";
 import { JOBS_TEXT } from "./jobs";
 import { LANDING_TEXT } from "./landing";
 import { LOGIN_TEXT } from "./login";
+import { MAIL_TEXT } from "./mail";
 import { MENU_TEXT } from "./menu";
 import { NORTH_TEXT } from "./north";
 import { ARTEFACT_SECTIONS, NORTH_SECTIONS } from "./sections";
+import { RECORDS_TEXT } from "./records";
 import { SETTINGS_TEXT } from "./settings";
 import { STEP_TEXT } from "./steps";
 import { TODAY_TEXT } from "./today";
@@ -29,6 +33,10 @@ export const TEXT_PAGES = [
   { key: "followups", label: "Follow-ups", defs: FOLLOWUPS_TEXT as TextDefs },
   { key: "interview", label: "Interview kit", defs: INTERVIEW_TEXT as TextDefs },
   { key: "close", label: "Close the deal", defs: CLOSE_TEXT as TextDefs },
+  { key: "board", label: "Board and roles", defs: BOARD_TEXT as TextDefs },
+  { key: "analytics", label: "Analytics", defs: ANALYTICS_TEXT as TextDefs },
+  { key: "mail", label: "Mail and follow-up forms", defs: MAIL_TEXT as TextDefs },
+  { key: "records", label: "Documents and checklists", defs: RECORDS_TEXT as TextDefs },
   { key: "north", label: "True North", defs: { ...NORTH_SECTIONS, ...NORTH_TEXT } as TextDefs },
   { key: "artefacts", label: "Artefacts", defs: { ...ARTEFACT_SECTIONS, ...ARTEFACTS_TEXT } as TextDefs },
   { key: "settings", label: "Settings", defs: SETTINGS_TEXT as TextDefs },

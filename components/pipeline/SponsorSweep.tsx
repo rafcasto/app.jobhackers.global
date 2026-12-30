@@ -10,6 +10,8 @@ import { SWEEP_MAX, trackerCompanies } from "@/lib/pipeline/sponsorTracker";
 import { STATE_LABEL } from "@/lib/pipeline/stages";
 import { appHref } from "@/lib/pipeline/routes";
 import { fmtDate } from "./shared";
+import { useText } from "@/components/text/TextProvider";
+import { BOARD_TEXT } from "@/lib/text/board";
 
 const ORDER = { licensed: 0, ambiguous: 1, "not-found": 2 } as const;
 
@@ -17,6 +19,7 @@ const ORDER = { licensed: 0, ambiguous: 1, "not-found": 2 } as const;
 // register in one pass — annotateCompanies' verdicts and totals, its summary's per-employer line, and its
 // UNCONFIRMED footer verbatim. Advisory: nothing is filtered or changed.
 export default function SponsorSweep({ pipeline: p, apps }: { pipeline: Pipeline; apps: Application[] }) {
+  const tx = useText(BOARD_TEXT);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [r, setR] = useState<SponsorSweepResponse | null>(null);
@@ -43,19 +46,19 @@ export default function SponsorSweep({ pipeline: p, apps }: { pipeline: Pipeline
   return (
     <section className="card p-4" aria-label="UK sponsor licences">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span><span className="block font-display text-ui font-semibold text-jh-ink">UK sponsor licences</span><span className="block text-sm text-jh-mute">Check every employer shown against the Home Office register of Skilled Worker sponsors, in one pass.</span></span>
+        <span><span className="block font-display text-ui font-semibold text-jh-ink">{tx("board.sweep.uk-sponsor-licences")}</span><span className="block text-sm text-jh-mute">Check every employer shown against the Home Office register of Skilled Worker sponsors, in one pass.</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-jh-mute transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.5} aria-hidden />
       </button>
       {open && (
         <div className="mt-3 space-y-3 text-sm">
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => void sweep()} disabled={busy || !p.user || employers.length === 0} className="btn-secondary btn-sm">{busy ? "Reading the register…" : `Check ${Math.min(employers.length, SWEEP_MAX)} employer${employers.length === 1 ? "" : "s"}`}</button>
-            <span className="text-xs text-jh-mute">The rows shown, one check per employer.{employers.length > SWEEP_MAX ? ` The first ${SWEEP_MAX} — narrow the filter for the rest.` : ""}</span>
+            <button type="button" onClick={() => void sweep()} disabled={busy || !p.user || employers.length === 0} className="btn-secondary btn-sm">{busy ? tx("board.sweep.reading-the-register") : `Check ${Math.min(employers.length, SWEEP_MAX)} employer${employers.length === 1 ? "" : "s"}`}</button>
+            <span className="text-xs text-jh-mute">{tx("board.sweep.the-rows-shown-one-check-per")}{employers.length > SWEEP_MAX ? ` ${tx("board.sweep.the-first-narrow-the-filter-for", { limit: String(SWEEP_MAX) })}` : ""}</span>
           </div>
           {error && <p role="alert" className="text-jh-red">{error}</p>}
           {r && t && (
             <div className="space-y-3" role="status">
-              <p className="text-jh-ink"><span className="font-semibold">{t.licensed}</span> of {t.employers} licensed ({pct}%) · {t.ambiguous} ambiguous · {t.notFound} unconfirmed. Of the licensed, {t.licensedSkilledWorker} cover Skilled Worker{t.licensedOtherRouteOnly ? `, ${t.licensedOtherRouteOnly} do not` : ""}.</p>
+              <p className="text-jh-ink"><span className="font-semibold">{t.licensed}</span>{" "}{tx("board.sweep.of-licensed-ambiguous-unconfirmed-of-the", { employers: String(t.employers), pct: String(pct), ambiguous: String(t.ambiguous), notFound: String(t.notFound), licensedSkilledWorker: String(t.licensedSkilledWorker) })}{t.licensedOtherRouteOnly ? tx("board.sweep.do-not", { licensedOtherRouteOnly: String(t.licensedOtherRouteOnly) }) : ""}.</p>
               <ul className="rows">
                 {sorted.map((e) => {
                   const o = e.organisations[0];
@@ -66,7 +69,7 @@ export default function SponsorSweep({ pipeline: p, apps }: { pipeline: Pipeline
                   const rows = byName.get(e.query)?.rows ?? [];
                   return (
                     <li key={e.query} className="space-y-0.5 py-2">
-                      <p><span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-xs ${e.verdict === "licensed" ? (e.skilledWorker ? "bg-rb-green-soft text-rb-green-dark" : "bg-jh-mist text-jh-body") : e.verdict === "ambiguous" ? "bg-jh-mist text-jh-body" : "border border-jh-line text-jh-mute"}`}>{e.verdict === "licensed" ? (e.skilledWorker ? "Licensed" : "Other route") : e.verdict === "ambiguous" ? "Ambiguous" : "Unconfirmed"}</span><span className="font-medium text-jh-ink">{e.query}</span></p>
+                      <p><span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-xs ${e.verdict === "licensed" ? (e.skilledWorker ? "bg-rb-green-soft text-rb-green-dark" : "bg-jh-mist text-jh-body") : e.verdict === "ambiguous" ? "bg-jh-mist text-jh-body" : "border border-jh-line text-jh-mute"}`}>{e.verdict === "licensed" ? (e.skilledWorker ? tx("board.sweep.licensed") : tx("board.sweep.other-route")) : e.verdict === "ambiguous" ? tx("board.sweep.ambiguous") : tx("board.sweep.unconfirmed")}</span><span className="font-medium text-jh-ink">{e.query}</span></p>
                       <p className="text-xs text-jh-body">{detail}</p>
                       {rows.length > 0 && <p className="text-xs text-jh-mute">{rows.map((a, i) => <span key={a.id}>{i > 0 && " · "}<Link href={appHref(a.id)} className="quiet text-xs">{a.role}</Link> ({STATE_LABEL[a.state]})</span>)}</p>}
                     </li>
@@ -75,7 +78,7 @@ export default function SponsorSweep({ pipeline: p, apps }: { pipeline: Pipeline
               </ul>
               <div className="space-y-1 rounded-sm border border-jh-line p-3 text-xs text-jh-body">
                 {footer.map((l, i) => <span key={i}>{l} </span>)}
-                <p className="pt-1 text-jh-mute">Home Office register{r.register.publishedAt ? ` published ${fmtDate(r.register.publishedAt.slice(0, 10))}` : ""}, {r.register.organisationCount.toLocaleString()} organisations · <a href={r.register.registerPage} target="_blank" rel="noopener noreferrer" className="link text-xs">check it by hand</a>.</p>
+                <p className="pt-1 text-jh-mute">Home Office register{r.register.publishedAt ? ` ${tx("board.sweep.published", { date: fmtDate(r.register.publishedAt.slice(0, 10)) })}` : ""}{tx("board.sweep.organisations", { list: r.register.organisationCount.toLocaleString() })}{" "}<a href={r.register.registerPage} target="_blank" rel="noopener noreferrer" className="link text-xs">check it by hand</a>.</p>
               </div>
             </div>
           )}

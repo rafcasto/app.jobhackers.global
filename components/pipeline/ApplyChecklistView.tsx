@@ -12,6 +12,8 @@ import { applyEdits, buildStudioDoc, editsFor, parseBaseCv, sourceHash, type Stu
 import { PORTAL_TIPS, pasteCopyFields } from "@/lib/pipeline/careerops/web/apply-checklist.mjs";
 import { STATE_LABEL } from "@/lib/pipeline/stages";
 import { EmptyState } from "./shared";
+import { useText } from "@/components/text/TextProvider";
+import { RECORDS_TEXT } from "@/lib/text/records";
 
 type CopyItem = { label: string; text: string };
 
@@ -20,13 +22,14 @@ type CopyItem = { label: string; text: string };
 // and education as plain blocks to paste (from the tailored CV as it will print, else cv.md), the portal tips, and
 // Mark applied once you submit. Nothing is submitted for you.
 export default function ApplyChecklistView({ id }: { id: string }) {
+  const tx = useText(RECORDS_TEXT);
   const p = usePipeline();
   const app = p.applications.find((a) => a.id === id) ?? null;
   const { data: workbook } = useLiveDoc<Workbook>(p.uid ? paths.workbook(p.uid) : null);
   const [marking, setMarking] = useState(false);
 
-  if (p.loading) return <p className="text-jh-mute animate-pulse">Loading the checklist…</p>;
-  if (!app) return <div className="card p-6"><EmptyState title="This application isn't on your tracker" body="It may have been deleted, or the link is from another account." action={<Link href="/pipeline" className="btn-secondary btn-sm">Back to pipeline</Link>} /></div>;
+  if (p.loading) return <p className="text-jh-mute animate-pulse">{tx("records.checklist.loading-the-checklist")}</p>;
+  if (!app) return <div className="card p-6"><EmptyState title={tx("records.checklist.this-application-isnt-on-your-tracker")} body={tx("records.checklist.it-may-have-been-deleted-or")} action={<Link href="/pipeline" className="btn-secondary btn-sm">{tx("records.checklist.back-to-pipeline")}</Link>} /></div>;
 
   const master = workbook?.["master-cv"]?.cv?.trim() || null;
   const tailoredHtml = tailoredHtmlOf(app.cvPayload, app.cvStudioEdits ?? null, master ?? "", app.cvPdfFormat ?? "a4");
@@ -44,56 +47,56 @@ export default function ApplyChecklistView({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <Link href={appHref(app.id)} className="quiet inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Back to the application</Link>
+      <Link href={appHref(app.id)} className="quiet inline-flex items-center gap-1.5 text-sm"><ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden />{" "}{tx("records.checklist.back-to-the-application")}</Link>
       <header>
-        <p className="section-label">Apply checklist</p>
+        <p className="section-label">{tx("records.checklist.apply-checklist")}</p>
         <h1 className="mt-2 text-3xl">{app.company}</h1>
         {app.role && <p className="mt-1 text-jh-mute">{app.role}</p>}
       </header>
 
-      <Section title="After you submit">
+      <Section title={tx("records.checklist.after-you-submit")}>
         <div className="flex flex-wrap items-center gap-3">
           {app.state === "applied"
             ? <span className="flex items-center gap-1 text-sm text-rb-green-dark"><Check className="h-4 w-4" strokeWidth={2} aria-hidden /> Applied {app.appliedAt ?? ""}</span>
-            : <button type="button" onClick={markApplied} disabled={marking} className="btn-primary btn-sm">{marking ? "Marking…" : "Mark applied"}</button>}
-          {!applied && <span className="text-sm text-jh-mute">Now {STATE_LABEL[app.state]}.</span>}
+            : <button type="button" onClick={markApplied} disabled={marking} className="btn-primary btn-sm">{marking ? tx("records.checklist.marking") : tx("records.checklist.mark-applied")}</button>}
+          {!applied && <span className="text-sm text-jh-mute">{tx("records.checklist.now", { state: STATE_LABEL[app.state] })}</span>}
         </div>
-        <p className="mt-2 text-xs text-jh-mute">Marking an application Applied starts its follow-up cadence: the first follow-up date appears on Follow-ups.</p>
+        <p className="mt-2 text-xs text-jh-mute">{tx("records.checklist.marking-an-application-applied-starts-its")}</p>
       </Section>
 
-      <Section title="Posting">
+      <Section title={tx("records.checklist.posting")}>
         {app.url ? (
           <div className="flex flex-wrap items-center gap-2">
-            <a href={app.url} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">Open <ExternalLink className="h-3.5 w-3.5" aria-hidden /></a>
-            <CopyButton text={app.url} label="Copy URL" />
+            <a href={app.url} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">{tx("records.checklist.open")}{" "}<ExternalLink className="h-3.5 w-3.5" aria-hidden /></a>
+            <CopyButton text={app.url} label={tx("records.checklist.copy-url")} />
             <span className="min-w-0 break-all font-mono text-xs text-jh-mute">{app.url}</span>
           </div>
-        ) : <Empty>No posting URL on this application.</Empty>}
+        ) : <Empty>{tx("records.checklist.no-posting-url-on-this-application")}</Empty>}
       </Section>
 
-      <Section title="Resume and cover letter">
+      <Section title={tx("records.checklist.resume-and-cover-letter")}>
         <div className="space-y-2 text-sm">
-          <p>{app.cvPayload ? <><span className="font-semibold text-jh-ink">Resume:</span> <Link href={appHref(app.id, "kit", "cv-pdf")} className="link">Download the CV PDF</Link>{app.cvPdfAt ? <span className="text-jh-mute"> · last downloaded {app.cvPdfAt}</span> : null}</> : <span className="text-jh-mute">No tailored CV PDF yet. <Link href={appHref(app.id, "kit", "cv-pdf")} className="link">Build it</Link>.</span>}</p>
-          {app.coverLetter?.trim() ? <CopyField item={{ label: "Cover letter", text: app.coverLetter.trim() }} /> : <p className="text-jh-mute">No cover letter yet. <Link href={appHref(app.id, "kit", "cover-letter")} className="link">Draft one</Link>.</p>}
+          <p>{app.cvPayload ? <><span className="font-semibold text-jh-ink">{tx("records.checklist.resume")}</span> <Link href={appHref(app.id, "kit", "cv-pdf")} className="link">{tx("records.checklist.download-the-cv-pdf")}</Link>{app.cvPdfAt ? <span className="text-jh-mute">{" "}{tx("records.checklist.last-downloaded", { date: app.cvPdfAt })}</span> : null}</> : <span className="text-jh-mute">{tx("records.checklist.no-tailored-cv-pdf-yet")}{" "}<Link href={appHref(app.id, "kit", "cv-pdf")} className="link">{tx("records.checklist.build-it")}</Link>.</span>}</p>
+          {app.coverLetter?.trim() ? <CopyField item={{ label: tx("records.checklist.cover-letter"), text: app.coverLetter.trim() }} /> : <p className="text-jh-mute">{tx("records.checklist.no-cover-letter-yet")}{" "}<Link href={appHref(app.id, "kit", "cover-letter")} className="link">{tx("records.checklist.draft-one")}</Link>.</p>}
         </div>
       </Section>
 
-      <Section title="Application answers">
-        {app.answers?.trim() ? <CopyField item={{ label: "Form answers", text: app.answers.trim() }} /> : <Empty>No saved application answers. <Link href={appHref(app.id, "kit", "answers")} className="link">Draft them</Link>.</Empty>}
+      <Section title={tx("records.checklist.application-answers")}>
+        {app.answers?.trim() ? <CopyField item={{ label: tx("records.checklist.form-answers"), text: app.answers.trim() }} /> : <Empty>{tx("records.checklist.no-saved-application-answers")}{" "}<Link href={appHref(app.id, "kit", "answers")} className="link">{tx("records.checklist.draft-them")}</Link>.</Empty>}
       </Section>
 
-      <Section title="Work history">
-        {fields.work.length ? <div className="grid gap-3">{fields.work.map((w) => <CopyField key={`${w.label}:${w.text}`} item={w} />)}</div> : <Empty>{master === null ? "No CV in your profile yet." : fields.workEmpty}</Empty>}
+      <Section title={tx("records.checklist.work-history")}>
+        {fields.work.length ? <div className="grid gap-3">{fields.work.map((w) => <CopyField key={`${w.label}:${w.text}`} item={w} />)}</div> : <Empty>{master === null ? tx("records.checklist.no-cv-in-your-profile-yet") : fields.workEmpty}</Empty>}
       </Section>
 
-      <Section title="Education">
-        {fields.education ? <CopyField item={{ label: "Education", text: fields.education }} /> : <Empty>{master === null ? "No CV in your profile yet." : fields.educationEmpty}</Empty>}
+      <Section title={tx("records.checklist.education")}>
+        {fields.education ? <CopyField item={{ label: tx("records.checklist.education"), text: fields.education }} /> : <Empty>{master === null ? tx("records.checklist.no-cv-in-your-profile-yet") : fields.educationEmpty}</Empty>}
       </Section>
 
-      <Section title="Portal tips">
+      <Section title={tx("records.checklist.portal-tips")}>
         <table className="w-full text-sm">
-          <caption className="sr-only">Portal tips</caption>
-          <thead><tr className="text-left text-xs uppercase tracking-wide text-jh-mute"><th className="py-2 pr-4 font-medium">Portal</th><th className="py-2 font-medium">Tip</th></tr></thead>
+          <caption className="sr-only">{tx("records.checklist.portal-tips")}</caption>
+          <thead><tr className="text-left text-xs uppercase tracking-wide text-jh-mute"><th className="py-2 pr-4 font-medium">{tx("records.checklist.portal")}</th><th className="py-2 font-medium">{tx("records.checklist.tip")}</th></tr></thead>
           <tbody>{(PORTAL_TIPS as { portal: string; tip: string }[]).map((t) => <tr key={t.portal} className="border-t border-jh-line"><td className="py-2 pr-4 align-top font-semibold">{t.portal}</td><td className="py-2 text-jh-mute">{t.tip}</td></tr>)}</tbody>
         </table>
       </Section>
@@ -118,13 +121,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Empty({ children }: { children: ReactNode }) { return <p className="text-sm text-jh-mute">{children}</p>; }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
+  const tx = useText(RECORDS_TEXT);
   const [done, setDone] = useState(false);
-  return <button type="button" className="btn-secondary btn-sm" onClick={() => { void navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }); }}>{done ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />} {done ? "Copied" : label}</button>;
+  return <button type="button" className="btn-secondary btn-sm" onClick={() => { void navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }); }}>{done ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />} {done ? tx("records.checklist.copied") : label}</button>;
 }
 function CopyField({ item }: { item: CopyItem }) {
+  const tx = useText(RECORDS_TEXT);
   return (
     <div className="card p-3">
-      <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold text-jh-ink">{item.label}</p><CopyButton text={item.text} label="Copy" /></div>
+      <div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold text-jh-ink">{item.label}</p><CopyButton text={item.text} label={tx("records.checklist.copy")} /></div>
       <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words font-body text-sm text-jh-body">{item.text}</pre>
     </div>
   );

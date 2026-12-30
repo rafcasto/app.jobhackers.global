@@ -11,6 +11,8 @@ import { preparationFiles, printedPayload, type PrepFile } from "@/lib/pipeline/
 import { renderPdf } from "@/lib/pipeline/pdfClient";
 import { renderCvHtml } from "@/lib/pdf/cvHtml";
 import { MAX_TASK_TEXT, countDone, matchesCompany, normalizeProgress, parseTaskItems, pickForCompany, tickKey } from "@/lib/pipeline/careerops/web/prep.mjs";
+import { useText } from "@/components/text/TextProvider";
+import { RECORDS_TEXT } from "@/lib/text/records";
 
 type Task = { id: string; text: string; done: boolean };
 type Progress = { ticks: Record<string, boolean>; tasks: Record<string, Task[]> };
@@ -68,6 +70,7 @@ function Row({ n, depth, sel, onSel }: { n: TNode; depth: number; sel: string | 
 // company. Ticks and tasks are saved apart from the drafts (career-ops' data/prep-progress.json), so ticking a box
 // never rewrites a draft. ?company=<slug> opens that company's most useful file: its interview prep, then its evaluation.
 export default function PreparationView({ company: requested }: { company: string | null }) {
+  const tx = useText(RECORDS_TEXT);
   const p = usePipeline();
   const { data: workbook } = useLiveDoc<Workbook>(p.uid ? paths.workbook(p.uid) : null);
   const saved = useLiveDoc<Record<string, unknown>>(p.uid ? paths.prepProgress(p.uid) : null);
@@ -147,36 +150,36 @@ export default function PreparationView({ company: requested }: { company: strin
   return (
     <div className="space-y-4">
       <header>
-        <span className="eyebrow">Artefacts</span>
-        <h1 className="mt-1 text-3xl">Preparation</h1>
-        <p className="mt-1 text-jh-mute">Everything you generated: CVs, letters, prep notes.</p>
-        <p className="mt-1 text-sm text-jh-mute">Preparation: every draft saved on your applications, as files. Tick a checklist as you prepare.</p>
+        <span className="eyebrow">{tx("records.preparation.artefacts")}</span>
+        <h1 className="mt-1 text-3xl">{tx("records.preparation.preparation")}</h1>
+        <p className="mt-1 text-jh-mute">{tx("records.preparation.everything-you-generated-cvs-letters-prep")}</p>
+        <p className="mt-1 text-sm text-jh-mute">{tx("records.preparation.preparation-every-draft-saved-on-your")}</p>
       </header>
       <div className="flex min-h-[32rem] flex-col gap-4 md:h-[calc(100vh-12rem)] md:flex-row">
         {showTree && (
           <div className="flex shrink-0 flex-col gap-3 overflow-y-auto md:w-72">
             <div className="rounded-sm border border-jh-line p-2">
               {sorted(tree).map((n) => <Row key={n.path} n={n} depth={0} sel={sel} onSel={setPicked} />)}
-              {!files.length && !p.loading && <p className="p-2 text-sm text-jh-mute">No preparation files yet. Evaluate a role, or open its Kit or Interview tools — each draft shows up here.</p>}
+              {!files.length && !p.loading && <p className="p-2 text-sm text-jh-mute">{tx("records.preparation.no-preparation-files-yet-evaluate-a")}</p>}
             </div>
             {company && (
               <div className="rounded-sm border border-jh-line p-2">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-jh-mute">My prep tasks · {company}</p>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-jh-mute">{tx("records.preparation.my-prep-tasks")}{" "}{company}</p>
                 {myTasks.map((t) => (
                   <label key={t.id} className="group flex items-start gap-2 py-0.5 text-sm">
                     <input type="checkbox" checked={t.done} disabled={!canEdit} className="mt-1"
                       onChange={(e) => void setTasks(myTasks.map((x) => (x.id === t.id ? { ...x, done: e.target.checked } : x)))} />
                     <span className={`flex-1 ${t.done ? "text-jh-mute line-through" : "text-jh-body"}`}>{t.text}</span>
-                    <button type="button" onClick={() => void setTasks(myTasks.filter((x) => x.id !== t.id))} className="text-jh-mute opacity-0 hover:text-jh-ink focus:opacity-100 group-hover:opacity-100" title="Remove" aria-label={`Remove task ${t.text}`}>
+                    <button type="button" onClick={() => void setTasks(myTasks.filter((x) => x.id !== t.id))} className="text-jh-mute opacity-0 hover:text-jh-ink focus:opacity-100 group-hover:opacity-100" title={tx("records.preparation.remove")} aria-label={`Remove task ${t.text}`}>
                       <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
                     </button>
                   </label>
                 ))}
-                {!!myTasks.length && <p className="mt-1 text-xs text-jh-mute">{myTasks.filter((t) => t.done).length}/{myTasks.length} done</p>}
+                {!!myTasks.length && <p className="mt-1 text-xs text-jh-mute">{tx("records.preparation.done", { count: String(myTasks.filter((t) => t.done).length), count2: String(myTasks.length) })}</p>}
                 <form className="mt-1 flex gap-1" onSubmit={addTask}>
-                  <input value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder="Add a task…" aria-label="New prep task" maxLength={MAX_TASK_TEXT} disabled={!canEdit || busy}
+                  <input value={newTask} onChange={(e) => setNewTask(e.target.value)} placeholder={tx("records.preparation.add-a-task")} aria-label="New prep task" maxLength={MAX_TASK_TEXT} disabled={!canEdit || busy}
                     className="field min-w-0 flex-1 py-1 text-xs" />
-                  <button type="submit" className="rounded-sm border border-jh-line px-1.5 text-jh-mute hover:text-jh-ink" title="Add" aria-label="Add task" disabled={!canEdit || busy}><Plus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></button>
+                  <button type="submit" className="rounded-sm border border-jh-line px-1.5 text-jh-mute hover:text-jh-ink" title={tx("records.preparation.add")} aria-label="Add task" disabled={!canEdit || busy}><Plus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden /></button>
                 </form>
               </div>
             )}
@@ -185,24 +188,24 @@ export default function PreparationView({ company: requested }: { company: strin
         )}
         <div className="flex min-h-[24rem] min-w-0 flex-1 flex-col overflow-hidden rounded-sm border border-jh-line">
           <div className="flex items-center justify-between gap-2 border-b border-jh-line px-3 py-1.5 text-xs text-jh-mute">
-            <button type="button" onClick={() => setShowTree(!showTree)} title={showTree ? "Hide file list" : "Show file list"} aria-label={showTree ? "Hide file list" : "Show file list"} className="hover:text-jh-ink">
+            <button type="button" onClick={() => setShowTree(!showTree)} title={showTree ? tx("records.preparation.hide-file-list") : tx("records.preparation.show-file-list")} aria-label={showTree ? "Hide file list" : "Show file list"} className="hover:text-jh-ink">
               {showTree ? <PanelLeftClose className="h-4 w-4" strokeWidth={1.5} aria-hidden /> : <PanelLeftOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden />}
             </button>
             <span className="min-w-0 flex-1 truncate font-mono">{sel}</span>
-            {file?.kind === "md" && items.length > 0 && <span className="rounded-full border border-jh-line bg-jh-mist px-2 py-0.5 text-jh-ink">Checklist {itemsDone}/{items.length}</span>}
+            {file?.kind === "md" && items.length > 0 && <span className="rounded-full border border-jh-line bg-jh-mist px-2 py-0.5 text-jh-ink">{tx("records.preparation.checklist")}{" "}{itemsDone}/{items.length}</span>}
             {file && (
               <button type="button" onClick={() => void download()} disabled={rendering} className="flex items-center gap-1 hover:text-jh-ink">
-                <Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />{rendering ? "Rendering…" : "Download"}
+                <Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />{rendering ? tx("records.preparation.rendering") : tx("records.preparation.download")}
               </button>
             )}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {!file ? (
-              <p className="p-4 text-sm text-jh-mute">{missing ? `No preparation files found for “${missing}”. Generate its CV or interview prep, or pick a file from the list.` : "Open a folder and pick a file."}</p>
+              <p className="p-4 text-sm text-jh-mute">{missing ? tx("records.preparation.no-preparation-files-found-for-generate", { missing }) : tx("records.preparation.open-a-folder-and-pick-a")}</p>
             ) : file.kind === "text" ? (
               <pre className="whitespace-pre-wrap p-4 font-mono text-xs text-jh-body">{text}</pre>
             ) : file.kind === "pdf" ? (
-              cvHtml ? <iframe srcDoc={cvHtml} title={sel ?? "CV"} sandbox="" className="h-full min-h-[24rem] w-full bg-white" /> : <p className="p-4 text-sm text-jh-mute">This CV could not be rendered. Open its Kit › CV PDF to build it again.</p>
+              cvHtml ? <iframe srcDoc={cvHtml} title={sel ?? tx("records.preparation.cv")} sandbox="" className="h-full min-h-[24rem] w-full bg-white" /> : <p className="p-4 text-sm text-jh-mute">{tx("records.preparation.this-cv-could-not-be-rendered")}</p>
             ) : (
               <div className="prose prose-sm max-w-none p-6 text-jh-body prose-headings:font-display prose-headings:text-jh-ink prose-strong:text-jh-ink">
                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
