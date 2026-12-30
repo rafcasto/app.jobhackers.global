@@ -16,7 +16,7 @@ export interface FieldActions {
   /** Undefined drops what was typed. */
   type: (key: string, value: string | undefined) => void;
   focus: (key: string) => void;
-  dropDraft: (key: string) => void;
+  dropDraft: (...keys: string[]) => void;
   /** Someone else changed it: keep what is typed here, or take theirs. */
   settle: (key: string, keep: boolean) => void;
 }
@@ -54,7 +54,7 @@ export default memo(function TextField({ k, typed, entry, live, clash, active, b
       {active && (
         <div className="space-y-1.5 text-xs text-jh-mute">
           {value !== def.original && <p className="break-words">Original: {def.original}</p>}
-          <p id={`${id}-help`}>{value.trim().length} of {def.max} characters.{tokens.length > 0 && ` Keep ${tokens.map((t) => `{{${t}}}`).join(", ")}: the app fills it in.`}{k.startsWith("menu.") && " The page’s own heading, and other screens that mention this name, don’t change."}</p>
+          <p id={`${id}-help`}>{value.trim().length} of {def.max} characters.{tokens.length > 0 && ` Keep ${tokens.map((t) => `{{${t}}}`).join(", ")}: the app fills it in.`}</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {isTyped && <button type="button" className="quiet !text-xs" onClick={() => actions.type(k, undefined)}>Undo my change</button>}
             {!isTyped && draft !== undefined && <button type="button" className="quiet !text-xs" disabled={busy} onClick={() => actions.dropDraft(k)}>Discard draft</button>}
